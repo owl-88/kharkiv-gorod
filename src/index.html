@@ -264,7 +264,7 @@ function build(){HX=D.hx-4;HZ=D.hz-4;if(D.bx){BX1=D.bx[0]+4;BX2=D.bx[1]-4;BZ1=D.
     else{const n=Math.max(2,Math.round(L/3.2));for(let k=0;k<=n;k++){const t=k/n,px=a[0]+(c[0]-a[0])*t+nx*.15,pz=a[1]+(c[1]-a[1])*t+nz*.15;const p=mesh(BOX,mat(0x9aa3ab),px,H/2,pz,.35,H,.3,null);p.rotation.y=ry}}}
    if(o){o.shop=1;o.h=H}continue}
   if(!inG&&m0<1&&b.h>=7&&style!=='modern'){extrude(b.p,0,4.2,[roofM,facadeMat(style,base,o&&o.shop?'shop':'plain',m.osb)]);low=4.2}
-  extrude(b.p,low,b.h,[roofM,facadeMat(style,base,false,m.osb)]);
+  extrude(b.p,low,b.h,[inG&&m0>2?mat(0xb4b6b1):roofM,facadeMat(style,base,false,m.osb)]);
   const area=Math.abs(b.p.reduce((s,q,i)=>{const n=b.p[(i+1)%b.p.length];return s+q[0]*n[1]-n[0]*q[1]},0))/2;
   const wantRoof=['hipped','gabled','pyramidal','mansard','half-hipped','side_hipped','gambrel'].includes(b.rs)||(!b.rs&&style==='classic'&&!b.part&&b.p.length<=16&&b.h<=24&&area>60);
   if(wantRoof&&!inG&&area>40){tmpc.set(b.rc&&/^#[0-9a-f]{6}$/i.test(b.rc)?b.rc:rp(['#3d5a4a','#6b3f2e','#6e757c','#5a6670','#7a4a3a']));tmpc.lerp(snowC,WINTER?.62:0);hipRoof(b.p,b.h,Math.min(5.5,Math.sqrt(area)*.2),m.cx,m.cz,ROOF,tmpc)}
