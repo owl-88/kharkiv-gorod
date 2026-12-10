@@ -1,0 +1,12 @@
+# сборка и выкладка: ship.sh "сообщение"
+set -e
+cd /home/claude/kharkiv-gorod
+cp /home/claude/proj/game/index.html src/index.html; cp /home/claude/proj/game/city.json src/city.json; cp /home/claude/proj/tools/osm2json.py tools/
+python3 build.py; cp index.html /home/claude/Kharkiv-gorod.html
+git add -A
+git -c user.name="owl-88" -c user.email="owl-88@users.noreply.github.com" commit -q -m "$1
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_013dyCczJGfgVQKySd8VTBVf"
+git -c push.negotiate=true push -q 2>&1 | tail -1
+git log --oneline | head -1
