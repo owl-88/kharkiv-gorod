@@ -80,7 +80,7 @@ for wid,(refs,t) in W.items():
         if t.get('oneway') in ('yes','1'): d['o']=1
         if 'lanes' in t: d['l']=num(t['lanes'])
         if t.get('surface') in ('sett','unhewn_cobblestone','cobblestone'): d['s']='sett'
-        if t.get('tunnel')=='building_passage' or t.get('covered')=='yes': continue
+        if t.get('tunnel')=='building_passage' or t.get('covered')=='yes': d['arch']=1
         (roads if hw in CAR else paths).append(d)
     elif closed:
         ar=None
@@ -188,9 +188,10 @@ def clipline(d,uid):
     return res
 nr=[];npth=[];cut=0
 for k,d in enumerate(roads):
-    if d['t'] in ('motorway','trunk','primary','secondary'): nr.append(d);continue
+    if d['t'] in ('motorway','trunk','primary','secondary') or d.get('arch'): nr.append(d);continue
     c=clipline(d,'r%d'%k);cut+=(len(c)!=1);nr+=c
 for k,d in enumerate(paths):
+    if d.get('arch'): npth.append(d);continue
     c=clipline(d,'p%d'%k);cut+=(len(c)!=1);npth+=c
 roads,paths=nr,npth
 print('clipped lines:',cut)
