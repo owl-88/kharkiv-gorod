@@ -9,4 +9,4 @@
 - `tools/osm2json.py` — конвертер OpenStreetMap → `city.json`
 - `PROJECT.md` — описание проекта, договорённости, дорожная карта
 
-Карта © участники OpenStreetMap (ODbL). Фото фасадов: Василь Білоус, Star61 — Wikimedia Commons, CC BY-SA 4.0.
+Карта © участники OpenStreetMap (ODbL). Фото фасадов: Василь Білоус, Star61, Serhii Bobok, Тітаренко Михайло — Wikimedia Commons, CC BY-SA 4.0.

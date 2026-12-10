@@ -80,6 +80,7 @@ for wid,(refs,t) in W.items():
         if t.get('oneway') in ('yes','1'): d['o']=1
         if 'lanes' in t: d['l']=num(t['lanes'])
         if t.get('surface') in ('sett','unhewn_cobblestone','cobblestone'): d['s']='sett'
+        if t.get('tunnel')=='building_passage' or t.get('covered')=='yes': continue
         (roads if hw in CAR else paths).append(d)
     elif closed:
         ar=None
@@ -143,6 +144,56 @@ for nid,t in nodes_tagged:
 X1,Z2=P(float(b.get('minlat')),float(b.get('minlon')));X2,Z1=P(float(b.get('maxlat')),float(b.get('maxlon')))
 HX=max(-X1,X2);HZ=max(-Z1,Z2)
 inb=lambda x,z,m:X1-m<x<X2+m and Z1-m<z<Z2+m
+
+# дороги и дорожки не должны уходить в дома: режем линии по стенам зданий (кроме тонких частей/крыш на опорах)
+GB={};GC=30
+solid=[b for b in B if not b.get('m') and b.get('k') not in ('roof',) and len(b['p'])>=3]
+for i,b in enumerate(solid):
+    xs=[q[0] for q in b['p']];zs=[q[1] for q in b['p']]
+    for gx in range(int(min(xs)//GC),int(max(xs)//GC)+1):
+        for gz in range(int(min(zs)//GC),int(max(zs)//GC)+1): GB.setdefault((gx,gz),[]).append(b['p'])
+def inside(x,z):
+    for p in GB.get((int(x//GC),int(z//GC)),()):
+        if pip((x,z),p): return True
+    return False
+def clipline(d,uid):
+    pts=d['p'];refs=d.get('r') or [None]*len(pts);out=[];cur=None
+    def flush():
+        nonlocal cur
+        if cur and len(cur[0])>=2: out.append(cur)
+        cur=None
+    for i in range(len(pts)):
+        ins=inside(*pts[i])
+        if i>0:
+            a,b=pts[i-1],pts[i];n=max(1,int(math.hypot(b[0]-a[0],b[1]-a[1])//1.5))
+            # ищем вход/выход из здания внутри отрезка
+            prev=inside(*a)
+            for k in range(1,n+1):
+                t=k/n;q=[round(a[0]+(b[0]-a[0])*t,1),round(a[1]+(b[1]-a[1])*t,1)];iq=inside(*q)
+                if iq!=prev:
+                    if iq:  # вошли в дом — обрываем
+                        if cur is None: cur=[[a],[refs[i-1] or f'c{uid}_{i}a']]
+                        cur[0].append(q);cur[1].append(f'c{uid}_{i}_{k}');flush()
+                    else:   # вышли из дома — начинаем заново
+                        cur=[[q],[f'c{uid}_{i}_{k}']]
+                    prev=iq
+            if not ins and not prev:
+                if cur is None: cur=[[a],[refs[i-1]]]
+                if cur[0][-1]!=b: cur[0].append(b);cur[1].append(refs[i])
+        elif not ins: cur=[[pts[0]],[refs[0]]]
+    flush()
+    res=[]
+    for k,(p,r) in enumerate(out):
+        e=dict(d);e['p']=p;e['r']=[x if x is not None else f'c{uid}_{k}_{j}' for j,x in enumerate(r)];res.append(e)
+    return res
+nr=[];npth=[];cut=0
+for k,d in enumerate(roads):
+    if d['t'] in ('motorway','trunk','primary','secondary'): nr.append(d);continue
+    c=clipline(d,'r%d'%k);cut+=(len(c)!=1);nr+=c
+for k,d in enumerate(paths):
+    c=clipline(d,'p%d'%k);cut+=(len(c)!=1);npth+=c
+roads,paths=nr,npth
+print('clipped lines:',cut)
 B=[x for x in B if inb(*cent(x['p']),40)]
 areas=[a for a in areas if inb(*cent(a['p']),60)]
 pts=[q for q in pts if inb(q['x'],q['z'],5)]
