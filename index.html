@@ -1349,6 +1349,7 @@ function build(){console.time('build');initH();initLake();HX=D.hx-4;HZ=D.hz-4;if
   const phd=!b.part&&b.ad&&HOUSEPH[b.ad]&&!m0&&(!HOUSEPH[b.ad].at||Math.hypot(m.cx-HOUSEPH[b.ad].at[0],m.cz-HOUSEPH[b.ad].at[1])<15);if(phd)houseWithPhoto(b,HOUSEPH[b.ad],base);
   if(b.part&&/Виконавчий комітет Харківської міської ради/.test(b.pn||'')&&b.h>31){// башня горсовета: белые пинакли-шпили по углам (фото 2020)
    const W2=mat(0xefece4);const g=new THREE.Group();g.position.set(m.cx,(EXB||0)+b.h,m.cz);scene.add(g);mesh(BOX,W2,0,.5,0,1.1,1,1.1,g);mesh(CYL8,W2,0,1.6,0,.42,1.4,.42,g);mesh(SPH,W2,0,2.6,0,.45,.6,.45,g);mesh(CONE,W2,0,4,0,.16,2.4,.16,g);mesh(SPH,mat(0xd8c070),0,5.3,0,.12,.12,.12,g);g.scale.setScalar(1.7);g.userData.dr=1}
+  if(b.k==='roof'&&Math.hypot(m.cx+101,m.cz-685.6)<4){okkoStation(b,m.cx,m.cz);continue}if(b.k==='roof'&&Math.hypot(m.cx+116.6,m.cz-675)<3){smallCanopy(b,m.cx,m.cz);continue}
   if(b.part&&b.mat==='glass'&&Math.hypot(m.cx-122,m.cz-1204)<8){museumCube(b,m.cx,m.cz);continue}// новий корпус Історичного музею — скляний куб з білою аркою (фото 2020–2023)
   if(phd){}else if(b.part&&/Банк «Північний»/.test(b.pn||'')){houseWithPhoto(b,HOUSEPH['Сумська, 1'],'#d6bfa3')}// фото всего южного фасада 2019 г. (градусник и часы — на фото)
   else{if(!inG&&m0<1&&b.h>=7&&style!=='modern'){extrude(b.p,0,4.2,[roofM,facadeMat(style,base,o&&o.shop?'shop':'plain',m.osb)]);low=4.2}
@@ -1733,6 +1734,32 @@ function museumCube(b,cx,cz){const p=b.p,H=b.h||14;const gt=canvasTex(256,256,(g
   mesh(BOX,mat(0x23272b),0,1.3,.05,R2*1.2,2.6,.1,g);
   const r=mulberry(19);const st=mat(0x8b8174);for(let k=0;k<6;k++){const u=-R2-3+k*1.5,v=5+r()*2;const sx=mx+best.nx*v+(-best.nz)*u*(1)*-1,sz=mz+best.nz*v+best.nx*u*-1;const o=mesh(BOX,st,sx,.85,sz,.55,1.7,.38);o.rotation.y=r()*.6;o.rotation.z=(r()-.5)*.12}}
  addPoly(p,H,'Харківський історичний музей');LM.push(['Исторический музей',cx,cz,'#3f7f98'])}
+
+// ===== АЗК ОККО, Клочківська, 44 (OSM way 1530169364): навіс над колонками (контур OSM building=roof), колонки, стела з цінами біля дороги, вивіска на магазині =====
+// фірмовий стиль з 2018 р.: білий навіс, чорний напис OKKO, яскраві кольори видів пального; ціни — ігрові оцінки
+function okkoStation(b,cx,cz){const p=b.p;let L=0,A=null,B=null;for(let i=0;i<p.length;i++){const a=p[i],c=p[(i+1)%p.length],l=Math.hypot(c[0]-a[0],c[1]-a[1]);if(l>L){L=l;A=a;B=c}}
+ const ux=(B[0]-A[0])/L,uz=(B[1]-A[1])/L;let w=0;for(const q of p)w=Math.max(w,Math.abs((q[0]-A[0])*-uz+(q[1]-A[1])*ux));const ang=Math.atan2(ux,uz);
+ const g=new THREE.Group();g.position.set(cx,HG?TH(cx,cz):0,cz);g.rotation.y=ang;g.userData.dr=1;scene.add(g);const WH=mat(0xf6f6f4),GR=pbrMat(0xb9bec4,{metalness:.6,roughness:.4}),DK=mat(0x1d1f21);const CL=Math.min(L,28),CW=Math.max(8,Math.min(w,14));
+ mesh(BOX,WH,0,5.45,0,CW,.9,CL,g);mesh(BOX,mat(0xdfe2e5),0,4.98,0,CW-.2,.05,CL-.2,g);
+ const ft=canvasTex(1024,96,(q,W,H)=>{q.fillStyle='#f6f6f4';q.fillRect(0,0,W,H);q.fillStyle='#111';q.font='900 78px Arial Black,Arial';q.textAlign='center';q.textBaseline='middle';q.fillText('OKKO',W/2,H/2+4);q.fillStyle='#f2b705';q.fillRect(0,H-8,W*.25,8);q.fillStyle='#e94e1b';q.fillRect(W*.25,H-8,W*.25,8);q.fillStyle='#2bb24c';q.fillRect(W*.5,H-8,W*.25,8);q.fillStyle='#1f8fd6';q.fillRect(W*.75,H-8,W*.25,8)},true);
+ const fm=new THREE.MeshLambertMaterial({map:ft,emissive:0xffffff,emissiveMap:ft,emissiveIntensity:0});SIGNS.push(fm);for(const sx of[-1,1]){const pl=mesh(PLANE,fm,sx*(CW/2+.02),5.45,0,CL,.9,1,g,true);pl.rotation.y=sx*Math.PI/2}
+ const lm2=new THREE.MeshBasicMaterial({color:0xfff6e0});for(let k=-2;k<=2;k++)for(const sx of[-1,1])mesh(BOX,lm2,sx*CW*.22,4.94,k*CL/5.5,1.2,.04,.5,g,true);
+ const nI=Math.max(2,Math.min(4,Math.round(CL/7)));const FUEL=[['Pulls 95','#e94e1b'],['A-95','#2bb24c'],['ДП','#111111'],['ГАЗ','#1f8fd6']];
+ for(let k=0;k<nI;k++){const z=-CL/2+CL*(k+.5)/nI;mesh(CYL8,GR,0,2.5,z+1.6,.22,5,.22,g);mesh(BOX,mat(0xc9ccd0),0,.1,z,1.4,.2,4.6,g);
+  mesh(BOX,WH,0,1.05,z,.6,1.7,1.1,g);mesh(BOX,DK,0,1.95,z,.62,.12,1.12,g);for(const sx of[-1,1]){const lt=canvasTex(128,128,(q,W,H)=>{q.fillStyle='#f6f6f4';q.fillRect(0,0,W,H);FUEL.forEach(([n,c],i)=>{q.fillStyle=c;q.fillRect(6,8+i*30,22,22);q.fillStyle='#222';q.font='bold 18px Arial';q.fillText(n,34,26+i*30)})},true);const pl=mesh(PLANE,new THREE.MeshLambertMaterial({map:lt}),sx*.31,1.2,z,.9,.9,1,g,true);pl.rotation.y=sx*Math.PI/2}
+  mesh(BOX,mat(0xd23b2f),.4,.4,z+.9,.25,.8,.25,g)}
+ // стела з цінами — біля в'їзду з Клочківської
+ let best=null,bd=60;for(const r of D.roads){if(r.n!=='Клочківська вулиця')continue;for(let i=1;i<r.p.length;i++){const[d,px,pz]=segD(cx,cz,r.p[i-1][0],r.p[i-1][1],r.p[i][0],r.p[i][1]);if(d<bd){bd=d;best=[px,pz]}}}
+ if(best){const dx=cx-best[0],dz=cz-best[1],dl=Math.hypot(dx,dz)||1;const tx=best[0]+dx/dl*((D.roads.find(r=>r.n==='Клочківська вулиця').w||14)/2+3),tz=best[1]+dz/dl*((D.roads.find(r=>r.n==='Клочківська вулиця').w||14)/2+3);
+  const st=new THREE.Group();st.position.set(tx,HG?TH(tx,tz):0,tz);st.rotation.y=Math.atan2(-dx,-dz)+Math.PI/2;st.userData.dr=1;scene.add(st);mesh(BOX,DK,0,3.6,0,1.9,7.2,.35,st);
+  const pt=canvasTex(256,768,(q,W,H)=>{q.fillStyle='#f6f6f4';q.fillRect(0,0,W,H);q.fillStyle='#111';q.font='900 64px Arial Black,Arial';q.textAlign='center';q.fillText('OKKO',W/2,90);const P=[['Pulls 95','64.99','#e94e1b'],['A-95','61.49','#2bb24c'],['ДП','58.99','#111'],['ГАЗ','35.49','#1f8fd6']];P.forEach(([n,v,c],i)=>{const y=150+i*140;q.fillStyle=c;q.fillRect(14,y,W-28,110);q.fillStyle='#fff';q.font='bold 34px Arial';q.textAlign='left';q.fillText(n,26,y+44);q.font='bold 46px Arial';q.textAlign='right';q.fillText(v,W-24,y+96)})},true);
+  const pm=new THREE.MeshLambertMaterial({map:pt,emissive:0xffffff,emissiveMap:pt,emissiveIntensity:0});SIGNS.push(pm);for(const sz of[-1,1]){const pl=mesh(PLANE,pm,0,3.9,sz*.18,1.75,5.25,1,st,true);if(sz<0)pl.rotation.y=Math.PI}addPoly([[tx-1,tz-1],[tx+1,tz-1],[tx+1,tz+1],[tx-1,tz+1]],7,'стела ОККО')}
+ // вивіска на магазині
+ const shop=D.b.find(q=>q.ad==='44'&&Math.hypot(q.p.reduce((s2,w2)=>s2+w2[0],0)/q.p.length+86.3,q.p.reduce((s2,w2)=>s2+w2[1],0)/q.p.length-678)<4);
+ if(shop){const sx2=shop.p.reduce((s2,w2)=>s2+w2[0],0)/shop.p.length,sz2=shop.p.reduce((s2,w2)=>s2+w2[1],0)/shop.p.length;const dx=cx-sx2,dz=cz-sz2,dl=Math.hypot(dx,dz);const t=sign('OKKO',sx2+dx/dl*6.2,3.9,sz2+dz/dl*6.2,Math.atan2(dx,dz),'#f6f6f4','#111111',5,true)}
+ for(let k=0;k<nI;k++){const z=-CL/2+CL*(k+.5)/nI;const wx=cx+uz*0+ux*z,wz=cz+uz*z;addPoly([[wx-.7,wz-.7],[wx+.7,wz-.7],[wx+.7,wz+.7],[wx-.7,wz+.7]],2,'колонка ОККО')}
+ Z.push({name:'АЗК ОККО',x:cx,z:cz,a:'fast_food',oh:'24/7',acts:[['Кава',-45,{en:15}],['Хот-дог',-85,{fo:35}],['Кава і хот-дог',-120,{en:15,fo:35}]]});LM.push(['АЗК ОККО',cx,cz,'#2bb24c'])}
+function smallCanopy(b,cx,cz){extrude(b.p,4.2,4.6,[mat(0xf6f6f4),mat(0xf6f6f4)]);for(const q of b.p)mesh(CYL8,pbrMat(0xb9bec4,{metalness:.6,roughness:.4}),q[0]*.85+cx*.15,(EXB||0)+2.1,q[1]*.85+cz*.15,.12,4.2,.12)}
 
 // ================= ЛАВОЧКИ вдоль дорожек =================
 function benches(BE){const segs=[];for(const r of D.paths.concat(D.roads)){const w=r.w||(r.t==='pedestrian'?7:r.t==='steps'?3:r.t==='path'?1.8:2.6);for(let i=1;i<r.p.length;i++)segs.push([r.p[i-1],r.p[i],w])}
