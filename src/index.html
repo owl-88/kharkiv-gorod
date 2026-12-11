@@ -50,6 +50,7 @@ canvas#c{display:block;width:100vw;height:100vh;touch-action:none}
 <div class="hud"><div class="clock" id="clk">08:00</div><div class="money" id="money">₴2000</div><div class="stars" id="stars">★★★★★</div>
 <div class="bars"><div title="Сытость"><i id="bfo" style="background:#e9902a"></i></div><div title="Энергия"><i id="ben" style="background:#3b8bff"></i></div></div><div id="rep" class="rep"></div><div id="where"></div><div id="qline" class="qline"></div></div><div id="jlog" class="jlog"></div>
 <canvas id="mini" width="380" height="380" title="Карта (M)"></canvas>
+<div id="spd" style="position:fixed;left:50%;bottom:18px;transform:translateX(-50%);font:700 20px system-ui,sans-serif;color:#fff;text-shadow:0 2px 4px #000;pointer-events:none;display:none"></div>
 <div id="alertbar" style="position:fixed;left:50%;top:10px;transform:translateX(-50%);background:#c62828;color:#fff;font:900 18px Impact,Arial Black,sans-serif;letter-spacing:1px;padding:8px 18px;border-radius:8px;display:none;z-index:3;animation:blink 1.2s infinite">ПОВІТРЯНА ТРИВОГА · ЙДИ В УКРИТТЯ (М)</div>
 <div class="zone" id="zone"></div>
 <div class="msg" id="msg"></div>
@@ -2553,10 +2554,10 @@ function closeMenu(){$('menu').classList.remove('on')}
 function pause(){openMenu('ПАУЗА','Деньги, время и место сохраняются автоматически.',[['Продолжить',null],['Воздушные тревоги: '+(S.alerts?'вкл':'выкл'),()=>{S.alerts=!S.alerts;save();alertTick();sub('Тревоги '+(S.alerts?'включены':'выключены'))},0,'сирена и укрытие в метро'],['Графика: '+(LITE?'упрощённая':'полная'),()=>{try{localStorage.setItem('kh-lite',LITE?'0':'1')}catch(e){}save();location.reload()},0,LITE?'включить тени и сглаживание':'если тормозит или вылетает'],['Задания Харькова',kwQuestMenu,0,'репутация, гривны, метки GPS'],['Журнал событий',kwJournal],['Вызвать такси',callTaxi,0,'клавиша T'],['Источники и авторы',creditsMenu,0,'фото, карта, рельеф — кто и на каких условиях'],['Сумка',bagMenu,0,'покупки из магазинов'],['Начать заново у Госпрома',()=>{try{localStorage.removeItem(KEY)}catch(e){}begin(null,'derzh')}],['Начать заново у Оперного',()=>{try{localStorage.removeItem(KEY)}catch(e){}begin(null,'opera')}]])}
 function skip(min){S.t+=min;while(S.t>=1440){S.t-=1440;S.day++}}
 function toggleCar(){if(!running)return;if(inCar&&inCar.taxi){const c=inCar;inCar=null;P.visible=true;P.position.set(c.g.position.x+Math.cos(c.g.rotation.y)*2.4,0,c.g.position.z-Math.sin(c.g.rotation.y)*2.4);sub('Вышли из такси раньше. Деньги не возвращаются.');endTaxi();return}if(!inCar&&TAXI&&TAXI.phase==='wait'&&nearest([TAXI.c],5,c=>c.g.position)){boardTaxi();return}
- if(inCar){const c=inCar;inCar=null;c.ai=false;c.sp=0;P.visible=true;let ex=c.g.position.x+Math.cos(c.g.rotation.y)*2.4,ez=c.g.position.z-Math.sin(c.g.rotation.y)*2.4;if(blocked(ex,ez,.4)){ex=c.g.position.x-Math.cos(c.g.rotation.y)*2.4;ez=c.g.position.z+Math.sin(c.g.rotation.y)*2.4}P.position.set(ex,0,ez);return}
- let c=nearest(CARS,5,c=>c.g.position);if(!c){const q=nearest(PARKED,3.6,q=>({x:q[0],z:q[1]}));if(!q)return;const i=PARKED.indexOf(q);q.o.dead=1;hideParked(q);PARKED[i]=[1e9,1e9];c=car(q[0],q[1],q[2],q[3],q[5],q[4]);sub(`Вскрыли припаркованный ${q[4]}. Сигнализация!`+(addWanted(1)?' Полиция рядом — розыск!':''));c.ai=false;inCar=c;P.visible=false;gain('car','Первая поездка по Харькову');return}if(c.kind==='police'){sub('В полицейскую машину лучше не лезть.');return}if(c.kind==='tram'){sub('Трамвай не угонишь — он на рельсах.');return}
+ if(inCar){const c=inCar;inCar=null;c.ai=false;c.sp=0;c.vx=null;c.roll=0;c.pitchD=0;P.visible=true;let ex=c.g.position.x+Math.cos(c.g.rotation.y)*2.4,ez=c.g.position.z-Math.sin(c.g.rotation.y)*2.4;if(blocked(ex,ez,.4)){ex=c.g.position.x-Math.cos(c.g.rotation.y)*2.4;ez=c.g.position.z+Math.sin(c.g.rotation.y)*2.4}P.position.set(ex,0,ez);return}
+ let c=nearest(CARS,5,c=>c.g.position);if(!c){const q=nearest(PARKED,3.6,q=>({x:q[0],z:q[1]}));if(!q)return;const i=PARKED.indexOf(q);q.o.dead=1;hideParked(q);PARKED[i]=[1e9,1e9];c=car(q[0],q[1],q[2],q[3],q[5],q[4]);sub(`Вскрыли припаркованный ${q[4]}. Сигнализация!`+(addWanted(1)?' Полиция рядом — розыск!':''));c.ai=false;c.vx=null;inCar=c;P.visible=false;gain('car','Первая поездка по Харькову');return}if(c.kind==='police'){sub('В полицейскую машину лучше не лезть.');return}if(c.kind==='tram'){sub('Трамвай не угонишь — он на рельсах.');return}
  if(c.ai){const w1=addWanted(1);sub(`Угнали: ${c.name}! Водитель вылетел на асфальт. `+(w1?'Полиция видела — розыск растёт.':'Полиции рядом не было.'));const d=randPerson();d.position.set(c.g.position.x+2.5,0,c.g.position.z);PEDS.push({g:d,free:1,down:3,sp:1.4,t:0})}else sub(`Сели в ${c.name}. F — выйти, Пробел — тормоз.`);
- c.ai=false;inCar=c;P.visible=false;gain('car','Первая поездка по Харькову')}
+ c.ai=false;c.vx=null;inCar=c;P.visible=false;gain('car','Первая поездка по Харькову')}
 function punch(){if(inCar||!running)return;const u=P.userData;u.arms[1][0].rotation.x=-1.7;setTimeout(()=>u.arms[1][0].rotation.x=0,200);if(SAX&&!SAX.down&&Math.hypot(SAX.x-P.position.x,SAX.z-P.position.z)<2.7){toppleSax();return}const p=nearest(PEDS,2.2,q=>q.g.position);if(p&&!p.down){p.down=4;if(p.cop){S.wanted=Math.min(5,S.wanted+2);S.wantT=0;ensurePolice();sub('Напали на полицейского! Розыск.')}else sub(addWanted(1)?'Драка на глазах у полиции — розыск!':'Драка на улице. Полиции рядом не было.')}}
 // ===== сесть на лавочку: E рядом со скамейкой; сидя силы восстанавливаются; любое движение — встать =====
 const BENCHES=[];window.BENCHES=BENCHES;
@@ -2747,18 +2748,51 @@ function busted(){big('ЗАДЕРЖАН','#4a8cff');const fine=Math.min(S.money,
 // разгон легковой ~0–100 км/ч за 12 с, автобус ~25 с; тормоза и повороты ограничены сцеплением (зимой — мокро/слякоть, μ≈0,5);
 // поворот — «велосипедная» модель (колёсная база, угол руля до 35°), боковое ускорение не выше μ·g; накат: качение + воздух; уклон дороги из рельефа
 const GRIP=WINTER?.5:.85,G9=9.81;
-function carPhys(c,fwd,str,dt){const bus=c.kind==='bus',vmax=bus?18:(c.kind==='police'?36:30),v=c.sp,av=Math.abs(v);let a=0;
- if(fwd>0){if(v<-.3)a=GRIP*G9*.8;else a=(bus?1.5:4.2)*Math.max(0,1-(v/(vmax*1.3))**2)*(1-.25*Math.min(1,v/14))+.12}
- else if(fwd<0){if(v>.3)a=-GRIP*G9*.85;else a=-1.6*(v>-6?1:0)}
- a-=Math.sign(v)*(.12+(bus?.0008:.0003)*v*v+(fwd?0:.45))*(av>.05?1:0);// качение + аэродинамика + торможение двигателем на накате
- if(K.Space&&av>.1)a-=Math.sign(v)*GRIP*G9*.6;// ручник
- const fx=Math.sin(c.g.rotation.y),fz=Math.cos(c.g.rotation.y),hl=(c.L||4)/2;a-=G9*(TH(c.g.position.x+fx*hl,c.g.position.z+fz*hl)-TH(c.g.position.x-fx*hl,c.g.position.z-fz*hl))/(c.L||4);// уклон
- a=Math.max(-GRIP*G9,Math.min(GRIP*G9,a));let nv=v+a*dt;if(!fwd&&Math.sign(nv)!==Math.sign(v)&&av<1)nv=0;if(fwd<0&&v>0&&nv<0)nv=0;c.sp=Math.max(-6,Math.min(vmax,nv));
- c.steer=c.steer||0;const want=-str*.5/(1+av*av/400);c.steer+=Math.max(-2.2*dt,Math.min(2.2*dt,want-c.steer));
- let w=c.sp/((c.L||4)*.62)*Math.tan(c.steer);const wl=GRIP*G9*.95/Math.max(1,av);w=Math.max(-wl,Math.min(wl,w));c.g.rotation.y+=w*dt}
-function moveCar(c,dt){const nx=c.g.position.x+Math.sin(c.g.rotation.y)*c.sp*dt,nz=c.g.position.z+Math.cos(c.g.rotation.y)*c.sp*dt;
- if(blocked(nx,nz,c.W/2+.3)){if(c===inCar&&Math.abs(c.sp)>6)sub('Бах!');c.sp*=-.3;return false}
- for(const o of CARS)if(o!==c&&o.g.visible&&Math.abs(o.g.position.x-nx)<9&&Math.abs(o.g.position.z-nz)<9&&Math.hypot(o.g.position.x-nx,o.g.position.z-nz)<(c.L+o.L)/2*.6){if(c===inCar&&Math.abs(c.sp)>8){sub('Бах! ДТП.');o.sp=0}c.sp*=-.3;return false}
+// ===== фізика авто: динамічна «велосипедна» модель з шинами (крива Пейсейки), колом тертя, перерозподілом ваги, двигуном з кривою моменту і 5-ст. коробкою,
+// приводом (ВАЗ — задній, Lanos/Таврія/інші — передній), ABS, ручником (блокує задні колеса — занос), аеро- та опором кочення, ухилом; зимою — слизько
+const CPAR={vaz:{m:1030,a:1.2,b:1.22,h:.55,Iz:1450,rw:.29,T:116,rpmT:3400,fd:4.1,drv:'r',CdA:.75},lanos:{m:1090,a:1.05,b:1.47,h:.55,Iz:1550,rw:.29,T:130,rpmT:3400,fd:3.94,drv:'f',CdA:.68},
+ tavria:{m:790,a:.98,b:1.34,h:.52,Iz:1050,rw:.27,T:94,rpmT:3500,fd:3.87,drv:'f',CdA:.66},sedan:{m:1400,a:1.25,b:1.45,h:.55,Iz:2300,rw:.31,T:190,rpmT:4000,fd:3.7,drv:'f',CdA:.65},
+ police:{m:1450,a:1.25,b:1.45,h:.55,Iz:2400,rw:.31,T:240,rpmT:4200,fd:3.6,drv:'r',CdA:.68},bus:{m:11000,a:2.6,b:3.2,h:1.1,Iz:60000,rw:.5,T:1050,rpmT:1600,fd:5.2,drv:'r',CdA:6.5,bus:1}};
+const GEARS=[3.67,2.1,1.36,1.0,.82],GEARS_BUS=[6.0,3.4,2.0,1.36,1.0];
+function engT(P,rpm){const x=rpm/P.rpmT;return P.T*Math.max(.35,1-.45*(x-1)*(x-1))*(rpm>6400?0:1)}
+function carPhys(c,fwd,str,dt){const P=CPAR[c.kind]||CPAR.vaz,G=P.bus?GEARS_BUS:GEARS,L=P.a+P.b,g=G9;
+ if(c.vx==null){c.vx=c.sp||0;c.vy=0;c.r=0;c.gear=1;c.ax=0;c.ay=0}
+ const surf=GRIP*(roadDist(c.g.position.x,c.g.position.z)<0?1:.85);// на тротуарі/снігу зчеплення гірше
+ c.steer=c.steer||0;const dmax=(P.bus?.6:.62)/(1+c.vx*c.vx/320),want=-str*dmax;c.steer+=Math.max(-2.6*dt,Math.min(2.6*dt,want-c.steer));
+ const n=Math.max(1,Math.ceil(dt/.006)),h=dt/n,hb=!!K.Space;
+ for(let it=0;it<n;it++){let vx=c.vx,vy=c.vy,r=c.r;const av=Math.abs(vx),d=c.steer;
+  // керування: газ / гальмо / задній хід
+  let thr=0,brk=0,rev=false;if(fwd>0){if(vx<-.4)brk=fwd;else thr=fwd}else if(fwd<0){if(vx>.4)brk=-fwd;else{thr=-fwd;rev=true}}
+  // двигун і коробка (автомат: вгору ~5200 об/хв, вниз ~1900)
+  const gr=rev?3.5:G[c.gear-1];let rpm=Math.max(800,av/P.rw*gr*P.fd*9.549);
+  if(!rev){if(rpm>(P.bus?2300:5200)&&c.gear<5){c.gear++}else if(rpm<(P.bus?1000:1900)&&c.gear>1){c.gear--}}else c.gear=1;
+  rpm=Math.max(800,av/P.rw*(rev?3.5:G[c.gear-1])*P.fd*9.549);c.rpm=rpm;
+  let Fdrive=thr*engT(P,rpm)*(rev?3.5:G[c.gear-1])*P.fd*.86/P.rw*(rev?-1:1);if(rev&&vx<-6)Fdrive=0;
+  if(!thr&&av>1)Fdrive-=Math.sign(vx)*(P.bus?2500:220)*(rpm/3000);// гальмування двигуном
+  // вертикальні навантаження з перерозподілом ваги
+  const Fzf=Math.max(.2*P.m*g,P.m*g*P.b/L-P.m*c.ax*P.h/L),Fzr=Math.max(.2*P.m*g,P.m*g*P.a/L+P.m*c.ax*P.h/L);const mu=surf;
+  // гальма з ABS (не більше за зчеплення), 65/35
+  const Fb=brk*mu*P.m*g*.95,sv=Math.sign(vx)||0;let Fxf=-sv*Fb*.65,Fxr=-sv*Fb*.35;if(P.drv==='f')Fxf+=Fdrive;else Fxr+=Fdrive;
+  let rearMu=mu;if(hb&&av>.5){Fxr=-sv*mu*Fzr*.85;rearMu=mu*.42}
+  // кути відведення та бічні сили (спрощена формула Пейсейки)
+  let Fyf=0,Fyr=0;if(av>.6){const af=Math.atan2(vy+P.a*r,av)-d*sv,ar=Math.atan2(vy-P.b*r,av);const pj=(al,Fz,m2)=>-m2*Fz*Math.sin(1.45*Math.atan(9*al-.95*(9*al-Math.atan(9*al))));Fyf=pj(af,Fzf,mu);Fyr=pj(ar,Fzr,rearMu)}
+  // коло тертя на кожній осі
+  const cf=Math.hypot(Fxf,Fyf)/(mu*Fzf),cr=Math.hypot(Fxr,Fyr)/(rearMu*Fzr+1e-6);if(cf>1){Fxf/=cf;Fyf/=cf}if(cr>1){Fxr/=cr;Fyr/=cr}
+  const cd=Math.cos(d),sd=Math.sin(d);let Fx=Fxr+Fxf*cd-Fyf*sd,Fy=Fyr+Fyf*cd+Fxf*sd;
+  Fx-=.5*1.2*P.CdA*vx*av+(av>.05?sv*.015*P.m*g:0);
+  {const fx=Math.sin(c.g.rotation.y),fz=Math.cos(c.g.rotation.y),hl=L/2;Fx-=P.m*g*(TH(c.g.position.x+fx*hl,c.g.position.z+fz*hl)-TH(c.g.position.x-fx*hl,c.g.position.z-fz*hl))/L}// ухил
+  const ax=Fx/P.m+vy*r,ay=Fy/P.m-vx*r,rd=(P.a*(Fyf*cd+Fxf*sd)-P.b*Fyr)/P.Iz;
+  vx+=ax*h;vy+=ay*h;r+=rd*h;
+  if(av<2.2){const k=Math.max(0,1-av/2.2);const rk=vx/L*Math.tan(d);r=r*(1-k)+rk*k;vy*=1-k*.9}// на малій швидкості — кінематика (без чисельних «тремтінь»)
+  if(!thr&&brk&&Math.abs(vx)<.35){vx=0;vy*=.5;r*=.5}if(!thr&&!brk&&Math.abs(vx)<.15&&Math.abs(vy)<.15){vx=0;vy=0;r=0}
+  c.vx=vx;c.vy=vy;c.r=r;c.ax=c.ax*.9+(Fx/P.m)*.1;c.ay=c.ay*.9+(Fy/P.m)*.1;c.g.rotation.y+=r*h}
+ c.sp=c.vx;c.slip=Math.abs(c.vy)>1.2&&Math.abs(c.vx)>4;
+ // крен і «клювок» кузова
+ c.roll=(c.roll||0)+(Math.max(-.07,Math.min(.07,c.ay*.011))-(c.roll||0))*Math.min(1,dt*6);c.pitchD=(c.pitchD||0)+(Math.max(-.05,Math.min(.05,-c.ax*.006))-(c.pitchD||0))*Math.min(1,dt*6);
+ if(c===inCar){const el=$('spd');if(el){el.style.display='block';el.textContent=Math.round(Math.abs(c.vx)*3.6)+' км/ч · '+(c.vx<-.3?'R':c.gear)+(c.slip?' · занос':'')}}}
+function moveCar(c,dt){const th=c.g.rotation.y,vy=c===inCar?(c.vy||0):0;const nx=c.g.position.x+(Math.sin(th)*c.sp+Math.cos(th)*vy)*dt,nz=c.g.position.z+(Math.cos(th)*c.sp-Math.sin(th)*vy)*dt;
+ if(blocked(nx,nz,c.W/2+.3)){if(c===inCar&&Math.abs(c.sp)>6)sub('Бах!');c.sp*=-.3;if(c.vx!=null){c.vx=c.sp;c.vy*=.3;c.r*=.4}return false}
+ for(const o of CARS)if(o!==c&&o.g.visible&&Math.abs(o.g.position.x-nx)<9&&Math.abs(o.g.position.z-nz)<9&&Math.hypot(o.g.position.x-nx,o.g.position.z-nz)<(c.L+o.L)/2*.6){if(c===inCar&&Math.abs(c.sp)>8){sub('Бах! ДТП.');o.sp=0}c.sp*=-.3;if(c.vx!=null){c.vx=c.sp;c.vy*=.3;c.r*=.4}return false}
  c.g.position.x=nx;c.g.position.z=nz;if(Math.abs(c.sp)>6)for(const p of PEDS)if(!p.down&&Math.abs(p.g.position.x-nx)<3&&Math.abs(p.g.position.z-nz)<3&&Math.hypot(p.g.position.x-nx,p.g.position.z-nz)<2){p.down=5;if(c===inCar)addWanted(1)}return true}
 
 // ================= КАРТА =================
@@ -2868,7 +2902,7 @@ function step(dt,now){
  let fwd=(K.KeyW||K.ArrowUp?1:0)-(K.KeyS||K.ArrowDown?1:0)-joy.y,str=(K.KeyD||K.ArrowRight?1:0)-(K.KeyA||K.ArrowLeft?1:0)+joy.x;
  if(inCar){const c=inCar;if(!c.taxi){carPhys(c,fwd,str,dt);moveCar(c,dt)}P.position.copy(c.g.position);
   let da=(c.g.rotation.y+Math.PI)-camYaw;da=Math.atan2(Math.sin(da),Math.cos(da));if(!drag&&!document.pointerLockElement)camYaw+=da*Math.min(1,dt*2.2)}
- else{const run=K.ShiftLeft||K.ShiftRight||Math.hypot(joy.x,joy.y)>.9;const u=P.userData;u.v=u.v||0;let pv=0;if(u.sit){if(Math.hypot(fwd,str)>.1)standUp();else{fwd=str=0;sitPose(true);S.en=Math.min(100,S.en+dt*.35)}}if(P.userData.knock>0){P.userData.knock-=dt;P.rotation.x=-1.35;fwd=str=0}else P.rotation.x=0;
+ else{{const el=$('spd');if(el&&el.style.display!=='none')el.style.display='none'}const run=K.ShiftLeft||K.ShiftRight||Math.hypot(joy.x,joy.y)>.9;const u=P.userData;u.v=u.v||0;let pv=0;if(u.sit){if(Math.hypot(fwd,str)>.1)standUp();else{fwd=str=0;sitPose(true);S.en=Math.min(100,S.en+dt*.35)}}if(P.userData.knock>0){P.userData.knock-=dt;P.rotation.x=-1.35;fwd=str=0}else P.rotation.x=0;
   const m=Math.hypot(fwd,str);
   // пешком: шаг ~1,55 м/с (5,5 км/ч), бег ~5,6 м/с (20 км/ч); разгон и остановка не мгновенные; в горку медленнее
   const vt=m>.1?(run?5.6:1.55)*Math.min(1,m):0;u.v+=Math.max(-9*dt,Math.min((run?5:3.5)*dt,vt-u.v));
@@ -2880,7 +2914,7 @@ function step(dt,now){
  for(const c of CARS)if(c.ai&&c!==inCar)aiCar(c,dt);for(const c of TRAMS)tramTick(c,dt);
  for(const p of PEDS){if(p.free){if(p.down>0){p.down-=dt;p.g.rotation.x=-1.4}else p.g.rotation.x=0;continue}if(p.g.visible)pedTick(p,dt);else{p.s+=p.sp*dt;if(p.s>=p.L)pedTick(p,dt)}}
  if(!inCar){const gy=TH(P.position.x,P.position.z)+groundH(P.position.x,P.position.z);P.position.y=Math.abs(gy-P.position.y)>3?gy:P.position.y+(gy-P.position.y)*Math.min(1,dt*14)}
- if(HG){for(const c of CARS){const g=c.g;if(!g.visible&&!c.ai)continue;const y=g.rotation.y,fx=Math.sin(y),fz=Math.cos(y),h=(c.L||4)/2;const hf=TH(g.position.x+fx*h,g.position.z+fz*h),hb=TH(g.position.x-fx*h,g.position.z-fz*h);g.position.y=(hf+hb)/2;g.rotation.order='YXZ';g.rotation.x=-Math.atan2(hf-hb,h*2)}
+ if(HG){for(const c of CARS){const g=c.g;if(!g.visible&&!c.ai)continue;const y=g.rotation.y,fx=Math.sin(y),fz=Math.cos(y),h=(c.L||4)/2;const hf=TH(g.position.x+fx*h,g.position.z+fz*h),hb=TH(g.position.x-fx*h,g.position.z-fz*h);g.position.y=(hf+hb)/2;g.rotation.order='YXZ';g.rotation.x=-Math.atan2(hf-hb,h*2)+(c.pitchD||0);g.rotation.z=c.roll||0}
   for(const p of PEDS)if(p.g.visible)p.g.position.y=TH(p.g.position.x,p.g.position.z);if(!inCar&&P.visible===false){} }
  alertTick();kwTick(dt);taxiTick(dt);crowdTick(dt);FLAGS.forEach((f,i)=>f.rotation.z=Math.sin(now/600+i)*.08);
  policeTick(dt);missionTick(dt);if(S.wp&&Math.hypot(S.wp.x-tp.x,S.wp.z-tp.z)<10){big('НА МЕСТЕ','#c13cff');setWp(null)}
@@ -2995,7 +3029,7 @@ function begin(sv,spot){
   [['Начать у ТРЦ «Никольский»',()=>begin(null,'nik'),0,'площадь с фонтаном у входа, майдан Конституции'],['Начать у Держпрома',()=>begin(null,'derzh'),0,'площадь Свободы, метро «Держпром»'],['Начать у Оперного театра',()=>begin(null,'opera'),0,'ХНАТОБ, сад Шевченко']].concat(sv?[['Продолжить ('+Math.floor(sv.money)+'₴, день '+sv.day+')',()=>begin(sv)]]:[]));
  $('box').insertAdjacentHTML('beforeend','<p class="keys">WASD — идти / ехать · Shift — бег · мышь с зажатой кнопкой или двойной клик — камера · F — сесть / угнать · E — выбрать · ЛКМ — удар · Пробел — тормоз · M — карта · Esc — пауза</p>')})();
 requestAnimationFrame(loop);
-window.__topple=()=>{toppleSax();return KWst.reputation};window.__saxEnd=()=>{SAX.t=.999;crowdTick(.1)};window.__poezK=()=>POEZ.K.map(q=>[q[0],q[1],q[2],+roadDist(q[0],q[1]).toFixed(1)]);window.__poezT=()=>POEZ.TR;window.__med=()=>MEDIAN.map(m=>[m[0].length,m[1]]);window.__poez=()=>({n:POEZ.K&&POEZ.K.length,tr:POEZ.TR&&POEZ.TR.length,c:[POEZ.MX,POEZ.MZ]});window.__nik=()=>({sax:SAX&&[SAX.x,SAX.z,SAX.down],crowd:CROWD.length,door:NIK.door});window.__game={S,P,CARS,Z,PEDS,ALERT,cam,scene,R,groundH,HZ_,get D(){return D},view(x,z,yaw,pitch){P.position.set(x,0,z);if(yaw!=null)camYaw=yaw;if(pitch!=null)camPitch=pitch}};
+window.__topple=()=>{toppleSax();return KWst.reputation};window.__saxEnd=()=>{SAX.t=.999;crowdTick(.1)};window.__poezK=()=>POEZ.K.map(q=>[q[0],q[1],q[2],+roadDist(q[0],q[1]).toFixed(1)]);window.__poezT=()=>POEZ.TR;window.__med=()=>MEDIAN.map(m=>[m[0].length,m[1]]);window.__poez=()=>({n:POEZ.K&&POEZ.K.length,tr:POEZ.TR&&POEZ.TR.length,c:[POEZ.MX,POEZ.MZ]});window.__cp=(c,f,s,dt)=>carPhys(c,f,s,dt);window.__mv=(c,dt)=>moveCar(c,dt);window.__nik=()=>({sax:SAX&&[SAX.x,SAX.z,SAX.down],crowd:CROWD.length,door:NIK.door});window.__game={S,P,CARS,Z,PEDS,ALERT,cam,scene,R,groundH,HZ_,get D(){return D},view(x,z,yaw,pitch){P.position.set(x,0,z);if(yaw!=null)camYaw=yaw;if(pitch!=null)camPitch=pitch}};
 }
 </script>
 </body>
