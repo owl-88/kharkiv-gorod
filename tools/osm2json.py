@@ -38,6 +38,8 @@ def bld(c,t,part=False):
     for k,kk in [('building:colour','c'),('roof:colour','rc'),('roof:shape','rs'),('name','n'),('building:material','mat')]:
         if k in t: d[kk]=t[k]
     d['k']=kind or 'yes'
+    if t.get('addr:housenumber'): d['ad']=(t.get('addr:street','').replace(' вулиця','').replace('вулиця ','')+', '+t['addr:housenumber']).strip(', ')
+    if t.get('entrance') or t.get('building:flats'): d['fl']=t.get('building:flats')
     return d
 blds=[];parts=[]
 for wid,(refs,t) in W.items():
@@ -140,6 +142,8 @@ for nid,t in nodes_tagged:
     d={'x':x,'z':z,'t':kind}
     if name: d['n']=name
     if kind=='poi': d['a']=t.get('amenity') or ('shop:'+t.get('shop',''))
+    if kind=='poi' and t.get('opening_hours'): d['oh']=t['opening_hours']
+    if kind=='poi' and t.get('addr:housenumber'): d['ad']=(t.get('addr:street','').replace(' вулиця','').replace('вулиця ','')+', '+t['addr:housenumber']).strip(', ')
     pts.append(d)
 X1,Z2=P(float(b.get('minlat')),float(b.get('minlon')));X2,Z1=P(float(b.get('maxlat')),float(b.get('maxlon')))
 HX=max(-X1,X2);HZ=max(-Z1,Z2)

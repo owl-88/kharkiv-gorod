@@ -1029,6 +1029,8 @@ let HG=null;function initH(){const h=D.hgt;HG=h?{x0:h.x0,z0:h.z0,st:h.st,nx:h.nx
 function TH(x,z){if(!HG)return 0;let fx=(x-HG.x0)/HG.st,fz=(z-HG.z0)/HG.st;fx=Math.max(0,Math.min(HG.nx-1.001,fx));fz=Math.max(0,Math.min(HG.nz-1.001,fz));const i=Math.floor(fx),j=Math.floor(fz),u=fx-i,v=fz-j,a=HG.a,n=HG.nx;
  return(a[j*n+i]*(1-u)+a[j*n+i+1]*u)*(1-v)+(a[(j+1)*n+i]*(1-u)+a[(j+1)*n+i+1]*u)*v}
 function THmin(p){let m=1e9;for(const[x,z]of p)m=Math.min(m,TH(x,z));let cx=0,cz=0;for(const[x,z]of p){cx+=x;cz+=z}return Math.min(m,TH(cx/p.length,cz/p.length))}
+// основание дома на склоне: от нижней точки, цоколь не выше 0,9 м; с верхней стороны стена уходит в грунт, как у настоящих домов
+function baseH(p){const a=THmin(p),b=THmax(p);return a+Math.min(.9,Math.max(0,b-a))}
 function THmax(p){let m=-1e9;for(const[x,z]of p)m=Math.max(m,TH(x,z));return m}
 // накидываем плоскую геометрию на рельеф: дробим треугольники до maxL метров и поднимаем вершины
 function drapeGeo(g,maxL){if(!HG)return[g];const P0=g.attributes.position.array,U0=g.attributes.uv?g.attributes.uv.array:null,I0=g.index?g.index.array:null;const nT=I0?I0.length/3:P0.length/9;const M2=maxL*maxL;
@@ -1144,7 +1146,7 @@ function build(){console.time('build');initH();HX=D.hx-4;HZ=D.hz-4;if(D.bx){BX1=
   const m0=b.m||0;const o=m0<2.5?addPoly(b.p,b.h,b.n):null;META.push({b,cx,cz,inG,style,base,m0,o,osb:!inG&&style!=='modern'&&rr()<.2})}
  placeVenues();
  RP=buildRoadPts();const ROOF={pos:[],col:[]},DOORS=[],tmpc=new THREE.Color(),snowC=new THREE.Color(0xe6ebf0);
- for(const m of META){const{b,style,base,m0,inG,o}=m;let low=m0;EXB=null;if(HG){const hmx=THmax(b.p),hmn=THmin(b.p);EXB=m0>0&&b.part?null:hmx;if(!m0&&hmx-hmn>.35){extrude(b.p,hmn-hmx-.3,0,[roofM,PLINTH])}}
+ for(const m of META){const{b,style,base,m0,inG,o}=m;let low=m0;EXB=null;if(HG){const hmn=THmin(b.p);EXB=baseH(b.p);if(!m0&&EXB-hmn>.25){extrude(b.p,hmn-EXB-.3,0,[roofM,PLINTH])}}
   if(style==='opera'){opera(b,m.cx,m.cz);continue}
   if(b.hp)continue;// контур разложен на 3D-части OSM — рисуем только части
   if(b.part&&PAREA(b.p)<25&&!/Банк «Північний»/.test(b.pn||'')){const cm=mat(new THREE.Color(base).getHex());extrude(b.p,m0,b.h,[cm,cm]);continue}// пилястры, карнизы, башенки — гладкие, без окон
@@ -1164,9 +1166,10 @@ function build(){console.time('build');initH();HX=D.hx-4;HZ=D.hz-4;if(D.bx){BX1=
   const area=Math.abs(b.p.reduce((s,q,i)=>{const n=b.p[(i+1)%b.p.length];return s+q[0]*n[1]-n[0]*q[1]},0))/2;
   const wantRoof=['hipped','gabled','pyramidal','mansard','half-hipped','side_hipped','gambrel'].includes(b.rs)||(!b.rs&&style==='classic'&&!b.part&&b.p.length<=16&&b.h<=24&&area>60);
   if(wantRoof&&!inG&&area>40){tmpc.set(b.rc&&/^#[0-9a-f]{6}$/i.test(b.rc)?b.rc:rp(['#3d5a4a','#6b3f2e','#6e757c','#5a6670','#7a4a3a']));tmpc.lerp(snowC,WINTER?.62:0);hipRoof(b.p,b.h+(EXB||0),Math.min(5.5,Math.sqrt(area)*.2),m.cx,m.cz,ROOF,tmpc)}
-  if(o&&!b.part&&b.h>=6&&m0<1){const ds=doorSpot(b.p,m.cx,m.cz);if(ds)ds.yb=EXB;DOORS.push(ds)}}
+  if(o&&!b.part&&b.h>=6&&m0<1){const ds=doorSpot(b.p,m.cx,m.cz);if(ds){ds.yb=EXB;ds.b=b;ds.o=o}DOORS.push(ds)}}
  {const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(ROOF.pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(ROOF.col,3));g.computeVertexNormals();const mm=new THREE.Mesh(g,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}));mm.castShadow=mm.receiveShadow=true;mm.userData.dr=1;scene.add(mm)}
  placeDoors(DOORS.filter(Boolean));
+ for(const d of DOORS){if(!d||!d.b||d.o.shop)continue;const k=d.b.k;if(!(['apartments','residential','house','dormitory'].includes(k)||(k==='yes'&&!d.b.n&&d.b.h<=33)))continue;Z.push({door:1,name:'Подъезд'+(d.b.ad?', '+d.b.ad:''),x:d.x+d.nx*1.1,z:d.z+d.nz*1.1,acts:[]})}
  // мачта Госпрома
  {let best=null;for(const b of D.b)if(b.part&&(!best||b.h>best.h))best=b;if(best){const x=best.p.reduce((s,q)=>s+q[0],0)/best.p.length,z=best.p.reduce((s,q)=>s+q[1],0)/best.p.length;{let H0=40;for(const q of D.b)if(q.part&&!q.mast){const qx=q.p.reduce((s,v)=>s+v[0],0)/q.p.length,qz=q.p.reduce((s,v)=>s+v[1],0)/q.p.length;if(Math.hypot(qx-x,qz-z)<4&&q.h>H0)H0=q.h}const RED=mat(0xc8372d),WH=mat(0xf2f2ee),HM=Math.max(12,best.h-H0-7);for(let k=0;k<HM;k+=3){const t=k/HM,w=1.6*(1-t)+.35,y=H0+k+1.5,m=(k/3)%2?WH:RED;for(let i=0;i<4;i++)mesh(BOX,m,x+(i%2?w:-w),y,z+(i<2?w:-w),.14,3.02,.14);for(let s2=0;s2<2;s2++){const bx=mesh(BOX,m,x,y,z+(s2?w:-w),w*2,.08,.08);bx.rotation.z=.9;const bz=mesh(BOX,m,x+(s2?w:-w),y,z,.08,.08,w*2);bz.rotation.x=.9}}
  for(const[k,rr2]of[[HM*.62,1.9],[HM*.9,1.3]]){mesh(CYL8,mat(0x3a3f44),x,H0+k,z,rr2,.25,rr2);mesh(CYL8,RED,x,H0+k+.6,z,rr2*.9,.08,rr2*.9)}mesh(CYL6,WH,x,H0+HM+3,z,.07,6,.07);mesh(SPH,RED,x,H0+HM+6.1,z,.25,.25,.25)}LM.push(['Держпром',x,z,'#f2b705'])}}
@@ -1344,7 +1347,7 @@ function liftScene(){if(!HG)return;const dyn=new Set();for(const c of CARS)dyn.a
   if(o.isInstancedMesh){for(let i=0;i<o.count;i++){o.getMatrixAt(i,M4);V.setFromMatrixPosition(M4);M4.elements[13]+=TH(V.x,V.z);o.setMatrixAt(i,M4)}o.instanceMatrix.needsUpdate=true;continue}
   if(o.isGroup&&o.position.x===0&&o.position.z===0){for(const c of o.children)liftObj(c);continue}
   if(o.isMesh||o.isGroup||o.isSprite||o.isPoints)liftObj(o)}
- for(const p of POLYS)p.base=p.base!=null?p.base:THmax(p.p)}
+ for(const p of POLYS)p.base=p.base!=null?p.base:baseH(p.p)}
 function scaleP(p,cx,cz,k){return p.map(q=>[cx+(q[0]-cx)*k,cz+(q[1]-cz)*k])}
 function opera(b,cx,cz){const p=b.p;const R=Math.sqrt(p.reduce((s,q)=>s+(q[0]-cx)**2+(q[1]-cz)**2,0)/p.length);
  // фасад к Сумской
@@ -1529,8 +1532,8 @@ function placeVenues(){const COL={cafe:['#5a3a26','#fff'],restaurant:['#5a1b14',
   if(!best)continue;let ex=best.bx-best.ax,ez=best.bz-best.az;const L=Math.hypot(ex,ez)||1;let nx=-ez/L,nz=ex/L;if(pip(best.px+nx*.5,best.pz+nz*.5,best.o.p)){nx=-nx;nz=-nz}
   const[bg,fg]=COL[p.a]||['#22303e','#fff'];const w=Math.min(9,2.2+p.n.length*.42);const sx=best.px+nx*.12,sz=best.pz+nz*.12;
   if(best.o.h<5)continue;best.o.shop=1;sign(p.n,sx,3.6,sz,Math.atan2(nx,nz),bg,fg,w);
-  const acts=p.a==='post_office'&&/Нова пошта|Укрпошта|Meest/.test(p.n)?[['Взять посылку (миссия)',0,{mission:1}]]:/coworking/i.test(p.n)?[['Фриланс 3 ч (+1100₴)',1100,{t:180,en:-15}],['Кофе',-80,{en:15}]]:ACT[p.a];
-  if(acts)Z.push({name:p.n,x:sx+nx*1.6,z:sz+nz*1.6,acts})}}
+  const acts=p.a==='post_office'&&/Нова пошта|Укрпошта|Meest/.test(p.n)?[['Взять посылку (миссия)',0,{mission:1}]]:/coworking/i.test(p.n)?[['Фриланс 3 ч (+1100₴)',1100,{t:180,en:-15}],['Кофе',-80,{en:15}]]:(SHOPCAT[p.a]||[])[1]||ACT[p.a]||[['Осмотреться',0,{t:5}]];
+  if(acts)Z.push({name:p.n,x:sx+nx*1.6,z:sz+nz*1.6,acts,a:p.a,oh:p.oh,ad:p.ad})}}
 // граф дорог
 function graph(list){const node=new Map();list.forEach((w,wi)=>{if(!w.r)return;w.r.forEach((id,i)=>{if(!node.has(id))node.set(id,[]);node.get(id).push([wi,i])})});return{list,node}}
 
@@ -1650,7 +1653,7 @@ const SIG=[];
 const P=person({coat:0x1d3557,pants:0x1b1e24,hat:0x111111,scarf:0xf2b705,gloves:0x222222,detail:true});P.visible=false;
 const S={alerts:true,money:2000,fo:70,en:90,t:8*60,day:1,wanted:0,wantT:0,ach:{},mission:null,delivered:0,wp:null};
 let inCar=null,camYaw=Math.PI,camPitch=.3,running=false;const KEY='kharkiv-city-v3';
-function save(){try{localStorage.setItem(KEY,JSON.stringify({money:S.money,fo:S.fo,en:S.en,t:S.t,day:S.day,ach:S.ach,alerts:S.alerts,delivered:S.delivered,rep:S.rep,kwq:S.kwq,x:P.position.x,z:P.position.z}))}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({money:S.money,fo:S.fo,en:S.en,t:S.t,day:S.day,ach:S.ach,alerts:S.alerts,delivered:S.delivered,rep:S.rep,kwq:S.kwq,inv:S.inv||{},x:P.position.x,z:P.position.z}))}catch(e){}}
 function loadSave(){try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return null}}
 const K={};let drag=null;const cv=$('c');
 addEventListener('keydown',e=>{if(e.code==='KeyM'&&running&&!$('menu').classList.contains('on')){mapOpen()?closeMap():openMap();return}if(mapOpen()){if(e.code==='Escape')closeMap();return}if($('menu').classList.contains('on'))return;K[e.code]=1;if(e.code==='KeyF')toggleCar();if(e.code==='KeyE')interact();if(e.code==='Escape')pause()});addEventListener('keyup',e=>K[e.code]=0);
@@ -1673,7 +1676,7 @@ function nearest(list,maxD,get){let best=null,bd=maxD;for(const o of list){const
 function openMenu(t,p,items){if(document.pointerLockElement)document.exitPointerLock();for(const k in K)K[k]=0;$('box').innerHTML=`<h2>${t}</h2><p>${p}</p>`+items.map((it,i)=>`<button data-i="${i}" ${it[2]?'disabled':''}>${esc(it[0])}${it[3]?`<small>${esc(it[3])}</small>`:''}</button>`).join('');
  $('box').querySelectorAll('button').forEach(b=>b.onclick=()=>{const f=items[+b.dataset.i][1];closeMenu();if(f)f()});$('menu').classList.add('on')}
 function closeMenu(){$('menu').classList.remove('on')}
-function pause(){openMenu('ПАУЗА','Деньги, время и место сохраняются автоматически.',[['Продолжить',null],['Воздушные тревоги: '+(S.alerts?'вкл':'выкл'),()=>{S.alerts=!S.alerts;save();alertTick();sub('Тревоги '+(S.alerts?'включены':'выключены'))},0,'сирена и укрытие в метро'],['Графика: '+(LITE?'упрощённая':'полная'),()=>{try{localStorage.setItem('kh-lite',LITE?'0':'1')}catch(e){}save();location.reload()},0,LITE?'включить тени и сглаживание':'если тормозит или вылетает'],['Задания Харькова',kwQuestMenu,0,'репутация, гривны, метки GPS'],['Журнал событий',kwJournal],['Начать заново у Госпрома',()=>{try{localStorage.removeItem(KEY)}catch(e){}begin(null,'derzh')}],['Начать заново у Оперного',()=>{try{localStorage.removeItem(KEY)}catch(e){}begin(null,'opera')}]])}
+function pause(){openMenu('ПАУЗА','Деньги, время и место сохраняются автоматически.',[['Продолжить',null],['Воздушные тревоги: '+(S.alerts?'вкл':'выкл'),()=>{S.alerts=!S.alerts;save();alertTick();sub('Тревоги '+(S.alerts?'включены':'выключены'))},0,'сирена и укрытие в метро'],['Графика: '+(LITE?'упрощённая':'полная'),()=>{try{localStorage.setItem('kh-lite',LITE?'0':'1')}catch(e){}save();location.reload()},0,LITE?'включить тени и сглаживание':'если тормозит или вылетает'],['Задания Харькова',kwQuestMenu,0,'репутация, гривны, метки GPS'],['Журнал событий',kwJournal],['Сумка',bagMenu,0,'покупки из магазинов'],['Начать заново у Госпрома',()=>{try{localStorage.removeItem(KEY)}catch(e){}begin(null,'derzh')}],['Начать заново у Оперного',()=>{try{localStorage.removeItem(KEY)}catch(e){}begin(null,'opera')}]])}
 function skip(min){S.t+=min;while(S.t>=1440){S.t-=1440;S.day++}}
 function toggleCar(){if(!running)return;
  if(inCar){const c=inCar;inCar=null;c.ai=false;c.sp=0;P.visible=true;let ex=c.g.position.x+Math.cos(c.g.rotation.y)*2.4,ez=c.g.position.z-Math.sin(c.g.rotation.y)*2.4;if(blocked(ex,ez,.4)){ex=c.g.position.x-Math.cos(c.g.rotation.y)*2.4;ez=c.g.position.z+Math.sin(c.g.rotation.y)*2.4}P.position.set(ex,0,ez);return}
@@ -1684,11 +1687,87 @@ function punch(){if(inCar||!running)return;const u=P.userData;u.arms[1][0].rotat
 function interact(){if(inCar||!running)return;const z=nearest(Z,3.2,q=>q);if(!z){if(kwNearLm)kwLandmarkMenu(kwNearLm);return}
  if(z.metro&&ALERT.on){openMenu('УКРИТТЯ','Станция метро «'+z.metro+'» работает как укрытие. Переждать тревогу?',[['Спуститься и переждать',()=>{const m=Math.max(1,ALERT.end-absT());skip(m);alertTick();gain('shelter','Переждали тревогу в метро — как настоящий харьковчанин');sub('Отбой. Выходим в город.')}],['Остаться наверху',null]]);return}
  if(z.metro){const others=Z.filter(q=>q.metro&&q.metro!==z.metro);openMenu('МЕТРО «'+z.metro.toUpperCase()+'»','Жетон 8 ₴. Из центра — на соседнюю станцию.',others.filter((q,i,a)=>a.findIndex(w=>w.metro===q.metro)===i).map(q=>['Станция «'+q.metro+'»',()=>{if(S.money<8){sub('Нет денег на жетон.');return}S.money-=8;skip(6);P.position.set(q.x,0,q.z);sub('Вышли из метро «'+q.metro+'».');gain('metro','Прокатились на метро')}]).concat([['Остаться наверху',null]]));return}
- openMenu(z.name.toUpperCase(),'Что берём?',z.acts.map(([n,pr,f])=>[n,()=>{if(f.mission){startMission(z);return}if(pr<0&&S.money<-pr){sub('Не хватает денег.');return}if(f.t&&S.en<20){sub('Слишком устали.');return}
+ if(z.door){openMenu('ПОДЪЕЗД','<b>'+esc(z.name)+'</b><br>Металлическая дверь с домофоном и кодовым замком. Без ключа внутрь не попасть.',[['Позвонить в домофон',()=>{sub(INTERCOM[Math.floor(Math.random()*INTERCOM.length)])}],['Уйти',null]]);return}
+ const cat=SHOPCAT[z.a];const wd=gameWeekday(),op=ohOpen(z.oh,wd,Math.floor(S.t%1440));const closed=op===false;
+ const info=(cat?cat[0]+'. ':'')+(z.ad?esc(z.ad)+'. ':'')+(z.oh?'Часы работы: '+esc(OHRU(z.oh))+(op===null?'':closed?' — <b>сейчас закрыто</b>.':' — открыто.'):'Часы работы неизвестны.')+(cat?'<br><small>Цены примерные.</small>':'');
+ openMenu(z.name.toUpperCase(),closed?info:(info+'<br>Что берём?'),(closed?[]:z.acts).map(([n,pr,f])=>[n,()=>{if(f.mission){startMission(z);return}if(pr<0&&S.money<-pr){sub('Не хватает денег.');return}if(f.t&&S.en<20){sub('Слишком устали.');return}if(f.item)invAdd(f.item);if(f.cash){sub('Сняли 1000₴ наличными — карта и так работает везде.');skip(5);return}
   S.money+=pr;S.fo=Math.min(100,Math.max(0,S.fo+(f.fo||0)));S.en=Math.min(100,Math.max(0,S.en+(f.en||0)));if(f.t)skip(f.t);sub(n+' — '+z.name+(pr?` (${pr>0?'+':''}${pr}₴)`:''));if((f.fo||0)>=30)gain('food','Наелись по-харьковски');if(f.t)gain('work','Первая работа');save()},pr<0&&S.money<-pr,pr?(pr>0?'+':'')+pr+'₴':'']).concat([['Уйти',null]]))}
+// ===== магазины и сервисы из OpenStreetMap: ассортимент по типу (цены примерные, Харьков, 2026) =====
+const SHOPCAT={
+ 'shop:clothes':['Одежда',[['Шапка',-450,{item:'Шапка'}],['Шарф',-380,{item:'Шарф'}],['Перчатки',-320,{item:'Перчатки'}],['Зимняя куртка',-3200,{item:'Зимняя куртка'}]]],
+ 'shop:shoes':['Обувь',[['Зимние ботинки',-2600,{item:'Зимние ботинки'}],['Стельки с подогревом',-450,{item:'Стельки'}]]],
+ 'shop:electronics':['Электроника',[['Павербанк 20 000 мА·ч',-1100,{item:'Павербанк',en:5}],['Наушники',-800,{item:'Наушники'}],['Фонарик',-250,{item:'Фонарик'}]]],
+ 'shop:mobile_phone':['Телефоны',[['Пополнить мобильный (100₴)',-100,{item:'Пополнение'}],['Чехол',-300,{item:'Чехол'}],['Павербанк',-950,{item:'Павербанк'}]]],
+ 'shop:mobile_phone_accessories':['Аксессуары',[['Кабель',-180,{item:'Кабель'}],['Павербанк',-950,{item:'Павербанк'}]]],
+ 'shop:computer':['Компьютеры',[['Флешка 64 ГБ',-320,{item:'Флешка'}],['Мышь',-450,{item:'Мышь'}]]],
+ 'shop:books':['Книги',[['Книга о Харькове',-380,{item:'Книга о Харькове'}],['Карта центра',-120,{item:'Карта'}],['Открытки с видами',-90,{item:'Открытки'}]]],
+ 'shop:stationery':['Канцтовары',[['Блокнот',-90,{item:'Блокнот'}],['Ручки',-40,{item:'Ручки'}]]],
+ 'shop:florist':['Цветы',[['Букет',-550,{item:'Букет'}],['Роза',-90,{item:'Роза'}]]],
+ 'shop:jewelry':['Ювелирный',[['Серебряные серьги',-1500,{item:'Серьги'}]]],
+ 'shop:gift':['Подарки',[['Магнит «Харків»',-80,{item:'Магнит'}],['Кружка с Госпромом',-250,{item:'Кружка'}]]],
+ 'shop:cosmetics':['Косметика',[['Крем для рук',-160,{item:'Крем'}],['Гигиеническая помада',-90,{item:'Помада'}]]],
+ 'shop:chemist':['Бытовая химия',[['Мыло',-45,{item:'Мыло'}],['Влажные салфетки',-55,{item:'Салфетки'}]]],
+ 'shop:perfumery':['Парфюмерия',[['Духи',-1800,{item:'Духи'}]]],
+ 'shop:beauty':['Салон красоты',[['Маникюр',-500,{t:60,en:5}]]],
+ 'shop:hairdresser':['Парикмахерская',[['Стрижка',-400,{t:40,en:5}]]],
+ 'shop:massage':['Массаж',[['Массаж спины',-600,{t:45,en:25}]]],
+ 'shop:copyshop':['Копицентр',[['Распечатать документы',-30,{t:5}],['Ксерокопия паспорта',-10,{t:3}]]],
+ 'shop:optician':['Оптика',[['Проверить зрение',-300,{t:20}],['Салфетки для очков',-60,{item:'Салфетки для очков'}]]],
+ 'shop:travel_agency':['Турагентство',[['Узнать про поездки',0,{t:15}]]],
+ 'shop:tattoo':['Тату-салон',[['Посмотреть эскизы',0,{t:10}]]],
+ 'shop:convenience':['Продукты',[['Батон и кефир',-75,{fo:22}],['Шоколадка',-55,{fo:10,en:3}],['Вода 0,5 л',-25,{en:3}],['Набор на ужин',-260,{fo:45}]]],
+ 'shop:supermarket':['Супермаркет',[['Готовая еда',-180,{fo:40}],['Фрукты',-120,{fo:18}],['Продукты на неделю',-1400,{fo:60,item:'Пакет продуктов'}]]],
+ 'shop:bakery':['Пекарня',[['Пирожок',-45,{fo:18}],['Круассан',-70,{fo:20}],['Хлеб',-40,{fo:12}]]],
+ 'shop:pastry':['Кондитерская',[['Пирожное',-95,{fo:15,en:3}],['Торт',-650,{item:'Торт'}]]],
+ 'shop:confectionery':['Сладости',[['Конфеты на вес',-120,{fo:10}],['Коробка конфет',-350,{item:'Конфеты'}]]],
+ 'shop:beverages':['Напитки',[['Чай с собой',-40,{en:5}],['Сок',-55,{en:4}]]],
+ 'shop:tea':['Чай и кофе',[['Пачка чая',-180,{item:'Чай'}],['Кофе в зёрнах',-420,{item:'Кофе в зёрнах'}]]],
+ 'shop:butcher':['Мясо',[['Колбаса',-220,{fo:30}]]],
+ 'shop:seafood':['Рыба',[['Копчёная скумбрия',-190,{fo:28}]]],
+ 'shop:wine':['Вино',[['Бутылка вина',-350,{item:'Вино'}]]],
+ 'shop:alcohol':['Алкоголь',[['Бутылка вина',-320,{item:'Вино'}]]],
+ 'shop:pet':['Зоотовары',[['Корм для кота',-160,{item:'Корм для кота'}]]],
+ 'shop:toys':['Игрушки',[['Мягкая игрушка',-400,{item:'Игрушка'}]]],
+ 'shop:video_games':['Видеоигры',[['Геймпад',-1300,{item:'Геймпад'}]]],
+ 'shop:sports':['Спорттовары',[['Термос',-650,{item:'Термос',en:3}]]],
+ 'shop:bicycle':['Велосипеды',[['Велофонарь',-350,{item:'Велофонарь'}]]],
+ 'shop:hardware':['Хозтовары',[['Скотч',-60,{item:'Скотч'}],['Батарейки',-120,{item:'Батарейки'}],['Свечи',-90,{item:'Свечи'}]]],
+ 'shop:medical_supply':['Медтехника',[['Термометр',-180,{item:'Термометр'}]]],
+ 'shop:second_hand':['Секонд-хенд',[['Свитер',-250,{item:'Свитер'}]]],
+ 'shop:shoe_repair':['Ремонт обуви',[['Набойки',-200,{t:20}]]],
+ 'shop:tailor':['Ателье',[['Подшить брюки',-250,{t:30}]]],
+ 'shop:car_parts':['Автозапчасти',[['Антифриз',-280,{item:'Антифриз'}]]],
+ 'shop:car_repair':['Автосервис',[['Шиномонтаж',-600,{t:40}]]],
+ 'shop:fishing':['Рыбалка',[['Мормышки',-80,{item:'Мормышки'}]]],
+ 'shop:interior_decoration':['Интерьер',[['Свеча в банке',-220,{item:'Свеча'}]]],
+ 'shop:furniture':['Мебель',[['Посмотреть диваны',0,{t:10}]]],
+ 'shop:craft':['Хендмейд',[['Вязаные варежки',-350,{item:'Варежки'}]]],
+ 'shop:hifi':['Аудиотехника',[['Колонка',-1600,{item:'Колонка'}]]],
+ 'shop:tobacco':['Табак',[['Зажигалка',-35,{item:'Зажигалка'}]]],
+ 'shop:e-cigarette':['Вейпшоп',[['Посмотреть витрину',0,{t:3}]]],
+ 'shop:doors':['Двери',[['Посмотреть образцы',0,{t:5}]]],
+ bank:['Банк',[['Снять наличные (1000₴)',0,{t:5,cash:1}],['Обменять валюту',0,{t:10}]]],
+ pharmacy:['Аптека',[['Витамины',-120,{en:12}],['Таблетки от простуды',-160,{item:'Таблетки'}],['Пластырь',-35,{item:'Пластырь'}]]],
+};
+// часы работы из OSM (opening_hours): «24/7», «Mo-Fr 09:00-18:00; Sa 10:00-16:00», «08:00-21:00». Неизвестный формат — считаем открытым.
+const OHD=['Mo','Tu','We','Th','Fr','Sa','Su'];
+function ohOpen(oh,wd,min){if(!oh)return null;oh=oh.trim();if(oh==='24/7')return true;let res=null,anyD=false;
+ for(let r of oh.split(';')){r=r.trim();if(!r||/PH|SH/.test(r.split(' ')[0]))continue;let days=null,tm=r;const m=r.match(/^([A-Za-z,\-\s]+?)\s+(.*)$/);if(m&&/^[A-Z][a-z]/.test(m[1])){days=new Set();for(const g of m[1].split(',')){const [a,b]=g.trim().split('-');const i=OHD.indexOf(a),j=b?OHD.indexOf(b):i;if(i<0||j<0)return null;for(let k=i;;k=(k+1)%7){days.add(k);if(k===j)break}}tm=m[2].trim();anyD=true}else if(/^[A-Z][a-z]/.test(r))return null;
+  const yd=(wd+6)%7;const prev=days?days.has(yd):true;if(days&&!days.has(wd)&&!prev)continue;
+  if(/^off|closed$/i.test(tm)){if(!days||days.has(wd))res=false;continue}if(tm==='24/7'||tm==='00:00-24:00'){if(!days||days.has(wd))res=true;continue}
+  let open=false,seen=false;for(const span of tm.split(',')){const q=span.trim().match(/^(\d\d?):(\d\d)-(\d\d?):(\d\d)$/);if(!q)return null;seen=true;const a=+q[1]*60+ +q[2],b=+q[3]*60+ +q[4];
+   if(b>a){if((!days||days.has(wd))&&min>=a&&min<b)open=true}else{if((!days||days.has(wd))&&min>=a)open=true;if((!days||prev)&&min<b)open=true}}
+  if(seen&&(!days||days.has(wd)||open))res=open}
+ return res===null&&anyD?false:res}
+function gameWeekday(){return(new Date(new Date().getFullYear(),MONTH-1,DAYNUM+S.day-1).getDay()+6)%7}
+const OHRU=oh=>oh.replace(/Mo/g,'Пн').replace(/Tu/g,'Вт').replace(/We/g,'Ср').replace(/Th/g,'Чт').replace(/Fr/g,'Пт').replace(/Sa/g,'Сб').replace(/Su/g,'Вс').replace(/off/g,'выходной').replace('24/7','круглосуточно');
+function invAdd(n){S.inv=S.inv||{};S.inv[n]=(S.inv[n]||0)+1}
+function bagMenu(){const e=Object.entries(S.inv||{});openMenu('СУМКА',e.length?e.map(([n,c])=>esc(n)+(c>1?' ×'+c:'')).join('<br>'):'Пока пусто. Покупки из магазинов попадают сюда.',[['Закрыть',null]])}
+// подъезды жилых домов: кодовый замок, внутрь не попасть
+const INTERCOM=['Домофон пищит… никто не отвечает.','«Кто там?» — «Доставка!» — «Ничего не заказывали». Щелчок.','Кодовый замок. Код вы не знаете.','Из домофона: «Не открою, ходят тут всякие».','Дверь закрыта на магнитный замок. Нужна таблетка-ключ.'];
 // миссии доставки — по настоящим адресам
 let beam=null;
-function startMission(from){if(S.mission){sub('Посылка уже у вас. Везите по жёлтой метке.');return}const pool=LM.map(([n,x,z])=>({n,x,z})).concat(Z.filter(q=>!q.metro&&q.name!==from.name).map(q=>({n:q.name,x:q.x,z:q.z})));
+function startMission(from){if(S.mission){sub('Посылка уже у вас. Везите по жёлтой метке.');return}const pool=LM.map(([n,x,z])=>({n,x,z})).concat(Z.filter(q=>!q.metro&&!q.door&&q.name!==from.name).map(q=>({n:q.name,x:q.x,z:q.z})));
  const d=pool[Math.floor(Math.random()*pool.length)];const dist=Math.hypot(d.x-P.position.x,d.z-P.position.z);if(dist<60)return startMission(from);
  S.mission={n:d.n,x:d.x,z:d.z,pay:Math.round(120+dist*1.3),t:Math.round(50+dist/5)};beam=mesh(CYL,new THREE.MeshBasicMaterial({color:0xf2b705,transparent:true,opacity:.4,depthWrite:false}),d.x,30,d.z,2.5,60,2.5,null,true);
  big('ДОСТАВКА');sub(`Посылка из «${from.name}»: ${d.n}. Оплата ${S.mission.pay}₴, время ${S.mission.t} с.`)}
@@ -1709,6 +1788,19 @@ function policeTick(dt){const tgt=inCar?inCar.g.position:P.position;let close=fa
   if(d<60)close=true;if(d<5&&(!inCar||Math.abs(inCar.sp)<3)){busted();return}}
  if(S.wanted>0){S.wantT+=close?0:dt;if(S.wantT>25){S.wanted--;S.wantT=0;if(S.wanted===0)sub('Полиция потеряла след.')}}}
 function busted(){big('ЗАДЕРЖАН','#4a8cff');const fine=Math.min(S.money,300*S.wanted);S.money-=fine;sub(`Штраф ${fine}₴.`);S.wanted=0;if(inCar){inCar.sp=0;inCar=null;P.visible=true}save()}
+// ===== физика машины (по реальным величинам) =====
+// разгон легковой ~0–100 км/ч за 12 с, автобус ~25 с; тормоза и повороты ограничены сцеплением (зимой — мокро/слякоть, μ≈0,5);
+// поворот — «велосипедная» модель (колёсная база, угол руля до 35°), боковое ускорение не выше μ·g; накат: качение + воздух; уклон дороги из рельефа
+const GRIP=WINTER?.5:.85,G9=9.81;
+function carPhys(c,fwd,str,dt){const bus=c.kind==='bus',vmax=bus?18:(c.kind==='police'?36:30),v=c.sp,av=Math.abs(v);let a=0;
+ if(fwd>0){if(v<-.3)a=GRIP*G9*.8;else a=(bus?1.5:4.2)*Math.max(0,1-(v/(vmax*1.3))**2)*(1-.25*Math.min(1,v/14))+.12}
+ else if(fwd<0){if(v>.3)a=-GRIP*G9*.85;else a=-1.6*(v>-6?1:0)}
+ a-=Math.sign(v)*(.12+(bus?.0008:.0003)*v*v+(fwd?0:.45))*(av>.05?1:0);// качение + аэродинамика + торможение двигателем на накате
+ if(K.Space&&av>.1)a-=Math.sign(v)*GRIP*G9*.6;// ручник
+ const fx=Math.sin(c.g.rotation.y),fz=Math.cos(c.g.rotation.y),hl=(c.L||4)/2;a-=G9*(TH(c.g.position.x+fx*hl,c.g.position.z+fz*hl)-TH(c.g.position.x-fx*hl,c.g.position.z-fz*hl))/(c.L||4);// уклон
+ a=Math.max(-GRIP*G9,Math.min(GRIP*G9,a));let nv=v+a*dt;if(!fwd&&Math.sign(nv)!==Math.sign(v)&&av<1)nv=0;if(fwd<0&&v>0&&nv<0)nv=0;c.sp=Math.max(-6,Math.min(vmax,nv));
+ c.steer=c.steer||0;const want=-str*.5/(1+av*av/400);c.steer+=Math.max(-2.2*dt,Math.min(2.2*dt,want-c.steer));
+ let w=c.sp/((c.L||4)*.62)*Math.tan(c.steer);const wl=GRIP*G9*.95/Math.max(1,av);w=Math.max(-wl,Math.min(wl,w));c.g.rotation.y+=w*dt}
 function moveCar(c,dt){const nx=c.g.position.x+Math.sin(c.g.rotation.y)*c.sp*dt,nz=c.g.position.z+Math.cos(c.g.rotation.y)*c.sp*dt;
  if(blocked(nx,nz,c.W/2+.3)){if(c===inCar&&Math.abs(c.sp)>6)sub('Бах!');c.sp*=-.3;return false}
  for(const o of CARS)if(o!==c&&o.g.visible&&Math.abs(o.g.position.x-nx)<9&&Math.abs(o.g.position.z-nz)<9&&Math.hypot(o.g.position.x-nx,o.g.position.z-nz)<(c.L+o.L)/2*.6){if(c===inCar&&Math.abs(c.sp)>8){sub('Бах! ДТП.');o.sp=0}c.sp*=-.3;return false}
@@ -1781,10 +1873,15 @@ function step(dt,now){
  hemi.intensity=.18+day*.62;sun.intensity=day;R.toneMappingExposure=1.1+night*.3;const on=night>.4;FMATS.forEach(m=>m.emissiveIntensity=on?.85:0);SIGNS.forEach(m=>m.emissiveIntensity=night*.55);HLM.emissiveIntensity=on?1.4:.1;TLM.emissiveIntensity=on?1:.2;if(window.iHead)iHead.material.emissiveIntensity=on?1.2:0;
  phase=Math.floor(now/11000)%2;TL.forEach(t=>t.l.material.color.setHex(t.c==='r'?(phase?0xff2a2a:0x331111):t.c==='g'?(phase?0x113311:0x2aff5a):0x332a11));
  let fwd=(K.KeyW||K.ArrowUp?1:0)-(K.KeyS||K.ArrowDown?1:0)-joy.y,str=(K.KeyD||K.ArrowRight?1:0)-(K.KeyA||K.ArrowLeft?1:0)+joy.x;
- if(inCar){const c=inCar;const acc=fwd>0?12:fwd<0?(c.sp>0?-26:-8):0;c.sp+=acc*dt;if(!fwd)c.sp*=1-1.1*dt;if(K.Space)c.sp*=1-4*dt;c.sp=Math.max(-8,Math.min(c.kind==='bus'?18:28,c.sp));c.g.rotation.y-=str*Math.min(1,Math.abs(c.sp)/6)*1.8*dt*Math.sign(c.sp||1);moveCar(c,dt);P.position.copy(c.g.position);
+ if(inCar){const c=inCar;carPhys(c,fwd,str,dt);moveCar(c,dt);P.position.copy(c.g.position);
   let da=(c.g.rotation.y+Math.PI)-camYaw;da=Math.atan2(Math.sin(da),Math.cos(da));if(!drag&&!document.pointerLockElement)camYaw+=da*Math.min(1,dt*2.2)}
- else{const run=K.ShiftLeft||K.ShiftRight||Math.hypot(joy.x,joy.y)>.9;const v=run?8:3.6;let pv=0;if(P.userData.knock>0){P.userData.knock-=dt;P.rotation.x=-1.35;fwd=str=0}else P.rotation.x=0;
-  const m=Math.hypot(fwd,str);if(m>.1){const a=camYaw+Math.PI+Math.atan2(-str,fwd);const k=Math.min(1,m);const nx=P.position.x+Math.sin(a)*v*dt*k,nz=P.position.z+Math.cos(a)*v*dt*k;if(!blocked(nx,P.position.z,.35))P.position.x=nx;if(!blocked(P.position.x,nz,.35))P.position.z=nz;let da=a-P.rotation.y;da=Math.atan2(Math.sin(da),Math.cos(da));P.rotation.y+=da*Math.min(1,dt*12);pv=v*k}animWalk(P,pv,dt)}
+ else{const run=K.ShiftLeft||K.ShiftRight||Math.hypot(joy.x,joy.y)>.9;const u=P.userData;u.v=u.v||0;let pv=0;if(P.userData.knock>0){P.userData.knock-=dt;P.rotation.x=-1.35;fwd=str=0}else P.rotation.x=0;
+  const m=Math.hypot(fwd,str);
+  // пешком: шаг ~1,55 м/с (5,5 км/ч), бег ~5,6 м/с (20 км/ч); разгон и остановка не мгновенные; в горку медленнее
+  const vt=m>.1?(run?5.6:1.55)*Math.min(1,m):0;u.v+=Math.max(-9*dt,Math.min((run?5:3.5)*dt,vt-u.v));
+  if(m>.1)u.dir=camYaw+Math.PI+Math.atan2(-str,fwd);
+  if(u.v>.02&&u.dir!=null){const a=u.dir;const gr=(TH(P.position.x+Math.sin(a),P.position.z+Math.cos(a))-TH(P.position.x,P.position.z));const v=u.v*Math.max(.55,Math.min(1.12,1-gr*2.2));
+   const nx=P.position.x+Math.sin(a)*v*dt,nz=P.position.z+Math.cos(a)*v*dt;if(!blocked(nx,P.position.z,.35))P.position.x=nx;if(!blocked(P.position.x,nz,.35))P.position.z=nz;let da=a-P.rotation.y;da=Math.atan2(Math.sin(da),Math.cos(da));P.rotation.y+=da*Math.min(1,dt*10);pv=v}animWalk(P,pv,dt)}
  const tp=inCar?inCar.g.position:P.position;
  if((cullT+=dt)>.4){cullT=0;for(const p of PEDS)p.g.visible=Math.abs(p.g.position.x-tp.x)<150&&Math.abs(p.g.position.z-tp.z)<150;for(const c of CARS)if(!c.cop&&c!==inCar)c.g.visible=Math.abs(c.g.position.x-tp.x)<330&&Math.abs(c.g.position.z-tp.z)<330}
  for(const c of CARS)if(c.ai&&c!==inCar)aiCar(c,dt);for(const c of TRAMS)tramTick(c,dt);
@@ -1798,7 +1895,7 @@ function step(dt,now){
  for(let k=1;k<=8;k++){const f=k/8;const o=blocked(tp.x+(cx-tp.x)*f,tp.z+(cz-tp.z)*f,.2);if(o&&o!==true&&!o.tree&&(o.base||0)+o.h>cy-1){const ff=Math.max(.25,(k-1)/8+.02);cx=tp.x+(cx-tp.x)*ff;cz=tp.z+(cz-tp.z)*ff;cy=tp.y+1.7+(cy-tp.y-1.7)*ff;break}}
  cam.position.set(cx,Math.max(TH(cx,cz)+.6,cy),cz);cam.lookAt(tp.x,tp.y+1.6,tp.z);sky.position.copy(cam.position);sun.position.set(tp.x+120,220,tp.z+80);sun.target.position.set(tp.x,0,tp.z);
  snow.position.set(tp.x,tp.y,tp.z);const a=snowGeo.attributes.position.array;for(let i=0;i<a.length;i+=3){a[i+1]-=dt*3;if(a[i+1]<0)a[i+1]=50}snowGeo.attributes.position.needsUpdate=true;
- const z=!inCar&&nearest(Z,3.2,q=>q);let zt='';if(z)zt=`<b>${esc(z.name)}</b><br>E — ${z.metro?'спуститься в метро':'зайти'}`;else if(!inCar){const c=nearest(CARS,4,c=>c.g.position);if(c&&c.kind!=='police'&&c.kind!=='tram')zt=`<b>${c.name}</b><br>F — ${c.ai?'угнать':'сесть'}`;else{const q=nearest(PARKED,3.6,q=>({x:q[0],z:q[1]}));if(q)zt=`<b>${q[4]}</b> (припаркован)<br>F — вскрыть и угнать`}}
+ const z=!inCar&&nearest(Z,3.2,q=>q);let zt='';if(z)zt=`<b>${esc(z.name)}</b><br>E — ${z.metro?'спуститься в метро':z.door?'позвонить в домофон':'зайти'}`;else if(!inCar){const c=nearest(CARS,4,c=>c.g.position);if(c&&c.kind!=='police'&&c.kind!=='tram')zt=`<b>${c.name}</b><br>F — ${c.ai?'угнать':'сесть'}`;else{const q=nearest(PARKED,3.6,q=>({x:q[0],z:q[1]}));if(q)zt=`<b>${q[4]}</b> (припаркован)<br>F — вскрыть и угнать`}}
  $('zone').style.display=zt?'block':'none';if(zt)$('zone').innerHTML=zt;
  if((streetT+=dt)>.5){streetT=0;curStreet=streetAt(tp.x,tp.z)}
  const hh=Math.floor(S.t/60),mm=Math.floor(S.t%60);$('clk').textContent=`${DAYNUM+S.day-1} ${MONTHS[MONTH-1]} · ${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')}`;$('money').textContent='₴'+Math.floor(S.money);$('stars').innerHTML='<b>'+'★'.repeat(S.wanted)+'</b>'+'★'.repeat(5-S.wanted);$('bfo').style.width=S.fo+'%';$('ben').style.width=S.en+'%';
@@ -1892,8 +1989,8 @@ function kwQuestMenu(){kwSyncIn();const a=KWst.activeQuest;const list=KWC.getAva
   .concat(all.map(q=>[q.title,()=>{kwSyncIn();KWC.acceptQuest(q.id);kwSyncOut();kwGps()},!!a||!list.includes(q)||!kwQuestOk(q),list.includes(q)?kwQuestNote(q):'нужна репутация '+q.minRep+'★'])).concat([['Журнал событий',kwJournal],['Назад',null]]))}
 function kwJournal(){openMenu('ЖУРНАЛ',JLOG.length?JLOG.slice(-14).reverse().map(j=>`<small>${esc(j.d)}</small> ${esc(j.t)}`).join('<br>'):'Пока пусто.',[['Закрыть',null]])}
 function begin(sv,spot){
- if(sv){Object.assign(S,{alerts:sv.alerts!==false,money:sv.money,fo:sv.fo,en:sv.en,t:sv.t,day:sv.day,ach:sv.ach||{},delivered:sv.delivered||0,wanted:0,rep:sv.rep!=null?sv.rep:5,kwq:sv.kwq||null});P.position.set(sv.x,0,sv.z)}
- else{Object.assign(S,{money:2000,fo:70,en:90,t:540,day:1,ach:{},delivered:0,wanted:0,rep:5,kwq:null});try{localStorage.removeItem(KEY+'-jlog')}catch(e){}
+ if(sv){Object.assign(S,{alerts:sv.alerts!==false,money:sv.money,fo:sv.fo,en:sv.en,t:sv.t,day:sv.day,ach:sv.ach||{},delivered:sv.delivered||0,wanted:0,rep:sv.rep!=null?sv.rep:5,kwq:sv.kwq||null,inv:sv.inv||{}});P.position.set(sv.x,0,sv.z)}
+ else{Object.assign(S,{money:2000,fo:70,en:90,t:540,day:1,ach:{},delivered:0,wanted:0,rep:5,kwq:null,inv:{}});try{localStorage.removeItem(KEY+'-jlog')}catch(e){}
   if(spot==='opera'){const o=(D.lm||[]).find(b=>/ХНАТОБ/.test(b.n))||{x:240,z:468};const[px,pz,a]=freeSpot(o.x+100,o.z+10);P.position.set(px,0,pz);camYaw=Math.atan2(px-o.x,pz-o.z);P.rotation.y=camYaw+Math.PI}
   else{const m=Z.find(q=>q.metro&&/Держпром/.test(q.metro))||Z.find(q=>q.metro)||{x:0,z:0};P.position.set(m.x,0,m.z+3);if(blocked(P.position.x,P.position.z,.4))P.position.set(m.x+3,0,m.z)}}
  P.visible=true;running=true;closeMenu();kwInit();save();sub(sv?'С возвращением! M — карта, F — машина, E — зайти в заведение.':(STARTS[spot]||STARTS.derzh).t)}
