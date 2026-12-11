@@ -1127,23 +1127,29 @@ function fences(list){if(!list||!list.length)return;list=list.filter(f=>f.k!=='f
 // фото выпрямлено целиком и ложится ОДИН раз на всю длину уличного фасада; дворовые стены — штукатурка цвета дома
 const HOUSEPH={
  'Сумська, 1':{key:'sumska-1',src:'photos/sumska-1.jpg',dir:[0,1],tile:{src:'photos/sumska-1-tile.jpg',mw:4.3},wall:'#d9c7ad'},
+ 'Сумська, 3':{faces:[{dir:[1,0],src:'photos/sumska-3.jpg'}],h:7.5,wall:'#d79a86'},
+ 'Сумська, 4':{at:[258,1098],faces:[{dir:[-1,0],src:'photos/sumska-4.jpg',uw:30,right:1}],h:14,wall:'#d8b77c'},
+ 'Сумська, 2':{faces:[{dir:[-1,0],src:'photos/sumska-2-w.jpg'},{dir:[0,1],src:'photos/sumska-2-s.jpg'}],h:17.5,wall:'#b8c8c8'},
 };// адрес OSM → {src, gf: доля высоты первого этажа в кадре, top: доля неба/крыши сверху, credit}
 const HPTEX={};function housePhotoMat(key,src){if(HPTEX[key])return HPTEX[key];const t=new THREE.TextureLoader().load(src);t.encoding=THREE.sRGBEncoding;t.anisotropy=8;t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;const m=new THREE.MeshLambertMaterial({map:t});FMATS.push(m);return HPTEX[key]=m}
-function houseWithPhoto(b,ph,base){const p=b.p;let cx=0,cz=0;for(const q of p){cx+=q[0];cz+=q[1]}cx/=p.length;cz/=p.length;
- // уличные стены: дорога в 14 м перед стеной; берём цепочку, соосную самой длинной из них
+function houseWithPhoto(b,ph,base){if(ph.h)b.h=ph.h;const p=b.p;let cx=0,cz=0;for(const q of p){cx+=q[0];cz+=q[1]}cx/=p.length;cz/=p.length;
+ // стены с внешними нормалями; «уличная» — если в 14 м перед ней проезжая часть
  const E=[];for(let i=0;i<p.length;i++){const A=p[i],B=p[(i+1)%p.length],L=Math.hypot(B[0]-A[0],B[1]-A[1]);if(L<.3)continue;let nx=-(B[1]-A[1])/L,nz=(B[0]-A[0])/L;const mx=(A[0]+B[0])/2,mz=(A[1]+B[1])/2;if((mx+nx-cx)**2+(mz+nz-cz)**2<(mx-cx)**2+(mz-cz)**2){nx=-nx;nz=-nz}E.push({A,B,L,nx,nz,i,road:roadDist(mx+nx*4,mz+nz*4)<14})}
- let main=null;if(ph.dir){for(const e of E)if(e.nx*ph.dir[0]+e.nz*ph.dir[1]>.8&&(!main||e.L>main.L))main=e}if(!main)for(const e of E)if(e.road&&(!main||e.L>main.L))main=e;if(!main){let best=1e9;for(const e of E){const d=roadDist((e.A[0]+e.B[0])/2+e.nx*4,(e.A[1]+e.B[1])/2+e.nz*4);if(d<best){best=d;main=e}}}
- const front=E.filter(e=>e.road&&e.nx*main.nx+e.nz*main.nz>.9&&Math.abs((e.A[0]-main.A[0])*main.nx+(e.A[1]-main.A[1])*main.nz)<4);if(!front.includes(main))front.push(main);
- // u вдоль фасада: проекция на направление главной стены
- const ux=-main.nz,uz=main.nx;let u0=1e9,u1=-1e9;for(const e of front)for(const q of[e.A,e.B]){const u=q[0]*ux+q[1]*uz;u0=Math.min(u0,u);u1=Math.max(u1,u)}
- const H=b.h,pos=[],uv=[],pos2=[];const Q=(arr,A,B,y0,y1,uvA)=>{arr.push(A[0],y0,A[1],B[0],y0,B[1],B[0],y1,B[1],A[0],y0,A[1],B[0],y1,B[1],A[0],y1,A[1]);if(uvA)uv.push(...uvA)};
- const pos3=[],uv3=[];let acc=0;
- for(const e of E){if(front.includes(e)){const ua=(e.A[0]*ux+e.A[1]*uz-u0)/(u1-u0),ub=(e.B[0]*ux+e.B[1]*uz-u0)/(u1-u0);Q(pos,e.A,e.B,0,H,[ua,0,ub,0,ub,1,ua,0,ub,1,ua,1])}else if(ph.tile&&e.road){const a=acc/ph.tile.mw,b=(acc+e.L)/ph.tile.mw;acc+=e.L;pos3.push(e.A[0],0,e.A[1],e.B[0],0,e.B[1],e.B[0],H,e.B[1],e.A[0],0,e.A[1],e.B[0],H,e.B[1],e.A[0],H,e.A[1]);uv3.push(a,0,b,0,b,1,a,0,b,1,a,1)}else Q(pos2,e.A,e.B,0,H)}
+ const H=b.h,used=new Set();const Q=(arr,A,B,y0,y1)=>arr.push(A[0],y0,A[1],B[0],y0,B[1],B[0],y1,B[1],A[0],y0,A[1],B[0],y1,B[1],A[0],y1,A[1]);
  const mk=(arr,uvs,m)=>{if(!arr.length)return;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(arr,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs||new Float32Array(arr.length/3*2),2));g.computeVertexNormals();const m3=new THREE.Mesh(g,m);m3.position.y=EXB||0;m3.castShadow=m3.receiveShadow=true;m3.userData.dr=1;scene.add(m3)};
- // фото-стены (двусторонние нормали считаем от порядка вершин — делаем материал двусторонним)
- const pm=housePhotoMat(ph.key,ph.src);pm.side=THREE.DoubleSide;mk(pos,uv,pm);
- const sm=mat(new THREE.Color(ph.wall||base).getHex(),{side:THREE.DoubleSide});mk(pos2,null,sm);
- if(pos3.length){const tm=housePhotoMat(ph.key+'-t',ph.tile.src);tm.map.wrapS=THREE.RepeatWrapping;tm.side=THREE.DoubleSide;mk(pos3,uv3,tm)}
+ // каждый фасад со своим фото: ложится один раз на всю длину стены, обращённой в сторону dir
+ const faces=ph.faces||[{dir:ph.dir,src:ph.src,key:ph.key}];
+ for(const f of faces){let main=null;if(f.dir){for(const e of E)if(!used.has(e)&&e.nx*f.dir[0]+e.nz*f.dir[1]>.8&&(!main||e.L>main.L))main=e}if(!main)for(const e of E)if(!used.has(e)&&e.road&&(!main||e.L>main.L))main=e;if(!main)continue;
+  const front=E.filter(e=>!used.has(e)&&e.nx*main.nx+e.nz*main.nz>.9&&Math.abs((e.A[0]-main.A[0])*main.nx+(e.A[1]-main.A[1])*main.nz)<4);
+  const ux=-main.nz,uz=main.nx;let u0=1e9,u1=-1e9;for(const e of front)for(const q of[e.A,e.B]){const u=q[0]*ux+q[1]*uz;u0=Math.min(u0,u);u1=Math.max(u1,u)}
+  const span=f.uw?f.uw:(u1-u0),off=f.uw&&f.right?(u1-u0)-f.uw:0;
+  const pos=[],uv=[];for(const e of front){used.add(e);const ua=(e.A[0]*ux+e.A[1]*uz-u0-off)/span,ub=(e.B[0]*ux+e.B[1]*uz-u0-off)/span;Q(pos,e.A,e.B,0,H);uv.push(ua,0,ub,0,ub,1,ua,0,ub,1,ua,1)}
+  const pm=housePhotoMat(f.key||f.src,f.src);pm.side=THREE.DoubleSide;if(f.uw)pm.map.wrapS=THREE.MirroredRepeatWrapping;mk(pos,uv,pm)}
+ // прочие стены: уличные — повторяющийся фрагмент того же дома (если есть), дворовые — штукатурка цвета дома
+ const pos2=[],pos3=[],uv3=[];let acc=0;
+ for(const e of E){if(used.has(e))continue;if(ph.tile&&e.road){const a=acc/ph.tile.mw,c=(acc+e.L)/ph.tile.mw;acc+=e.L;Q(pos3,e.A,e.B,0,H);uv3.push(a,0,c,0,c,1,a,0,c,1,a,1)}else Q(pos2,e.A,e.B,0,H)}
+ mk(pos2,null,mat(new THREE.Color(ph.wall||base).getHex(),{side:THREE.DoubleSide}));
+ if(pos3.length){const tm=housePhotoMat((ph.key||'')+'-t',ph.tile.src);tm.map.wrapS=THREE.RepeatWrapping;tm.side=THREE.DoubleSide;mk(pos3,uv3,tm)}
  extrude(p,H-.05,H,[roofM,roofM])}
 // бордюр: вертикальная грань (со стороны дороги) и верх 30 см, из гранита; садится на рельеф
 const M_curb=new THREE.MeshLambertMaterial({color:WINTER?0xb7bcc1:0x9a9c9e,side:THREE.DoubleSide});
@@ -1251,7 +1257,7 @@ function build(){console.time('build');initH();HX=D.hx-4;HZ=D.hz-4;if(D.bx){BX1=
     if(red){const aw=mesh(BOX,mat(0x7a1d24),mx+nx*1.3,H-1.15,mz+nz*1.3,L,.12,2.2,null);aw.rotation.order='YXZ';aw.rotation.y=ry;aw.rotation.x=.18}
     else{const n=Math.max(2,Math.round(L/3.2));for(let k=0;k<=n;k++){const t=k/n,px=a[0]+(c[0]-a[0])*t+nx*.15,pz=a[1]+(c[1]-a[1])*t+nz*.15;const p=mesh(BOX,mat(0x9aa3ab),px,H/2,pz,.35,H,.3,null);p.rotation.y=ry}}}
    if(o){o.shop=1;o.h=H}continue}
-  const phd=!b.part&&b.ad&&HOUSEPH[b.ad]&&!m0;if(phd)houseWithPhoto(b,HOUSEPH[b.ad],base);
+  const phd=!b.part&&b.ad&&HOUSEPH[b.ad]&&!m0&&(!HOUSEPH[b.ad].at||Math.hypot(m.cx-HOUSEPH[b.ad].at[0],m.cz-HOUSEPH[b.ad].at[1])<15);if(phd)houseWithPhoto(b,HOUSEPH[b.ad],base);
   if(phd){}else if(b.part&&/Банк «Північний»/.test(b.pn||'')){houseWithPhoto(b,HOUSEPH['Сумська, 1'],'#d6bfa3')}// фото всего южного фасада 2019 г. (градусник и часы — на фото)
   else{if(!inG&&m0<1&&b.h>=7&&style!=='modern'){extrude(b.p,0,4.2,[roofM,facadeMat(style,base,o&&o.shop?'shop':'plain',m.osb)]);low=4.2}
   extrude(b.p,low,b.h,[inG&&m0>2?mat(0xb4b6b1):roofM,facadeMat(style,base,false,m.osb)]);}
@@ -1906,6 +1912,9 @@ const CREDITS={photos:[
  ['Фасады модерна','«Житловий будинок (вул. Сумська, 88, Харків) 07»','Тітаренко Михайло','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Житловий_будинок_(вул._Сумська,_88,_Харків)_07.jpg'],
  ['Гостиница «Харків»','«Готель «Інтернаціонал».JPG»','Tala tamila','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Готель_«Інтернаціонал».JPG'],
  ['Оперный театр — облицовка','«Kharkiv National Academic Opera and Ballet Theatre 2020 - 03»','Serhii Bobok','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Kharkiv_National_Academic_Opera_and_Ballet_Theatre_2020_-_03.jpg'],
+ ['Сумская, 3 (дом Федецкого), 2020','«Будинок Федецького по вул. Сумська, 3.jpg»','Tala tamila','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Будинок_Федецького_по_вул._Сумська,_3.jpg'],
+ ['Сумская, 4 (дом купца Лисикова), 2020','«Будинок купця Лисикова, потім приватна нервова клініка проф. Геймановича (вул. Сумська, 4).jpg»','Михайло Тітаренко Олександрович','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Будинок_купця_Лисикова,_потім_приватна_нервова_клініка_проф._Геймановича_(вул._Сумська,_4).jpg'],
+ ['Сумская, 2, 2019','«Харків, Сумська 2 DSCN4454.jpg»','Качуровська','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Харків,_Сумська_2_DSCN4454.jpg'],
  ['Сумская, 1 (дом с «Градусником»), 2019','«Банк «Північний» (Харків).jpg»','Motik20071','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Банк_«Північний»_(Харків).jpg']],
  data:[
  ['Карта: дома, дороги, магазины, заборы, часы работы','© участники OpenStreetMap','ODbL 1.0','https://www.openstreetmap.org/copyright'],
