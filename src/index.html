@@ -1348,6 +1348,10 @@ function build(){console.time('build');initH();initLake();HX=D.hx-4;HZ=D.hz-4;if
   const phd=!b.part&&b.ad&&HOUSEPH[b.ad]&&!m0&&(!HOUSEPH[b.ad].at||Math.hypot(m.cx-HOUSEPH[b.ad].at[0],m.cz-HOUSEPH[b.ad].at[1])<15);if(phd)houseWithPhoto(b,HOUSEPH[b.ad],base);
   if(b.part&&/Виконавчий комітет Харківської міської ради/.test(b.pn||'')&&b.h>31){// башня горсовета: белые пинакли-шпили по углам (фото 2020)
    const W2=mat(0xefece4);const g=new THREE.Group();g.position.set(m.cx,(EXB||0)+b.h,m.cz);scene.add(g);mesh(BOX,W2,0,.5,0,1.1,1,1.1,g);mesh(CYL8,W2,0,1.6,0,.42,1.4,.42,g);mesh(SPH,W2,0,2.6,0,.45,.6,.45,g);mesh(CONE,W2,0,4,0,.16,2.4,.16,g);mesh(SPH,mat(0xd8c070),0,5.3,0,.12,.12,.12,g);g.scale.setScalar(1.7);g.userData.dr=1}
+  if(b.part&&/Виконавчий комітет Харківської міської ради/.test(b.pn||'')&&b.h>24){// башня горсовета: ярус з ліпним рослинним фризом і вікнами між пілястрами (фото 2020, Serhii Bobok)
+   if(!window.GTM){const t=new THREE.TextureLoader().load('photos/gorsovet-tower.jpg');t.encoding=THREE.sRGBEncoding;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(1/9,1/6.2);t.anisotropy=4;window.GTM=new THREE.MeshLambertMaterial({map:t})}
+   extrude(b.p,Math.max(m0||0,23.9),b.h,[mat(0xefece4),GTM]);continue}
+  if(b.part&&/Виконавчий комітет Харківської міської ради/.test(b.pn||'')&&b.h<=24.5)continue;// нижні частини перекриває основний корпус з фото — без двоїння
   if(b.k==='roof'&&Math.hypot(m.cx+101,m.cz-685.6)<4){okkoStation(b,m.cx,m.cz);continue}if(b.k==='roof'&&Math.hypot(m.cx+116.6,m.cz-675)<3){smallCanopy(b,m.cx,m.cz);continue}
   if(b.part&&b.mat==='glass'&&Math.hypot(m.cx-122,m.cz-1204)<8){museumCube(b,m.cx,m.cz);continue}// новий корпус Історичного музею — скляний куб з білою аркою (фото 2020–2023)
   if(phd){}else if(b.part&&/Банк «Північний»/.test(b.pn||'')){houseWithPhoto(b,HOUSEPH['Сумська, 1'],'#d6bfa3')}// фото всего южного фасада 2019 г. (градусник и часы — на фото)
@@ -1438,7 +1442,7 @@ function build(){console.time('build');initH();initLake();HX=D.hx-4;HZ=D.hz-4;if
   addPoly([[p.x-3.3,p.z-1.8],[p.x+3.3,p.z-1.8],[p.x+3.3,p.z+1.8],[p.x-3.3,p.z+1.8]],4,'Музика М. Лисенка');p.n2=p.n;p.n=null}
  for(const p of D.pts){if(D.zoo&&p.t==='art'&&pip(p.x,p.z,D.zoo.p))continue;if(p.t!=='art'||!p.n||/дошка|Мурал|мурал|Алея|Інсталяції/.test(p.n))continue;if(blocked(p.x,p.z,.5))continue;mesh(BOX,mat(0x6a7078),p.x,.7,p.z,1.6,1.4,1.6);const f=mesh(CYLT,mat(0x3a3020),p.x,2.3,p.z,.35,1.8,.3);mesh(SPH,mat(0x3a3020),p.x,3.4,p.z,.22,.26,.22);addPoly([[p.x-.9,p.z-.9],[p.x+.9,p.z-.9],[p.x+.9,p.z+.9],[p.x-.9,p.z+.9]],3,p.n)}
  // светофоры
- for(const p of D.pts)if(p.t==='signal'){const px=p.x,pz=p.z;mesh(CYL8,pbrMat(0x2a2e33,{metalness:.65,roughness:.45}),px,2.6,pz,.12,5.2,.12);mesh(BOX,mat(0x1a1c1f),px,5,pz,.45,1.4,.45);['r','y','g'].forEach((c,i)=>{const l=mesh(SPH,new THREE.MeshBasicMaterial({color:0x222222}),px,5.45-i*.45,pz,.15,.15,.15,null,true);TL.push({l,c})})}
+ buildSignals();buildSigns();
  // пешеходные переходы
  const zebraT=canvasTex(128,64,(g,w,h)=>{g.clearRect(0,0,w,h);g.fillStyle='rgba(245,245,240,.92)';for(let x=4;x<w;x+=16)g.fillRect(x,0,9,h)});zebraT.wrapS=zebraT.wrapT=THREE.ClampToEdgeWrapping;const zm=new THREE.MeshLambertMaterial({map:zebraT,transparent:true});
  for(const p of D.pts)if(p.t==='cross'){let best=null,bd=6;for(const r of D.roads)for(let i=1;i<r.p.length;i++){const[d]=segD(p.x,p.z,r.p[i-1][0],r.p[i-1][1],r.p[i][0],r.p[i][1]);if(d<bd){bd=d;best=[r,i]}}if(!best)continue;const[r,i]=best;const a=Math.atan2(r.p[i][0]-r.p[i-1][0],r.p[i][1]-r.p[i-1][1]);
@@ -1760,6 +1764,36 @@ function okkoStation(b,cx,cz){const p=b.p;let L=0,A=null,B=null;for(let i=0;i<p.
  Z.push({name:'АЗК ОККО',x:cx,z:cz,a:'fast_food',oh:'24/7',acts:[['Кава',-45,{en:15}],['Хот-дог',-85,{fo:35}],['Кава і хот-дог',-120,{en:15,fo:35}]]});LM.push(['АЗК ОККО',cx,cz,'#2bb24c'])}
 function smallCanopy(b,cx,cz){extrude(b.p,4.2,4.6,[mat(0xf6f6f4),mat(0xf6f6f4)]);for(const q of b.p)mesh(CYL8,pbrMat(0xb9bec4,{metalness:.6,roughness:.4}),q[0]*.85+cx*.15,(EXB||0)+2.1,q[1]*.85+cz*.15,.12,4.2,.12)}
 
+// ===== СВІТЛОФОРИ (OSM traffic_signals з напрямком): стовп праворуч від смуги біля стоп-лінії, голова дивиться на потік; на широких — консоль над дорогою =====
+// у кожного перехрестя свій цикл 50 с: фаза А зелений 20 · жовтий 3 · усі червоні 2, потім фаза Б так само; машини гальмують перед стоп-лінією на червоний і жовтий
+const SGN=[];window.SGN=SGN;let SG_OFF={};
+function sigState(s,t){const off=SG_OFF[s.j]||(SG_OFF[s.j]=((s.j*7919)%50));const u=(t+off)%50,v=s.g?((u+25)%50):u;return v<20?'G':v<23?'Y':'R'}
+function buildSignals(){const L=(D.sig||[]).filter(s=>s.k==='s');if(!L.length)return;const PM=pbrMat(0x2a2e33,{metalness:.65,roughness:.45}),HB=mat(0x15171a);
+ for(const s of L){const dx=Math.sin(s.h),dz=Math.cos(s.h),rx=-dz,rz=dx;const off=s.w/2+.9;const px=s.x+rx*off,pz=s.z+rz*off;s.px=px;s.pz=pz;s.dx=dx;s.dz=dz;s.rx=rx;s.rz=rz;
+  const g=new THREE.Group();g.position.set(px,0,pz);g.rotation.y=s.h+Math.PI;scene.add(g);mesh(CYL8,PM,0,1.9,0,.09,3.8,.09,g);
+  const head=(hx,hy)=>{mesh(BOX,HB,hx,hy,0,.34,1.05,.26,g);mesh(BOX,mat(0xf2f2f2),hx,hy,-.15,.46,1.2,.03,g);const ls=[];['r','y','g'].forEach((c,i)=>{const m=new THREE.MeshBasicMaterial({color:0x222222});mesh(CYL8,m,hx,hy+.33-i*.33,.135,.12,.03,.12,g,true).rotation.x=Math.PI/2;mesh(BOX,HB,hx,hy+.43-i*.33,.2,.26,.03,.12,g);ls.push(m)});return ls};
+  s.L=[head(0,3.15)];if(s.w>=10){mesh(BOX,PM,-off/2,5.6,0,off+.3,.12,.12,g);mesh(CYL8,PM,0,4.75,0,.09,1.7,.09,g);s.L.push(head(-off*.6,5.0))}
+  addPoly([[px-.2,pz-.2],[px+.2,pz-.2],[px+.2,pz+.2],[px-.2,pz+.2]],3.8,null);SGN.push(s)}}
+let SG_T=-1;function sigTick(t){if(Math.floor(t*4)===SG_T)return;SG_T=Math.floor(t*4);const bl=Math.floor(t*2)%2;
+ for(const s of SGN){const st=sigState(s,t);if(st===s.st)continue;s.st=st;for(const ls of s.L){ls[0].color.setHex(st==='R'?0xff2a1a:0x2a1010);ls[1].color.setHex(st==='Y'?0xffb000:0x2a2210);ls[2].color.setHex(st==='G'?0x20ff70:0x102a18)}}}
+// відстань до стоп-лінії свого світлофора, якщо треба стояти (червоний або жовтий, коли ще далеко); інакше -1
+function sigStopDist(x,z,fx,fz,L){let best=-1;for(const s of SGN){const ax=s.x-x,az=s.z-z;if(Math.abs(ax)>30||Math.abs(az)>30)continue;if(s.dx*fx+s.dz*fz<.8)continue;const along=ax*fx+az*fz-L/2,lat=Math.abs(ax*s.rx+az*s.rz);if(along<-.5||along>28||lat>s.w/2+1.5)continue;const st=s.st||sigState(s,performance.now()/1000);if(st==='G'||(st==='Y'&&along<7))continue;if(best<0||along<best)best=along}return best}
+// ===== ДОРОЖНІ ЗНАКИ за ДСТУ 4100 (OSM): 2.1 «Дати дорогу», 2.2 «STOP», 5.35.1 «Пішохідний перехід», 5.5 «Одностороння дорога», 3.21 «В'їзд заборонено» =====
+const SIGNT={};function signTex(k){if(SIGNT[k])return SIGNT[k];return SIGNT[k]=canvasTex(128,128,(g,w,h)=>{g.clearRect(0,0,w,h);
+ if(k==='gw'){g.fillStyle='#fff';g.beginPath();g.moveTo(6,10);g.lineTo(122,10);g.lineTo(64,118);g.closePath();g.fill();g.strokeStyle='#d21f1f';g.lineWidth=12;g.lineJoin='round';g.beginPath();g.moveTo(12,14);g.lineTo(116,14);g.lineTo(64,112);g.closePath();g.stroke()}
+ else if(k==='st'){g.fillStyle='#fff';g.beginPath();for(let i=0;i<8;i++){const a=Math.PI/8+i*Math.PI/4;g.lineTo(64+60*Math.cos(a),64+60*Math.sin(a))}g.closePath();g.fill();g.fillStyle='#d21f1f';g.beginPath();for(let i=0;i<8;i++){const a=Math.PI/8+i*Math.PI/4;g.lineTo(64+55*Math.cos(a),64+55*Math.sin(a))}g.closePath();g.fill();g.fillStyle='#fff';g.font='bold 34px Arial';g.textAlign='center';g.textBaseline='middle';g.fillText('STOP',64,66)}
+ else if(k==='pc'){g.fillStyle='#fff';g.fillRect(4,4,120,120);g.fillStyle='#1d5fb4';g.fillRect(9,9,110,110);g.fillStyle='#fff';g.beginPath();g.moveTo(64,16);g.lineTo(114,108);g.lineTo(14,108);g.closePath();g.fill();g.fillStyle='#111';for(let i=0;i<4;i++)g.fillRect(30+i*18,96,10,8);g.beginPath();g.arc(66,46,7,0,7);g.fill();g.lineWidth=6;g.strokeStyle='#111';g.lineCap='round';g.beginPath();g.moveTo(64,54);g.lineTo(60,74);g.lineTo(52,90);g.moveTo(60,74);g.lineTo(70,90);g.moveTo(63,60);g.lineTo(52,68);g.moveTo(63,60);g.lineTo(74,66);g.stroke()}
+ else if(k==='ow'){g.fillStyle='#fff';g.fillRect(4,4,120,120);g.fillStyle='#1d5fb4';g.fillRect(9,9,110,110);g.fillStyle='#fff';g.beginPath();g.moveTo(64,16);g.lineTo(96,56);g.lineTo(74,56);g.lineTo(74,112);g.lineTo(54,112);g.lineTo(54,56);g.lineTo(32,56);g.closePath();g.fill()}
+ else if(k==='ne'){g.fillStyle='#fff';g.beginPath();g.arc(64,64,62,0,7);g.fill();g.fillStyle='#d21f1f';g.beginPath();g.arc(64,64,57,0,7);g.fill();g.fillStyle='#fff';g.fillRect(20,54,88,20)}
+ else if(k==='main'){g.save();g.translate(64,64);g.rotate(Math.PI/4);g.fillStyle='#fff';g.fillRect(-42,-42,84,84);g.fillStyle='#f2c200';g.fillRect(-32,-32,64,64);g.restore()}})}
+function buildSigns(){const L=(D.sig||[]).filter(s=>s.k!=='s');if(!L.length)return;const PM=mat(0x8a8f95),BK=mat(0x9aa0a6);const by={};
+ for(const s of L){const dx=Math.sin(s.h),dz=Math.cos(s.h),rx=-dz,rz=dx;const off=s.w/2+(s.k==='pc'?1:.8);let px=s.x+rx*off,pz=s.z+rz*off;if(s.k==='ow'||s.k==='ne'){px+=dx*3;pz+=dz*3}
+  if(blocked(px,pz,.15)){px=s.x+rx*(off-.4);pz=s.z+rz*(off-.4);if(blocked(px,pz,.1))continue}
+  (by[s.k]||(by[s.k]=[])).push([px,pz,s.h])}
+ window.__signs=Object.fromEntries(Object.entries(by).map(([k,v])=>[k,v.length]));for(const k in by){const P=by[k];inst(CYL8,PM,P,(q,o)=>{o.position.set(q[0],1.35,q[1]);o.scale.set(.045,2.7,.045)});
+  const fm=new THREE.MeshLambertMaterial({map:signTex(k),transparent:true,alphaTest:.4,side:THREE.FrontSide});const pg=new THREE.PlaneGeometry(.7,.7);
+  inst(pg,fm,P,(q,o)=>{o.position.set(q[0]-Math.sin(q[2])*.04,2.45,q[1]-Math.cos(q[2])*.04);o.rotation.y=q[2]+Math.PI});inst(pg,BK,P,(q,o)=>{o.position.set(q[0],2.45,q[1]);o.rotation.y=q[2]})}}
+
 // ================= ЛАВОЧКИ вдоль дорожек =================
 function benches(BE){const segs=[];for(const r of D.paths.concat(D.roads)){const w=r.w||(r.t==='pedestrian'?7:r.t==='steps'?3:r.t==='path'?1.8:2.6);for(let i=1;i<r.p.length;i++)segs.push([r.p[i-1],r.p[i],w])}
  const SG=new Map();segs.forEach(sg=>{const k=gk(Math.floor((sg[0][0]+sg[1][0])/2/30),Math.floor((sg[0][1]+sg[1][1])/2/30));if(!SG.has(k))SG.set(k,[]);SG.get(k).push(sg)});
@@ -2022,8 +2056,8 @@ function spawnTraffic(N,pol){N=N||60;const G=ROADG;const ok=G.list.map((w,i)=>[w
 function aiCar(c,dt){const w=ROADG.list[c.w];const fx=Math.sin(c.g.rotation.y),fz=Math.cos(c.g.rotation.y);const px=c.g.position.x+fx*(c.L/2+3.5),pz=c.g.position.z+fz*(c.L/2+3.5);
  let stop=!inCar&&Math.hypot(px-P.position.x,pz-P.position.z)<3;if(inCar&&inCar!==c&&Math.hypot(px-inCar.g.position.x,pz-inCar.g.position.z)<inCar.L/2+1.5)stop=true;
  for(const o of CARS)if(o!==c&&o.g.visible&&Math.abs(o.g.position.x-px)<5&&Math.abs(o.g.position.z-pz)<5&&Math.hypot(px-o.g.position.x,pz-o.g.position.z)<o.L/2+1.2){const dot=Math.sin(o.g.rotation.y)*fx+Math.cos(o.g.rotation.y)*fz;if(dot>-.3)var cb=1}if(cb){c.jt=(c.jt||0)+dt;if(c.jt<7)stop=true;else if(c.jt>9)c.jt=0}else c.jt=0;
- const b=w.p[c.i+c.d];if(b&&c.segL-c.s<14&&c.segL-c.s>3){for(const s of SIG)if(Math.abs(s.x-b[0])<12&&Math.abs(s.z-b[1])<12){const ew=Math.abs(fx)>Math.abs(fz);if((ew&&phase!==1)||(!ew&&phase!==0))stop=true}}
- c.sp=stop?Math.max(0,c.sp-28*dt):Math.min(c.cruise,c.sp+5*dt);c.s+=c.sp*dt;if(c.s>=c.segL){c.s-=c.segL;c.i+=c.d;if(c.i+c.d<0||c.i+c.d>=w.p.length||true){const pi=c.i;c.i-=c.d;nextSeg(c)}}placeOn(c);
+ const sd=sigStopDist(c.g.position.x,c.g.position.z,fx,fz,c.L);let cap=c.cruise;if(sd>=0)cap=Math.min(cap,Math.sqrt(2*3.2*Math.max(0,sd-.5)));
+ c.sp=stop?Math.max(0,c.sp-28*dt):c.sp>cap?Math.max(cap,c.sp-7*dt):Math.min(cap,c.sp+3*dt);c.s+=c.sp*dt;if(c.s>=c.segL){c.s-=c.segL;c.i+=c.d;if(c.i+c.d<0||c.i+c.d>=w.p.length||true){const pi=c.i;c.i-=c.d;nextSeg(c)}}placeOn(c);
  if(c.sp>5&&!inCar&&Math.hypot(c.g.position.x-P.position.x,c.g.position.z-P.position.z)<1.6){P.userData.knock=2.2;sub('Осторожно, дорога!')}}
 // трамваи по рельсам
 const TRAMS=[];function spawnTrams(){D.rails.forEach(r=>{if(r.length<2)return;let L=0;const cum=[0];for(let i=1;i<r.length;i++){L+=Math.hypot(r[i][0]-r[i-1][0],r[i][1]-r[i-1][1]);cum.push(L)}if(L<120)return;const c=car(0,0,0,0,'tram');c.rail={r,cum,L,s:rr()*L,d:1};TRAMS.push(c)})}
@@ -2224,6 +2258,7 @@ const CREDITS={photos:[
  ['Сковороды (Пушкинская), 40, 2021','«63-101-2328 Пушкінська, 40.jpg»','Константинъ','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:63-101-2328_Пушкінська,_40.jpg'],
  ['Исторический музей (новый корпус) — по фото 2020–2023','«Будівля історичного музею у Харкові» и др., категория «M. F. Sumtsov Kharkiv Historical Museum»','авторы Wikimedia Commons','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/Category:M._F._Sumtsov_Kharkiv_Historical_Museum'],
  ['Монумент Независимости, майдан Конституции — по фото 2018–2021','категория «Monument of Independence (Kharkiv)»','авторы Wikimedia Commons','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/Category:Monument_of_Independence_(Kharkiv)'],
+ ['Башня горсовета, 2020','«Konstytutsii Square, 7 (Kharkiv) 2020 - 01.jpg»','Serhii Bobok','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Konstytutsii_Square,_7_(Kharkiv)_2020_-_01.jpg'],
  ['Горсовет (майдан Конституции, 7), 2021','«Ploshad Konstitucii 07 03.jpg»','Dmitry Glazunov','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Ploshad_Konstitucii_07_03.jpg'],
  ['Сумская, 2, 2019','«Харків, Сумська 2 DSCN4454.jpg»','Качуровська','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Харків,_Сумська_2_DSCN4454.jpg'],
  ['Сумская, 1 (дом с «Градусником»), 2019','«Банк «Північний» (Харків).jpg»','Motik20071','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Банк_«Північний»_(Харків).jpg']],
@@ -2379,7 +2414,7 @@ function step(dt,now){
  // игровые часы: 1 игровая минута = 10 с реального времени (сутки — 4 ч): задания «N минут» проходятся с реальной скоростью ходьбы и бега
  S.t+=dt*TIME_SCALE;if(S.t>=1440){S.t-=1440;S.day++}S.fo=Math.max(0,S.fo-dt*.03);S.en=Math.max(0,S.en-dt*.015);
  applyLighting();updateEnv();
- phase=Math.floor(now/11000)%2;TL.forEach(t=>t.l.material.color.setHex(t.c==='r'?(phase?0xff2a2a:0x331111):t.c==='g'?(phase?0x113311:0x2aff5a):0x332a11));
+ sigTick(now/1000);
  let fwd=(K.KeyW||K.ArrowUp?1:0)-(K.KeyS||K.ArrowDown?1:0)-joy.y,str=(K.KeyD||K.ArrowRight?1:0)-(K.KeyA||K.ArrowLeft?1:0)+joy.x;
  if(inCar){const c=inCar;if(!c.taxi){carPhys(c,fwd,str,dt);moveCar(c,dt)}P.position.copy(c.g.position);
   let da=(c.g.rotation.y+Math.PI)-camYaw;da=Math.atan2(Math.sin(da),Math.cos(da));if(!drag&&!document.pointerLockElement)camYaw+=da*Math.min(1,dt*2.2)}
