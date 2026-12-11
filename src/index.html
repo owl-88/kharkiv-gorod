@@ -1129,7 +1129,7 @@ function fences(list){if(!list||!list.length)return;list=list.filter(f=>f.k!=='f
 // ===== фасады конкретных домов по их собственным фото (Wikimedia Commons, 2018+) =====
 // фото выпрямлено целиком и ложится ОДИН раз на всю длину уличного фасада; дворовые стены — штукатурка цвета дома
 const HOUSEPH={
- 'Сумська, 1':{gf:.29,key:'sumska-1',src:'photos/sumska-1.jpg',dir:[0,1],tile:{src:'photos/sumska-1-tile.jpg',mw:4.3},wall:'#d9c7ad'},
+ 'Сумська, 1':{clock:{u:.49,y:.205},gf:.29,key:'sumska-1',src:'photos/sumska-1.jpg',dir:[0,1],tile:{src:'photos/sumska-1-tile.jpg',mw:4.3},wall:'#d9c7ad'},
  'Сумська, 3':{gf:.4,faces:[{dir:[1,0],src:'photos/sumska-3.jpg'}],h:7.5,wall:'#d79a86'},
  'Сумська, 4':{gf:.22,at:[258,1098],faces:[{dir:[-1,0],src:'photos/sumska-4.jpg',uw:30,right:1}],h:14,wall:'#d8b77c'},
  'Сумська, 5':{gf:.22,faces:[{dir:[1,0],src:'photos/sumska-5.jpg',uw:17}],h:20.6,wall:'#cbb9a8'},
@@ -1155,12 +1155,19 @@ function houseWithPhoto(b,ph,base){if(ph.h)b.h=ph.h;const p=b.p;let cx=0,cz=0;fo
  const mk=(arr,uvs,m)=>{if(!arr.length)return;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(arr,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs||new Float32Array(arr.length/3*2),2));g.computeVertexNormals();const m3=new THREE.Mesh(g,m);m3.position.y=EXB||0;m3.castShadow=m3.receiveShadow=true;m3.userData.dr=1;scene.add(m3)};
  // каждый фасад со своим фото: ложится один раз на всю длину стены, обращённой в сторону dir
  const faces=ph.faces||[{dir:ph.dir,src:ph.src,key:ph.key}];
- for(const f of faces){let main=null;if(f.dir){for(const e of E)if(!used.has(e)&&e.nx*f.dir[0]+e.nz*f.dir[1]>.8&&(!main||e.L>main.L))main=e}if(!main)for(const e of E)if(!used.has(e)&&e.road&&(!main||e.L>main.L))main=e;if(!main)continue;
+ for(const f of faces){let main=null;if(f.dir){// самая внешняя стена в сторону dir (а не самая длинная: у домов с дворами длинной бывает внутренняя)
+   const sp=e=>((e.A[0]+e.B[0])/2)*f.dir[0]+((e.A[1]+e.B[1])/2)*f.dir[1];let smax=-1e9;for(const e of E)if(!used.has(e)&&e.L>=3&&e.nx*f.dir[0]+e.nz*f.dir[1]>.8)smax=Math.max(smax,sp(e));for(const e of E)if(!used.has(e)&&e.nx*f.dir[0]+e.nz*f.dir[1]>.8&&sp(e)>smax-4&&(!main||e.L>main.L))main=e}if(!main)for(const e of E)if(!used.has(e)&&e.road&&(!main||e.L>main.L))main=e;if(!main)continue;
   const front=E.filter(e=>!used.has(e)&&e.nx*main.nx+e.nz*main.nz>.9&&Math.abs((e.A[0]-main.A[0])*main.nx+(e.A[1]-main.A[1])*main.nz)<4);
   const ux=main.nz,uz=-main.nx;let u0=1e9,u1=-1e9;for(const e of front)for(const q of[e.A,e.B]){const u=q[0]*ux+q[1]*uz;u0=Math.min(u0,u);u1=Math.max(u1,u)}
   const span=f.uw?f.uw:(u1-u0),off=f.uw&&f.right?(u1-u0)-f.uw:0;
   const g0=f.gf!=null?f.gf:gf;const pos=[],uv=[];for(const e of front){used.add(e);const ua=(e.A[0]*ux+e.A[1]*uz-u0-off)/span,ub=(e.B[0]*ux+e.B[1]*uz-u0-off)/span;Q(pos,e.A,e.B,G,H);uv.push(ua,g0,ub,g0,ub,1,ua,g0,ub,1,ua,1)}
-  const pm=housePhotoMat(f.key||f.src,f.src);pm.side=THREE.DoubleSide;if(f.uw)pm.map.wrapS=THREE.MirroredRepeatWrapping;mk(pos,uv,pm)}
+  const pm=housePhotoMat(f.key||f.src,f.src);pm.side=THREE.DoubleSide;if(f.uw)pm.map.wrapS=THREE.MirroredRepeatWrapping;mk(pos,uv,pm);
+  const ck=f.clock||(faces.length===1&&ph.clock);if(ck){// часы под «Градусником» (на фото они попадают в первый этаж, который строится без фото) — идут по игровому времени
+   const sN=main.A[0]*main.nx+main.A[1]*main.nz,uu=u0+off+span*ck.u;const g=new THREE.Group();g.position.set(uu*ux+(sN+.2)*main.nx,(EXB||0)+H*ck.y,uu*uz+(sN+.2)*main.nz);g.rotation.y=Math.atan2(main.nx,main.nz);g.userData.dr=1;scene.add(g);
+   const face=canvasTex(128,128,(q,w,h)=>{q.fillStyle='#f1ede2';q.beginPath();q.arc(64,64,60,0,7);q.fill();q.lineWidth=5;q.strokeStyle='#4f6a5c';q.stroke();q.fillStyle='#2e2c29';q.font='bold 13px serif';q.textAlign='center';q.textBaseline='middle';const R=['XII','I','II','III','IIII','V','VI','VII','VIII','IX','X','XI'];for(let i=0;i<12;i++){const a=i*Math.PI/6;q.fillText(R[i],64+Math.sin(a)*46,64-Math.cos(a)*46)}},true);
+   mesh(CYL,mat(0x5d7a6b),0,0,0,.95,.22,.95,g).rotation.x=Math.PI/2;mesh(PLANE,new THREE.MeshLambertMaterial({map:face,transparent:true,alphaTest:.5}),0,0,.12,1.7,1.7,1,g,true);
+   const hand=(len,w)=>{const h=new THREE.Group();h.position.set(0,0,.14);g.add(h);mesh(BOX,mat(0x1e1e1e),0,len/2,0,w,len,.02,h,true);return h};
+   GRAD={col:new THREE.Object3D(),bot:0,H:1,hh:hand(.42,.06),hm:hand(.66,.04)};gradTick()}}
  // прочие стены: уличные — повторяющийся фрагмент того же дома (если есть), дворовые — штукатурка цвета дома
  const pos2=[],pos3=[],uv3=[];let acc=0;
  for(const e of E){if(used.has(e))continue;if(ph.tile&&e.road){const a=acc/ph.tile.mw,c=(acc+e.L)/ph.tile.mw;acc+=e.L;Q(pos3,e.A,e.B,G,H);uv3.push(a,gf,c,gf,c,1,a,gf,c,1,a,1)}else Q(pos2,e.A,e.B,G,H)}
@@ -1420,7 +1427,7 @@ function build(){console.time('build');initH();initLake();HX=D.hx-4;HZ=D.hz-4;if
  for(const p of D.pts)if(p.t==='cross'){let best=null,bd=6;for(const r of D.roads)for(let i=1;i<r.p.length;i++){const[d]=segD(p.x,p.z,r.p[i-1][0],r.p[i-1][1],r.p[i][0],r.p[i][1]);if(d<bd){bd=d;best=[r,i]}}if(!best)continue;const[r,i]=best;const a=Math.atan2(r.p[i][0]-r.p[i-1][0],r.p[i][1]-r.p[i-1][1]);
   const z=new THREE.Mesh(new THREE.PlaneGeometry(r.w-1,4),zm);z.rotation.set(-Math.PI/2,0,a+Math.PI/2);z.rotation.order='YXZ';z.rotation.set(-Math.PI/2,a,0,'YXZ');z.position.set(p.x,.125,p.z);scene.add(z)}
  // входы в метро
- for(const p of D.pts)if(p.t==='metro'){const g=new THREE.Group();g.position.set(p.x,0,p.z);scene.add(g);{const GRm=mat(0x6b3d36);mesh(BOX,GRm,-1.75,.55,0,.55,1.1,4.4,g);mesh(BOX,GRm,1.75,.55,0,.55,1.1,4.4,g);mesh(BOX,GRm,0,.55,-2.1,4.05,1.1,.5,g);mesh(BOX,mat(0x7d4a42),-1.75,1.12,0,.62,.06,4.5,g);mesh(BOX,mat(0x7d4a42),1.75,1.12,0,.62,.06,4.5,g)}mesh(BOX,mat(0x2a2f35),0,.05,0,3,.1,4,g,true);mesh(CYL8,mat(0x2a2f35),2.4,2.2,1.8,.1,4.4,.1,g);const s=sign('M',0,0,0,0,'#d3262e','#fff',2.2);g.add(s);s.position.set(2.4,4.6,1.8);
+ for(const p of D.pts)if(p.t==='metro'){const g=new THREE.Group();g.position.set(p.x,0,p.z);scene.add(g);{const GRm=mat(0x6b3d36);mesh(BOX,GRm,-1.75,.55,0,.55,1.1,4.4,g);mesh(BOX,GRm,1.75,.55,0,.55,1.1,4.4,g);mesh(BOX,GRm,0,.55,-2.1,4.05,1.1,.5,g);mesh(BOX,mat(0x7d4a42),-1.75,1.12,0,.62,.06,4.5,g);mesh(BOX,mat(0x7d4a42),1.75,1.12,0,.62,.06,4.5,g)}mesh(BOX,mat(0x2a2f35),0,.05,0,3,.1,4,g,true);mesh(CYL8,mat(0x2a2f35),2.4,2.2,1.8,.1,4.4,.1,g);{const lg=metroLogo();g.add(lg);lg.position.set(2.4,4.75,1.8)}
   Z.push({name:'Метро «'+(p.n||'')+'»',x:p.x,z:p.z+2.5,metro:p.n||'метро',acts:[]})}
  // остановки
  for(const p of D.pts)if(p.t==='stop')busStop(p);
@@ -1487,6 +1494,9 @@ function odaCrown(b,cx,cz,H){let best=null;for(let i=0;i<b.p.length;i++){const a
  const fl=new THREE.Mesh(new THREE.PlaneGeometry(2.4,1.6),new THREE.MeshLambertMaterial({map:canvasTex(64,42,(q,w,h)=>{q.fillStyle='#0057b7';q.fillRect(0,0,w,h/2);q.fillStyle='#ffd700';q.fillRect(0,h/2,w,h/2)}),side:THREE.DoubleSide}));fl.position.set(0,9.6,0);g.add(fl);mesh(CYL6,mat(0x888888),-1.3,8.4,0,.05,4,.05,g);FLAGS.push(fl);LM.push(['Облгосадминистрация',cx,cz,'#c9b9a4'])}
 
 // у метро «Університет» (по Street View): серый вентблок с круглыми решётками и ряд киосков рядом с «Кулиничами»
+// знак Харківського метрополітену (Wikimedia Commons «Kharkiv Metro logo.svg», public domain): белый двусторонний щит с логотипом на столбе
+let MLOGO_M=null;function metroLogo(){if(!MLOGO_M){const t=new THREE.TextureLoader().load('photos/metro-logo.png');t.encoding=THREE.sRGBEncoding;t.anisotropy=4;MLOGO_M=new THREE.MeshLambertMaterial({map:t,emissive:0x222222})}
+ const g=new THREE.Group();mesh(BOX,mat(0xf4f4f2),0,0,0,1.9,1.2,.12,g);mesh(BOX,mat(0x2a2f35),0,0,0,1.98,1.28,.08,g);for(const sz of[-1,1]){const m=mesh(PLANE,MLOGO_M,0,0,sz*.065,1.8,1.08,1,g,true);if(sz<0)m.rotation.y=Math.PI}return g}
 function metroSquare(){const mt=D.pts.find(p=>p.t==='metro'&&p.n==='Університет'&&Math.hypot(p.x-249,p.z+64)<30);if(!mt)return;
  const spot=(x,z,r)=>{for(let k=0;k<40;k++){const a=k*2.4,d=k*.6;const px=x+Math.cos(a)*d,pz=z+Math.sin(a)*d;if(!blocked(px,pz,r)&&roadDist(px,pz)>1.2)return[px,pz]}return null};
  const v=spot(mt.x-9,mt.z+2,3.2);if(v){const g=new THREE.Group();g.position.set(v[0],0,v[1]);scene.add(g);const GS=mat(0x8b8f93);mesh(BOX,GS,0,1.1,0,7,2.2,2.4,g);mesh(BOX,mat(0x9a9ea2),0,2.25,0,7.2,.1,2.6,g);
@@ -1659,9 +1669,13 @@ function shevchenko(x,z){const g=new THREE.Group();g.position.set(x,0,z);g.rotat
  const head=u.hips.children[2].children.find(c=>c.isGroup&&c.position.y>.8);if(head){head.rotation.x=.3;mesh(BOX,mat(BRONZE),0,-.045,.12,.09,.025,.02,head)}
  mesh(CYLT,mat(BRONZE),0,top+.5+1.75,-.6,1.05,2.6,.8,g);mesh(BOX,mat(BRONZE),0,top+.5+3.05,-.6,1.4,.28,.7,g)}
 // ================= ОСТАНОВКА =================
+function carEdge(x,z){let bd=1e9;for(const r of D.roads){if(r.t==='service')continue;for(let i=1;i<r.p.length;i++){const a=r.p[i-1],c=r.p[i];if(Math.min(a[0],c[0])>x+30||Math.max(a[0],c[0])<x-30||Math.min(a[1],c[1])>z+30||Math.max(a[1],c[1])<z-30)continue;const[d]=segD(x,z,a[0],a[1],c[0],c[1]);bd=Math.min(bd,d-(r.w||7)/2)}}return bd}
 function busStop(p){let best=null,bd=14;for(const r of D.roads)for(let i=1;i<r.p.length;i++){const[d]=segD(p.x,p.z,r.p[i-1][0],r.p[i-1][1],r.p[i][0],r.p[i][1]);if(d<bd){bd=d;best=[r,i]}}
  let a=0,nx=0,nz=1;if(best){const[r,i]=best;const ax=r.p[i][0]-r.p[i-1][0],az=r.p[i][1]-r.p[i-1][1],L=Math.hypot(ax,az)||1;a=Math.atan2(ax,az);nx=-az/L;nz=ax/L;const[,px,pz]=segD(p.x,p.z,r.p[i-1][0],r.p[i-1][1],r.p[i][0],r.p[i][1]);if((p.x-px)*nx+(p.z-pz)*nz<0){nx=-nx;nz=-nz}}
- const x=p.x+nx*1.2,z=p.z+nz*1.2;if(blocked(x,z,1.8))return;const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=Math.atan2(-nx,-nz);scene.add(g);
+ // павильон — на тротуаре за бордюром: от оси дороги на полширины проезжей части + 1,7 м (точка OSM часто стоит прямо на оси)
+ let x,z;{let cx=p.x,cz=p.z,off=0,hw=3;if(best){const[r,i]=best;const[,px,pz]=segD(p.x,p.z,r.p[i-1][0],r.p[i-1][1],r.p[i][0],r.p[i][1]);cx=px;cz=pz;off=(p.x-px)*nx+(p.z-pz)*nz;hw=(r.w||7)/2}
+  const sides=Math.abs(off)>.4?[1,-1]:[1,-1];let ok=null;for(const sd of sides){for(const extra of[1.7,1.3]){const tx=cx+nx*sd*(hw+extra),tz=cz+nz*sd*(hw+extra);if(!blocked(tx,tz,1.6)&&carEdge(tx,tz)>1.1){ok=[tx,tz,sd];break}}if(ok)break}
+  if(!ok)return;x=ok[0];z=ok[1];if(ok[2]<0){nx=-nx;nz=-nz}}const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=Math.atan2(-nx,-nz);scene.add(g);
  const fr=mat(0x30363c),gl=new THREE.MeshLambertMaterial({color:0xa9c6d6,transparent:true,opacity:.35,depthWrite:false,side:THREE.DoubleSide});
  for(const sx of[-2,2])for(const sz of[-.8,.8])mesh(BOX,fr,sx,1.25,sz,.09,2.5,.09,g);mesh(BOX,mat(0x5a646d),0,2.6,0,4.5,.14,2,g);mesh(BOX,fr,0,2.5,-.8,4.1,.08,.08,g);
  mesh(BOX,gl,0,1.3,-.8,3.9,2.2,.04,g,true);for(const sx of[-2,2])mesh(BOX,gl,sx,1.3,0,.04,2.2,1.5,g,true);mesh(BOX,fr,0,.25,-.8,4,.08,.08,g);
@@ -2029,6 +2043,7 @@ function arriveTaxi(){const c=TAXI.c,d=TAXI.d;inCar=null;P.visible=true;const rx
 function endTaxi(){const c=TAXI.c;TAXI=null;c.taxi=0;c.ai=false;c.g.visible=false;const i=CARS.indexOf(c);if(i>=0)CARS.splice(i,1);scene.remove(c.g)}
 // ===== Источники и авторы (меню «Источники и авторы»): все фото и данные, которые использованы в игре =====
 const CREDITS={photos:[
+ ['Знак метро у входов','«Kharkiv Metro logo.svg»','КП «Харківський метрополітен» (векторизация — участник Wikimedia Commons)','Public domain','https://commons.wikimedia.org/wiki/File:Kharkiv_Metro_logo.svg'],
  ['Госпром — фасад','«Василь Білоус Держпром 02.jpg»','Василь Білоус','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Василь_Білоус_Держпром_02.jpg'],
  ['Сталинские фасады, ОДА','«Харківський національний університет 2»','Star61','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Харківський_національний_університет_2.jpg'],
  ['Фасады модерна','«Житловий будинок (вул. Сумська, 88, Харків) 07»','Тітаренко Михайло','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Житловий_будинок_(вул._Сумська,_88,_Харків)_07.jpg'],
@@ -2126,7 +2141,7 @@ function drawBig(){const r=BMc.getBoundingClientRect(),dpr=Math.min(2,devicePixe
  // ориентиры и метро — главное
  g.textAlign='left';g.textBaseline='middle';const fs=Math.max(11,Math.min(15,11*Math.sqrt(BV.z)));
  LM.forEach(([n,x,z,cl])=>{const[a,b]=P2(x,z);g.font=`700 ${fs}px system-ui`;const w=g.measureText(n).width;g.fillStyle=cl;g.beginPath();g.arc(a,b,6,0,7);g.fill();g.strokeStyle='#111';g.lineWidth=2;g.stroke();if(!free(a+9,b-fs/2-2,w+4,fs+4))return;g.lineWidth=4;g.strokeStyle='rgba(255,255,255,.95)';g.strokeText(n,a+10,b);g.fillStyle='#111';g.fillText(n,a+10,b)});
- Z.forEach(q=>{if(!q.metro)return;const[a,b]=P2(q.x,q.z);g.fillStyle='#d3262e';g.fillRect(a-7,b-7,14,14);g.fillStyle='#fff';g.font='bold 10px Arial';g.textAlign='center';g.fillText('M',a,b+1);g.textAlign='left'});
+ Z.forEach(q=>{if(!q.metro)return;const[a,b]=P2(q.x,q.z);g.fillStyle='#fff';g.beginPath();g.arc(a,b,7.5,0,7);g.fill();g.fillStyle='#e30613';g.beginPath();g.moveTo(a-6,b+4);g.quadraticCurveTo(a-4,b-9,a-2,b-6);g.lineTo(a,b-1);g.lineTo(a+2,b-6);g.quadraticCurveTo(a+4,b-9,a+6,b+4);g.lineTo(a+3.5,b+4);g.quadraticCurveTo(a+2.5,b-2,a+1.5,b-1);g.lineTo(a,b+2);g.lineTo(a-1.5,b-1);g.quadraticCurveTo(a-2.5,b-2,a-3.5,b+4);g.closePath();g.fill();g.textAlign='left'});
  if(KWst){g.textBaseline='middle';for(const sh of KW.SHELTERS){if(!sh.inMap)continue;const p=kwXZ(sh.lat,sh.lng);const[a,b]=P2(p.x,p.z);g.fillStyle='#1f6fd1';g.beginPath();g.arc(a,b,10,0,7);g.fill();g.strokeStyle='#fff';g.lineWidth=2.5;g.stroke();g.fillStyle='#fff';g.font='900 11px Arial';g.textAlign='center';g.fillText('У',a,b+1);g.textAlign='left';
    const n=sh.name;g.font='700 12px system-ui';const w=g.measureText(n).width;if(free(a+13,b-8,w+4,16)){g.lineWidth=3.5;g.strokeStyle='#fff';g.strokeText(n,a+13,b);g.fillStyle='#1f4f9a';g.fillText(n,a+13,b)}}
   for(const l of KW.LANDMARKS){if(!l.inMap)continue;const p=kwXZ(l.lat,l.lng);const[a,b]=P2(p.x,p.z);g.save();g.translate(a,b);g.rotate(Math.PI/4);g.fillStyle='#f29a05';g.fillRect(-7,-7,14,14);g.strokeStyle='#111';g.lineWidth=2;g.strokeRect(-7,-7,14,14);g.restore()}
