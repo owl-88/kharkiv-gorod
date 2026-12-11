@@ -1198,6 +1198,14 @@ function towerKit(b,from,to){const p=b.p;extrude(p,from,to,[mat(0xefece4),new TH
  const m=new THREE.Mesh(geoFrom(G),new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}));m.position.y=y0;m.userData.dr=1;m.castShadow=true;scene.add(m);const g2=new THREE.Mesh(geoFrom(Gg),new THREE.MeshPhongMaterial({vertexColors:true,shininess:90,side:THREE.DoubleSide}));g2.position.y=y0;g2.userData.dr=1;scene.add(g2)}
 // параметри будинків (за фото, що раніше були наклеєні; тепер — лише зразок)
 const HOUSEKIT={
+ // Римарська — за фото Commons 2018–2025 (див. «Джерела»): «Саламандра» (22) — вохра з колосальними колонами і арковими вікнами першого поверху; 23 — рожевий модерн з арками;
+ // 19 — світлий модерн; 9 — жовтий двоповерховий; 4 — білий одноповерховий на бутовому цоколі; філармонія (21) — кремова з білими пілястрами
+ 'Римарська, 22':{gf:5.2,wall:'#d8c27c',trim:'#f2ead0',gwin:'arch',gw:2.4,bay:3.2,cols:1,colFrom:1,win:'rect',balc:[1],balcEvery:2,fh:3.7},
+ 'Римарська, 23':{gf:4.6,wall:'#d8919a',trim:'#f6e2e4',gwin:'arch',bay:3.4,pil:1,win:'arch',top:[0,0,'arch'],fh:4},
+ 'Римарська, 19':{gf:4.6,wall:'#dcd5cb',trim:'#f4f1ec',bay:3,win:'rect',bands:1,balc:[1,2],balcEvery:3,fh:3.5},
+ 'Римарська, 9':{h:8.2,gf:4,wall:'#e6cc68',trim:'#f8f4e6',bay:3,win:'rect',fh:3.4},
+ 'Римарська, 4':{h:5.2,gf:2.4,wall:'#efe9e0',base:'#7d6a5a',trim:'#fbf8f2',bay:2.6,win:'rect',fh:2.1,att:.7},
+ 'Римарська, 21':{h:12.5,gf:5,wall:'#ecd89c',trim:'#fbf8ee',gwin:'rect',gw:2.2,bay:3.4,pil:1,win:'rect',bands:1,fh:3.6},
  'Бурсацький узвіз, 3':{h:10.7,gf:4,wall:'#e6c27a',trim:'#f4ecd6',bay:2.8,pil:1,win:'rect',bands:1,fh:3.3},
  'Бурсацький узвіз, 5':{gf:3.8,wall:'#ead9b8',trim:'#f5efe2',bay:2.9,win:'hood',fh:3.4},
  'Бурсацький узвіз, 7':{gf:3.2,wall:'#ead9b8',trim:'#f5efe2',bay:2.9,win:'rect',fh:3.2},
@@ -1416,7 +1424,9 @@ function build(){console.time('build');initH();initLake();HX=D.hx-4;HZ=D.hz-4;if
     if(red){const aw=mesh(BOX,mat(0x7a1d24),mx+nx*1.3,H-1.15,mz+nz*1.3,L,.12,2.2,null);aw.rotation.order='YXZ';aw.rotation.y=ry;aw.rotation.x=.18}
     else{const n=Math.max(2,Math.round(L/3.2));for(let k=0;k<=n;k++){const t=k/n,px=a[0]+(c[0]-a[0])*t+nx*.15,pz=a[1]+(c[1]-a[1])*t+nz*.15;const p=mesh(BOX,mat(0x9aa3ab),px,H/2,pz,.35,H,.3,null);p.rotation.y=ry}}}
    if(o){o.shop=1;o.h=H}continue}
-  const HP0=b.ad&&(HOUSEPH[b.ad]||HOUSEKIT[b.ad]);const phd=!b.part&&HP0&&!m0&&(!HP0.at||Math.hypot(m.cx-HP0.at[0],m.cz-HP0.at[1])<15);if(phd){if(HOUSEKIT[b.ad]){houseKit(b,HOUSEKIT[b.ad]);if(b.ad==='Сумська, 1')gradusnyk(b,5.4,(b.h*.86-5.4)/.82)}else houseWithPhoto(b,HOUSEPH[b.ad],base)}
+  if(b.ad&&/^Римарська, /.test(b.ad)&&!HOUSEKIT[b.ad]&&!b.part&&b.h>=6.5&&b.h<30){const PAL=['#e4dccd','#d9c39a','#e8d7b4','#cdb9a0','#e2c98e','#d7d3c8','#e9cfc0','#c9cfc4'];const hh=[...b.ad].reduce((s2,c)=>s2*31+c.charCodeAt(0)>>>0,7);
+   HOUSEKIT[b.ad]={gf:b.h>12?4.4:3.8,wall:PAL[hh%PAL.length],trim:'#f5f0e6',bay:2.9+(hh>>3)%3*.2,pil:(hh>>5)%2,win:['rect','hood','arch','ped'][(hh>>7)%4],bands:(hh>>9)%2,fh:3.4}}
+  const HP0=b.ad&&(HOUSEPH[b.ad]||HOUSEKIT[b.ad]);const phd=!b.part&&HP0&&!m0&&(!HP0.at||Math.hypot(m.cx-HP0.at[0],m.cz-HP0.at[1])<15);if(phd){if(HOUSEKIT[b.ad]){houseKit(b,HOUSEKIT[b.ad]);if(b.ad==='Сумська, 1')gradusnyk(b,5.4,(b.h*.86-5.4)/.82);rymExtra(b,m)}else houseWithPhoto(b,HOUSEPH[b.ad],base)}
   if(b.part&&/Виконавчий комітет Харківської міської ради/.test(b.pn||'')&&b.h>31){// башня горсовета: белые пинакли-шпили по углам (фото 2020)
    const W2=mat(0xefece4);const g=new THREE.Group();g.position.set(m.cx,(EXB||0)+b.h,m.cz);scene.add(g);mesh(BOX,W2,0,.5,0,1.1,1,1.1,g);mesh(CYL8,W2,0,1.6,0,.42,1.4,.42,g);mesh(SPH,W2,0,2.6,0,.45,.6,.45,g);mesh(CONE,W2,0,4,0,.16,2.4,.16,g);mesh(SPH,mat(0xd8c070),0,5.3,0,.12,.12,.12,g);g.scale.setScalar(1.7);g.userData.dr=1}
   if(b.part&&/Виконавчий комітет Харківської міської ради/.test(b.pn||'')&&b.h>24){// башня горсовета: ярус з ліпним рослинним фризом і вікнами між пілястрами (фото 2020, Serhii Bobok)
@@ -1479,7 +1489,7 @@ function build(){console.time('build');initH();initLake();HX=D.hx-4;HZ=D.hz-4;if
  plantTrees(TP);fences(D.fen);
  // стволы — препятствия для игрока и машин (камеру не цепляют)
  for(const t of TP){const r=t.big?.32:.24,[x,z]=t;const o=addPoly([[x-r,z-r],[x+r,z-r],[x+r,z+r],[x-r,z+r]],4,null);o.tree=1}
- metroSquare();arches();bursatskyi();poeziiSquare();oldSigns();if(D.zoo)buildZoo(D.zoo);{const MN=D.areas.find(a=>a.t==='monument'&&/Україна, що летить/.test(a.n||''));if(MN)independenceMonument(MN.p.reduce((s2,q)=>s2+q[0],0)/MN.p.length,MN.p.reduce((s2,q)=>s2+q[1],0)/MN.p.length)}
+ metroSquare();arches();bursatskyi();poeziiSquare();oldSigns();rymTower();if(D.zoo)buildZoo(D.zoo);{const MN=D.areas.find(a=>a.t==='monument'&&/Україна, що летить/.test(a.n||''));if(MN)independenceMonument(MN.p.reduce((s2,q)=>s2+q[0],0)/MN.p.length,MN.p.reduce((s2,q)=>s2+q[1],0)/MN.p.length)}
  // фонари, лавочки (реальные точки)
  const dm=DM;
  const KSQ=D.areas.find(a=>a.t==='square'&&pip(121,1250,a.p)||a.t==='square'&&Math.hypot(a.p.reduce((s2,q)=>s2+q[0],0)/a.p.length-136,a.p.reduce((s2,q)=>s2+q[1],0)/a.p.length-1226)<4);
@@ -1882,6 +1892,18 @@ function stekliashka(b,cx,cz){const p=b.p;const WH=mat(0xf3f3f1);const gt=canvas
  const sm=new THREE.MeshBasicMaterial({map:sc});for(const sz of[-1,1]){const pl=mesh(PLANE,sm,0,1.9,sz*.21,4.9,2.8,1,g,true);if(sz<0)pl.rotation.y=Math.PI}
  addPoly(p,3.6,'«Стекляшка»');LM.push(['«Стекляшка»',cx,cz,'#3d4e5c'])}
 
+// Римарська: вивіски й башта (фото 2020–2021)
+function rymExtra(b,m){if(!/^Римарська/.test(b.ad||''))return;const y0=EXB!=null?EXB:0;
+ const face=()=>{let best=null;for(let i=0;i<b.p.length;i++){const A=b.p[i],C=b.p[(i+1)%b.p.length],L=Math.hypot(C[0]-A[0],C[1]-A[1]);if(L<6)continue;let nx=-(C[1]-A[1])/L,nz=(C[0]-A[0])/L;if(pip((A[0]+C[0])/2+nx*.5,(A[1]+C[1])/2+nz*.5,b.p)){nx=-nx;nz=-nz}const rd=roadDist((A[0]+C[0])/2+nx*4,(A[1]+C[1])/2+nz*4);if(!best||rd<best.rd)best={mx:(A[0]+C[0])/2,mz:(A[1]+C[1])/2,nx,nz,L,rd}}return best};
+ if(b.ad==='Римарська, 21'){const f=face();if(f)sign('ХАРКІВСЬКА ФІЛАРМОНІЯ',f.mx+f.nx*.12,y0+b.h-1.4,f.mz+f.nz*.12,Math.atan2(f.nx,f.nz),'#f4ecd0','#5a4320',8,false)}
+ if(b.ad==='Римарська, 4'){const f=face();if(f)sign('ЛОМБАРДЪ',f.mx+f.nx*.1,y0+2.9,f.mz+f.nz*.1,Math.atan2(f.nx,f.nz),'#efe9e0','#2b2b2b',3,false)}}
+// Римарська, 7: надбудова з баштою під синім куполом із золотою маківкою (фото 2020)
+function rymTower(){const bs=D.b.filter(b=>b.ad==='Римарська, 7');if(!bs.length)return;const b=bs.sort((a,c)=>c.h-a.h)[0];let x=0,z=0;for(const q of b.p){x+=q[0];z+=q[1]}x/=b.p.length;z/=b.p.length;
+ // кут, найближчий до вулиці
+ let best=b.p[0],bd=1e9;for(const q of b.p){const r=roadDist(q[0],q[1]);if(r<bd){bd=r;best=q}}const tx=best[0]+(x-best[0])*.18,tz=best[1]+(z-best[1])*.18;
+ const g=new THREE.Group();g.position.set(tx,THmin(b.p)+b.h,tz);g.userData.dr=1;scene.add(g);const WT=mat(0xe9e6df),BL=new THREE.MeshPhongMaterial({color:0x2f6fb5,shininess:60,specular:0x8fb6e0}),GD=new THREE.MeshPhongMaterial({color:0xd6b04a,shininess:90,specular:0xffeeaa});
+ mesh(CYL8,WT,0,2.2,0,2.1,4.4,2.1,g);for(let k=0;k<8;k++){const a=k/8*6.28+.39;const w=mesh(BOX,mat(0x22313b),Math.sin(a)*2.0,2.6,Math.cos(a)*2.0,.7,1.6,.05,g);w.rotation.y=a}
+ mesh(CYL8,WT,0,4.6,0,2.35,.4,2.35,g);const d=mesh(SPH,BL,0,4.8,0,2.1,2.6,2.1,g);d.scale.y=1.25;mesh(CYL8,GD,0,7.7,0,.18,.9,.18,g);mesh(SPH,GD,0,8.4,0,.32,.4,.32,g);mesh(CONE,GD,0,9.2,0,.08,1.2,.08,g)}
 // ===== Майдан Поезії: трикутний сквер між Сковороди (кол. Пушкінська) і Жон Мироносиць. Погруддя Пушкіна (1904) знято 9.11.2022, постамент розібрано 5.06.2024,
 // після чого «Харківзеленбуд» упорядкував територію — у грі на місці постаменту клумба; гранітна бруківка, газони, лави, ліхтарі, липи по краях
 function wallNear(x,z,r){let best=null,bd=r||6;const c=[];for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const g=GRID.get(gk(Math.floor(x/CS)+i,Math.floor(z/CS)+j));if(g)c.push(...g)}
