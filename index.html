@@ -1486,11 +1486,10 @@ function build(){console.time('build');initH();initLake();HX=D.hx-4;HZ=D.hz-4;if
   const WP=D.areas.filter(a=>a.t==='water'||a.t==='fountain').map(a=>a.p);const dE=(x,z,p)=>{let m=1e9;for(let i=0;i<p.length;i++){const[d]=segD(x,z,p[i][0],p[i][1],p[(i+1)%p.length][0],p[(i+1)%p.length][1]);if(d<m)m=d}return m};
   const FP=D.pts.filter(q=>q.t==='fountain'||q.t==='metro');let rm=0;
   for(let i=TP.length-1;i>=0;i--){const[x,z]=TP[i];if(WP.some(p=>{let x1=1e9,x2=-1e9,z1=1e9,z2=-1e9;for(const q of p){x1=Math.min(x1,q[0]);x2=Math.max(x2,q[0]);z1=Math.min(z1,q[1]);z2=Math.max(z2,q[1])}if(x<x1-2||x>x2+2||z<z1-2||z>z2+2)return false;return pip(x,z,p)||dE(x,z,p)<1.5})||FP.some(q=>Math.hypot(q.x-x,q.z-z)<4)){TP.splice(i,1);rm++}}window.__treesInWater=rm}
- {const P0=poezPlan();if(P0)for(const[x,z]of P0.TR){const t=[x,z];t.big=1;t.dec=1;TP.push(t)}}
  plantTrees(TP);fences(D.fen);
  // стволы — препятствия для игрока и машин (камеру не цепляют)
  for(const t of TP){const r=t.big?.32:.24,[x,z]=t;const o=addPoly([[x-r,z-r],[x+r,z-r],[x+r,z+r],[x-r,z+r]],4,null);o.tree=1}
- metroSquare();arches();bursatskyi();poeziiSquare();oldSigns();rymTower();if(D.zoo)buildZoo(D.zoo);{const MN=D.areas.find(a=>a.t==='monument'&&/Україна, що летить/.test(a.n||''));if(MN)independenceMonument(MN.p.reduce((s2,q)=>s2+q[0],0)/MN.p.length,MN.p.reduce((s2,q)=>s2+q[1],0)/MN.p.length)}
+ metroSquare();arches();bursatskyi();oldSigns();rymTower();if(D.zoo)buildZoo(D.zoo);{const MN=D.areas.find(a=>a.t==='monument'&&/Україна, що летить/.test(a.n||''));if(MN)independenceMonument(MN.p.reduce((s2,q)=>s2+q[0],0)/MN.p.length,MN.p.reduce((s2,q)=>s2+q[1],0)/MN.p.length)}
  // фонари, лавочки (реальные точки)
  const dm=DM;
  const KSQ=D.areas.find(a=>a.t==='square'&&pip(121,1250,a.p)||a.t==='square'&&Math.hypot(a.p.reduce((s2,q)=>s2+q[0],0)/a.p.length-136,a.p.reduce((s2,q)=>s2+q[1],0)/a.p.length-1226)<4);
