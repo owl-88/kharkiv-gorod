@@ -1030,7 +1030,8 @@ function extrude(pts,y0,y1,mats){try{const m=extrude0(pts,y0,y1,mats);if(m&&HG){
   if(Math.abs(y0)<.01){const P=m.geometry.attributes.position,by=m.position.y;for(let i=0;i<P.count;i++)if(Math.abs(P.getY(i)-y0)<.01){const t=TH(P.getX(i),P.getZ(i))+.18-by;if(t<P.getY(i)-.02&&t>-3.5)P.setY(i,t)}P.needsUpdate=true;m.geometry.computeBoundingSphere();m.geometry.computeVertexNormals()}}return m}catch(e){return null}}
 // ===== рельеф: карта высот (Copernicus DEM, очищена от домов и деревьев), м относительно медианы района =====
 let HG=null;function initH(){const h=D.hgt;HG=h?{x0:h.x0,z0:h.z0,st:h.st,nx:h.nx,nz:h.nz,a:Float32Array.from(h.d,v=>v/10)}:null}
-function TH(x,z){if(!HG)return 0;let fx=(x-HG.x0)/HG.st,fz=(z-HG.z0)/HG.st;fx=Math.max(0,Math.min(HG.nx-1.001,fx));fz=Math.max(0,Math.min(HG.nz-1.001,fz));const i=Math.floor(fx),j=Math.floor(fz),u=fx-i,v=fz-j,a=HG.a,n=HG.nx;
+function TH(x,z){if(LK&&x>LK.bb[0]&&x<LK.bb[2]&&z>LK.bb[1]&&z<LK.bb[3])return lakeH(x,z);return THo(x,z)}
+function THo(x,z){if(!HG)return 0;let fx=(x-HG.x0)/HG.st,fz=(z-HG.z0)/HG.st;fx=Math.max(0,Math.min(HG.nx-1.001,fx));fz=Math.max(0,Math.min(HG.nz-1.001,fz));const i=Math.floor(fx),j=Math.floor(fz),u=fx-i,v=fz-j,a=HG.a,n=HG.nx;
  return(a[j*n+i]*(1-u)+a[j*n+i+1]*u)*(1-v)+(a[(j+1)*n+i]*(1-u)+a[(j+1)*n+i+1]*u)*v}
 function THmin(p){let m=1e9;for(const[x,z]of p)m=Math.min(m,TH(x,z));let cx=0,cz=0;for(const[x,z]of p){cx+=x;cz+=z}return Math.min(m,TH(cx/p.length,cz/p.length))}
 // основание дома на склоне: от нижней точки, цоколь не выше 0,9 м; с верхней стороны стена уходит в грунт, как у настоящих домов
@@ -1209,14 +1210,67 @@ async function loadCity(){const emb=document.getElementById('cityData');if(emb)r
   if(res.body&&res.body.getReader){const total=+res.headers.get('content-length')||670000;const rd=res.body.getReader();let got=0;const chunks=[];for(;;){const{done,value}=await rd.read();if(done)break;chunks.push(value);got+=value.length;$('ldb').style.width=Math.min(100,got/total*100)+'%';$('ld').textContent=`Загружаем карту центра… ${Math.round(got/1024)} КБ`}
    const all=new Uint8Array(got);let o=0;for(const c of chunks){all.set(c,o);o+=c.length}return JSON.parse(new TextDecoder().decode(all))}
   return await res.json()}catch(e){last=e;console.warn('city.json',e);await new Promise(r=>setTimeout(r,800))}}throw last}
+// ===== Каскадное озеро в саду Шевченко (реконструкция 2019–2020): три бассейна с порогами, гранитные ступени-трибуны, мост, вазоны =====
+// геометрия — tools/lake.py по OSM; уровни — от рельефа; зимой фонтаны законсервированы (вода слита)
+let LK=null;
+function initLake(){const L=D.lake;if(!L)return;const p=L.p;let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9;for(const[x,z]of p){x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z)}const M=L.band+L.landw+13;LK={...L,bb:[x0-M,z0-M,x1+M,z1+M],M}}
+function lakeSD(x,z){const p=LK.p;let md=1e9,ins=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[i],b=p[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])ins=!ins;const[d]=segD(x,z,a[0],a[1],b[0],b[1]);if(d<md)md=d}return ins?-md:md}
+function lakePool(x){for(const q of LK.pools)if(x>=q.x[0]&&x<q.x[1])return q;return x<LK.pools[0].x[0]?LK.pools[0]:LK.pools[LK.pools.length-1]}
+function lakeH(x,z){const o=THo(x,z),d=lakeSD(x,z);const q=lakePool(x),[sd,sh,ns]=LK.step;
+ if(d<0)return q.bot;if(d<LK.rim)return q.rim-.05;const B=LK.band,Lw=LK.landw;
+ if(d<B)return q.rim+(d-LK.rim)/(ns*sd)*ns*sh-.08;if(d<B+Lw)return q.land-.03;if(d<B+Lw+6)return q.land+(o-q.land)*(d-B-Lw)/6;return o}
+// высота ступени под ногами (над рельефом) — для ходьбы по трибунам
+function lakeStep(x,z){if(!LK||x<LK.bb[0]||x>LK.bb[2]||z<LK.bb[1]||z>LK.bb[3])return 0;const d=lakeSD(x,z);if(d<LK.rim||d>LK.band)return 0;const q=lakePool(x),[sd,sh]=LK.step;const k=Math.min(LK.step[2]-1,Math.floor((d-LK.rim)/sd));return Math.max(0,q.rim+(k+1)*sh-TH(x,z))}
+function shapeOf(r){const s=new THREE.Shape(r[0].map(([x,z])=>new THREE.Vector2(x,-z)));for(const h of r.slice(1))s.holes.push(new THREE.Path(h.map(([x,z])=>new THREE.Vector2(x,-z))));return s}
+function slab(rings,y0,y1,m){for(const r of rings){const g=new THREE.ExtrudeGeometry(shapeOf(r),{depth:Math.max(.02,y1-y0),bevelEnabled:false,UVGenerator:UVG});g.rotateX(-Math.PI/2);g.translate(0,y0,0);const ms=new THREE.Mesh(g,m);ms.castShadow=ms.receiveShadow=true;ms.userData.dr=1;scene.add(ms)}}
+function buildLake(){if(!LK)return;const W=WINTER;
+ const granT=canvasTex(128,128,(g,w,h)=>{g.fillStyle='#a7a8a4';g.fillRect(0,0,w,h);for(let i=0;i<2400;i++){const c=120+Math.random()*90|0;g.fillStyle=`rgba(${c},${c},${c-6},.35)`;g.fillRect(Math.random()*w,Math.random()*h,1.5,1.5)}g.fillStyle='rgba(60,60,60,.35)';g.fillRect(0,0,w,1);g.fillRect(0,0,1,h)});granT.wrapS=granT.wrapT=THREE.RepeatWrapping;
+ const gran=LIN(new THREE.MeshLambertMaterial({map:granT})),granD=mat(0x8c8d89);
+ const rubT=canvasTex(128,128,(g,w,h)=>{g.fillStyle='#6f6a60';g.fillRect(0,0,w,h);for(let i=0;i<90;i++){const c=110+Math.random()*80|0;g.fillStyle=`rgb(${c},${c-8},${c-20})`;g.beginPath();g.ellipse(Math.random()*w,Math.random()*h,6+Math.random()*9,4+Math.random()*6,Math.random()*3,0,7);g.fill()}});rubT.wrapS=rubT.wrapT=THREE.RepeatWrapping;const rub=LIN(new THREE.MeshLambertMaterial({map:rubT}));
+ const botT=canvasTex(128,128,(g,w,h)=>{g.fillStyle=W?'#c9cfd4':'#5b7a6c';g.fillRect(0,0,w,h);if(W)for(let i=0;i<40;i++){g.fillStyle=`rgba(120,130,135,${.15+Math.random()*.2})`;g.beginPath();g.ellipse(Math.random()*w,Math.random()*h,4+Math.random()*12,2+Math.random()*6,Math.random()*3,0,7);g.fill()}});botT.wrapS=botT.wrapT=THREE.RepeatWrapping;const botM=LIN(new THREE.MeshLambertMaterial({map:botT}));
+ const[sd,sh,ns]=LK.step;
+ for(const q of LK.pools){
+  slab(q.floor,q.bot-.3,q.bot,botM);// дно: зимой вода слита, на дне снег
+  if(!W)slab(q.floor,q.bot,q.rim-.25,LIN(new THREE.MeshStandardMaterial({color:0x3f7f63,metalness:.1,roughness:.15,transparent:true,opacity:.85})));
+  slab(q.rimr,q.bot-.3,q.rim,gran);// гранитный борт
+  for(let k=0;k<ns;k++)slab(q.steps[k],q.rim-.4,q.rim+(k+1)*sh,gran);// ступени-трибуны
+  slab(q.landr,q.land-.6,q.land,granD)}
+ // стенки бассейнов (внутренняя грань борта) и пороги-перепады из бутового камня
+ for(const q of LK.pools)for(const r of q.floor){const pos=[];const ring=r[0];for(let i=0;i<ring.length;i++){const A=ring[i],B=ring[(i+1)%ring.length];pos.push(A[0],q.bot,A[1],B[0],q.bot,B[1],B[0],q.rim,B[1],A[0],q.bot,A[1],B[0],q.rim,B[1],A[0],q.rim,A[1])}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(new Float32Array(pos.length/3*2),2));g.computeVertexNormals();const m=new THREE.Mesh(g,mat(0x95968f,{side:THREE.DoubleSide}));m.userData.dr=1;scene.add(m)}
+ LK.weirs.forEach((w,i)=>{const lo=LK.pools[i],hi=LK.pools[i+1];const[a,b]=w;const L=Math.hypot(b[0]-a[0],b[1]-a[1]);const g=new THREE.BoxGeometry(.7,hi.rim-lo.bot+.1,L);const m=new THREE.Mesh(g,rub);m.position.set((a[0]+b[0])/2,(hi.rim+lo.bot)/2,(a[1]+b[1])/2);m.rotation.y=Math.atan2(b[0]-a[0],b[1]-a[1]);m.castShadow=m.receiveShadow=true;m.userData.dr=1;scene.add(m)});
+ // бассейн не проходной (борт), ступени — проходные
+ for(const q of LK.pools)for(const r of q.floor){const o=addPoly(r[0],1.2,null);o.tree=1}
+ // мост: чугунный, зелёный, с узорными решётками (по фото 2020–2021)
+ {const[a,b]=LK.bridge,q=lakePool((a[0]+b[0])/2);const L=Math.hypot(b[0]-a[0],b[1]-a[1]),ang=Math.atan2(b[0]-a[0],b[1]-a[1]),cx=(a[0]+b[0])/2,cz=(a[1]+b[1])/2,y=q.land;
+  const G=new THREE.Group();G.position.set(cx,0,cz);G.rotation.y=ang;G.userData.dr=1;scene.add(G);const grn=pbrMat(0x2f4a3b,{metalness:.55,roughness:.5});
+  mesh(BOX,granD,0,y-.12,0,3.2,.24,L,G);mesh(BOX,grn,0,y-.42,0,2.9,.36,L-1,G);
+  const barT=canvasTex(256,64,(g,w,h)=>{g.clearRect(0,0,w,h);g.strokeStyle='#fff';g.lineWidth=3;g.strokeRect(2,4,w-4,h-8);for(let x=0;x<w;x+=32){g.beginPath();g.ellipse(x+16,h/2,12,20,0,0,7);g.stroke();g.beginPath();g.moveTo(x,4);g.lineTo(x,h-4);g.stroke()}},true);
+  const rm=LIN(new THREE.MeshStandardMaterial({color:0x2f4a3b,map:barT,alphaTest:.5,side:THREE.DoubleSide,metalness:.5,roughness:.5}));
+  for(const sx of[-1.5,1.5]){const pl=new THREE.Mesh(new THREE.PlaneGeometry(L,1.1),rm);pl.position.set(sx,y+.55,0);pl.rotation.y=Math.PI/2;pl.material.map.repeat.set(L/1.6,1);pl.material.map.wrapS=THREE.RepeatWrapping;G.add(pl);mesh(BOX,grn,sx,y+1.12,0,.08,.06,L,G);
+   for(const zz of[-L/2+.3,L/2-.3]){mesh(CYL8,grn,sx,y+1.8,zz,.09,3.6,.09,G);mesh(SPH,LIN(new THREE.MeshLambertMaterial({color:0xfff2d0,emissive:0xffe3a0,emissiveIntensity:.6})),sx,y+3.65,zz,.22,.3,.22,G)}}
+  // настил моста — проходной
+  HZ_.push({x:cx,z:cz,ca:Math.cos(-ang),sa:Math.sin(-ang),f:(u,v)=>Math.abs(u)<1.5&&Math.abs(v)<L/2?y-TH(cx+u*Math.cos(ang)+v*Math.sin(ang),cz-u*Math.sin(ang)+v*Math.cos(ang)):0})}
+ // бетонные вазоны с деревьями на ступенях (по фото: по 4 с каждой стороны)
+ const pp=LK.p;const onBand=(x,side)=>{let best=null,bd=1e9;for(let i=0;i<pp.length;i++){const A=pp[i],B=pp[(i+1)%pp.length];if(Math.abs(B[0]-A[0])<5)continue;if(!(x>=Math.min(A[0],B[0])&&x<=Math.max(A[0],B[0])))continue;const t=(x-A[0])/(B[0]-A[0]),z=A[1]+(B[1]-A[1])*t;if(side<0?z<bd:z>-bd){bd=side<0?z:-z;best=[x,z]}}return best};
+ const bowl=mat(0x9c9a94),bark=mat(0x4a3a2c);
+ for(const side of[-1,1])for(const x of[97,140,186,224]){const e=onBand(x,side);if(!e)continue;const q=lakePool(x);const z=e[1]+side*(LK.rim+sd*2.5);const y=q.rim+3*sh;
+  mesh(CYL,bowl,x,y+.38,z,1.15,.76,1.15);mesh(CYL,mat(0x5b4636),x,y+.77,z,1.0,.04,1.0);mesh(CYL8,bark,x,y+1.6,z,.09,1.7,.09);for(let k=0;k<4;k++){const br=mesh(CYL8,bark,x+Math.cos(k*1.6)*.35,y+2.5,z+Math.sin(k*1.6)*.35,.04,1.1,.04);br.rotation.z=Math.cos(k*1.6)*.6;br.rotation.x=Math.sin(k*1.6)*.6}}}
+// белая ротонда (беседка) — на месте павильонов-навесов у каскада
+function rotunda(cx,cz,R,H){const y0=EXB||0,G=new THREE.Group();G.position.set(cx,y0,cz);G.userData.dr=1;scene.add(G);const wh=mat(0xf1efe8),rf=mat(0x6c7a74);
+ mesh(CYL,mat(0xc9c7c0),0,.25,0,R+.4,.5,R+.4,G);for(let i=0;i<8;i++){const a=i*Math.PI/4;mesh(CYL8,wh,Math.cos(a)*R,.5+H/2,Math.sin(a)*R,.18,H,.18,G)}
+ mesh(CYL,wh,0,.5+H+.25,0,R+.35,.5,R+.35,G);const d=new THREE.Mesh(new THREE.SphereGeometry(R+.3,20,8,0,Math.PI*2,0,Math.PI/2),rf);d.scale.y=.55;d.position.y=.5+H+.5;G.add(d);mesh(SPH,wh,0,.5+H+.5+(R+.3)*.55+.15,0,.25,.4,.25,G)}
 function buildTerrain(){if(HG){// рельеф земли — сетка по карте высот (шаг как у данных)
   const nx=HG.nx,nz=HG.nz,st=HG.st;const pos=new Float32Array(nx*nz*3),uv=new Float32Array(nx*nz*2);for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const k=j*nx+i,x=HG.x0+i*st,z=HG.z0+j*st;pos[k*3]=x;pos[k*3+1]=HG.a[k]-.03;pos[k*3+2]=z;uv[k*2]=x/10;uv[k*2+1]=-z/10}
   const tT=snowT.clone();tT.needsUpdate=true;tT.repeat.set(1,1);const tm=new THREE.MeshLambertMaterial({map:tT,polygonOffset:true,polygonOffsetFactor:2,polygonOffsetUnits:4});const TS=32;
   for(let j0=0;j0<nz-1;j0+=TS)for(let i0=0;i0<nx-1;i0+=TS){const j1=Math.min(nz-1,j0+TS),i1=Math.min(nx-1,i0+TS);const w=i1-i0+1,h=j1-j0+1;const p2=new Float32Array(w*h*3),u2=new Float32Array(w*h*2);
    for(let j=0;j<h;j++)for(let i=0;i<w;i++){const k=(j0+j)*nx+(i0+i),q=j*w+i;p2.set(pos.subarray(k*3,k*3+3),q*3);u2.set(uv.subarray(k*2,k*2+2),q*2)}
-   const idx=[];for(let j=0;j<h-1;j++)for(let i=0;i<w-1;i++){const a=j*w+i,b=a+1,c=a+w,d=c+1;idx.push(a,c,b,b,c,d)}const tg=new THREE.BufferGeometry();tg.setAttribute('position',new THREE.BufferAttribute(p2,3));tg.setAttribute('uv',new THREE.BufferAttribute(u2,2));tg.setIndex(idx);tg.computeVertexNormals();
-   const terr=new THREE.Mesh(tg,tm);terr.receiveShadow=true;terr.userData.dr=1;scene.add(terr)}}}
-function build(){console.time('build');initH();HX=D.hx-4;HZ=D.hz-4;if(D.bx){BX1=D.bx[0]+4;BX2=D.bx[1]-4;BZ1=D.bz[0]+4;BZ2=D.bz[1]-4}else{BX1=-HX;BX2=HX;BZ1=-HZ;BZ2=HZ}buildTerrain();
+   const idx=[];for(let j=0;j<h-1;j++)for(let i=0;i<w-1;i++){if(LK){const x=HG.x0+(i0+i)*st,z=HG.z0+(j0+j)*st;if(x>=LK.bb[0]&&x+st<=LK.bb[2]&&z>=LK.bb[1]&&z+st<=LK.bb[3])continue}const a=j*w+i,b=a+1,c=a+w,d=c+1;idx.push(a,c,b,b,c,d)}const tg=new THREE.BufferGeometry();tg.setAttribute('position',new THREE.BufferAttribute(p2,3));tg.setAttribute('uv',new THREE.BufferAttribute(u2,2));tg.setIndex(idx);tg.computeVertexNormals();
+   const terr=new THREE.Mesh(tg,tm);terr.receiveShadow=true;terr.userData.dr=1;scene.add(terr)}
+  // зона каскада: та же земля, но мелкой сеткой (0,6 м) — повторяет ступени и чаши
+  if(LK){const st=HG.st;const gx0=HG.x0+Math.ceil((LK.bb[0]-HG.x0)/st)*st,gz0=HG.z0+Math.ceil((LK.bb[1]-HG.z0)/st)*st,gx1=HG.x0+Math.floor((LK.bb[2]-HG.x0)/st)*st,gz1=HG.z0+Math.floor((LK.bb[3]-HG.z0)/st)*st;LK.bb=[gx0,gz0,gx1,gz1];
+   const f=.625,W=Math.round((gx1-gx0)/f)+1,H=Math.round((gz1-gz0)/f)+1,ps=new Float32Array(W*H*3),us=new Float32Array(W*H*2);for(let j=0;j<H;j++)for(let i=0;i<W;i++){const k=j*W+i,x=gx0+i*(gx1-gx0)/(W-1),z=gz0+j*(gz1-gz0)/(H-1);ps[k*3]=x;ps[k*3+1]=TH(x,z)-.03;ps[k*3+2]=z;us[k*2]=x/10;us[k*2+1]=-z/10}
+   const ix=[];for(let j=0;j<H-1;j++)for(let i=0;i<W-1;i++){const a=j*W+i,b=a+1,c=a+W,d=c+1;ix.push(a,c,b,b,c,d)}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(ps,3));g.setAttribute('uv',new THREE.BufferAttribute(us,2));g.setIndex(ix);g.computeVertexNormals();const m=new THREE.Mesh(g,tm);m.receiveShadow=true;m.userData.dr=1;scene.add(m)}}}
+function build(){console.time('build');initH();initLake();HX=D.hx-4;HZ=D.hz-4;if(D.bx){BX1=D.bx[0]+4;BX2=D.bx[1]-4;BZ1=D.bz[0]+4;BZ2=D.bz[1]-4}else{BX1=-HX;BX2=HX;BZ1=-HZ;BZ2=HZ}buildTerrain();buildLake();
  const gm0=new THREE.MeshLambertMaterial({map:snowT,polygonOffset:true,polygonOffsetFactor:2,polygonOffsetUnits:4});snowT.repeat.set(400,400);
  const ground=new THREE.Mesh(new THREE.PlaneGeometry(4000,4000),gm0);window.GROUND=ground;if(HG)ground.position.y=HG.a.reduce((m,v)=>Math.min(m,v),1e9)-1;ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;ground.userData.dr=1;scene.add(ground);
 
@@ -1226,6 +1280,7 @@ function build(){console.time('build');initH();HX=D.hx-4;HZ=D.hz-4;if(D.bx){BX1=
  if(A.park)flat(A.park,.01,new THREE.MeshLambertMaterial({map:snowT}),6);
  if(A.grass)flat(A.grass,.02,gm,8);if(A.flower)flat(A.flower,.025,mat(0xe2e0dc),8);if(A.wood)flat(A.wood,.018,gm,8);
  if(A.plaza)flat(A.plaza,.015,new THREE.MeshLambertMaterial({map:plazaT}),12);if(A.parking)flat(A.parking,.035,mat(0x6c7176),10);if(A.pitch)flat(A.pitch,.03,mat(0x8fa39a),10);
+ if(D.lake){const lp=D.lake.p;A.water=(A.water||[]).filter(p=>!(p.length>20&&Math.abs(p.reduce((s,q)=>s+q[0],0)/p.length-lp.reduce((s,q)=>s+q[0],0)/lp.length)<3))}
  {const dry=D.areas.filter(a=>a.t==='water'&&/Сух/.test(a.n||''));A.water=(A.water||[]).filter(p=>!dry.some(a=>a.p===p));for(const a of dry)dryFountain(a)}
  if(A.water)flat(A.water,.06,WINTER?new THREE.MeshLambertMaterial({color:0xd6e6ee}):new THREE.MeshPhongMaterial({color:0x3f7f9e,shininess:120,specular:0xffffff}),10);if(A.monument)flat(A.monument,.05,mat(0x9aa0a6),10);
  // дороги и дорожки
@@ -1261,6 +1316,7 @@ function build(){console.time('build');initH();HX=D.hx-4;HZ=D.hz-4;if(D.bx){BX1=
  for(const m of META){const{b,style,base,m0,inG,o}=m;let low=m0;EXB=null;if(HG){const hmn=THmin(b.p);EXB=baseH(b.p);if(!m0&&EXB-hmn>3.5){extrude(b.p,hmn-EXB-.3,-3.5,[roofM,PLINTH])}}
   if(style==='opera'){opera(b,m.cx,m.cz);continue}
   if(b.hp)continue;// контур разложен на 3D-части OSM — рисуем только части
+  if(D.lake&&!b.part&&((Math.abs(m.cx-104)<5&&Math.abs(m.cz-208)<5)||(Math.abs(m.cx-212.5)<5&&Math.abs(m.cz-194)<5))){rotunda(m.cx,m.cz,2.6,3.4);continue}
   if(b.part&&PAREA(b.p)<25&&!/Банк «Північний»/.test(b.pn||'')){const cm=mat(new THREE.Color(base).getHex());extrude(b.p,m0,b.h,[cm,cm]);continue}// пилястры, карнизы, башенки — гладкие, без окон
   if(b.part&&/Банк «Північний»/.test(b.pn||'')&&PAREA(b.p)<500)continue;// детальная OSM-модель (стены-кольца, окна-блоки) заменена фото-фасадом
   if(/Храм|Собор|Церква|церква/.test(b.n||'')&&b.k==='church'&&b.h<45){church(b,m.cx,m.cz);continue}
@@ -1298,6 +1354,7 @@ function build(){console.time('build');initH();HX=D.hx-4;HZ=D.hz-4;if(D.bx){BX1=
  const TP=[];for(const p of D.pts)if(p.t==='tree')TP.push([p.x,p.z]);
  const scat=(polys,density,cap)=>{let c=0;const okR=(x,z)=>!RP||roadDist(x,z)>1.6;for(const p of polys){let x1=1e9,x2=-1e9,z1=1e9,z2=-1e9;for(const[x,z]of p){x1=Math.min(x1,x);x2=Math.max(x2,x);z1=Math.min(z1,z);z2=Math.max(z2,z)}const area=(x2-x1)*(z2-z1);const n=Math.min(density<30?2600:600,Math.round(area/density));for(let i=0;i<n&&c<cap;i++){const x=x1+rr()*(x2-x1),z=z1+rr()*(z2-z1);if(pip(x,z,p)&&!blocked(x,z,2)&&okR(x,z)){TP.push([x,z]);c++}}}};
  if(A.wood)scat(A.wood,55,1700);{const SH=D.areas.filter(a=>a.t==='park'&&/Шевченка/.test(a.n||'')).map(a=>a.p);const n0=TP.length;scat(SH,26,2600);for(let i=n0;i<TP.length;i++)TP[i].big=1}if(A.park)scat(D.areas.filter(a=>a.t==='park'&&!/Шевченка/.test(a.n||'')).map(a=>a.p),70,1600);if(A.grass)scat(A.grass.filter(q=>q.length>5),160,500);
+ if(LK){for(let i=TP.length-1;i>=0;i--){const t=TP[i];if(t[0]>LK.bb[0]&&t[0]<LK.bb[2]&&t[1]>LK.bb[1]&&t[1]<LK.bb[3]&&lakeSD(t[0],t[1])<LK.band+.8)TP.splice(i,1)}}// на ступенях каскада деревьев нет — только вазоны
  plantTrees(TP);fences(D.fen);
  // стволы — препятствия для игрока и машин (камеру не цепляют)
  for(const t of TP){const r=t.big?.32:.24,[x,z]=t;const o=addPoly([[x-r,z-r],[x+r,z-r],[x+r,z+r],[x-r,z+r]],4,null);o.tree=1}
@@ -1332,7 +1389,7 @@ function build(){console.time('build');initH();HX=D.hx-4;HZ=D.hz-4;if(D.bx){BX1=
  streetLife();today();
 }
 // ================= ДЗЕРКАЛЬНИЙ СТРУМІНЬ =================
-const HZ_=[];function groundH(x,z){for(const h of HZ_){const dx=x-h.x,dz=z-h.z;if(Math.abs(dx)>14||Math.abs(dz)>14)continue;const u=dx*h.ca-dz*h.sa,v=dx*h.sa+dz*h.ca;const y=h.f(u,v);if(y>0)return y}return 0}
+const HZ_=[];function groundH(x,z){const ls=lakeStep(x,z);if(ls>0)return ls;for(const h of HZ_){const dx=x-h.x,dz=z-h.z;if(Math.abs(dx)>14||Math.abs(dz)>14)continue;const u=dx*h.ca-dz*h.sa,v=dx*h.sa+dz*h.ca;const y=h.f(u,v);if(y>0)return y}return 0}
 function mirrorStream(x,z){let pool=null,pa=0;for(const a of D.areas){if(a.t!=='water')continue;const cx=a.p.reduce((s,q)=>s+q[0],0)/a.p.length,cz=a.p.reduce((s,q)=>s+q[1],0)/a.p.length;const d=Math.hypot(cx-x,cz-z);if(d>70||d<3)continue;const ar=Math.abs(a.p.reduce((s,q,i)=>{const n=a.p[(i+1)%a.p.length];return s+q[0]*n[1]-n[0]*q[1]},0))/2;if(ar>pa){pa=ar;pool={a,cx,cz}}}
  const ang=pool?Math.atan2(pool.cx-x,pool.cz-z):0;const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ang;scene.add(g);
  const W=mat(0xf7f5ef),G1=mat(0x8d8f8c),G2=mat(0x6f7270),ice=WINTER?mat(0xdbe8ef):new THREE.MeshPhongMaterial({color:0x4f93b5,shininess:120,specular:0xffffff});
