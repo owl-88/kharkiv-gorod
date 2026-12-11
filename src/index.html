@@ -1025,20 +1025,23 @@ const UVG={generateTopUV(g,v,a,b,c){return[new THREE.Vector2(v[a*3],v[a*3+1]),ne
  generateSideWallUV(g,v,a,b,c,d){const ax=v[a*3],ay=v[a*3+1],bx=v[b*3],by=v[b*3+1];let dx=bx-ax,dy=by-ay;const L=Math.hypot(dx,dy)||1;dx/=L;dy/=L;const u=i=>v[i*3]*dx+v[i*3+1]*dy;
   return[new THREE.Vector2(u(a),v[a*3+2]),new THREE.Vector2(u(b),v[b*3+2]),new THREE.Vector2(u(c),v[c*3+2]),new THREE.Vector2(u(d),v[d*3+2])]}};
 let EXB=null;const PLINTH=new THREE.MeshLambertMaterial({color:0x8d8780});
-function extrude(pts,y0,y1,mats){try{const m=extrude0(pts,y0,y1,mats);if(m&&HG){m.position.y+=EXB!=null?EXB:THmin(pts);m.userData.dr=1}return m}catch(e){return null}}
+function extrude(pts,y0,y1,mats){try{const m=extrude0(pts,y0,y1,mats);if(m&&HG){m.position.y+=EXB!=null?EXB:THmin(pts);m.userData.dr=1;
+  // дом на склоне: низ стен опускаем до тротуара в каждой точке — витрины идут вниз вместе с улицей, без серой «подставки»
+  if(Math.abs(y0)<.01){const P=m.geometry.attributes.position,by=m.position.y;for(let i=0;i<P.count;i++)if(Math.abs(P.getY(i)-y0)<.01){const t=TH(P.getX(i),P.getZ(i))+.18-by;if(t<P.getY(i)-.02&&t>-3.5)P.setY(i,t)}P.needsUpdate=true;m.geometry.computeBoundingSphere();m.geometry.computeVertexNormals()}}return m}catch(e){return null}}
 // ===== рельеф: карта высот (Copernicus DEM, очищена от домов и деревьев), м относительно медианы района =====
 let HG=null;function initH(){const h=D.hgt;HG=h?{x0:h.x0,z0:h.z0,st:h.st,nx:h.nx,nz:h.nz,a:Float32Array.from(h.d,v=>v/10)}:null}
 function TH(x,z){if(!HG)return 0;let fx=(x-HG.x0)/HG.st,fz=(z-HG.z0)/HG.st;fx=Math.max(0,Math.min(HG.nx-1.001,fx));fz=Math.max(0,Math.min(HG.nz-1.001,fz));const i=Math.floor(fx),j=Math.floor(fz),u=fx-i,v=fz-j,a=HG.a,n=HG.nx;
  return(a[j*n+i]*(1-u)+a[j*n+i+1]*u)*(1-v)+(a[(j+1)*n+i]*(1-u)+a[(j+1)*n+i+1]*u)*v}
 function THmin(p){let m=1e9;for(const[x,z]of p)m=Math.min(m,TH(x,z));let cx=0,cz=0;for(const[x,z]of p){cx+=x;cz+=z}return Math.min(m,TH(cx/p.length,cz/p.length))}
 // основание дома на склоне: от нижней точки, цоколь не выше 0,9 м; с верхней стороны стена уходит в грунт, как у настоящих домов
-function baseH(p){if(p._bh!=null)return p._bh;const a=THmin(p),b=THmax(p);let f=-1e9,best=1e9,bf=-1e9;
+function baseH(p){if(p._bh!=null)return p._bh;const a=THmin(p),b=THmax(p);let f=-1e9,best=1e9,bf=-1e9,fs=0,fn=0;
  // дом встаёт на уровень тротуара перед уличным фасадом (рельеф берём в 3 м снаружи стены, по верхней точке вдоль фасада):
  // витрины не уходят под тротуар, цоколь появляется только вниз по склону (не выше 2,2 м)
  let cx=0,cz=0;for(const q of p){cx+=q[0];cz+=q[1]}cx/=p.length;cz/=p.length;
  for(let i=0;i<p.length;i++){const A=p[i],B=p[(i+1)%p.length],L=Math.hypot(B[0]-A[0],B[1]-A[1]);if(L<2)continue;let nx=-(B[1]-A[1])/L,nz=(B[0]-A[0])/L;const mx=(A[0]+B[0])/2,mz=(A[1]+B[1])/2;if((mx+nx-cx)**2+(mz+nz-cz)**2<(mx-cx)**2+(mz-cz)**2){nx=-nx;nz=-nz}
-  const d=typeof RP!=='undefined'&&RP?roadDist(mx+nx*3,mz+nz*3):99;let h=-1e9;for(const t of[.1,.5,.9]){const x=A[0]+(B[0]-A[0])*t+nx*3,z=A[1]+(B[1]-A[1])*t+nz*3;h=Math.max(h,TH(x,z))}
-  if(d<10)f=Math.max(f,h);if(d<best){best=d;bf=h}}
+  const d=typeof RP!=='undefined'&&RP?roadDist(mx+nx*3,mz+nz*3):99;let h=-1e9;for(const t of[.1,.5,.9]){const x=A[0]+(B[0]-A[0])*t+nx*3,z=A[1]+(B[1]-A[1])*t+nz*3;const hh=TH(x,z);h=Math.max(h,hh);if(d<10){fs+=hh*L;fn+=L}}
+  if(d<10)f=1;if(d<best){best=d;bf=h}}
+ f=fn?fs/fn:-1e9;
  const fr=(f>-1e9?f:bf>-1e9&&best<25?bf:Math.min(b,a+.9))+(f>-1e9||best<25?.2:0);return p._bh=Math.max(a,Math.min(fr,a+2.2,b+.6))}
 function THmax(p){let m=-1e9;for(const[x,z]of p)m=Math.max(m,TH(x,z));return m}
 // накидываем плоскую геометрию на рельеф: дробим треугольники до maxL метров и поднимаем вершины
@@ -1255,7 +1258,7 @@ function build(){console.time('build');initH();HX=D.hx-4;HZ=D.hz-4;if(D.bx){BX1=
   const m0=b.m||0;const o=m0<2.5?addPoly(b.p,b.h,b.n):null;META.push({b,cx,cz,inG,style,base,m0,o,osb:!inG&&style!=='modern'&&rr()<.2})}
  placeVenues();
  RP=buildRoadPts();const ROOF={pos:[],col:[]},DOORS=[],tmpc=new THREE.Color(),snowC=new THREE.Color(0xe6ebf0);
- for(const m of META){const{b,style,base,m0,inG,o}=m;let low=m0;EXB=null;if(HG){const hmn=THmin(b.p);EXB=baseH(b.p);if(!m0&&EXB-hmn>.25){extrude(b.p,hmn-EXB-.3,0,[roofM,PLINTH])}}
+ for(const m of META){const{b,style,base,m0,inG,o}=m;let low=m0;EXB=null;if(HG){const hmn=THmin(b.p);EXB=baseH(b.p);if(!m0&&EXB-hmn>3.5){extrude(b.p,hmn-EXB-.3,-3.5,[roofM,PLINTH])}}
   if(style==='opera'){opera(b,m.cx,m.cz);continue}
   if(b.hp)continue;// контур разложен на 3D-части OSM — рисуем только части
   if(b.part&&PAREA(b.p)<25&&!/Банк «Північний»/.test(b.pn||'')){const cm=mat(new THREE.Color(base).getHex());extrude(b.p,m0,b.h,[cm,cm]);continue}// пилястры, карнизы, башенки — гладкие, без окон

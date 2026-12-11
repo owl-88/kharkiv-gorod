@@ -21,7 +21,7 @@ valid=(~np.isnan(H)).astype(np.float32);Hf=np.nan_to_num(H)
 for s in (3,6,12,24):
   num=cv2.GaussianBlur(Hf*valid,(0,0),s);den=cv2.GaussianBlur(valid,(0,0),s)
   fill=num/np.maximum(den,1e-6);Hf=np.where(valid>0,Hf,np.where(den>1e-3,fill,Hf));valid=np.maximum(valid,(den>1e-3).astype(np.float32))
-Hf=cv2.GaussianBlur(Hf,(0,0),3.2)
+Hf=cv2.GaussianBlur(Hf,(0,0),7.0)  # σ≈35 м: убирает бугры от вычищенных крыш и деревьев, сохраняет уклоны улиц
 base=float(round(np.median(Hf),1))
 q=np.round((Hf-base)*10).astype(int)   # дециметры относительно base
 D['hgt']={'x0':int(x0),'z0':int(z0),'st':st,'nx':len(xs),'nz':len(zs),'base':base,'d':q.flatten().tolist()}
