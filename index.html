@@ -1129,6 +1129,11 @@ const HOUSEPH={
  'Сумська, 1':{key:'sumska-1',src:'photos/sumska-1.jpg',dir:[0,1],tile:{src:'photos/sumska-1-tile.jpg',mw:4.3},wall:'#d9c7ad'},
  'Сумська, 3':{faces:[{dir:[1,0],src:'photos/sumska-3.jpg'}],h:7.5,wall:'#d79a86'},
  'Сумська, 4':{at:[258,1098],faces:[{dir:[-1,0],src:'photos/sumska-4.jpg',uw:30,right:1}],h:14,wall:'#d8b77c'},
+ 'Сумська, 5':{faces:[{dir:[1,0],src:'photos/sumska-5.jpg',uw:17}],h:20.6,wall:'#cbb9a8'},
+ 'Сумська, 7/9':{faces:[{dir:[1,0],src:'photos/sumska-7.jpg',uw:36}],h:20.5,wall:'#b89a94'},
+ 'Сумська, 17':{faces:[{dir:[1,0],src:'photos/sumska-17.jpg',uw:20}],wall:'#c9b48e'},
+ 'Сумська, 19':{faces:[{dir:[1,0],src:'photos/sumska-19.jpg',uw:30}],h:16,wall:'#c8c0c4'},
+ 'Сумська, 23':{faces:[{dir:[1,0],src:'photos/sumska-23.jpg'}],h:10.5,wall:'#e2b98f'},
  'Сумська, 2':{faces:[{dir:[-1,0],src:'photos/sumska-2-w.jpg'},{dir:[0,1],src:'photos/sumska-2-s.jpg'}],h:17.5,wall:'#b8c8c8'},
 };// адрес OSM → {src, gf: доля высоты первого этажа в кадре, top: доля неба/крыши сверху, credit}
 const HPTEX={};function housePhotoMat(key,src){if(HPTEX[key])return HPTEX[key];const t=new THREE.TextureLoader().load(src);t.encoding=THREE.sRGBEncoding;t.anisotropy=8;t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;const m=new THREE.MeshLambertMaterial({map:t});FMATS.push(m);return HPTEX[key]=m}
@@ -1914,6 +1919,11 @@ const CREDITS={photos:[
  ['Оперный театр — облицовка','«Kharkiv National Academic Opera and Ballet Theatre 2020 - 03»','Serhii Bobok','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Kharkiv_National_Academic_Opera_and_Ballet_Theatre_2020_-_03.jpg'],
  ['Сумская, 3 (дом Федецкого), 2020','«Будинок Федецького по вул. Сумська, 3.jpg»','Tala tamila','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Будинок_Федецького_по_вул._Сумська,_3.jpg'],
  ['Сумская, 4 (дом купца Лисикова), 2020','«Будинок купця Лисикова, потім приватна нервова клініка проф. Геймановича (вул. Сумська, 4).jpg»','Михайло Тітаренко Олександрович','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Будинок_купця_Лисикова,_потім_приватна_нервова_клініка_проф._Геймановича_(вул._Сумська,_4).jpg'],
+ ['Сумская, 5, 2018','«Вул. Сумська, 5 2018.jpg»','Tala tamila','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Вул._Сумська,_5_2018.jpg'],
+ ['Сумская, 7/9, 2021','«Будинок по вулиці Сумська 7.jpg»','Tala tamila','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Будинок_по_вулиці_Сумська_7.jpg'],
+ ['Сумская, 17 (дом «Саламандры»), 2020','«Будинок по вул. Сумська, 1722.jpg»','Tala tamila','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Будинок_по_вул._Сумська,_1722.jpg'],
+ ['Сумская, 19, 2020','«Будинок вул. Сумська, 19.jpg»','Tala tamila','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Будинок_вул._Сумська,_19.jpg'],
+ ['Сумская, 23, 2018','«Сумська 23 у 2018.jpg»','Tala tamila','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Сумська_23_у_2018.jpg'],
  ['Сумская, 2, 2019','«Харків, Сумська 2 DSCN4454.jpg»','Качуровська','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Харків,_Сумська_2_DSCN4454.jpg'],
  ['Сумская, 1 (дом с «Градусником»), 2019','«Банк «Північний» (Харків).jpg»','Motik20071','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Банк_«Північний»_(Харків).jpg']],
  data:[
