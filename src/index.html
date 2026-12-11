@@ -1348,6 +1348,7 @@ function build(){console.time('build');initH();initLake();HX=D.hx-4;HZ=D.hz-4;if
   const phd=!b.part&&b.ad&&HOUSEPH[b.ad]&&!m0&&(!HOUSEPH[b.ad].at||Math.hypot(m.cx-HOUSEPH[b.ad].at[0],m.cz-HOUSEPH[b.ad].at[1])<15);if(phd)houseWithPhoto(b,HOUSEPH[b.ad],base);
   if(b.part&&/Виконавчий комітет Харківської міської ради/.test(b.pn||'')&&b.h>31){// башня горсовета: белые пинакли-шпили по углам (фото 2020)
    const W2=mat(0xefece4);const g=new THREE.Group();g.position.set(m.cx,(EXB||0)+b.h,m.cz);scene.add(g);mesh(BOX,W2,0,.5,0,1.1,1,1.1,g);mesh(CYL8,W2,0,1.6,0,.42,1.4,.42,g);mesh(SPH,W2,0,2.6,0,.45,.6,.45,g);mesh(CONE,W2,0,4,0,.16,2.4,.16,g);mesh(SPH,mat(0xd8c070),0,5.3,0,.12,.12,.12,g);g.scale.setScalar(1.7);g.userData.dr=1}
+  if(b.part&&b.mat==='glass'&&Math.hypot(m.cx-122,m.cz-1204)<8){museumCube(b,m.cx,m.cz);continue}// новий корпус Історичного музею — скляний куб з білою аркою (фото 2020–2023)
   if(phd){}else if(b.part&&/Банк «Північний»/.test(b.pn||'')){houseWithPhoto(b,HOUSEPH['Сумська, 1'],'#d6bfa3')}// фото всего южного фасада 2019 г. (градусник и часы — на фото)
   else{if(!inG&&m0<1&&b.h>=7&&style!=='modern'){extrude(b.p,0,4.2,[roofM,facadeMat(style,base,o&&o.shop?'shop':'plain',m.osb)]);low=4.2}
   extrude(b.p,low,b.h,[inG&&m0>2?mat(0xb4b6b1):roofM,facadeMat(style,base,false,m.osb)]);}
@@ -1396,10 +1397,14 @@ function build(){console.time('build');initH();initLake();HX=D.hx-4;HZ=D.hz-4;if
  plantTrees(TP);fences(D.fen);
  // стволы — препятствия для игрока и машин (камеру не цепляют)
  for(const t of TP){const r=t.big?.32:.24,[x,z]=t;const o=addPoly([[x-r,z-r],[x+r,z-r],[x+r,z+r],[x-r,z+r]],4,null);o.tree=1}
- metroSquare();arches();if(D.zoo)buildZoo(D.zoo);
+ metroSquare();arches();if(D.zoo)buildZoo(D.zoo);{const MN=D.areas.find(a=>a.t==='monument'&&/Україна, що летить/.test(a.n||''));if(MN)independenceMonument(MN.p.reduce((s2,q)=>s2+q[0],0)/MN.p.length,MN.p.reduce((s2,q)=>s2+q[1],0)/MN.p.length)}
  // фонари, лавочки (реальные точки)
  const dm=DM;
- const LP=D.pts.filter(p=>p.t==='lamp'),BE=D.pts.filter(p=>p.t==='bench');
+ const KSQ=D.areas.find(a=>a.t==='square'&&pip(121,1250,a.p)||a.t==='square'&&Math.hypot(a.p.reduce((s2,q)=>s2+q[0],0)/a.p.length-136,a.p.reduce((s2,q)=>s2+q[1],0)/a.p.length-1226)<4);
+ const inKSQ=p=>KSQ&&pip(p.x,p.z,KSQ.p);const LEAF=D.pts.filter(p=>p.t==='lamp'&&inKSQ(p));if(LEAF.length)leafLamps(LEAF);
+ if(KSQ){// майдан Конституції вимощено світлими гранітними плитами (фото 2018–2021)
+  const kt=canvasTex(256,256,(g,w,h)=>{const r=mulberry(8);for(let y=0;y<h;y+=32)for(let x=-(y/32%2)*32;x<w;x+=64){const v=168+r()*18;g.fillStyle=`rgb(${v},${v+1},${v+3})`;g.fillRect(x,y,64,32);g.strokeStyle='rgba(90,92,96,.5)';g.lineWidth=1.5;g.strokeRect(x+.5,y+.5,63,31)}});kt.repeat.set(1/6,1/6);flat([KSQ.p],.02,new THREE.MeshLambertMaterial({map:kt}),1)}
+ const LP=D.pts.filter(p=>p.t==='lamp'&&!inKSQ(p)),BE=D.pts.filter(p=>p.t==='bench');
  // фонари: у проезжей части — высокие серые с консолью и вытянутым светильником; в парках и на площадях — чёрные классические с фонарём-«лампой»
  const HM=new THREE.MeshLambertMaterial({color:0xe8edf0,emissive:0xffd9a0,emissiveIntensity:0});window.iHead={material:HM};
  const ST=[],PK2=[];for(const p of LP){let best=null,bd=9;for(const r of D.roads){if(r.t==='service')continue;for(let i=1;i<r.p.length;i++){const[d,px,pz]=segD(p.x,p.z,r.p[i-1][0],r.p[i-1][1],r.p[i][0],r.p[i][1]);if(d<bd){bd=d;best=[px,pz]}}}if(best){p.ra=Math.atan2(best[0]-p.x,best[1]-p.z);ST.push(p)}else PK2.push(p)}
@@ -1702,6 +1707,31 @@ function buildZoo(Z){const r=mulberry(4242);const free=(p,rad)=>{let x1=1e9,x2=-
   for(const sx of[-1,1]){mesh(BOX,GL,sx*5.5,2.6,0,1.4,5.2,1.4,g)}mesh(BOX,GW,0,5.5,0,12.6,1.2,1.6,g);const t=sign('ХАРКІВСЬКИЙ ЗООПАРК',0,0,0,0,'#2f3b33','#f2d27a',10,true);scene.remove(t);g.add(t);t.position.set(0,5.5,.85);t.rotation.y=Math.PI/2*0;
   for(let i=-2;i<=2;i++)mesh(BOX,mat(0x9aa0a6),i*1.6,.5,0,.25,1,.9,g)}
  window.__zoo=[Z.encl.length,nA,Z.art.length]}
+
+// ===== майдан Конституції (фото 2018–2021): ліхтарі-«листки» — високі сталеві щогли з білими й сталевими пластинами-листками =====
+function leafLamps(L){const PO=pbrMat(0xa9adb1,{metalness:.8,roughness:.35}),WL=mat(0xf2f2ef,{side:THREE.DoubleSide}),SL=pbrMat(0x8f959b,{metalness:.7,roughness:.4,side:THREE.DoubleSide});const r=mulberry(66);
+ for(const p of L){mesh(CYL8,PO,p.x,4.6,p.z,.09,9.2,.09);const n=1+Math.floor(r()*2);for(let k=0;k<n;k++){const lf=new THREE.Mesh(new THREE.SphereGeometry(1,16,10),k?SL:WL);lf.scale.set(.75,1.35,.05);lf.position.set(p.x+(k?.35:0),k?7.6:8.6,p.z);lf.rotation.y=r()*Math.PI;lf.rotation.z=(r()-.5)*.5;lf.castShadow=true;scene.add(lf)}
+  const hm=mesh(CYL8,window.iHead?iHead.material:mat(0xffffff),p.x,9.25,p.z,.16,.2,.16)}}
+// ===== монумент Незалежності «Україна, що летить» (2012): світлий гранітний постамент, бронзова куля, крилата фігура з вінком і стрічкою — спрощено =====
+function independenceMonument(x,z){const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);const GR=mat(0xd9d6cf),GR2=mat(0xc7c3bb),BR=new THREE.MeshPhongMaterial({color:0x2e2b27,specular:0x5a5040,shininess:40});
+ mesh(BOX,GR2,0,.25,0,5.4,.5,5.4,g);mesh(BOX,GR,0,.7,0,4.4,.4,4.4,g);mesh(BOX,GR,0,3.6,0,2.6,5.4,2.6,g);mesh(BOX,GR2,0,6.45,0,3,.3,3,g);mesh(BOX,GR,0,6.8,0,2.2,.4,2.2,g);
+ const ball=new THREE.Mesh(new THREE.SphereGeometry(1,20,14),BR);ball.position.y=7.95;g.add(ball);
+ const f=new THREE.Group();f.position.y=8.8;f.scale.setScalar(1.9);g.add(f);const body=new THREE.Mesh(new THREE.ConeGeometry(.55,2.6,10),BR);body.position.y=1.2;f.add(body);mesh(CYL8,BR,0,2.55,0,.18,.5,.18,f);mesh(SPH,BR,0,2.95,0,.2,.25,.2,f);
+ for(const sx of[-1,1]){const w=new THREE.Mesh(new THREE.SphereGeometry(1,12,8),BR);w.scale.set(.12,1.2,.55);w.position.set(sx*.35,2.4,-.35);w.rotation.z=sx*-.35;w.rotation.x=-.3;f.add(w)}
+ const arm=mesh(CYL8,BR,.35,3.3,0,.07,1.3,.07,f);arm.rotation.z=-.25;const wr=new THREE.Mesh(new THREE.TorusGeometry(.32,.06,6,16),BR);wr.position.set(.52,4.05,0);wr.rotation.y=Math.PI/2;f.add(wr);
+ const rb=new THREE.Mesh(new THREE.PlaneGeometry(1.6,.28),new THREE.MeshLambertMaterial({map:canvasTex(64,16,(q,w,h)=>{q.fillStyle='#0057b7';q.fillRect(0,0,w,h/2);q.fillStyle='#ffd700';q.fillRect(0,h/2,w,h/2)}),side:THREE.DoubleSide}));rb.position.set(-1,2.6,.1);rb.rotation.z=.4;f.add(rb);FLAGS&&FLAGS.push(rb);
+ g.traverse(o=>{if(o.isMesh)o.castShadow=true});addPoly([[x-2.7,z-2.7],[x+2.7,z-2.7],[x+2.7,z+2.7],[x-2.7,z+2.7]],16,'Монумент Незалежності');LM.push(['Монумент Независимости',x,z,'#2e2b27'])}
+// ===== новий корпус Історичного музею: скляний куб у білій рамі, велика біла арка над входом, напис «МУЗЕЙ»; перед ним — кам'яні половецькі баби =====
+function museumCube(b,cx,cz){const p=b.p,H=b.h||14;const gt=canvasTex(256,256,(g,w,h)=>{const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#7fb3c4');gr.addColorStop(.5,'#3f7f98');gr.addColorStop(1,'#2a5a70');g.fillStyle=gr;g.fillRect(0,0,w,h);g.strokeStyle='rgba(235,245,248,.85)';g.lineWidth=3;for(let x=0;x<=w;x+=32){g.beginPath();g.moveTo(x,0);g.lineTo(x,h);g.stroke()}g.lineWidth=2;for(let y=0;y<=h;y+=64){g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke()}for(let i=0;i<14;i++){g.fillStyle=`rgba(255,255,255,${.05+Math.random()*.08})`;g.fillRect(Math.random()*w,0,10+Math.random()*30,h)}});gt.wrapS=gt.wrapT=THREE.RepeatWrapping;gt.repeat.set(1/6,1/6);
+ const GM=new THREE.MeshPhongMaterial({map:gt,shininess:90,specular:0xbfd8e0}),WH=mat(0xf4f4f2);extrude(p,0,H-1.1,[WH,GM]);extrude(scaleP(p,cx,cz,1.012),H-1.1,H,[WH,WH]);
+ for(const q of p)mesh(BOX,WH,q[0],(EXB||0)+(H)/2,q[1],.35,H,.35);
+ let best=null;const tx=136-cx,tz=1226-cz,tl=Math.hypot(tx,tz);for(let i=0;i<p.length;i++){const a=p[i],c=p[(i+1)%p.length],L=Math.hypot(c[0]-a[0],c[1]-a[1]);if(L<8)continue;let nx=-(c[1]-a[1])/L,nz=(c[0]-a[0])/L;if(pip((a[0]+c[0])/2+nx*.5,(a[1]+c[1])/2+nz*.5,p)){nx=-nx;nz=-nz}const sc=(nx*tx+nz*tz)/tl;if(!best||sc>best.sc)best={sc,a,c,L,nx,nz}}
+ if(best){const mx=(best.a[0]+best.c[0])/2,mz=(best.a[1]+best.c[1])/2;const g=new THREE.Group();g.position.set(mx+best.nx*.4,EXB||0,mz+best.nz*.4);g.rotation.y=Math.atan2(best.nx,best.nz);g.userData.dr=1;scene.add(g);
+  const R2=Math.min(best.L*.32,4.6),leg=H*.42;for(const sx of[-1,1])mesh(BOX,WH,sx*R2,leg/2,0,.7,leg,.7,g);const ar=new THREE.Mesh(new THREE.TorusGeometry(R2,.35,8,28,Math.PI),WH);ar.position.y=leg;g.add(ar);
+  const tm=canvasTex(512,96,(q,w,h)=>{q.fillStyle='#f4f4f2';q.fillRect(0,0,w,h);q.fillStyle='#3a3a3a';q.font='bold 64px Arial';q.textAlign='center';q.textBaseline='middle';q.fillText('МУЗЕЙ',w/2,h/2+3)},true);const sb=mesh(PLANE,new THREE.MeshLambertMaterial({map:tm}),0,3.4,.12,R2*1.4,R2*.26,1,g,true);
+  mesh(BOX,mat(0x23272b),0,1.3,.05,R2*1.2,2.6,.1,g);
+  const r=mulberry(19);const st=mat(0x8b8174);for(let k=0;k<6;k++){const u=-R2-3+k*1.5,v=5+r()*2;const sx=mx+best.nx*v+(-best.nz)*u*(1)*-1,sz=mz+best.nz*v+best.nx*u*-1;const o=mesh(BOX,st,sx,.85,sz,.55,1.7,.38);o.rotation.y=r()*.6;o.rotation.z=(r()-.5)*.12}}
+ addPoly(p,H,'Харківський історичний музей');LM.push(['Исторический музей',cx,cz,'#3f7f98'])}
 
 // ================= ЛАВОЧКИ вдоль дорожек =================
 function benches(BE){const segs=[];for(const r of D.paths.concat(D.roads)){const w=r.w||(r.t==='pedestrian'?7:r.t==='steps'?3:r.t==='path'?1.8:2.6);for(let i=1;i<r.p.length;i++)segs.push([r.p[i-1],r.p[i],w])}
@@ -2165,6 +2195,8 @@ const CREDITS={photos:[
  ['Сумская, 88, 2021','«Житловий будинок (вул. Сумська, 88, Харків) 03.jpg»','Тітаренко Михайло','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Житловий_будинок_(вул._Сумська,_88,_Харків)_03.jpg'],
  ['Сковороды (Пушкинская), 7 — дом и лечебница д-ра Арье, 2021','«Будинок і приватна лікарня д-ра Ар\'є 03.jpg»','Михайло Тітаренко Олександрович','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Будинок_і_приватна_лікарня_д-ра_Ар%27є_03.jpg'],
  ['Сковороды (Пушкинская), 40, 2021','«63-101-2328 Пушкінська, 40.jpg»','Константинъ','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:63-101-2328_Пушкінська,_40.jpg'],
+ ['Исторический музей (новый корпус) — по фото 2020–2023','«Будівля історичного музею у Харкові» и др., категория «M. F. Sumtsov Kharkiv Historical Museum»','авторы Wikimedia Commons','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/Category:M._F._Sumtsov_Kharkiv_Historical_Museum'],
+ ['Монумент Независимости, майдан Конституции — по фото 2018–2021','категория «Monument of Independence (Kharkiv)»','авторы Wikimedia Commons','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/Category:Monument_of_Independence_(Kharkiv)'],
  ['Горсовет (майдан Конституции, 7), 2021','«Ploshad Konstitucii 07 03.jpg»','Dmitry Glazunov','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Ploshad_Konstitucii_07_03.jpg'],
  ['Сумская, 2, 2019','«Харків, Сумська 2 DSCN4454.jpg»','Качуровська','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Харків,_Сумська_2_DSCN4454.jpg'],
  ['Сумская, 1 (дом с «Градусником»), 2019','«Банк «Північний» (Харків).jpg»','Motik20071','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Банк_«Північний»_(Харків).jpg']],
