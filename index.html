@@ -1137,6 +1137,7 @@ const HOUSEPH={
  'Сумська, 41':{faces:[{dir:[-.45,.89],src:'photos/sumska-41.jpg'}],h:16,wall:'#d9c4cf'},
  'Сумська, 57':{faces:[{dir:[.79,.61],src:'photos/sumska-57.jpg'}],h:12.5,wall:'#e3c27a'},
  'Сумська, 88':{faces:[{dir:[-.8,-.6],src:'photos/sumska-88.jpg'}],h:16,wall:'#7f9c8c'},
+ 'Григорія Сковороди, 7':{faces:[{dir:[.98,.19],src:'photos/skovorody-7.jpg'}],h:21,wall:'#e6d19c'},
  'Сумська, 2':{faces:[{dir:[-1,0],src:'photos/sumska-2-w.jpg'},{dir:[0,1],src:'photos/sumska-2-s.jpg'}],h:17.5,wall:'#b8c8c8'},
 };// адрес OSM → {src, gf: доля высоты первого этажа в кадре, top: доля неба/крыши сверху, credit}
 const HPTEX={};function housePhotoMat(key,src){if(HPTEX[key])return HPTEX[key];const t=new THREE.TextureLoader().load(src);t.encoding=THREE.sRGBEncoding;t.anisotropy=8;t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;const m=new THREE.MeshLambertMaterial({map:t});FMATS.push(m);return HPTEX[key]=m}
@@ -1930,6 +1931,7 @@ const CREDITS={photos:[
  ['Сумская, 41 / просп. Незалежності, 17, 2020','«Пр. Незалежності 17.jpg»','Овчинников Владимир Владимирович','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Пр._Незалежності_17.jpg'],
  ['Сумская, 57, 2021','«Sumskaya 57 01.jpg»','Dmitry Glazunov','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Sumskaya_57_01.jpg'],
  ['Сумская, 88, 2021','«Житловий будинок (вул. Сумська, 88, Харків) 03.jpg»','Тітаренко Михайло','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Житловий_будинок_(вул._Сумська,_88,_Харків)_03.jpg'],
+ ['Сковороды (Пушкинская), 7 — дом и лечебница д-ра Арье, 2021','«Будинок і приватна лікарня д-ра Ар\'є 03.jpg»','Михайло Тітаренко Олександрович','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Будинок_і_приватна_лікарня_д-ра_Ар%27є_03.jpg'],
  ['Сумская, 2, 2019','«Харків, Сумська 2 DSCN4454.jpg»','Качуровська','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Харків,_Сумська_2_DSCN4454.jpg'],
  ['Сумская, 1 (дом с «Градусником»), 2019','«Банк «Північний» (Харків).jpg»','Motik20071','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Банк_«Північний»_(Харків).jpg']],
  data:[
