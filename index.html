@@ -1369,20 +1369,20 @@ function build(){console.time('build');initH();initLake();HX=D.hx-4;HZ=D.hz-4;if
  const scat=(polys,density,cap)=>{let c=0;const okR=(x,z)=>!RP||roadDist(x,z)>1.6;for(const p of polys){let x1=1e9,x2=-1e9,z1=1e9,z2=-1e9;for(const[x,z]of p){x1=Math.min(x1,x);x2=Math.max(x2,x);z1=Math.min(z1,z);z2=Math.max(z2,z)}const area=(x2-x1)*(z2-z1);const n=Math.min(density<30?2600:600,Math.round(area/density));for(let i=0;i<n&&c<cap;i++){const x=x1+rr()*(x2-x1),z=z1+rr()*(z2-z1);if(pip(x,z,p)&&!blocked(x,z,2)&&okR(x,z)){TP.push([x,z]);c++}}}};
  const SHP=D.areas.filter(a=>a.t==='park'&&/Шевченка/.test(a.n||'')).map(a=>a.p);const inSH=(x,z)=>SHP.some(p=>pip(x,z,p));window.inSH=inSH;const cen=p=>[p.reduce((s,q)=>s+q[0],0)/p.length,p.reduce((s,q)=>s+q[1],0)/p.length];
  const GW=[],OW=[];for(const p of(A.wood||[])){const[cx,cz]=cen(p);(inSH(cx,cz)?GW:OW).push(p)}
- if(OW.length)scat(OW,55,1700);
  // сад Шевченко: деревья только в древесных массивах OSM (газоны, клумбы, площадки — открытые, как в реальности);
  // по краю массива — ряд вдоль аллеи (шаг ~7,5 м), внутри — свободная посадка с расстоянием между стволами ≥7,5 м
- {const n0=TP.length,cell=new Map(),R=7.5,key=(x,z)=>Math.floor(x/R)+','+Math.floor(z/R);const free=(x,z,r)=>{const i=Math.floor(x/R),j=Math.floor(z/R);for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const L=cell.get((i+a)+','+(j+b));if(L)for(const q of L)if((q[0]-x)**2+(q[1]-z)**2<r*r)return false}return true};
+ {const n0=TP.length,cell=new Map(),C=9.6,key=(x,z)=>Math.floor(x/C)+','+Math.floor(z/C);const free=(x,z,r)=>{const i=Math.floor(x/C),j=Math.floor(z/C);for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const L=cell.get((i+a)+','+(j+b));if(L)for(const q of L)if((q[0]-x)**2+(q[1]-z)**2<r*r)return false}return true};
   const put=(x,z,o)=>{if(blocked(x,z,1.8)||(RP&&roadDist(x,z)<1.6))return false;const t=[x,z];t.big=1;Object.assign(t,o||{});TP.push(t);const k=key(x,z);(cell.get(k)||cell.set(k,[]).get(k)).push(t);return true};
   for(const q of TP.slice(0,n0)){const k=key(q[0],q[1]);(cell.get(k)||cell.set(k,[]).get(k)).push(q)}
-  for(const p of GW){const ar=Math.abs(p.reduce((s,q,i)=>{const n=p[(i+1)%p.length];return s+q[0]*n[1]-n[0]*q[1]},0))/2;const[cx,cz]=cen(p);
+  // древесные массивы OSM: ряд по контуру (отступ 2,4 м) + свободная посадка; в саду Шевченко гуще (7,5 м), в остальных скверах и парках — 9,5 м
+  const plantWood=(polys,R,cap,garden)=>{const c0=TP.length;for(const p of polys){if(TP.length-c0>cap)break;const ar=Math.abs(p.reduce((s,q,i)=>{const n=p[(i+1)%p.length];return s+q[0]*n[1]-n[0]*q[1]},0))/2;const[cx,cz]=cen(p);
    if(ar<70){if(free(cx,cz,3))put(cx,cz,ar<35?{spr:1}:null);continue}
-   // ряд по контуру, отступ 2,4 м внутрь
    for(let i=0;i<p.length;i++){const A2=p[i],B2=p[(i+1)%p.length],L=Math.hypot(B2[0]-A2[0],B2[1]-A2[1]);if(L<4)continue;let nx=-(B2[1]-A2[1])/L,nz=(B2[0]-A2[0])/L;const mx=(A2[0]+B2[0])/2,mz=(A2[1]+B2[1])/2;if(!pip(mx+nx*.5,mz+nz*.5,p)){nx=-nx;nz=-nz}
     for(let t=2;t<L-1;t+=R){const x=A2[0]+(B2[0]-A2[0])*t/L+nx*2.4,z=A2[1]+(B2[1]-A2[1])*t/L+nz*2.4;if(pip(x,z,p)&&free(x,z,R*.8))put(x,z)}}
    let x1=1e9,x2=-1e9,z1=1e9,z2=-1e9;for(const[x,z]of p){x1=Math.min(x1,x);x2=Math.max(x2,x);z1=Math.min(z1,z);z2=Math.max(z2,z)}
    const tries=Math.round(ar/R/R*4);for(let i=0;i<tries;i++){const x=x1+rr()*(x2-x1),z=z1+rr()*(z2-z1);if(pip(x,z,p)&&free(x,z,R))put(x,z)}}
-  for(let i=n0;i<TP.length;i++)if(!TP[i].spr)TP[i].dec=1;window.__gardenTrees=TP.length-n0}if(A.park)scat(D.areas.filter(a=>a.t==='park'&&!/Шевченка/.test(a.n||'')).map(a=>a.p),70,1600);if(A.grass)scat(A.grass.filter(q=>q.length>5),160,500);
+   for(let i=c0;i<TP.length;i++){if(!TP[i].spr)TP[i].dec=garden?1:0;if(!garden)TP[i].big=rr()<.6?1:0}return TP.length-c0};
+  window.__gardenTrees=plantWood(GW,7.5,4000,true);OW.sort((a,b)=>{const[ax,az]=cen(a),[bx,bz]=cen(b);return Math.hypot(ax-200,az-400)-Math.hypot(bx-200,bz-400)});window.__woodTrees=plantWood(OW,9.5,5200,false)}if(A.park)scat(D.areas.filter(a=>a.t==='park'&&!/Шевченка/.test(a.n||'')).map(a=>a.p),70,1600);if(A.grass)scat(A.grass.filter(q=>q.length>5),160,500);
  if(LK){for(let i=TP.length-1;i>=0;i--){const t=TP[i];if(t[0]>LK.bb[0]&&t[0]<LK.bb[2]&&t[1]>LK.bb[1]&&t[1]<LK.bb[3]&&lakeSD(t[0],t[1])<LK.band+.8)TP.splice(i,1)}}// на ступенях каскада деревьев нет — только вазоны
  {// никаких деревьев в чашах фонтанов и водоёмах (и в 1,5 м от бортика)
   const WP=D.areas.filter(a=>a.t==='water'||a.t==='fountain').map(a=>a.p);const dE=(x,z,p)=>{let m=1e9;for(let i=0;i<p.length;i++){const[d]=segD(x,z,p[i][0],p[i][1],p[(i+1)%p.length][0],p[(i+1)%p.length][1]);if(d<m)m=d}return m};
