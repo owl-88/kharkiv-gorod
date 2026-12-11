@@ -1107,7 +1107,7 @@ let splitAtJ=r=>[[r.p,1]];
 // ограждения из OSM: металлические заборы (прутья), стены, подпорные стенки, живые изгороди, отбойники; через них не пройти
 // заборы ставим только подтверждённые фото (номер ограды OSM → источник фото); стены, подпорные стенки, изгороди — по OSM
 const FENCE_OK={};
-function fences(list){if(!list||!list.length)return;const MP=D.pts.filter(q=>q.t==='metro');list=list.filter(f=>(f.k!=='f'||FENCE_OK[f.id])&&!f.p.some(q=>MP.some(m=>Math.hypot(m.x-q[0],m.z-q[1])<9)));// стенки подземных переходов из OSM заменены моделью входа в метро
+function fences(list){if(!list||!list.length)return;const MP=D.pts.filter(q=>q.t==='metro');const inZoo=f=>D.zoo&&f.p.every(q=>pip(q[0],q[1],D.zoo.p));list=list.filter(f=>(f.k!=='f'||FENCE_OK[f.id]||inZoo(f))&&!f.p.some(q=>MP.some(m=>Math.hypot(m.x-q[0],m.z-q[1])<9)));// стенки подземных переходов из OSM заменены моделью входа в метро
  const barT=canvasTex(256,64,(g,w,h)=>{g.clearRect(0,0,w,h);g.fillStyle='#fff';g.fillRect(0,3,w,4);g.fillRect(0,h-9,w,4);for(let x=6;x<w;x+=16)g.fillRect(x,3,3,h-6);g.fillRect(0,0,7,h)},true);
  const fM=LITE?new THREE.MeshLambertMaterial({color:0x1e2721,map:barT,alphaTest:.5,side:THREE.DoubleSide}):LIN(new THREE.MeshStandardMaterial({color:0x1e2721,map:barT,alphaTest:.5,side:THREE.DoubleSide,metalness:.6,roughness:.5}));
  const solid={w:[.35,mat(0xb8ab98)],r:[.45,mat(0x8f8e89)],h:[.9,mat(WINTER?0x34432f:0x2f5a2a)],g:[.12,mat(0x9ea3a8)]};
@@ -1396,7 +1396,7 @@ function build(){console.time('build');initH();initLake();HX=D.hx-4;HZ=D.hz-4;if
  plantTrees(TP);fences(D.fen);
  // стволы — препятствия для игрока и машин (камеру не цепляют)
  for(const t of TP){const r=t.big?.32:.24,[x,z]=t;const o=addPoly([[x-r,z-r],[x+r,z-r],[x+r,z+r],[x-r,z+r]],4,null);o.tree=1}
- metroSquare();arches();
+ metroSquare();arches();if(D.zoo)buildZoo(D.zoo);
  // фонари, лавочки (реальные точки)
  const dm=DM;
  const LP=D.pts.filter(p=>p.t==='lamp'),BE=D.pts.filter(p=>p.t==='bench');
@@ -1430,7 +1430,7 @@ function build(){console.time('build');initH();initLake();HX=D.hx-4;HZ=D.hz-4;if
   mesh(BOX,GRN,0,.6,0,6.5,1.2,3.4,g);const r=mulberry(31);for(let k=0;k<7;k++){const a=k/7*Math.PI*2,rad=1.1+r()*.9;const f=mesh(CYL8,BRZ,Math.cos(a)*rad,1.2+1.4+r()*.6,Math.sin(a)*rad*.55,.28+r()*.12,2.6+r()*1.4,.24,g);f.rotation.z=(r()-.5)*.9;f.rotation.x=(r()-.5)*.5;mesh(SPH,BRZ,f.position.x+Math.sin(-f.rotation.z)*1.5,f.position.y+1.5,f.position.z,.22,.26,.22,g)}
   for(let k=0;k<4;k++){const d=new THREE.Mesh(new THREE.TorusGeometry(1.2+k*.35,.12,6,18,Math.PI*1.3),BRZ);d.position.set((r()-.5)*1.5,2.2+k*.5,0);d.rotation.set(Math.PI/2+(r()-.5)*.6,r()*3,r()*2);g.add(d)}
   addPoly([[p.x-3.3,p.z-1.8],[p.x+3.3,p.z-1.8],[p.x+3.3,p.z+1.8],[p.x-3.3,p.z+1.8]],4,'Музика М. Лисенка');p.n2=p.n;p.n=null}
- for(const p of D.pts){if(p.t!=='art'||!p.n||/дошка|Мурал|мурал|Алея|Інсталяції/.test(p.n))continue;if(blocked(p.x,p.z,.5))continue;mesh(BOX,mat(0x6a7078),p.x,.7,p.z,1.6,1.4,1.6);const f=mesh(CYLT,mat(0x3a3020),p.x,2.3,p.z,.35,1.8,.3);mesh(SPH,mat(0x3a3020),p.x,3.4,p.z,.22,.26,.22);addPoly([[p.x-.9,p.z-.9],[p.x+.9,p.z-.9],[p.x+.9,p.z+.9],[p.x-.9,p.z+.9]],3,p.n)}
+ for(const p of D.pts){if(D.zoo&&p.t==='art'&&pip(p.x,p.z,D.zoo.p))continue;if(p.t!=='art'||!p.n||/дошка|Мурал|мурал|Алея|Інсталяції/.test(p.n))continue;if(blocked(p.x,p.z,.5))continue;mesh(BOX,mat(0x6a7078),p.x,.7,p.z,1.6,1.4,1.6);const f=mesh(CYLT,mat(0x3a3020),p.x,2.3,p.z,.35,1.8,.3);mesh(SPH,mat(0x3a3020),p.x,3.4,p.z,.22,.26,.22);addPoly([[p.x-.9,p.z-.9],[p.x+.9,p.z-.9],[p.x+.9,p.z+.9],[p.x-.9,p.z+.9]],3,p.n)}
  // светофоры
  for(const p of D.pts)if(p.t==='signal'){const px=p.x,pz=p.z;mesh(CYL8,pbrMat(0x2a2e33,{metalness:.65,roughness:.45}),px,2.6,pz,.12,5.2,.12);mesh(BOX,mat(0x1a1c1f),px,5,pz,.45,1.4,.45);['r','y','g'].forEach((c,i)=>{const l=mesh(SPH,new THREE.MeshBasicMaterial({color:0x222222}),px,5.45-i*.45,pz,.15,.15,.15,null,true);TL.push({l,c})})}
  // пешеходные переходы
@@ -1651,6 +1651,57 @@ function opera(b,cx,cz){const p=b.p;const R=Math.sqrt(p.reduce((s,q)=>s+(q[0]-cx
    if(si===0||si===nS-1){const sx=si===0?-1:1;mesh(BOX,mat(0x8b8984),sx*(sw/2+.3),.6,0,.6,1.2,6,g)}
    HZ_.push({x:sx0,z:sz0,ca,sa,f:(u,v)=>{if(Math.abs(u)>sw/2||v<-5.2||v>2.9)return 0;if(v<=.22)return 1.02;return Math.max(0,1.02-Math.ceil((v-.22)/.45)*.17)}})}}
  addPoly(scaleP(p,cx,cz,1-11/R),B1,b.n);LM.push(['Оперный театр (ХНАТОБ)',cx,cz,'#bdb4a7'])}
+
+// ================= ХАРКІВСЬКИЙ ЗООПАРК (після реконструкції) — по OSM: вольєри з табличками, огорожі вольєрів, пісок і скелі, тематичні зони, скульптури, головний вхід =================
+// звірі — спрощені фігури за пропорціями й забарвленням виду; взимку надворі лише ті, кого в Харкові й узимку видно у відкритих вольєрах
+function animal(kind,col,o){o=o||{};const g=new THREE.Group();const M=typeof col==='number'?mat(col):col,D2=mat(o.dark||0x2a2420);
+ const q=(L,H,W,neck,head)=>{const body=new THREE.Mesh(new THREE.SphereGeometry(.5,12,8),M);body.scale.set(W,H*.75,L);body.position.y=H+H*.3;g.add(body);
+  for(const[sx,sz]of[[-1,1],[1,1],[-1,-1],[1,-1]])mesh(CYL8,M,sx*W*.28,H/2,sz*L*.32,W*.15,H,W*.15,g);
+  const nk=mesh(CYL8,M,0,H+H*.3+neck*.45,L*.45,W*.12,neck+H*.3,W*.12,g);nk.rotation.x=.5;const hd=new THREE.Mesh(new THREE.SphereGeometry(.5,10,8),M);hd.scale.set(head*.8,head*.75,head*1.2);hd.position.set(0,H+H*.3+neck*.9+H*.15,L*.55+neck*.35);g.add(hd);
+  const tl=mesh(CYL6,M,0,H+H*.25,-L*.55,.05,L*.4,.05,g);tl.rotation.x=-.9;return hd};
+ if(kind==='lion'){const h=q(1.9,.85,.75,.25,.55);const mn=new THREE.Mesh(new THREE.SphereGeometry(.5,10,8),D2);mn.scale.set(.85,.85,.7);mn.position.copy(h.position);mn.position.z-=.12;g.add(mn)}
+ else if(kind==='tiger'){q(2.1,.85,.8,.25,.55);const st=mat(0x1a1410);for(let k=-3;k<=3;k++)mesh(BOX,st,0,.85*1.3,k*.26,.82,.5,.06,g)}
+ else if(kind==='bear'){q(1.8,.75,1,.2,.6);g.children[0].scale.y*=1.25}
+ else if(kind==='wolf'){q(1.2,.7,.45,.3,.38)}
+ else if(kind==='lynx')q(1,.55,.45,.18,.35);
+ else if(kind==='deer'){const h=q(1.5,1.05,.55,.6,.38);for(const sx of[-1,1]){const a=mesh(CYL6,mat(0x6b5440),h.position.x+sx*.15,h.position.y+.45,h.position.z-.05,.03,.7,.03,g);a.rotation.z=sx*.5}}
+ else if(kind==='camel'){q(2.3,1.55,.8,.9,.5);for(const z of[.35,-.35]){const hp=new THREE.Mesh(new THREE.SphereGeometry(.38,8,6),M);hp.position.set(0,2.55,z);g.add(hp)}}
+ else if(kind==='sheep'){const h=q(1.3,.7,.6,.25,.4);for(const sx of[-1,1]){const r=new THREE.Mesh(new THREE.TorusGeometry(.14,.05,6,10),mat(0x8a7a62));r.position.set(h.position.x+sx*.2,h.position.y+.05,h.position.z-.1);r.rotation.y=Math.PI/2;g.add(r)}}
+ else if(kind==='pony')q(1.5,.9,.55,.55,.45);
+ else if(kind==='small')q(.8,.35,.35,.12,.3);
+ else if(kind==='gnu')q(1.9,1.1,.65,.4,.5);
+ else if(kind==='macaque'){const b=new THREE.Mesh(new THREE.SphereGeometry(.3,10,8),M);b.scale.set(1,1.3,.9);b.position.y=.4;g.add(b);const hd=new THREE.Mesh(new THREE.SphereGeometry(.17,10,8),M);hd.position.set(0,.82,.05);g.add(hd);mesh(SPH,mat(0xd99a8a),0,.82,.19,.1,.11,.05,g)}
+ else if(kind==='bird'){const h=o.h||1.2;const b=new THREE.Mesh(new THREE.SphereGeometry(.5,10,8),M);b.scale.set(.5*h,.45*h,.75*h);b.position.y=h*.75;g.add(b);for(const sx of[-1,1])mesh(CYL6,mat(o.leg||0x6b5a48),sx*.08*h,h*.35,0,.03,h*.7,.03,g);const nk=mesh(CYL6,M,0,h*1.05,h*.3,.05*h,h*.55,.05*h,g);nk.rotation.x=.35;mesh(SPH,M,0,h*1.32,h*.42,.1*h,.1*h,.12*h,g)}
+ else if(kind==='elephant'){q(2.8,1.6,1.6,.2,1.1);mesh(CYL8,M,0,1.6,2.05,.16,1.6,.16,g)}
+ else if(kind==='giraffe')q(1.6,1.8,.6,2.2,.45);
+ else if(kind==='penguin'){const b=new THREE.Mesh(new THREE.SphereGeometry(.3,10,8),M);b.scale.set(1,1.8,.9);b.position.y=.55;g.add(b);mesh(SPH,M,0,1.05,0,.18,.18,.18,g)}
+ else if(kind==='hippo')q(2.4,.7,1.3,.1,.9);
+ else if(kind==='kangaroo'){const b=new THREE.Mesh(new THREE.SphereGeometry(.4,10,8),M);b.scale.set(.9,1.6,.9);b.position.y=.95;g.add(b);mesh(SPH,M,0,1.75,.1,.2,.26,.3,g);const t=mesh(CYL6,M,0,.35,-.5,.09,1,.09,g);t.rotation.x=-1.1}
+ if(o.stripes){g.traverse(c=>{if(c.isMesh&&c.material===M){}})}
+ g.scale.setScalar(o.s||1);g.traverse(c=>{if(c.isMesh)c.castShadow=true});return g}
+const ZOO_SP=[[/Лев/,'lion',0xc8a060,2,1],[/Тигр/,'tiger',0xd9822b,1,1],[/Ведмідь бурий/,'bear',0x5a3a24,1,1],[/Ведмідь гімалайський/,'bear',0x1d1b1a,1,1],[/Вовки/,'wolf',0x8a8780,3,1],[/Рись/,'lynx',0xb59a78,1,1],[/Гієна/,'wolf',0x9b8660,2,1],[/Олень/,'deer',0x9a6a3c,3,1],[/Верблюди/,'camel',0xc4a274,2,1],[/Баран/,'sheep',0xb08a5a,3,1],[/поні/,'pony',0x7a5236,2,1],[/Собака єнотоподібний/,'small',0x6a5a48,2,1],[/Пекарі/,'small',0x4a4440,3,1],[/Макак/,'macaque',0x9b8f80,4,1],[/Гну/,'gnu',0x5e5a55,3,1],[/Ему/,'bird',0x6e5a48,2,1,{h:1.6}],[/Журавель/,'bird',0x9aa4ad,2,1,{h:1.4}],[/Сип|Орлан|Пугач|Сова/,'bird',0x5a4a3a,1,1,{h:.7}],
+ [/фламінго|Фламінго/,'bird',0xf2a0b0,6,0,{h:1.3,leg:0xe08090}],[/Пелікан/,'bird',0xf1efe9,4,0,{h:1.1}],[/Бегемот/,'hippo',0x7d6e6a,1,0],[/Жираф/,'giraffe',0xd8a45a,2,0],[/Слон/,'elephant',0x8d8883,1,0]];
+function buildZoo(Z){const r=mulberry(4242);const free=(p,rad)=>{let x1=1e9,x2=-1e9,z1=1e9,z2=-1e9;for(const[x,z]of p){x1=Math.min(x1,x);x2=Math.max(x2,x);z1=Math.min(z1,z);z2=Math.max(z2,z)}for(let k=0;k<40;k++){const x=x1+r()*(x2-x1),z=z1+r()*(z2-z1);if(pip(x,z,p)&&!blocked(x,z,rad))return[x,z]}return null};
+ // ґрунт вольєрів: пісок (взимку під снігом — лише біля каменів видно) і скелі-валуни
+ const ROCK=new THREE.DodecahedronGeometry(1,0);const rocks=[];for(const a of Z.ground){if(a.k==='s'){flat([a.p],.05,mat(WINTER?0xe4e2dc:0xcdb48a),6);continue}const ar=Math.abs(a.p.reduce((s2,q,i)=>{const n=a.p[(i+1)%a.p.length];return s2+q[0]*n[1]-n[0]*q[1]},0))/2;const n=Math.min(8,1+Math.round(ar/40));for(let k=0;k<n;k++){const f=free(a.p,.5);if(f)rocks.push([f[0],f[1],.6+r()*1.2,r()*3])}}
+ inst(ROCK,mat(0x8a8680),rocks,(q,o)=>{o.position.set(q[0],q[2]*.45,q[1]);o.scale.set(q[2]*1.2,q[2]*.8,q[2]);o.rotation.y=q[3]});
+ // звірі у вольєрах і таблички з назвою на краю вольєра
+ let nA=0;for(const e of Z.encl){const sp=ZOO_SP.find(s2=>s2[0].test(e.n));
+  if(!e.b){let best=null,bd=1e9;for(const q of e.p){const d=roadDist(q[0],q[1]);if(d<bd){bd=d;best=q}}if(best&&bd<8){const t=sign(e.n.length>22?e.n.slice(0,21)+'…':e.n,best[0],1.5,best[1],0,'#2d4a2f','#f3f0e6',1.6,false);t.rotation.y=r()*0;mesh(CYL8,mat(0x3a3a3a),best[0],.75,best[1],.04,1.5,.04)}}
+  if(!sp||e.b)continue;const[,kind,col,cnt,winterOut,opt]=sp;if(WINTER&&!winterOut)continue;
+  for(let k=0;k<cnt;k++){const f=free(e.p,kind==='elephant'||kind==='camel'?1.6:.9);if(!f)break;const a=animal(kind,col,opt);a.position.set(f[0],0,f[1]);a.rotation.y=r()*Math.PI*2;scene.add(a);nA++}}
+ // скульптури звірів (бронза; «Золотий пінгвін» — золото)
+ const BRZ=new THREE.MeshPhongMaterial({color:0x5d5140,specular:0x777055,shininess:35}),GLD=new THREE.MeshPhongMaterial({color:0xd9a520,specular:0xfff0b0,shininess:80,emissive:0x2a1a00});
+ const AK=[[/Орангутан|Мавп/,'macaque',1.6],[/пінгвін/i,'penguin',1.4],[/Кенгуру/,'kangaroo',1.2],[/Слон/,'elephant',.8],[/ведмідь/i,'bear',1],[/жираф/i,'giraffe',1],[/лев/i,'lion',1],[/бегемот/i,'hippo',.9],[/Бегемот/,'hippo',.9]];
+ for(const a of Z.art){const k=AK.find(q=>q[0].test(a.n));if(!k)continue;mesh(BOX,mat(0x8d8a84),a.x,.35,a.z,1.8,.7,1.8);const g=animal(k[1],/Золот/.test(a.n)?GLD:/Білий/.test(a.n)?mat(0xf0eee8):BRZ,{s:k[2]});g.position.set(a.x,.7,a.z);g.rotation.y=r()*6;scene.add(g);addPoly([[a.x-.9,a.z-.9],[a.x+.9,a.z-.9],[a.x+.9,a.z+.9],[a.x-.9,a.z+.9]],2.5,a.n.replace(/Скульптура\s*/,''))}
+ // тематичні зони — стовпчики-покажчики
+ for(const zn of Z.zones){mesh(CYL8,mat(0x4a3a2a),zn.x,1.5,zn.z,.08,3,.08);const s2=sign(zn.n,zn.x,2.9,zn.z,0,'#f2b705','#1b2b1b',2.6,false)}
+ // головний вхід: два пілони, балка з назвою, турнікети
+ if(Z.gate){let best=null,bd=40;for(const rd of D.roads){if(rd.t==='service')continue;for(let i=1;i<rd.p.length;i++){const[d2,px,pz]=segD(Z.gate[0],Z.gate[1],rd.p[i-1][0],rd.p[i-1][1],rd.p[i][0],rd.p[i][1]);if(d2<bd){bd=d2;best=[px,pz,rd.p[i-1],rd.p[i]]}}}
+  const ang=best?Math.atan2(best[3][0]-best[2][0],best[3][1]-best[2][1]):0;const g=new THREE.Group();g.position.set(Z.gate[0],0,Z.gate[1]);g.rotation.y=ang+Math.PI/2;scene.add(g);const GW=mat(0x2f3b33),GL=mat(0xe8e6df);
+  for(const sx of[-1,1]){mesh(BOX,GL,sx*5.5,2.6,0,1.4,5.2,1.4,g)}mesh(BOX,GW,0,5.5,0,12.6,1.2,1.6,g);const t=sign('ХАРКІВСЬКИЙ ЗООПАРК',0,0,0,0,'#2f3b33','#f2d27a',10,true);scene.remove(t);g.add(t);t.position.set(0,5.5,.85);t.rotation.y=Math.PI/2*0;
+  for(let i=-2;i<=2;i++)mesh(BOX,mat(0x9aa0a6),i*1.6,.5,0,.25,1,.9,g)}
+ window.__zoo=[Z.encl.length,nA,Z.art.length]}
 
 // ================= ЛАВОЧКИ вдоль дорожек =================
 function benches(BE){const segs=[];for(const r of D.paths.concat(D.roads)){const w=r.w||(r.t==='pedestrian'?7:r.t==='steps'?3:r.t==='path'?1.8:2.6);for(let i=1;i<r.p.length;i++)segs.push([r.p[i-1],r.p[i],w])}
