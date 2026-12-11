@@ -16,6 +16,8 @@ canvas#c{display:block;width:100vw;height:100vh;touch-action:none}
 .hud .stars{font-size:24px;color:#333;letter-spacing:2px}.hud .stars b{color:var(--gold)}
 .bars{display:flex;gap:6px;margin-top:4px}.bars div{width:90px;height:8px;background:#0008;border:1px solid #000}.bars i{display:block;height:100%}
 #where{font-size:14px;margin-top:4px;max-width:60vw}
+.rep{font-size:13px;color:#ffd35a;margin-top:2px}.qline{font-size:13px;color:#9fe0ff;margin-top:3px;max-width:62vw}
+.jlog{position:fixed;left:14px;bottom:calc(150px + env(safe-area-inset-bottom));max-width:min(62vw,420px);font:600 12px system-ui;color:#fff;text-shadow:0 1px 2px #000,0 0 4px #000;pointer-events:none;z-index:2}.jlog div{margin-top:3px;transition:opacity 1s}
 #mini{position:fixed;right:14px;top:10px;width:190px;height:190px;border-radius:50%;border:3px solid #000;box-shadow:0 0 0 2px #fff3;cursor:pointer;z-index:2}
 .zone{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:#000c;border:2px solid var(--gold);padding:8px 14px;border-radius:10px;font-weight:700;display:none;text-align:center;max-width:90vw;z-index:2}
 .msg{position:fixed;left:50%;top:22%;transform:translateX(-50%);font:900 clamp(30px,6vw,60px) Impact,Arial Black,sans-serif;color:var(--gold);text-shadow:0 3px 0 #000;display:none;text-align:center;pointer-events:none;z-index:2}
@@ -46,7 +48,7 @@ canvas#c{display:block;width:100vw;height:100vh;touch-action:none}
 <body>
 <canvas id="c"></canvas>
 <div class="hud"><div class="clock" id="clk">08:00</div><div class="money" id="money">₴2000</div><div class="stars" id="stars">★★★★★</div>
-<div class="bars"><div title="Сытость"><i id="bfo" style="background:#e9902a"></i></div><div title="Энергия"><i id="ben" style="background:#3b8bff"></i></div></div><div id="where"></div></div>
+<div class="bars"><div title="Сытость"><i id="bfo" style="background:#e9902a"></i></div><div title="Энергия"><i id="ben" style="background:#3b8bff"></i></div></div><div id="rep" class="rep"></div><div id="where"></div><div id="qline" class="qline"></div></div><div id="jlog" class="jlog"></div>
 <canvas id="mini" width="380" height="380" title="Карта (M)"></canvas>
 <div id="alertbar" style="position:fixed;left:50%;top:10px;transform:translateX(-50%);background:#c62828;color:#fff;font:900 18px Impact,Arial Black,sans-serif;letter-spacing:1px;padding:8px 18px;border-radius:8px;display:none;z-index:3;animation:blink 1.2s infinite">ПОВІТРЯНА ТРИВОГА · ЙДИ В УКРИТТЯ (М)</div>
 <div class="zone" id="zone"></div>
@@ -57,6 +59,386 @@ canvas#c{display:block;width:100vw;height:100vh;touch-action:none}
 <div id="mapov"><div class="top"><b>КАРТА ЦЕНТРА</b><span style="color:#9fb0c0;font-size:14px">Тап — метка GPS · тяни — двигать · два пальца или колесо — масштаб · M/Esc — закрыть</span><button id="wpClear" style="margin-left:auto">Убрать метку</button><button id="mapClose" style="background:#f2b705;color:#111;border:0">Закрыть</button></div><canvas id="bigmap"></canvas></div>
 <div class="menu on" id="menu"><div class="box" id="box"><h2>ХАРЬКОВ</h2><p id="ld">Загружаем карту центра…</p><div class="bar0"><i id="ldb"></i></div></div></div>
 <div class="attr">© OpenStreetMap · фото: В. Білоус, Star61, S. Bobok, М. Тітаренко (Wikimedia, CC BY-SA 4.0)</div>
+<script>/* kharkiv-world-pack.js (встроен; оригинал — lib/kharkiv-world-pack.js) */
+/**
+ * KHARKIV WORLD PACK (Single-file module for Claude integration)
+ * Содержит:
+ * 1. Координаты укрытий (метро) и ключевых точек центра Харькова
+ * 2. Шаблоны мини-квестов с привязкой к точкам, времени, гривнам и рейтингу
+ * 3. Расчет дистанции (гаверсинус), поиск ближайшего укрытия и проверка часов работы
+ * 4. Контроллер мира (квесты, воздушная тревога, трата/получение ₴ и ★, журнал событий)
+ */
+
+const SHELTERS = [
+  {
+    id: "metro_universytet",
+    name: "Ст. м. «Університет»",
+    type: "metro",
+    lat: 50.0053,
+    lng: 36.2292,
+    note: "Глубокий вестибюль и переходы под площадью Свободы.",
+  },
+  {
+    id: "metro_derzhprom",
+    name: "Ст. м. «Держпром»",
+    type: "metro",
+    lat: 50.0061,
+    lng: 36.2248,
+    note: "Переход на Алексеевскую линию, надежное укрытие.",
+  },
+  {
+    id: "metro_ist_muzei",
+    name: "Ст. м. «Історичний музей»",
+    type: "metro",
+    lat: 49.9923,
+    lng: 36.2312,
+    note: "Центральный пересадочный узел возле площади Конституции.",
+  },
+  {
+    id: "metro_beketova",
+    name: "Ст. м. «Архітектора Бекетова»",
+    type: "metro",
+    lat: 49.9998,
+    lng: 36.2442,
+    note: "Укрытие в районе ул. Дарвина и начала Пушкинской.",
+  },
+];
+
+const LANDMARKS = [
+  {
+    id: "derzhprom",
+    name: "Госпром",
+    lat: 50.0069,
+    lng: 36.2275,
+    openHours: [6, 22],
+    description: "Символ конструктивизма на площади Свободы. Место деловых встреч и поручений.",
+    actions: [
+      {
+        id: "meet_contact",
+        label: "Встретиться с информатором (15 мин)",
+        timeCost: 15,
+        moneyDelta: 0,
+        repDelta: 0.2,
+        logText: "Встреча у Госпрома прошла успешно (+0.2 ★).",
+      },
+    ],
+  },
+  {
+    id: "dzerkalnyi_strumin",
+    name: "Зеркальная струя",
+    lat: 49.9987,
+    lng: 36.2342,
+    openHours: [0, 24],
+    description: "Сквер Победы напротив ХАТОБа. Удобный ориентир в сердце Сумской.",
+    actions: [
+      {
+        id: "rest_bench",
+        label: "Перевести дух (10 мин)",
+        timeCost: 10,
+        moneyDelta: 0,
+        repDelta: 0,
+        logText: "Короткий отдых у Зеркальной струи (10 мин).",
+      },
+    ],
+  },
+  {
+    id: "shevchenko_garden",
+    name: "Сад им. Т. Г. Шевченко",
+    lat: 50.0012,
+    lng: 36.2315,
+    openHours: [6, 23],
+    description: "Центральные аллеи и выход к «Каскаду». Много прохожих днем.",
+    actions: [
+      {
+        id: "buy_coffee",
+        label: "Взять кофе (-₴65, 5 мин)",
+        timeCost: 5,
+        moneyDelta: -65,
+        repDelta: 0.05,
+        logText: "Кофе в Саду Шевченко (-₴65, +0.05 ★).",
+      },
+    ],
+  },
+  {
+    id: "constitution_sq",
+    name: "Площадь Конституции",
+    lat: 49.9918,
+    lng: 36.2325,
+    openHours: [7, 21],
+    description: "Деловой узел центра. Рядом спуск в метро и поток срочных заказов.",
+    actions: [
+      {
+        id: "check_district",
+        label: "Узнать обстановку в центре (5 мин)",
+        timeCost: 5,
+        moneyDelta: 0,
+        repDelta: 0.05,
+        logText: "Осмотрен узел на пл. Конституции (+0.05 ★).",
+      },
+    ],
+  },
+];
+
+const QUEST_TEMPLATES = [
+  {
+    id: "q_docs_derzhprom",
+    title: "Срочный пакет к Госпрому",
+    description: "Забрать конверт на пл. Конституции и передать у Госпрома.",
+    pickupId: "constitution_sq",
+    dropoffId: "derzhprom",
+    deadlineMinutes: 35,
+    rewardMoney: 350,
+    rewardRep: 0.3,
+    minRep: 1.0,
+  },
+  {
+    id: "q_photo_stream",
+    title: "Репортаж у Зеркальной струи",
+    description: "Добраться до Зеркальной струи и зафиксировать точку.",
+    pickupId: "dzerkalnyi_strumin",
+    dropoffId: "dzerkalnyi_strumin",
+    deadlineMinutes: 25,
+    rewardMoney: 220,
+    rewardRep: 0.2,
+    minRep: 1.0,
+  },
+  {
+    id: "q_coffee_beketova",
+    title: "Заказ от Сада Шевченко до «Бекетки»",
+    description: "Забрать заказ у Сада Шевченко и доставить к ст. м. «Архітектора Бекетова».",
+    pickupId: "shevchenko_garden",
+    dropoffId: "metro_beketova",
+    deadlineMinutes: 30,
+    rewardMoney: 280,
+    rewardRep: 0.25,
+    minRep: 1.5,
+  },
+];
+
+function getDistanceMeters(lat1, lng1, lat2, lng2) {
+  const R = 6371000;
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function estimateWalkMinutes(distanceMeters, brisk = false) {
+  const metersPerMin = brisk ? 110 : 75;
+  return Math.max(1, Math.ceil(distanceMeters / metersPerMin));
+}
+
+function isLandmarkOpen(landmark, minutesOfDay) {
+  const hour = Math.floor(minutesOfDay / 60);
+  const [openH, closeH] = landmark.openHours;
+  if (openH < closeH) return hour >= openH && hour < closeH;
+  return hour >= openH || hour < closeH;
+}
+
+function findNearestShelter(lat, lng) {
+  let nearest = null;
+  let minDist = Infinity;
+
+  for (const shelter of SHELTERS) {
+    const dist = getDistanceMeters(lat, lng, shelter.lat, shelter.lng);
+    if (dist < minDist) {
+      minDist = dist;
+      nearest = shelter;
+    }
+  }
+
+  const distanceMeters = Math.round(minDist);
+  return {
+    shelter: nearest,
+    distanceMeters,
+    etaWalkMinutes: estimateWalkMinutes(distanceMeters, false),
+    etaBriskMinutes: estimateWalkMinutes(distanceMeters, true),
+    isInShelter: distanceMeters <= 45,
+  };
+}
+
+class KharkivWorldController {
+  /**
+   * @param {Object} options
+   * @param {Object} options.state - { lat, lng, money, reputation, day, minutesOfDay, isAlert, activeQuest }
+   * @param {Function} [options.onLog] - (message: string) => void
+   * @param {Function} [options.onStateChange] - (state: Object) => void
+   * @param {Function} [options.advanceMinutes] - (deltaMinutes: number) => void
+   */
+  constructor({ state, onLog = console.log, onStateChange = () => {}, advanceMinutes = null }) {
+    this.state = state;
+    this.onLog = onLog;
+    this.onStateChange = onStateChange;
+    this.advanceMinutes =
+      advanceMinutes ||
+      ((delta) => {
+        const total = (this.state.minutesOfDay || 0) + delta;
+        if (total >= 1440) {
+          this.state.day = (this.state.day || 1) + Math.floor(total / 1440);
+        }
+        this.state.minutesOfDay = total % 1440;
+      });
+  }
+
+  getTotalMinutes() {
+    return (this.state.day || 1) * 1440 + (this.state.minutesOfDay || 0);
+  }
+
+  getAvailableQuests() {
+    const rep = this.state.reputation ?? 5;
+    return QUEST_TEMPLATES.filter((q) => rep >= (q.minRep ?? 0));
+  }
+
+  acceptQuest(questId) {
+    if (this.state.activeQuest) {
+      this.onLog("Уже есть активное задание.");
+      return false;
+    }
+    const tpl = QUEST_TEMPLATES.find((q) => q.id === questId);
+    if (!tpl) return false;
+
+    this.state.activeQuest = {
+      ...tpl,
+      stage: "pickup",
+      deadlineTotalMinutes: this.getTotalMinutes() + tpl.deadlineMinutes,
+    };
+    this.onLog(`Взято задание: «${tpl.title}» (${tpl.deadlineMinutes} мин).`);
+    this.onStateChange(this.state);
+    return true;
+  }
+
+  performLandmarkAction(landmarkId, actionId) {
+    const landmark = LANDMARKS.find((l) => l.id === landmarkId);
+    if (!landmark) return false;
+
+    if (!isLandmarkOpen(landmark, this.state.minutesOfDay || 0)) {
+      this.onLog(`Локация «${landmark.name}» сейчас закрыта.`);
+      return false;
+    }
+
+    const action = landmark.actions.find((a) => a.id === actionId);
+    if (!action) return false;
+
+    const nextMoney = (this.state.money || 0) + (action.moneyDelta || 0);
+    if (nextMoney < 0) {
+      this.onLog("Недостаточно средств (₴).");
+      return false;
+    }
+
+    this.state.money = nextMoney;
+    this.state.reputation = Math.max(
+      0,
+      Math.min(5, +((this.state.reputation || 5) + (action.repDelta || 0)).toFixed(2))
+    );
+
+    if (action.timeCost > 0) {
+      this.advanceMinutes(action.timeCost);
+    }
+
+    this.onLog(action.logText || `${landmark.name}: действие выполнено.`);
+    this.onStateChange(this.state);
+    return true;
+  }
+
+  moveTo(targetLat, targetLng, brisk = false) {
+    const dist = getDistanceMeters(this.state.lat, this.state.lng, targetLat, targetLng);
+    const spentMinutes = estimateWalkMinutes(dist, brisk || Boolean(this.state.isAlert));
+
+    this.state.lat = targetLat;
+    this.state.lng = targetLng;
+    this.advanceMinutes(spentMinutes);
+
+    this._checkQuestProgress();
+    this._checkAlertSafety(spentMinutes);
+    this.onStateChange(this.state);
+
+    return { distanceMeters: Math.round(dist), spentMinutes };
+  }
+
+  triggerAlert(durationMinutes = 25) {
+    this.state.isAlert = true;
+    this.state.alertEndTotalMinutes = this.getTotalMinutes() + durationMinutes;
+    const nearest = findNearestShelter(this.state.lat, this.state.lng);
+    this.onLog(
+      `ПОВІТРЯНА ТРИВОГА! Ближайшее укрытие: ${nearest.shelter.name} (${nearest.distanceMeters} м, ~${nearest.etaBriskMinutes} мин).`
+    );
+    this.onStateChange(this.state);
+  }
+
+  clearAlert() {
+    if (!this.state.isAlert) return;
+    this.state.isAlert = false;
+    this.state.alertEndTotalMinutes = null;
+    this.onLog("Отбой воздушной тревоги.");
+    this.onStateChange(this.state);
+  }
+
+  _checkQuestProgress() {
+    const quest = this.state.activeQuest;
+    if (!quest) return;
+
+    if (this.getTotalMinutes() > quest.deadlineTotalMinutes) {
+      this.state.reputation = Math.max(0, +((this.state.reputation || 5) - 0.4).toFixed(2));
+      this.onLog(`Время вышло! Задание «${quest.title}» провалено (-0.4 ★).`);
+      this.state.activeQuest = null;
+      return;
+    }
+
+    const allPoints = [...LANDMARKS, ...SHELTERS];
+    const targetId = quest.stage === "pickup" ? quest.pickupId : quest.dropoffId;
+    const target = allPoints.find((p) => p.id === targetId);
+    if (!target) return;
+
+    const dist = getDistanceMeters(this.state.lat, this.state.lng, target.lat, target.lng);
+    if (dist <= 50) {
+      if (quest.stage === "pickup" && quest.pickupId !== quest.dropoffId) {
+        quest.stage = "dropoff";
+        this.onLog(`Точка «${target.name}» пройдена. Следуйте к месту сдачи.`);
+      } else {
+        this.state.money = (this.state.money || 0) + quest.rewardMoney;
+        this.state.reputation = Math.min(5, +((this.state.reputation || 5) + quest.rewardRep).toFixed(2));
+        this.onLog(`Задание выполнено: +₴${quest.rewardMoney}, +${quest.rewardRep} ★.`);
+        this.state.activeQuest = null;
+      }
+    }
+  }
+
+  _checkAlertSafety(spentMinutes) {
+    if (!this.state.isAlert) return;
+
+    if (this.state.alertEndTotalMinutes && this.getTotalMinutes() >= this.state.alertEndTotalMinutes) {
+      this.clearAlert();
+      return;
+    }
+
+    const nearest = findNearestShelter(this.state.lat, this.state.lng);
+    if (!nearest.isInShelter && spentMinutes >= 3) {
+      this.state.reputation = Math.max(0, +((this.state.reputation || 5) - 0.15).toFixed(2));
+      this.onLog(`Риск во время тревоги вне укрытия (-0.15 ★). Ближайшее метро: ${nearest.shelter.name}.`);
+    }
+  }
+}
+
+const KharkivWorld = {
+  SHELTERS,
+  LANDMARKS,
+  QUEST_TEMPLATES,
+  getDistanceMeters,
+  estimateWalkMinutes,
+  isLandmarkOpen,
+  findNearestShelter,
+  KharkivWorldController,
+};
+
+if (typeof window !== "undefined") {
+  window.KharkivWorld = KharkivWorld;
+}
+</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 {
@@ -777,7 +1159,7 @@ const SIG=[];
 const P=person({coat:0x1d3557,pants:0x1b1e24,hat:0x111111,scarf:0xf2b705,gloves:0x222222,detail:true});P.visible=false;
 const S={alerts:true,money:2000,fo:70,en:90,t:8*60,day:1,wanted:0,wantT:0,ach:{},mission:null,delivered:0,wp:null};
 let inCar=null,camYaw=Math.PI,camPitch=.3,running=false;const KEY='kharkiv-city-v3';
-function save(){try{localStorage.setItem(KEY,JSON.stringify({money:S.money,fo:S.fo,en:S.en,t:S.t,day:S.day,ach:S.ach,alerts:S.alerts,delivered:S.delivered,x:P.position.x,z:P.position.z}))}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({money:S.money,fo:S.fo,en:S.en,t:S.t,day:S.day,ach:S.ach,alerts:S.alerts,delivered:S.delivered,rep:S.rep,kwq:S.kwq,x:P.position.x,z:P.position.z}))}catch(e){}}
 function loadSave(){try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return null}}
 const K={};let drag=null;const cv=$('c');
 addEventListener('keydown',e=>{if(e.code==='KeyM'&&running&&!$('menu').classList.contains('on')){mapOpen()?closeMap():openMap();return}if(mapOpen()){if(e.code==='Escape')closeMap();return}if($('menu').classList.contains('on'))return;K[e.code]=1;if(e.code==='KeyF')toggleCar();if(e.code==='KeyE')interact();if(e.code==='Escape')pause()});addEventListener('keyup',e=>K[e.code]=0);
@@ -800,7 +1182,7 @@ function nearest(list,maxD,get){let best=null,bd=maxD;for(const o of list){const
 function openMenu(t,p,items){if(document.pointerLockElement)document.exitPointerLock();for(const k in K)K[k]=0;$('box').innerHTML=`<h2>${t}</h2><p>${p}</p>`+items.map((it,i)=>`<button data-i="${i}" ${it[2]?'disabled':''}>${esc(it[0])}${it[3]?`<small>${esc(it[3])}</small>`:''}</button>`).join('');
  $('box').querySelectorAll('button').forEach(b=>b.onclick=()=>{const f=items[+b.dataset.i][1];closeMenu();if(f)f()});$('menu').classList.add('on')}
 function closeMenu(){$('menu').classList.remove('on')}
-function pause(){openMenu('ПАУЗА','Деньги, время и место сохраняются автоматически.',[['Продолжить',null],['Воздушные тревоги: '+(S.alerts?'вкл':'выкл'),()=>{S.alerts=!S.alerts;save();alertTick();sub('Тревоги '+(S.alerts?'включены':'выключены'))},0,'сирена и укрытие в метро'],['Графика: '+(LITE?'упрощённая':'полная'),()=>{try{localStorage.setItem('kh-lite',LITE?'0':'1')}catch(e){}save();location.reload()},0,LITE?'включить тени и сглаживание':'если тормозит или вылетает'],['Начать заново у Госпрома',()=>{try{localStorage.removeItem(KEY)}catch(e){}begin(null,'derzh')}],['Начать заново у Оперного',()=>{try{localStorage.removeItem(KEY)}catch(e){}begin(null,'opera')}]])}
+function pause(){openMenu('ПАУЗА','Деньги, время и место сохраняются автоматически.',[['Продолжить',null],['Воздушные тревоги: '+(S.alerts?'вкл':'выкл'),()=>{S.alerts=!S.alerts;save();alertTick();sub('Тревоги '+(S.alerts?'включены':'выключены'))},0,'сирена и укрытие в метро'],['Графика: '+(LITE?'упрощённая':'полная'),()=>{try{localStorage.setItem('kh-lite',LITE?'0':'1')}catch(e){}save();location.reload()},0,LITE?'включить тени и сглаживание':'если тормозит или вылетает'],['Задания Харькова',kwQuestMenu,0,'репутация, гривны, метки GPS'],['Журнал событий',kwJournal],['Начать заново у Госпрома',()=>{try{localStorage.removeItem(KEY)}catch(e){}begin(null,'derzh')}],['Начать заново у Оперного',()=>{try{localStorage.removeItem(KEY)}catch(e){}begin(null,'opera')}]])}
 function skip(min){S.t+=min;while(S.t>=1440){S.t-=1440;S.day++}}
 function toggleCar(){if(!running)return;
  if(inCar){const c=inCar;inCar=null;c.ai=false;c.sp=0;P.visible=true;let ex=c.g.position.x+Math.cos(c.g.rotation.y)*2.4,ez=c.g.position.z-Math.sin(c.g.rotation.y)*2.4;if(blocked(ex,ez,.4)){ex=c.g.position.x-Math.cos(c.g.rotation.y)*2.4;ez=c.g.position.z+Math.sin(c.g.rotation.y)*2.4}P.position.set(ex,0,ez);return}
@@ -808,7 +1190,7 @@ function toggleCar(){if(!running)return;
  if(c.ai){addWanted(1);sub(`Угнали: ${c.name}! Водитель вылетел на асфальт. Розыск растёт.`);const d=randPerson();d.position.set(c.g.position.x+2.5,0,c.g.position.z);PEDS.push({g:d,free:1,down:3,sp:1.4,t:0})}else sub(`Сели в ${c.name}. F — выйти, Пробел — тормоз.`);
  c.ai=false;inCar=c;P.visible=false;gain('car','Первая поездка по Харькову')}
 function punch(){if(inCar||!running)return;const u=P.userData;u.arms[1][0].rotation.x=-1.7;setTimeout(()=>u.arms[1][0].rotation.x=0,200);const p=nearest(PEDS,2.2,q=>q.g.position);if(p&&!p.down){p.down=4;addWanted(1);sub('Драка на улице! Кто-то уже звонит в полицию.')}}
-function interact(){if(inCar||!running)return;const z=nearest(Z,3.2,q=>q);if(!z)return;
+function interact(){if(inCar||!running)return;const z=nearest(Z,3.2,q=>q);if(!z){if(kwNearLm)kwLandmarkMenu(kwNearLm);return}
  if(z.metro&&ALERT.on){openMenu('УКРИТТЯ','Станция метро «'+z.metro+'» работает как укрытие. Переждать тревогу?',[['Спуститься и переждать',()=>{const m=Math.max(1,ALERT.end-absT());skip(m);alertTick();gain('shelter','Переждали тревогу в метро — как настоящий харьковчанин');sub('Отбой. Выходим в город.')}],['Остаться наверху',null]]);return}
  if(z.metro){const others=Z.filter(q=>q.metro&&q.metro!==z.metro);openMenu('МЕТРО «'+z.metro.toUpperCase()+'»','Жетон 8 ₴. Из центра — на соседнюю станцию.',others.filter((q,i,a)=>a.findIndex(w=>w.metro===q.metro)===i).map(q=>['Станция «'+q.metro+'»',()=>{if(S.money<8){sub('Нет денег на жетон.');return}S.money-=8;skip(6);P.position.set(q.x,0,q.z);sub('Вышли из метро «'+q.metro+'».');gain('metro','Прокатились на метро')}]).concat([['Остаться наверху',null]]));return}
  openMenu(z.name.toUpperCase(),'Что берём?',z.acts.map(([n,pr,f])=>[n,()=>{if(f.mission){startMission(z);return}if(pr<0&&S.money<-pr){sub('Не хватает денег.');return}if(f.t&&S.en<20){sub('Слишком устали.');return}
@@ -849,7 +1231,7 @@ function bakeMap(){const s=2.2,X0=BX1-10,Z0=BZ1-10,WW=BX2-BX1+20,HH=BZ2-BZ1+20;c
  BMP={c,s,X0,Z0,WW,HH}}
 function drawMini(tp){const g=mini,s=1.35,c=190;g.save();g.clearRect(0,0,380,380);g.beginPath();g.arc(c,c,c,0,7);g.clip();g.fillStyle='#e8ecef';g.fillRect(0,0,380,380);
  g.translate(c,c);g.rotate(camYaw+Math.PI);g.scale(s,s);g.translate(-tp.x,-tp.z);if(BMP)g.drawImage(BMP.c,BMP.X0,BMP.Z0,BMP.WW,BMP.HH);
- Z.forEach(q=>{if(q.metro){g.fillStyle='#d3262e';g.fillRect(q.x-4,q.z-4,8,8)}});
+ Z.forEach(q=>{if(q.metro){g.fillStyle='#d3262e';g.fillRect(q.x-4,q.z-4,8,8)}});if(KWst){for(const sh of KW.SHELTERS){if(!sh.inMap)continue;const p=kwXZ(sh.lat,sh.lng);g.fillStyle='#1f6fd1';g.beginPath();g.arc(p.x,p.z,7,0,7);g.fill();g.strokeStyle='#fff';g.lineWidth=2;g.stroke()}for(const l of KW.LANDMARKS){if(!l.inMap)continue;const p=kwXZ(l.lat,l.lng);g.save();g.translate(p.x,p.z);g.rotate(Math.PI/4);g.fillStyle='#f29a05';g.fillRect(-5,-5,10,10);g.restore()}}
  if(S.mission){g.fillStyle='#f2b705';g.beginPath();g.arc(S.mission.x,S.mission.z,9,0,7);g.fill()}if(S.wp){g.fillStyle='#c13cff';g.beginPath();g.arc(S.wp.x,S.wp.z,9,0,7);g.fill()}
  CARS.forEach(k=>{if(k.cop&&S.wanted){g.fillStyle='#2a6cff';g.fillRect(k.g.position.x-4,k.g.position.z-4,8,8)}});g.restore();
  [[S.mission,'#f2b705'],[S.wp,'#c13cff']].forEach(([t,cl])=>{if(!t)return;const dx=t.x-tp.x,dz=t.z-tp.z;if(Math.hypot(dx,dz)*s<c-14)return;const a=Math.atan2(dz,dx)+camYaw+Math.PI;g.save();g.translate(c+Math.cos(a)*(c-16),c+Math.sin(a)*(c-16));g.rotate(a);g.fillStyle=cl;g.beginPath();g.moveTo(12,0);g.lineTo(-8,-9);g.lineTo(-8,9);g.fill();g.restore()});
@@ -865,6 +1247,10 @@ function drawBig(){const r=BMc.getBoundingClientRect(),dpr=Math.min(2,devicePixe
  g.textAlign='left';g.textBaseline='middle';const fs=Math.max(11,Math.min(15,11*Math.sqrt(BV.z)));
  LM.forEach(([n,x,z,cl])=>{const[a,b]=P2(x,z);g.font=`700 ${fs}px system-ui`;const w=g.measureText(n).width;g.fillStyle=cl;g.beginPath();g.arc(a,b,6,0,7);g.fill();g.strokeStyle='#111';g.lineWidth=2;g.stroke();if(!free(a+9,b-fs/2-2,w+4,fs+4))return;g.lineWidth=4;g.strokeStyle='rgba(255,255,255,.95)';g.strokeText(n,a+10,b);g.fillStyle='#111';g.fillText(n,a+10,b)});
  Z.forEach(q=>{if(!q.metro)return;const[a,b]=P2(q.x,q.z);g.fillStyle='#d3262e';g.fillRect(a-7,b-7,14,14);g.fillStyle='#fff';g.font='bold 10px Arial';g.textAlign='center';g.fillText('M',a,b+1);g.textAlign='left'});
+ if(KWst){g.textBaseline='middle';for(const sh of KW.SHELTERS){if(!sh.inMap)continue;const p=kwXZ(sh.lat,sh.lng);const[a,b]=P2(p.x,p.z);g.fillStyle='#1f6fd1';g.beginPath();g.arc(a,b,10,0,7);g.fill();g.strokeStyle='#fff';g.lineWidth=2.5;g.stroke();g.fillStyle='#fff';g.font='900 11px Arial';g.textAlign='center';g.fillText('У',a,b+1);g.textAlign='left';
+   const n=sh.name;g.font='700 12px system-ui';const w=g.measureText(n).width;if(free(a+13,b-8,w+4,16)){g.lineWidth=3.5;g.strokeStyle='#fff';g.strokeText(n,a+13,b);g.fillStyle='#1f4f9a';g.fillText(n,a+13,b)}}
+  for(const l of KW.LANDMARKS){if(!l.inMap)continue;const p=kwXZ(l.lat,l.lng);const[a,b]=P2(p.x,p.z);g.save();g.translate(a,b);g.rotate(Math.PI/4);g.fillStyle='#f29a05';g.fillRect(-7,-7,14,14);g.strokeStyle='#111';g.lineWidth=2;g.strokeRect(-7,-7,14,14);g.restore()}
+  const t=kwTarget();if(t){const p=kwXZ(t.lat,t.lng);const[a,b]=P2(p.x,p.z);g.strokeStyle='#f29a05';g.lineWidth=3;g.beginPath();g.arc(a,b,16,0,7);g.stroke()}}
  // улицы: одна подпись на улицу, горизонтально у самого длинного куска, без наложений
  const best=new Map(),tot=new Map();for(const rd of D.roads){if(!rd.n||rd.t==='service')continue;for(let i=1;i<rd.p.length;i++){const L=Math.hypot(rd.p[i][0]-rd.p[i-1][0],rd.p[i][1]-rd.p[i-1][1]);tot.set(rd.n,(tot.get(rd.n)||0)+L);const cur=best.get(rd.n);if(!cur||L>cur.L)best.set(rd.n,{L,a:rd.p[i-1],b:rd.p[i],t:rd.t})}}
  const ord=[...best.entries()].sort((x,y)=>({primary:0,secondary:1,tertiary:2}[x[1].t]??3)-({primary:0,secondary:1,tertiary:2}[y[1].t]??3)||y[1].L-x[1].L);
@@ -910,7 +1296,7 @@ function step(dt,now){
  if(!inCar){const gy=TH(P.position.x,P.position.z)+groundH(P.position.x,P.position.z);P.position.y=Math.abs(gy-P.position.y)>3?gy:P.position.y+(gy-P.position.y)*Math.min(1,dt*14)}
  if(HG){for(const c of CARS){const g=c.g;if(!g.visible&&!c.ai)continue;const y=g.rotation.y,fx=Math.sin(y),fz=Math.cos(y),h=(c.L||4)/2;const hf=TH(g.position.x+fx*h,g.position.z+fz*h),hb=TH(g.position.x-fx*h,g.position.z-fz*h);g.position.y=(hf+hb)/2;g.rotation.order='YXZ';g.rotation.x=-Math.atan2(hf-hb,h*2)}
   for(const p of PEDS)if(p.g.visible)p.g.position.y=TH(p.g.position.x,p.g.position.z);if(!inCar&&P.visible===false){} }
- alertTick();FLAGS.forEach((f,i)=>f.rotation.z=Math.sin(now/600+i)*.08);
+ alertTick();kwTick(dt);FLAGS.forEach((f,i)=>f.rotation.z=Math.sin(now/600+i)*.08);
  policeTick(dt);missionTick(dt);if(S.wp&&Math.hypot(S.wp.x-tp.x,S.wp.z-tp.z)<10){big('НА МЕСТЕ','#c13cff');setWp(null)}
  const dist=inCar?(inCar.L>6?18:11):6;let cx=tp.x+Math.sin(camYaw)*Math.cos(camPitch)*dist,cz=tp.z+Math.cos(camYaw)*Math.cos(camPitch)*dist,cy=tp.y+1.7+Math.sin(camPitch)*dist;
  for(let k=1;k<=8;k++){const f=k/8;const o=blocked(tp.x+(cx-tp.x)*f,tp.z+(cz-tp.z)*f,.2);if(o&&o!==true&&(o.base||0)+o.h>cy-1){const ff=Math.max(.25,(k-1)/8+.02);cx=tp.x+(cx-tp.x)*ff;cz=tp.z+(cz-tp.z)*ff;cy=tp.y+1.7+(cy-tp.y-1.7)*ff;break}}
@@ -926,12 +1312,55 @@ function step(dt,now){
 // ================= СТАРТ =================
 function freeSpot(x,z){for(let r=0;r<80;r+=2)for(let k=0;k<Math.max(1,r*2);k++){const a=k/Math.max(1,r*2)*Math.PI*2,px=x+Math.cos(a)*r,pz=z+Math.sin(a)*r;if(!blocked(px,pz,.6)&&roadDist(px,pz)>1.5)return[px,pz,a]}return[x,z,0]}
 const STARTS={derzh:{t:'Площадь Свободы, у метро «Держпром». M — карта, F — машина, E — зайти в заведение.'},opera:{t:'Оперный театр (ХНАТОБ), сад Шевченко рядом. M — карта, F — машина, E — зайти в заведение.'}};
+
+// ===== KHARKIV WORLD PACK: укрытия, локации, задания, репутация, журнал =====
+const KW=window.KharkivWorld;let KWC=null,KWst=null,kwAcc=0,kwAlertAcc=0,kwNearLm=null;const JLOG=[];
+const KWKX=()=>111320*Math.cos(D.lat0*Math.PI/180);
+function kwLL(x,z){return{lat:D.lat0-z/110540,lng:D.lon0+x/KWKX()}}
+function kwXZ(lat,lng){return{x:(lng-D.lon0)*KWKX(),z:-(lat-D.lat0)*110540}}
+function kwInMap(p){const q=kwXZ(p.lat,p.lng);return q.x>BX1&&q.x<BX2&&q.z>BZ1&&q.z<BZ2}
+function jlog(t){JLOG.push({t,at:Date.now(),d:'День '+S.day+' '+String(Math.floor(S.t/60)).padStart(2,'0')+':'+String(Math.floor(S.t%60)).padStart(2,'0')});if(JLOG.length>60)JLOG.shift();drawJlog();try{localStorage.setItem(KEY+'-jlog',JSON.stringify(JLOG.slice(-60)))}catch(e){}}
+function drawJlog(){const el=$('jlog');if(!el)return;const now=Date.now();el.innerHTML=JLOG.slice(-4).map(j=>`<div style="opacity:${Math.max(0,1-(now-j.at)/14000)}">${esc(j.t)}</div>`).join('')}
+function kwSyncIn(){const tp=inCar?inCar.g.position:P.position;const ll=kwLL(tp.x,tp.z);Object.assign(KWst,{lat:ll.lat,lng:ll.lng,money:S.money,day:S.day,minutesOfDay:Math.floor(S.t),isAlert:!!(ALERT&&ALERT.on)})}
+function kwSyncOut(){S.money=Math.round(KWst.money);S.rep=KWst.reputation;S.kwq=KWst.activeQuest;if(KWst.day!==S.day||Math.floor(S.t)!==KWst.minutesOfDay){S.day=KWst.day;S.t=KWst.minutesOfDay+(S.t%1)}kwHud();save()}
+function kwTarget(){const q=KWst&&KWst.activeQuest;if(!q)return null;const id=q.stage==='pickup'?q.pickupId:q.dropoffId;return KW.LANDMARKS.concat(KW.SHELTERS).find(p=>p.id===id)||null}
+function kwGps(){const t=kwTarget();if(!t){if(S.wp&&S.wp.kw)setWp(null);return}const q=kwXZ(t.lat,t.lng);setWp({x:q.x,z:q.z,n:t.name,kw:1})}
+function kwHud(){if(!KWst)return;$('rep').textContent='Репутация ★'+(+KWst.reputation).toFixed(2);const q=KWst.activeQuest;if(!q){$('qline').textContent='';return}const t=kwTarget();const left=q.deadlineTotalMinutes-(S.day*1440+Math.floor(S.t));
+ let d='';if(t){const p=kwXZ(t.lat,t.lng);const tp=inCar?inCar.g.position:P.position;d=' · '+Math.round(Math.hypot(p.x-tp.x,p.z-tp.z))+' м'}$('qline').textContent=`Задание: ${q.title} → ${t?t.name:''}${d} · осталось ${Math.max(0,left)} мин`}
+function kwInit(){
+ // укрытия ставим на реальные входы в метро из OpenStreetMap (если есть в пределах 500 м), иначе остаются координаты модуля
+ const M=Z.filter(q=>q.metro);for(const sh of KW.SHELTERS){const nm=sh.name.replace(/^.*«|».*$/g,'');const p0=kwXZ(sh.lat,sh.lng);let best=null,bd=500;for(const q of M){if(!(q.metro||'').includes(nm.split(' ').pop()))continue;const d=Math.hypot(q.x-p0.x,q.z-p0.z);if(d<bd){bd=d;best=q}}
+  if(best){const ll=kwLL(best.x,best.z);sh.lat=ll.lat;sh.lng=ll.lng;sh.osm=true}sh.inMap=kwInMap(sh)}
+ for(const lm of KW.LANDMARKS)lm.inMap=kwInMap(lm);
+ KWst={reputation:S.rep!=null?S.rep:5,activeQuest:S.kwq||null};kwSyncIn();
+ KWC=new KW.KharkivWorldController({state:KWst,onLog:t=>jlog(t),onStateChange:()=>kwSyncOut(),advanceMinutes:d=>{KWst.minutesOfDay+=d;while(KWst.minutesOfDay>=1440){KWst.minutesOfDay-=1440;KWst.day++}}});
+ try{const j=JSON.parse(localStorage.getItem(KEY+'-jlog')||'[]');JLOG.length=0;j.forEach(x=>JLOG.push(Object.assign(x,{at:0})))}catch(e){}
+ kwHud();kwGps()}
+function kwTick(dt){if(!KWC||!running)return;kwAcc+=dt;drawJlog();if(kwAcc<1)return;kwAcc=0;kwSyncIn();
+ const was=KWst.activeQuest?KWst.activeQuest.stage+KWst.activeQuest.id:'';KWC._checkQuestProgress();const now=KWst.activeQuest?KWst.activeQuest.stage+KWst.activeQuest.id:'';if(was!==now){kwSyncOut();kwGps();if(!now&&was){const ok=JLOG.length&&/выполнено/.test(JLOG[JLOG.length-1].t);big(ok?'ЗАДАНИЕ ВЫПОЛНЕНО':'ЗАДАНИЕ ПРОВАЛЕНО',ok?'#7CFC5A':'#ff4040')}}
+ // тревога игры ↔ тревога модуля
+ if(ALERT.on&&!KWst.wasAlert){KWst.wasAlert=true;KWC.state.isAlert=false;KWC.triggerAlert(Math.round(Math.max(5,(ALERT.end||0)-absT())))}
+ if(!ALERT.on&&KWst.wasAlert){KWst.wasAlert=false;KWC.clearAlert()}
+ if(ALERT.on){kwAlertAcc+=1;if(kwAlertAcc>=3){kwAlertAcc=0;KWst.alertEndTotalMinutes=null;KWC._checkAlertSafety(3);kwSyncOut()}}else kwAlertAcc=0;
+ // подсказка у локаций модуля
+ const tp=P.position;let lm=null;for(const l of KW.LANDMARKS){if(!l.inMap)continue;const p=kwXZ(l.lat,l.lng);if(Math.hypot(p.x-tp.x,p.z-tp.z)<30){lm=l;break}}
+ if(lm!==kwNearLm){kwNearLm=lm;if(lm&&!inCar)sub('E — '+lm.name+': '+lm.actions.map(a=>a.label).join(', '))}kwHud()}
+function kwLandmarkMenu(l){const open=KW.isLandmarkOpen(l,Math.floor(S.t));const qs=KWC.getAvailableQuests().filter(q=>q.pickupId===l.id);
+ openMenu(l.name.toUpperCase(),esc(l.description)+(open?'':' <b>Сейчас закрыто</b> (часы работы '+l.openHours[0]+':00–'+l.openHours[1]+':00).'),
+  l.actions.map(a=>[a.label,()=>{kwSyncIn();KWC.performLandmarkAction(l.id,a.id);kwSyncOut()},!open]).concat(qs.map(q=>['Взять задание: '+q.title,()=>{kwSyncIn();KWC.acceptQuest(q.id);kwSyncOut();kwGps()},!!KWst.activeQuest||!kwQuestOk(q),kwQuestNote(q)])).concat([['Задания Харькова',kwQuestMenu],['Уйти',null]]))}
+function kwQuestOk(q){const ps=KW.LANDMARKS.concat(KW.SHELTERS);return[q.pickupId,q.dropoffId].every(id=>{const p=ps.find(x=>x.id===id);return p&&p.inMap})}
+function kwQuestNote(q){if(!kwQuestOk(q))return 'точка за пределами нашей карты';return `₴${q.rewardMoney} · +${q.rewardRep}★ · ${q.deadlineMinutes} мин · нужна репутация ${q.minRep}★`}
+function kwQuestMenu(){kwSyncIn();const a=KWst.activeQuest;const list=KWC.getAvailableQuests();const all=KW.QUEST_TEMPLATES;
+ openMenu('ЗАДАНИЯ ХАРЬКОВА',a?`Сейчас: «${esc(a.title)}» — ${a.stage==='pickup'?'забрать':'доставить'}. ${esc(a.description)}`:'Выбери задание — метка GPS появится на карте.',
+  (a?[['Отказаться от задания (−0.4★)',()=>{KWst.reputation=Math.max(0,+(KWst.reputation-.4).toFixed(2));jlog('Отказ от задания «'+a.title+'» (−0.4 ★).');KWst.activeQuest=null;kwSyncOut();kwGps()}]]:[])
+  .concat(all.map(q=>[q.title,()=>{kwSyncIn();KWC.acceptQuest(q.id);kwSyncOut();kwGps()},!!a||!list.includes(q)||!kwQuestOk(q),list.includes(q)?kwQuestNote(q):'нужна репутация '+q.minRep+'★'])).concat([['Журнал событий',kwJournal],['Назад',null]]))}
+function kwJournal(){openMenu('ЖУРНАЛ',JLOG.length?JLOG.slice(-14).reverse().map(j=>`<small>${esc(j.d)}</small> ${esc(j.t)}`).join('<br>'):'Пока пусто.',[['Закрыть',null]])}
 function begin(sv,spot){
- if(sv){Object.assign(S,{alerts:sv.alerts!==false,money:sv.money,fo:sv.fo,en:sv.en,t:sv.t,day:sv.day,ach:sv.ach||{},delivered:sv.delivered||0,wanted:0});P.position.set(sv.x,0,sv.z)}
- else{Object.assign(S,{money:2000,fo:70,en:90,t:540,day:1,ach:{},delivered:0,wanted:0});
+ if(sv){Object.assign(S,{alerts:sv.alerts!==false,money:sv.money,fo:sv.fo,en:sv.en,t:sv.t,day:sv.day,ach:sv.ach||{},delivered:sv.delivered||0,wanted:0,rep:sv.rep!=null?sv.rep:5,kwq:sv.kwq||null});P.position.set(sv.x,0,sv.z)}
+ else{Object.assign(S,{money:2000,fo:70,en:90,t:540,day:1,ach:{},delivered:0,wanted:0,rep:5,kwq:null});try{localStorage.removeItem(KEY+'-jlog')}catch(e){}
   if(spot==='opera'){const o=(D.lm||[]).find(b=>/ХНАТОБ/.test(b.n))||{x:240,z:468};const[px,pz,a]=freeSpot(o.x+100,o.z+10);P.position.set(px,0,pz);camYaw=Math.atan2(px-o.x,pz-o.z);P.rotation.y=camYaw+Math.PI}
   else{const m=Z.find(q=>q.metro&&/Держпром/.test(q.metro))||Z.find(q=>q.metro)||{x:0,z:0};P.position.set(m.x,0,m.z+3);if(blocked(P.position.x,P.position.z,.4))P.position.set(m.x+3,0,m.z)}}
- P.visible=true;running=true;closeMenu();save();sub(sv?'С возвращением! M — карта, F — машина, E — зайти в заведение.':(STARTS[spot]||STARTS.derzh).t)}
+ P.visible=true;running=true;closeMenu();kwInit();save();sub(sv?'С возвращением! M — карта, F — машина, E — зайти в заведение.':(STARTS[spot]||STARTS.derzh).t)}
 (async()=>{try{D=await loadCity()}catch(e){$('box').innerHTML='<h2>Ошибка</h2><p>Не удалось загрузить карту города (city.json): '+esc(String(e&&e.message||e))+'. Обнови страницу.</p>';return}
  $('ld').textContent='Строим город…';await new Promise(r=>setTimeout(r,30));
  build();for(const p of D.pts)if(p.t==='signal')SIG.push(p);spawnTraffic();spawnTrams();spawnPeds(90);console.timeEnd('build');LINO(scene);liftScene();chunkInstanced();collectSmall();bakeMap();

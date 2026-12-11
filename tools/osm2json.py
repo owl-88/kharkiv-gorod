@@ -198,6 +198,9 @@ print('clipped lines:',cut)
 B=[x for x in B if inb(*cent(x['p']),40)]
 areas=[a for a in areas if inb(*cent(a['p']),60)]
 pts=[q for q in pts if inb(q['x'],q['z'],5)]
+# дороги/дорожки: только те, что заходят в карту (Overpass отдаёт и далёкие куски отношений)
+roads=[r for r in roads if any(inb(x,z,30) for x,z in r['p'])]
+paths=[r for r in paths if any(inb(x,z,30) for x,z in r['p'])]
 data={'lm':LMN,'hx':round(HX),'hz':round(HZ),'bx':[round(X1),round(X2)],'bz':[round(Z1),round(Z2)],'lat0':LAT0,'lon0':LON0,'b':B,'roads':roads,'paths':paths,'areas':areas,'rails':rails,'pts':pts}
 s=json.dumps(data,ensure_ascii=False,separators=(',',':'))
 open(out,'w').write(s)
