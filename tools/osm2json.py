@@ -229,7 +229,7 @@ try:
         h=num(t.get('height')) or BT[bt][0]
         for part in (getattr(g,'geoms',None) or [g]):
             if part.is_empty or part.length<1.2: continue
-            fen.append({'p':[[round(x,1),round(z,1)] for x,z in part.coords],'k':BT[bt][1],'h':round(min(h,4),2)})
+            fen.append({'p':[[round(x,1),round(z,1)] for x,z in part.coords],'k':BT[bt][1],'h':round(min(h,4),2),'id':int(wid)})
     print('ограждений',len(fen))
 except ImportError:
     print('shapely не установлен — ограждения пропущены')
