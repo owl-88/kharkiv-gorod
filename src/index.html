@@ -1468,6 +1468,8 @@ function build(){console.time('build');initH();initLake();HX=D.hx-4;HZ=D.hz-4;if
    towerKit(b,Math.max(m0||0,23.9),b.h);continue}
   if(b.part&&/Виконавчий комітет Харківської міської ради/.test(b.pn||'')&&b.h<=24.5)continue;// нижні частини перекриває основний корпус з фото — без двоїння
   if(b.n==='ТРЦ «Нікольський»'){nikolsky(b,m.cx,m.cz);continue}
+  if(b.n==='Кіноконцертна зала "Україна"'){kkzUkraina(b);continue}
+  if(b.n==='Кристал'&&Math.hypot(m.cx-128,m.cz-370)<15){crystalCafe(b);continue}
   if(b.n==='Сьомий склад'){seventhSklad(b,m.cx,m.cz);continue}if(b.k==='retail'&&b.ad==='Григорія Сковороди, 37'){mcdPavilion(b,m.cx,m.cz);continue}
   if(b.k==='commercial'&&Math.hypot(m.cx-486,m.cz+210)<4){stekliashka(b,m.cx,m.cz);continue}
   if(b.k==='roof'&&Math.hypot(m.cx+101,m.cz-685.6)<4){okkoStation(b,m.cx,m.cz);continue}if(b.k==='roof'&&Math.hypot(m.cx+116.6,m.cz-675)<3){smallCanopy(b,m.cx,m.cz);continue}
@@ -1987,6 +1989,42 @@ function poeziiSquare(){const P0=poezPlan();if(!P0)return;const{K,MX,MZ,CR,IN,st
  POEZ.lamps=LP.length;
 }
 const POEZ={};
+// ===== Кафе «Кристал» у саду Шевченка (фото «Сад Шевченка. Зима 2021. Кафе Кристал», Andreeva Aliona01, CC BY-SA 4.0): круглий одноповерховий павільйон,
+// скляна стіна за кільцем білих колон під плоским круглим дахом з білим карнизом; позаду — службовий корпус
+function crystalCafe(b){const p=b.p;const cx=129,cz=363,R=14.2;const y0=THmin(p);const g=new THREE.Group();g.position.set(cx,y0,cz);g.userData.dr=1;scene.add(g);
+ const WH=mat(0xf4f3ef),GLS=new THREE.MeshPhongMaterial({color:0x6c7f8c,shininess:90,specular:0xbfd0dc,emissive:0x2a2416,side:THREE.DoubleSide});
+ // службовий корпус (прямокутна частина контуру)
+ const rear=p.filter(([x,z])=>z>=370.5);if(rear.length>2)extrude(rear,0,4.2,[mat(0xe6e4de),mat(0xe6e4de)]);
+ const gl=new THREE.Mesh(new THREE.CylinderGeometry(R-1.2,R-1.2,3.8,48,1,true),GLS);gl.position.y=1.9;g.add(gl);
+ mesh(CYL,mat(0x8f8b84),0,.15,0,R+.4,.3,R+.4,g);
+ const roof=new THREE.Mesh(new THREE.CylinderGeometry(R+.9,R+.9,.7,48),WH);roof.position.y=4.55;g.add(roof);mesh(new THREE.TorusGeometry(R+.9,.18,6,48),WH,0,4.2,0,1,1,1,g).rotation.x=Math.PI/2;
+ for(let k=0;k<24;k++){const a=k/24*Math.PI*2;mesh(CYL8,WH,Math.cos(a)*R,2.1,Math.sin(a)*R,.28,4.2,.28,g)}
+ for(let k=0;k<24;k++){const a=(k+.5)/24*Math.PI*2;mesh(SPH,new THREE.MeshBasicMaterial({color:0xfff0c8}),Math.cos(a)*(R+.7),4.15,Math.sin(a)*(R+.7),.12,.12,.12,g)}
+ addPoly(rear,4.9,null);{const c=[];for(let k=0;k<16;k++){const a=k/16*Math.PI*2;c.push([cx+Math.cos(a)*(R-1.2),cz+Math.sin(a)*(R-1.2)])}addPoly(c,4.9,null)}Z.push({name:'Кафе «Кристал»',x:cx+(R+2.5),z:cz,a:'cafe',acts:[['Кава',-75,{en:15,fo:3}],['Кава і десерт',-160,{en:15,fo:18}]]})}
+// ===== ККЗ «Україна» у саду Шевченка (фото 2021, Serhii Bobok, CC BY-SA 4.0): параболічна арка-фасад зі скла з частими вертикальними імпостами і білим ободом,
+// склепіння зали за нею, низький білий козирок на всю ширину з написом «УКРАЇНА», мозаїчні панно під козирком, широкі сходи до площі (вхід — на схід, до круглої площі)
+function kkzUkraina(b){const p=b.p;let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const[x,z]of p){x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z)}
+ const zc=(284+318)/2,W=17,HA=19,xa=x1-4,xb=-80,y0=THmin(p);const g=new THREE.Group();g.position.set(0,y0,0);g.userData.dr=1;scene.add(g);
+ const WH=mat(0xf2f2ee),RF=mat(0xb9bec2,{side:THREE.DoubleSide}),GLS=new THREE.MeshPhongMaterial({color:0x2a3a48,shininess:100,specular:0x9fb4c4,side:THREE.DoubleSide}),MUL=mat(0xdfe3e6);
+ // нижній об'єм за контуром OSM (фоє), 5 м
+ extrude(p,0,5,[mat(0xe9e9e4),mat(0xe9e9e4)]);addPoly(p,HA,null);
+ // склепіння: параболічний переріз уздовж осі X
+ const N=24,pos=[],idx=[];for(let i=0;i<=1;i++)for(let j=0;j<=N;j++){const t=j/N*2-1;const y=HA*(1-t*t);pos.push(i?xa:xb,y,zc+t*W)}for(let j=0;j<N;j++){idx.push(j,j+N+1,j+1,j+1,j+N+1,j+N+2)}
+ const vg=new THREE.BufferGeometry();vg.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));vg.setIndex(idx);vg.computeVertexNormals();g.add(new THREE.Mesh(vg,RF));
+ // фасад-арка: скло + вертикальні імпости + білий обід; торець ззаду — глуха стіна
+ const sh=new THREE.Shape();sh.moveTo(-W,0);for(let j=0;j<=N;j++){const t=j/N*2-1;sh.lineTo(t*W,HA*(1-t*t))}sh.lineTo(W,0);
+ const fg=new THREE.ShapeGeometry(sh);const fm=new THREE.Mesh(fg,GLS);fm.rotation.y=Math.PI/2;fm.position.set(xa,0,zc);g.add(fm);
+ const bm=new THREE.Mesh(fg,mat(0xd9d9d4,{side:THREE.DoubleSide}));bm.rotation.y=Math.PI/2;bm.position.set(xb,0,zc);g.add(bm);
+ for(let zz=-W+.75;zz<W;zz+=1.5){const t=zz/W,h=HA*(1-t*t);mesh(BOX,MUL,xa+.12,h/2,zc+zz,.16,h,.12,g)}
+ for(let j=0;j<N;j++){const t1=j/N*2-1,t2=(j+1)/N*2-1;const za=t1*W,zb=t2*W,ya=HA*(1-t1*t1),yb=HA*(1-t2*t2);const L=Math.hypot(zb-za,yb-ya);const r=mesh(BOX,WH,xa+.25,(ya+yb)/2,zc+(za+zb)/2,.7,.7,L+.1,g);r.rotation.x=-Math.atan2(yb-ya,zb-za)}
+ // козирок з написом, опори, мозаїки, двері
+ mesh(BOX,WH,xa+3,5.1,zc,7,1.3,2*W+8,g);for(let zz=-W-2;zz<=W+2;zz+=6)mesh(CYL8,mat(0x2b2d30),xa+6,2.2,zc+zz,.25,4.4,.25,g);
+ {const t=canvasTex(1024,128,(q,w,h)=>{q.clearRect(0,0,w,h);q.font='bold 96px Arial';q.textAlign='center';q.textBaseline='middle';q.fillStyle='#e7e9ec';q.fillText('У К Р А Ї Н А',w/2,h/2+4)},true);const m=mesh(PLANE,new THREE.MeshBasicMaterial({map:t,transparent:true}),xa+6.52,5.1,zc,16,2,1,g,true);m.rotation.y=Math.PI/2}
+ const mz=canvasTex(512,256,(q,w,h)=>{q.fillStyle='#e9e4d6';q.fillRect(0,0,w,h);const cx=w*.5,cy=h*1.05;for(let k=0;k<22;k++){const a1=Math.PI*(1+k/22),a2=Math.PI*(1+(k+1)/22);q.fillStyle=k%2?'#d9822b':'#2f6fa8';q.beginPath();q.moveTo(cx,cy);q.arc(cx,cy,h*1.0,a1,a2);q.closePath();q.fill()}q.fillStyle='#f3c43b';q.beginPath();q.arc(cx,cy,h*.32,Math.PI,0);q.fill()});
+ for(const sgn of[-1,1]){const m=mesh(PLANE,new THREE.MeshLambertMaterial({map:mz}),xa+.2,2.2,zc+sgn*(W-5),8,3.6,1,g,true);m.rotation.y=Math.PI/2}
+ mesh(PLANE,GLS,xa+.15,2.2,zc,10,3.6,1,g,true).rotation.y=Math.PI/2;
+ for(let k=0;k<3;k++)mesh(BOX,mat(0x9a9a96),xa+7+k*.9,.15+k*.15-.45,zc,1.2,.3+k*.3,2*W+6-k*2,g);
+ Z.push({name:'ККЗ «Україна»',x:xa+8,z:zc,a:'theatre',oh:'Mo-Su 10:00-20:00',acts:[['Квиток на концерт',-350,{t:150,en:10}]]});LM.push(['ККЗ «Україна»',(x0+x1)/2,zc,'#bfc3c6'])}
 // ===== ТРЦ «Нікольський» (2021, Григорія Сковороди, 2-А, біля майдану Конституції): за описами — вентильований фасад зі склом і декором в дусі історичного центру,
 // гігантський медіафасад, великий скляний купол; усередині — атріум, крамниці («Сільпо», H&M, кінотеатр Multiplex), галерея 2-го поверху, ескалатори; у будівлю можна зайти
 const SAXF=[];let SAX=null;const CROWD=[];
@@ -2646,6 +2684,8 @@ function arriveTaxi(){const c=TAXI.c,d=TAXI.d;inCar=null;P.visible=true;const rx
 function endTaxi(){const c=TAXI.c;TAXI=null;c.taxi=0;c.ai=false;c.g.visible=false;const i=CARS.indexOf(c);if(i>=0)CARS.splice(i,1);scene.remove(c.g)}
 // ===== Источники и авторы (меню «Источники и авторы»): все фото и данные, которые использованы в игре =====
 const CREDITS={photos:[
+ ['Кафе «Кристал», сад Шевченка, 2021','«Сад Шевченка. Зима 2021. Кафе Кристал»','Andreeva Aliona01','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/Category:Crystal,_Shevchenko_Garden'],
+ ['ККЗ «Україна», сад Шевченка, 2021','«Concert Hall Ukraine Kharkiv 2021» (серія)','Serhii Bobok','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/Category:Ukraina_concert_hall,_Kharkiv'],
  ['Знак метро у входов','«Kharkiv Metro logo.svg»','КП «Харківський метрополітен» (векторизация — участник Wikimedia Commons)','Public domain','https://commons.wikimedia.org/wiki/File:Kharkiv_Metro_logo.svg'],
  ['Госпром — фасад','«Василь Білоус Держпром 02.jpg»','Василь Білоус','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Василь_Білоус_Держпром_02.jpg'],
  ['Сталинские фасады, ОДА','«Харківський національний університет 2»','Star61','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Харківський_національний_університет_2.jpg'],
