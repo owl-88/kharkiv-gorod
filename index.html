@@ -1108,7 +1108,7 @@ let splitAtJ=r=>[[r.p,1]];
 // ограждения из OSM: металлические заборы (прутья), стены, подпорные стенки, живые изгороди, отбойники; через них не пройти
 // заборы ставим только подтверждённые фото (номер ограды OSM → источник фото); стены, подпорные стенки, изгороди — по OSM
 const FENCE_OK={};
-function fences(list){if(!list||!list.length)return;list=list.filter(f=>f.k!=='f'||FENCE_OK[f.id]);
+function fences(list){if(!list||!list.length)return;const MP=D.pts.filter(q=>q.t==='metro');list=list.filter(f=>(f.k!=='f'||FENCE_OK[f.id])&&!f.p.some(q=>MP.some(m=>Math.hypot(m.x-q[0],m.z-q[1])<9)));// стенки подземных переходов из OSM заменены моделью входа в метро
  const barT=canvasTex(256,64,(g,w,h)=>{g.clearRect(0,0,w,h);g.fillStyle='#fff';g.fillRect(0,3,w,4);g.fillRect(0,h-9,w,4);for(let x=6;x<w;x+=16)g.fillRect(x,3,3,h-6);g.fillRect(0,0,7,h)},true);
  const fM=LITE?new THREE.MeshLambertMaterial({color:0x1e2721,map:barT,alphaTest:.5,side:THREE.DoubleSide}):LIN(new THREE.MeshStandardMaterial({color:0x1e2721,map:barT,alphaTest:.5,side:THREE.DoubleSide,metalness:.6,roughness:.5}));
  const solid={w:[.35,mat(0xb8ab98)],r:[.45,mat(0x8f8e89)],h:[.9,mat(WINTER?0x34432f:0x2f5a2a)],g:[.12,mat(0x9ea3a8)]};
@@ -1505,17 +1505,26 @@ const MSIGN={};function metroSignTex(n){if(MSIGN[n])return MSIGN[n];const ln=MLI
 const STEPT=canvasTex(128,512,(g,W,H)=>{for(let i=0;i<32;i++){const y=i*H/32,k=i/32;const v=Math.round(150-k*135);g.fillStyle=`rgb(${v},${v+2},${v+4})`;g.fillRect(0,y,W,H/32);g.fillStyle=`rgba(0,0,0,${.35+k*.3})`;g.fillRect(0,y+H/32-3,W,3)}g.fillStyle='rgba(200,205,210,.5)';g.fillRect(W/2-2,0,4,H*.7)});
 function metroEntrance(p){let best=null,bd=25;for(const r of D.roads){if(r.t==='service')continue;for(let i=1;i<r.p.length;i++){const[d]=segD(p.x,p.z,r.p[i-1][0],r.p[i-1][1],r.p[i][0],r.p[i][1]);if(d<bd){bd=d;best=[r.p[i-1],r.p[i]]}}}
  const ang=best?Math.atan2(best[1][0]-best[0][0],best[1][1]-best[0][1]):0;const g=new THREE.Group();g.position.set(p.x,0,p.z);g.rotation.y=ang;scene.add(g);
- const GR=pbrMat(0x1f2124,{roughness:.45,metalness:0}),ST=pbrMat(0xc9ced3,{roughness:.25,metalness:.85});
- for(const sx of[-1,1]){mesh(BOX,GR,sx*1.75,.5,-.2,.34,1,6.4,g);mesh(BOX,ST,sx*1.62,1.02,-.2,.05,.05,6.2,g);for(let k=0;k<5;k++)mesh(CYL8,ST,sx*1.62,.98,-3+k*1.4,.025,.12,.025,g)}
- mesh(BOX,GR,0,1.35,-3.35,3.84,2.7,.5,g);// стенка над тоннелем
- const sg=mesh(PLANE,new THREE.MeshLambertMaterial({map:metroSignTex(p.n||''),emissive:0x111111}),0,2.15,-3.09,3.6,.79,1,g,true);
- mesh(PLANE,new THREE.MeshBasicMaterial({color:0x0b0c0e}),0,.9,-3.095,3.1,1.8,1,g,true);// чёрный проём тоннеля
- const st=mesh(PLANE,new THREE.MeshLambertMaterial({map:STEPT}),0,.07,-.2,3.16,6.2,1,g,true);st.rotation.x=-Math.PI/2;
- mesh(CYL8,ST,0,.55,-.2,.03,1.1,.03,g,true);// средний поручень (стойка)
- {mesh(CYL8,mat(0x2a2f35),2.35,2.2,2.6,.08,4.4,.08,g);const lg=metroLogo();g.add(lg);lg.position.set(2.35,4.75,2.6);const uk=sign('УКРИТТЯ ↓',0,0,0,0,'#1f5fbf','#fff',1.6,false);scene.remove(uk);g.add(uk);uk.position.set(2.35,3.25,2.66)}
+ const GR=mat(0x2a2d31),ST=pbrMat(0xc9ced3,{roughness:.25,metalness:.85}),TR=mat(0x6e7277),RS=mat(0x303337);
+ // настоящий спуск: проём 3,1×6,2 м, 16 гранитных ступеней на глубину 3,5 м, стены из тёмного гранита до низа, внизу — проход под вывеской
+ const N=16,DZ=6.2/N,DY=3.5/N;for(let k=0;k<N;k++){const zc=3-(k+.5)*DZ,top=-(k+1)*DY;mesh(BOX,TR,0,top-.06,zc,3.12,.12,DZ+.02,g,true);mesh(BOX,RS,0,top+DY/2,zc+DZ/2,3.12,DY,.04,g,true)}
+ mesh(BOX,RS,0,-3.6,-3.6,3.12,.2,1.2,g,true);// площадка внизу
+ for(const sx of[-1,1]){mesh(BOX,GR,sx*1.75,-1.6,-.2,.34,5.2,6.4,g);mesh(BOX,ST,sx*1.5,1.02,-.2,.05,.05,6.2,g);for(let k=0;k<5;k++)mesh(CYL8,ST,sx*1.62,.98,-3+k*1.4,.025,.12,.025,g);
+  // поручень вдоль ступеней
+  const hr=mesh(CYL8,ST,sx*1.45,-1.75+.9,-.1,.03,6.6,.03,g,true);hr.rotation.x=Math.atan2(6.2,3.5)}
+ mesh(BOX,GR,0,-.65,-3.45,3.84,6.7,.4,g);// торцевая стена: от низа прохода до верха вывески
+ mesh(BOX,GR,0,-3.7,-.2,3.84,.2,6.6,g,true);// дно
+ mesh(PLANE,new THREE.MeshBasicMaterial({color:0x07080a}),0,-2.35,-3.24,2.9,2.5,1,g,true);// проход вглубь (тёмный)
+ const lampG=mesh(BOX,new THREE.MeshBasicMaterial({color:0xfff3d6}),0,-.95,-3.2,2.4,.06,.25,g,true);// светильник над проходом
+ const sg=mesh(PLANE,new THREE.MeshLambertMaterial({map:metroSignTex(p.n||''),emissive:0x111111}),0,2.15,-3.24,3.6,.79,1,g,true);
+ mesh(BOX,GR,0,2.15,-3.32,3.84,1.1,.25,g);// подложка вывески над стеной
+ // «окно» в земле: невидимая крышка пишет глубину до тротуара — земля, плитка и снег поверх проёма не рисуются, а ступени видны
+ {const hole=new THREE.Mesh(new THREE.BoxGeometry(3.16,1,6.2),new THREE.MeshBasicMaterial({colorWrite:false}));{const ca0=Math.cos(ang),sa0=Math.sin(ang);let mn=1e9,mx=-1e9;for(const[u,v]of[[-1.6,-3.2],[1.6,-3.2],[1.6,3],[-1.6,3],[0,0],[-1.6,0],[1.6,0],[0,3],[0,-3.2]]){const h=TH(p.x+u*ca0+v*sa0,p.z-u*sa0+v*ca0);mn=Math.min(mn,h);mx=Math.max(mx,h)}const hh=.39+(mx-mn);hole.scale.y=hh;hole.position.set(0,-.02+hh/2,-.1);if(HG){g.userData.dr=1;g.position.y=mn-.03}}hole.renderOrder=-1;g.add(hole);
+  g.traverse(o=>{if(o.isMesh&&o!==hole&&o.position.y<.2&&o.position.y>-5)o.renderOrder=-2})}
+ {mesh(CYL8,mat(0x2a2f35),2.75,2.2,3.9,.08,4.4,.08,g);const lg=metroLogo();g.add(lg);lg.position.set(2.75,4.75,3.9);const uk=sign('УКРИТТЯ ↓',0,0,0,0,'#1f5fbf','#fff',1.6,false);scene.remove(uk);g.add(uk);uk.position.set(2.75,3.25,3.96)}
  const ca=Math.cos(ang),sa=Math.sin(ang),W=(u,v)=>[p.x+u*ca+v*sa,p.z-u*sa+v*ca];
  for(const sx of[-1,1])addPoly([W(sx*1.92,-3.6),W(sx*1.58,-3.6),W(sx*1.58,3),W(sx*1.92,3)].map(q=>q),1.1,'парапет метро');addPoly([W(-1.92,-3.6),W(1.92,-3.6),W(1.92,-3.1),W(-1.92,-3.1)],2.7,'метро');
- const zp=W(0,1.2);Z.push({name:'Метро «'+(p.n||'')+'»',x:zp[0],z:zp[1],metro:p.n||'метро',acts:[]})}
+ addPoly([W(-1.58,-3.1),W(1.58,-3.1),W(1.58,2.9),W(-1.58,2.9)],1,'спуск в метро');const zp=W(0,3.8);Z.push({name:'Метро «'+(p.n||'')+'»',x:zp[0],z:zp[1],metro:p.n||'метро',acts:[]})}
 // знак Харківського метрополітену (Wikimedia Commons «Kharkiv Metro logo.svg», public domain): белый двусторонний щит с логотипом на столбе
 let MLOGO_M=null;function metroLogo(){if(!MLOGO_M){const t=new THREE.TextureLoader().load('photos/metro-logo.png');t.encoding=THREE.sRGBEncoding;t.anisotropy=4;MLOGO_M=new THREE.MeshLambertMaterial({map:t,transparent:true,alphaTest:.05,emissive:0x222222})}
  const g=new THREE.Group();mesh(BOX,mat(0xf4f4f2),0,0,0,1.9,1.2,.12,g);mesh(BOX,mat(0x2a2f35),0,0,0,1.98,1.28,.08,g);for(const sz of[-1,1]){const m=mesh(PLANE,MLOGO_M,0,0,sz*.065,1.8,1.08,1,g,true);if(sz<0)m.rotation.y=Math.PI}return g}
