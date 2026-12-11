@@ -1130,6 +1130,7 @@ function fences(list){if(!list||!list.length)return;const MP=D.pts.filter(q=>q.t
 // ===== фасады конкретных домов по их собственным фото (Wikimedia Commons, 2018+) =====
 // фото выпрямлено целиком и ложится ОДИН раз на всю длину уличного фасада; дворовые стены — штукатурка цвета дома
 const HOUSEPH={
+ 'майдан Конституції, 7':{h:24,gf:.133,granite:1,key:'konst-7',src:'photos/konst-7.jpg',dir:[1,0],tile:{src:'photos/konst-7-tile.jpg',mw:10},wall:'#e9e6de'},
  'Сумська, 1':{clock:{u:.49,y:.205},gf:.29,key:'sumska-1',src:'photos/sumska-1.jpg',dir:[0,1],tile:{src:'photos/sumska-1-tile.jpg',mw:4.3},wall:'#d9c7ad'},
  'Сумська, 3':{gf:.4,faces:[{dir:[1,0],src:'photos/sumska-3.jpg'}],h:7.5,wall:'#d79a86'},
  'Сумська, 4':{gf:.22,at:[258,1098],faces:[{dir:[-1,0],src:'photos/sumska-4.jpg',uw:30,right:1}],h:14,wall:'#d8b77c'},
@@ -1146,13 +1147,16 @@ const HOUSEPH={
  'Сумська, 2':{gf:.36,faces:[{dir:[-1,0],src:'photos/sumska-2-w.jpg'},{dir:[0,1],src:'photos/sumska-2-s.jpg'}],h:17.5,wall:'#b8c8c8'},
 };// адрес OSM → {src, gf: доля высоты первого этажа в кадре, top: доля неба/крыши сверху, credit}
 const HPTEX={};function housePhotoMat(key,src){if(HPTEX[key])return HPTEX[key];const t=new THREE.TextureLoader().load(src);t.encoding=THREE.sRGBEncoding;t.anisotropy=8;t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;const m=new THREE.MeshLambertMaterial({map:t});FMATS.push(m);return HPTEX[key]=m}
+// рустованный серый гранит цоколя (горсовет и др. по фото): крупные блоки с глубокими швами, тёмные окна
+let GRUST=null;function graniteRust(){if(GRUST)return GRUST;const t=canvasTex(512,128,(g,w,h)=>{const r=mulberry(77);g.fillStyle='#4a4b4c';g.fillRect(0,0,w,h);for(let y=0,row=0;y<h;y+=32,row++)for(let x=-(row%2)*40;x<w;x+=80){const v=96+r()*26;g.fillStyle=`rgb(${v},${v},${v+3})`;g.fillRect(x+3,y+3,74,26);for(let k=0;k<40;k++){g.fillStyle=`rgba(${r()<.5?0:255},${r()<.5?0:255},${r()<.5?0:255},.08)`;g.fillRect(x+3+r()*74,y+3+r()*26,3,3)}}
+ for(let x=24;x<w;x+=128){g.fillStyle='#1c2229';g.fillRect(x,30,46,64);g.strokeStyle='#5a5c5e';g.lineWidth=4;g.strokeRect(x,30,46,64)}});t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(1/8,1/3.3);GRUST=new THREE.MeshLambertMaterial({map:t});return GRUST}
 function houseWithPhoto(b,ph,base){if(ph.h)b.h=ph.h;const p=b.p;let cx=0,cz=0;for(const q of p){cx+=q[0];cz+=q[1]}cx/=p.length;cz/=p.length;
  // стены с внешними нормалями; «уличная» — если в 14 м перед ней проезжая часть
  const E=[];for(let i=0;i<p.length;i++){const A=p[i],B=p[(i+1)%p.length],L=Math.hypot(B[0]-A[0],B[1]-A[1]);if(L<.3)continue;let nx=-(B[1]-A[1])/L,nz=(B[0]-A[0])/L;const mx=(A[0]+B[0])/2,mz=(A[1]+B[1])/2;if((mx+nx-cx)**2+(mz+nz-cz)**2<(mx-cx)**2+(mz-cz)**2){nx=-nx;nz=-nz}E.push({A,B,L,nx,nz,i,road:roadDist(mx+nx*4,mz+nz*4)<14})}
  const H=b.h,used=new Set();const gf=ph.gf||.25,G=Math.max(3.2,Math.min(6,H*gf));
  const Q=(arr,A,B,y0,y1)=>arr.push(A[0],y0,A[1],B[0],y0,B[1],B[0],y1,B[1],A[0],y0,A[1],B[0],y1,B[1],A[0],y1,A[1]);
  // первый этаж без фото: на снимках там летние прохожие, машины и вывески — строим витрины в цвет дома, вывески ставит OSM
- extrude(p,0,G,[roofM,facadeMat('classic',ph.wall||base,'shop',false)]);
+ extrude(p,0,G,[roofM,ph.granite?graniteRust():facadeMat('classic',ph.wall||base,'shop',false)]);
  const mk=(arr,uvs,m)=>{if(!arr.length)return;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(arr,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs||new Float32Array(arr.length/3*2),2));g.computeVertexNormals();const m3=new THREE.Mesh(g,m);m3.position.y=EXB||0;m3.castShadow=m3.receiveShadow=true;m3.userData.dr=1;scene.add(m3)};
  // каждый фасад со своим фото: ложится один раз на всю длину стены, обращённой в сторону dir
  const faces=ph.faces||[{dir:ph.dir,src:ph.src,key:ph.key}];
@@ -1323,7 +1327,7 @@ function build(){console.time('build');initH();initLake();HX=D.hx-4;HZ=D.hz-4;if
  const GOS=[-235,-480,-30,-195];const PAL=['#d9b77a','#e8d39a','#d9a68f','#e6dcc6','#b9c4cc','#cfc08f','#e3c6b0','#c9d3bd','#d8cdb8','#e0d6c0','#d4a373','#c8b89a'];
  const PAREA=p=>Math.abs(p.reduce((s,q,i)=>{const n=p[(i+1)%p.length];return s+q[0]*n[1]-n[0]*q[1]},0))/2;const META=[];for(const b of D.b){if(b.n==='Дзеркальний струмінь'||b.hid)continue;if(b.part&&b.h>60&&PAREA(b.p)<12){b.mast=1;continue}const cx=b.p.reduce((s,q)=>s+q[0],0)/b.p.length,cz=b.p.reduce((s,q)=>s+q[1],0)/b.p.length;
   const inG=b.part&&cx>GOS[0]&&cx<GOS[2]&&cz>GOS[1]&&cz<GOS[3];const lv=b.h/3.3;const glassy=/Palace|Квартал|ТОЦ|ТРЦ|ТЦ |бізнес|Бізнес|готель|Готель|Hotel/.test(b.n||'')||b.mat==='glass';let style=inG?'gosprom':/ХНАТОБ|опери та балету/.test(b.n||'')?'opera':glassy&&b.h>20?'modern':b.h>=24?'stalinP':'classic';if(['garage','garages','shed','kiosk','roof'].includes(b.k))style='stalin';
-  let base=b.c&&/^#[0-9a-f]{6}$/i.test(b.c)?b.c:inG?'#d9dad4':PAL[Math.abs(Math.round(cx*7+cz*13))%PAL.length];if(style==='modern')base='#dfe3e6';
+  let base=b.c&&/^#[0-9a-f]{6}$/i.test(b.c)?b.c:inG?'#d9dad4':PAL[Math.abs(Math.round(cx*7+cz*13))%PAL.length];if(style==='modern')base='#dfe3e6';if(/Виконавчий комітет Харківської міської ради/.test((b.n||'')+(b.pn||''))){base='#e9e6de';if(style==='modern')style='classic'}// горсовет — белый камень (фото 2020–2021)
   const m0=b.m||0;const o=m0<2.5?addPoly(b.p,b.h,b.n):null;META.push({b,cx,cz,inG,style,base,m0,o,osb:!inG&&style!=='modern'&&rr()<.2})}
  placeVenues();
  RP=buildRoadPts();const ROOF={pos:[],col:[]},DOORS=[],tmpc=new THREE.Color(),snowC=new THREE.Color(0xe6ebf0);
@@ -1343,6 +1347,8 @@ function build(){console.time('build');initH();initLake();HX=D.hx-4;HZ=D.hz-4;if
     else{const n=Math.max(2,Math.round(L/3.2));for(let k=0;k<=n;k++){const t=k/n,px=a[0]+(c[0]-a[0])*t+nx*.15,pz=a[1]+(c[1]-a[1])*t+nz*.15;const p=mesh(BOX,mat(0x9aa3ab),px,H/2,pz,.35,H,.3,null);p.rotation.y=ry}}}
    if(o){o.shop=1;o.h=H}continue}
   const phd=!b.part&&b.ad&&HOUSEPH[b.ad]&&!m0&&(!HOUSEPH[b.ad].at||Math.hypot(m.cx-HOUSEPH[b.ad].at[0],m.cz-HOUSEPH[b.ad].at[1])<15);if(phd)houseWithPhoto(b,HOUSEPH[b.ad],base);
+  if(b.part&&/Виконавчий комітет Харківської міської ради/.test(b.pn||'')&&b.h>31){// башня горсовета: белые пинакли-шпили по углам (фото 2020)
+   const W2=mat(0xefece4);const g=new THREE.Group();g.position.set(m.cx,(EXB||0)+b.h,m.cz);scene.add(g);mesh(BOX,W2,0,.5,0,1.1,1,1.1,g);mesh(CYL8,W2,0,1.6,0,.42,1.4,.42,g);mesh(SPH,W2,0,2.6,0,.45,.6,.45,g);mesh(CONE,W2,0,4,0,.16,2.4,.16,g);mesh(SPH,mat(0xd8c070),0,5.3,0,.12,.12,.12,g);g.scale.setScalar(1.7);g.userData.dr=1}
   if(phd){}else if(b.part&&/Банк «Північний»/.test(b.pn||'')){houseWithPhoto(b,HOUSEPH['Сумська, 1'],'#d6bfa3')}// фото всего южного фасада 2019 г. (градусник и часы — на фото)
   else{if(!inG&&m0<1&&b.h>=7&&style!=='modern'){extrude(b.p,0,4.2,[roofM,facadeMat(style,base,o&&o.shop?'shop':'plain',m.osb)]);low=4.2}
   extrude(b.p,low,b.h,[inG&&m0>2?mat(0xb4b6b1):roofM,facadeMat(style,base,false,m.osb)]);}
@@ -2092,6 +2098,7 @@ const CREDITS={photos:[
  ['Сумская, 88, 2021','«Житловий будинок (вул. Сумська, 88, Харків) 03.jpg»','Тітаренко Михайло','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Житловий_будинок_(вул._Сумська,_88,_Харків)_03.jpg'],
  ['Сковороды (Пушкинская), 7 — дом и лечебница д-ра Арье, 2021','«Будинок і приватна лікарня д-ра Ар\'є 03.jpg»','Михайло Тітаренко Олександрович','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Будинок_і_приватна_лікарня_д-ра_Ар%27є_03.jpg'],
  ['Сковороды (Пушкинская), 40, 2021','«63-101-2328 Пушкінська, 40.jpg»','Константинъ','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:63-101-2328_Пушкінська,_40.jpg'],
+ ['Горсовет (майдан Конституции, 7), 2021','«Ploshad Konstitucii 07 03.jpg»','Dmitry Glazunov','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Ploshad_Konstitucii_07_03.jpg'],
  ['Сумская, 2, 2019','«Харків, Сумська 2 DSCN4454.jpg»','Качуровська','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Харків,_Сумська_2_DSCN4454.jpg'],
  ['Сумская, 1 (дом с «Градусником»), 2019','«Банк «Північний» (Харків).jpg»','Motik20071','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Банк_«Північний»_(Харків).jpg']],
  data:[
