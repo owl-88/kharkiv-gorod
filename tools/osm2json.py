@@ -205,7 +205,35 @@ pts=[q for q in pts if inb(q['x'],q['z'],5)]
 # дороги/дорожки: только те, что заходят в карту (Overpass отдаёт и далёкие куски отношений)
 roads=[r for r in roads if any(inb(x,z,30) for x,z in r['p'])]
 paths=[r for r in paths if any(inb(x,z,30) for x,z in r['p'])]
-data={'lm':LMN,'hx':round(HX),'hz':round(HZ),'bx':[round(X1),round(X2)],'bz':[round(Z1),round(Z2)],'lat0':LAT0,'lon0':LON0,'b':B,'roads':roads,'paths':paths,'areas':areas,'rails':rails,'pts':pts}
+# ограждения из OSM: заборы, стены, подпорные стенки, живые изгороди, отбойники; проходы там, где их пересекают дороги/дорожки и ворота
+fen=[]
+try:
+    from shapely.geometry import LineString, Point
+    from shapely.ops import unary_union
+    from shapely.strtree import STRtree
+    gates=[Point(*N[nid]) for nid,t in nodes_tagged if t.get('barrier') in('gate','lift_gate','entrance','swing_gate','kissing_gate','turnstile')]
+    HW=[LineString(d['p']) for d in roads]+[LineString(d['p']) for d in paths if len(d['p'])>1]
+    WD=[(4.2 if d['t']!='service' else 3) for d in roads]+[1.6 for d in paths if len(d['p'])>1]
+    tree=STRtree(HW);gt=STRtree(gates) if gates else None
+    BT={'fence':(1.2,'f'),'wall':(2.0,'w'),'retaining_wall':(1.0,'r'),'hedge':(1.0,'h'),'guard_rail':(.75,'g'),'yes':(1.2,'f'),'handrail':(1.0,'g')}
+    for wid,(refs,t) in W.items():
+        bt=t.get('barrier')
+        if bt not in BT: continue
+        c=coords(refs)
+        if len(c)<2: continue
+        L=LineString(c)
+        if not any(inb(x,z,5) for x,z in c): continue
+        holes=[HW[i].buffer(WD[i]) for i in tree.query(L) if HW[i].intersects(L)]
+        if gt is not None: holes+=[gates[i].buffer(1.8) for i in gt.query(L.buffer(1)) if gates[i].distance(L)<1]
+        g=L.difference(unary_union(holes)) if holes else L
+        h=num(t.get('height')) or BT[bt][0]
+        for part in (getattr(g,'geoms',None) or [g]):
+            if part.is_empty or part.length<1.2: continue
+            fen.append({'p':[[round(x,1),round(z,1)] for x,z in part.coords],'k':BT[bt][1],'h':round(min(h,4),2)})
+    print('ограждений',len(fen))
+except ImportError:
+    print('shapely не установлен — ограждения пропущены')
+data={'lm':LMN,'hx':round(HX),'hz':round(HZ),'bx':[round(X1),round(X2)],'bz':[round(Z1),round(Z2)],'lat0':LAT0,'lon0':LON0,'b':B,'roads':roads,'paths':paths,'areas':areas,'rails':rails,'pts':pts,'fen':fen}
 s=json.dumps(data,ensure_ascii=False,separators=(',',':'))
 open(out,'w').write(s)
 print(len(B),'blds',len(roads),'roads',len(paths),'paths',len(areas),'areas',len(pts),'pts',len(s)//1024,'KB')
