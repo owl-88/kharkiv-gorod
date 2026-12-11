@@ -1,0 +1,176 @@
+// src/index.html, строки 188–362 (часть 2 из 8; картинки base64 и встроенные модули lib/ опущены)
+function drapeGeo(g,maxL){if(!HG)return[g];const P0=g.attributes.position.array,U0=g.attributes.uv?g.attributes.uv.array:null,I0=g.index?g.index.array:null;const nT=I0?I0.length/3:P0.length/9;const M2=maxL*maxL;
+ let out=new Float32Array(Math.max(1024,nT*45)),on=0;const push=(x,y,z,u,v)=>{if(on+5>out.length){const o2=new Float32Array(out.length*2);o2.set(out);out=o2}out[on++]=x;out[on++]=y;out[on++]=z;out[on++]=u;out[on++]=v};
+ const S=[];// стек треугольников: 15 чисел
+ for(let t=0;t<nT;t++){const ks=I0?[I0[t*3],I0[t*3+1],I0[t*3+2]]:[t*3,t*3+1,t*3+2];const T=[];let bad=false;for(const k of ks){const x=P0[k*3],y=P0[k*3+1],z=P0[k*3+2];if(!isFinite(x)||!isFinite(z)){bad=true;break}T.push(x,y,z,U0?U0[k*2]:0,U0?U0[k*2+1]:0)}if(bad)continue;S.push(T);
+  let guard=0;while(S.length){const q=S.pop();if(++guard>20000){S.length=0;break}const ab=(q[0]-q[5])**2+(q[2]-q[7])**2,bc=(q[5]-q[10])**2+(q[7]-q[12])**2,ca=(q[10]-q[0])**2+(q[12]-q[2])**2;const mx=Math.max(ab,bc,ca);
+   if(mx<=M2){for(let k=0;k<15;k+=5)push(q[k],q[k+1],q[k+2],q[k+3],q[k+4]);continue}
+   const A=mx===ab?0:mx===bc?5:10,B=(A+5)%15,C=(A+10)%15;const m=[];for(let k=0;k<5;k++)m.push((q[A+k]+q[B+k])/2);const pa=q.slice(A,A+5),pb=q.slice(B,B+5),pc=q.slice(C,C+5);
+   S.push(pa.concat(m,pc),m.concat(pb,pc))}}
+ // раскладываем треугольники по клеткам 160 м, чтобы невидимое не рисовалось
+ const nt=on/15,CL=160,cells=new Map();for(let t=0;t<nt;t++){const b=t*15;const cx=(out[b]+out[b+5]+out[b+10])/3,cz=(out[b+2]+out[b+7]+out[b+12])/3;const k=Math.floor(cx/CL)+'_'+Math.floor(cz/CL);let c=cells.get(k);if(!c)cells.set(k,c=[]);c.push(t)}
+ const res=[];for(const ts of cells.values()){const nv=ts.length*3;const pos=new Float32Array(nv*3),uv=new Float32Array(nv*2);let v=0;for(const t of ts)for(let k=0;k<3;k++,v++){const b=t*15+k*5;const x=out[b],z=out[b+2];pos[v*3]=x;pos[v*3+1]=out[b+1]+TH(x,z);pos[v*3+2]=z;uv[v*2]=out[b+3];uv[v*2+1]=out[b+4]}
+  const ng=new THREE.BufferGeometry();ng.setAttribute('position',new THREE.BufferAttribute(pos,3));ng.setAttribute('uv',new THREE.BufferAttribute(uv,2));ng.computeVertexNormals();const nr=ng.attributes.normal.array;for(let i=1;i<nr.length;i+=3)if(nr[i]<0){nr[i-1]*=-1;nr[i]*=-1;nr[i+1]*=-1}ng.computeBoundingSphere();res.push(ng)}
+ return res}
+function extrude0(pts,y0,y1,mats){const s=new THREE.Shape(pts.map(([x,z])=>new THREE.Vector2(x,-z)));const g=new THREE.ExtrudeGeometry(s,{depth:y1-y0,bevelEnabled:false,UVGenerator:UVG});g.rotateX(-Math.PI/2);g.translate(0,y0,0);
+ const m=new THREE.Mesh(g,mats);m.castShadow=m.receiveShadow=true;scene.add(m);return m}
+
+// ---------- коллизии ----------
+const POLYS=[],GRID=new Map(),CS=40;
+const gk=(i,j)=>i*10007+j;
+function addPoly(p,h,name){let x1=1e9,z1=1e9,x2=-1e9,z2=-1e9;for(const[x,z]of p){x1=Math.min(x1,x);x2=Math.max(x2,x);z1=Math.min(z1,z);z2=Math.max(z2,z)}const o={p,x1,x2,z1,z2,h,name};POLYS.push(o);
+ for(let i=Math.floor(x1/CS);i<=Math.floor(x2/CS);i++)for(let j=Math.floor(z1/CS);j<=Math.floor(z2/CS);j++){const k=gk(i,j);if(!GRID.has(k))GRID.set(k,[]);GRID.get(k).push(o)}return o}
+function pip(x,z,p){let c=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const[xi,zi]=p[i],[xj,zj]=p[j];if((zi>z)!==(zj>z)&&x<(xj-xi)*(z-zi)/(zj-zi)+xi)c=!c}return c}
+function segD(x,z,ax,az,bx,bz){const dx=bx-ax,dz=bz-az;const t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1)));const px=ax+dx*t,pz=az+dz*t;return[Math.hypot(x-px,z-pz),px,pz]}
+const ARCHS=[];function inArch(x,z){for(const a of ARCHS){if(x<a.x1||x>a.x2||z<a.z1||z>a.z2)continue;const[d]=segD(x,z,a.a[0],a.a[1],a.b[0],a.b[1]);if(d<a.w/2)return true}return false}
+function blocked(x,z,r){if(x<BX1||x>BX2||z<BZ1||z>BZ2)return true;if(ARCHS.length&&inArch(x,z))return false;const c=GRID.get(gk(Math.floor(x/CS),Math.floor(z/CS)));if(!c)return false;
+ for(const o of c){if(o.dead)continue;if(x<o.x1-r||x>o.x2+r||z<o.z1-r||z>o.z2+r)continue;if(pip(x,z,o.p))return o;for(let i=0,j=o.p.length-1;i<o.p.length;j=i++)if(segD(x,z,o.p[j][0],o.p[j][1],o.p[i][0],o.p[i][1])[0]<r)return o}return null}
+let HX=500,HZ=600,BX1=-500,BX2=500,BZ1=-600,BZ2=600;
+
+// ---------- полилинии (дороги) ----------
+function ribbon(lines,y,mat2,vScale,discs){const pos=[],uv=[],idx=[];let n=0;
+ for(const[pts,w,yo]of lines){const yy=y+(yo||0);let dist=0;const base=n;for(let i=0;i<pts.length;i++){const[x,z]=pts[i];const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)];let tx=b[0]-a[0],tz=b[1]-a[1];const L=Math.hypot(tx,tz)||1;tx/=L;tz/=L;
+   let k=1;if(i>0&&i<pts.length-1){const ux=x-a[0],uz=z-a[1],ul=Math.hypot(ux,uz)||1;const c=(ux/ul)*tx+(uz/ul)*tz;k=Math.min(2.2,1/Math.max(.3,Math.sqrt((1+c)/2)))}
+   const nx=-tz*w/2*k,nz=tx*w/2*k;if(i>0)dist+=Math.hypot(x-pts[i-1][0],z-pts[i-1][1]);pos.push(x+nx,yy,z+nz,x-nx,yy,z-nz);uv.push(0,dist/vScale,1,dist/vScale);
+   if(i>0)idx.push(n-2,n,n-1,n-1,n,n+1);n+=2}
+  if(discs)for(const[x,z]of[pts[0],pts[pts.length-1]]){const c=n;pos.push(x,yy-.002,z);uv.push(.25,.25);n++;for(let s=0;s<=10;s++){const a=s/10*Math.PI*2;pos.push(x+Math.cos(a)*w/2,yy-.002,z+Math.sin(a)*w/2);uv.push(.25,.25);if(s)idx.push(c,n,n-1);n++}}}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('normal',new THREE.Float32BufferAttribute(new Float32Array(pos.length).map((v,i)=>i%3===1?1:0),3));g.setIndex(idx);
+ let m0=null;for(const gg of drapeGeo(g,6)){const m=new THREE.Mesh(gg,mat2);m.receiveShadow=true;m.userData.dr=1;scene.add(m);m0=m0||m}return m0}
+// перекрёстки: пятно асфальта без разметки (разметка обрывается перед перекрёстком) и скруглённые углы бордюра R≈5 м
+function junctions(roads,y){const arms=new Map();
+ const dirFrom=(pts,i,step)=>{let j=i,acc=0,px=pts[i][0],pz=pts[i][1];while(true){const k=j+step;if(k<0||k>=pts.length)break;acc+=Math.hypot(pts[k][0]-pts[j][0],pts[k][1]-pts[j][1]);j=k;if(acc>=6)break}if(j===i)return null;const dx=pts[j][0]-px,dz=pts[j][1]-pz,L=Math.hypot(dx,dz)||1;return{ux:dx/L,uz:dz/L,len:acc}};
+ for(const r of roads){if(!r.r)continue;for(let i=0;i<r.r.length;i++){const id=r.r[i];for(const st of[-1,1]){const d=dirFrom(r.p,i,st);if(!d)continue;if(!arms.has(id))arms.set(id,{x:r.p[i][0],z:r.p[i][1],a:[]});arms.get(id).a.push({...d,w:r.w/2})}}}
+ const polys=[];
+ for(const J of arms.values()){if(J.a.length<3)continue;const A=J.a.map(o=>({...o,ang:Math.atan2(o.uz,o.ux)})).sort((p,q)=>p.ang-q.ang);const n=A.length,W=Math.max(...A.map(o=>o.w));const pts=[];
+  for(let i=0;i<n;i++){const a=A[i],b=A[(i+1)%n];let wedge=b.ang-a.ang;if(wedge<=0)wedge+=Math.PI*2;
+   const s1=Math.min(a.len*.45,Math.max(W,a.w)+1.5),s2=Math.min(b.len*.45,Math.max(W,b.w)+1.5);
+   const nax=-a.uz,naz=a.ux,nbx=b.uz,nbz=-b.ux;// нормали к краям, смотрящие внутрь угла
+   const e1x=J.x+nax*a.w,e1z=J.z+naz*a.w,e2x=J.x+nbx*b.w,e2z=J.z+nbz*b.w;
+   if(wedge>Math.PI*.83||wedge<.35){pts.push([e1x+a.ux*s1,e1z+a.uz*s1],[e2x+b.ux*s2,e2z+b.uz*s2]);continue}
+   // точка пересечения краёв (угол квартала)
+   const den=a.ux*b.uz-a.uz*b.ux;if(Math.abs(den)<1e-4){pts.push([e1x+a.ux*s1,e1z+a.uz*s1],[e2x+b.ux*s2,e2z+b.uz*s2]);continue}
+   const t=((e2x-e1x)*b.uz-(e2z-e1z)*b.ux)/den,cx=e1x+a.ux*t,cz=e1z+a.uz*t;
+   const R=Math.min(3.5,a.len*.35,b.len*.35);const tA=Math.max(R,s1-t),tB=R;const p1=[cx+a.ux*Math.max(R,0),cz+a.uz*Math.max(R,0)],p2=[cx+b.ux*R,cz+b.uz*R];
+   const far1=Math.max(t+R,s1),q1=[e1x+a.ux*far1,e1z+a.uz*far1];pts.push(q1);
+   for(let k=0;k<=6;k++){const u=k/6,o=1-u;pts.push([o*o*p1[0]+2*o*u*cx+u*u*p2[0],o*o*p1[1]+2*o*u*cz+u*u*p2[1]])}
+   const tb=((cx-e2x)*b.ux+(cz-e2z)*b.uz);const far2=Math.max(tb+R,s2);pts.push([e2x+b.ux*far2,e2z+b.uz*far2])}
+  polys.push(pts.reverse())}
+ if(polys.length)flat(polys,y,window.__JM||M_plain,9);return polys.length}
+let splitAtJ=r=>[[r.p,1]];
+// ограждения из OSM: металлические заборы (прутья), стены, подпорные стенки, живые изгороди, отбойники; через них не пройти
+function fences(list){if(!list||!list.length)return;
+ const barT=canvasTex(256,64,(g,w,h)=>{g.clearRect(0,0,w,h);g.fillStyle='#fff';g.fillRect(0,3,w,4);g.fillRect(0,h-9,w,4);for(let x=6;x<w;x+=16)g.fillRect(x,3,3,h-6);g.fillRect(0,0,7,h)},true);
+ const fM=new THREE.MeshLambertMaterial({color:0x1e2721,map:barT,alphaTest:.5,side:THREE.DoubleSide});
+ const solid={w:[.35,mat(0xb8ab98)],r:[.45,mat(0x8f8e89)],h:[.9,mat(WINTER?0x34432f:0x2f5a2a)],g:[.12,mat(0x9ea3a8)]};
+ const F=[],SB={w:[],r:[],h:[],g:[]};
+ for(const f of list){const p=f.p;for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<.05)continue;
+   const o=addPoly([a,b],f.h,null);o.tree=1;
+   if(f.k==='f'){const u=L/2.4;F.push([a,b,f.h,u])}else SB[f.k].push([a,b,f.k==='g'?.75:f.h])}}
+ // заборы: вертикальная плоскость с текстурой прутьев
+ if(F.length){const pos=[],uv=[];for(const[a,b,h,u]of F){pos.push(a[0],0,a[1],b[0],0,b[1],b[0],h,b[1],a[0],0,a[1],b[0],h,b[1],a[0],h,a[1]);uv.push(0,0,u,0,u,1,0,0,u,1,0,1)}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.computeVertexNormals();
+  for(const gg of drapeGeo(g,3)){gg.computeVertexNormals();const m=new THREE.Mesh(gg,fM);m.castShadow=true;m.userData.dr=1;scene.add(m)}}
+ // стены, изгороди, отбойники — коробки вдоль линии
+ for(const k in SB){if(!SB[k].length)continue;const[th,M]=solid[k];const pos=[];const Q=(A,B,C,D)=>pos.push(...A,...B,...C,...A,...C,...D);
+  for(const[a,b,h]of SB[k]){const dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz);const nx=-dz/L*th/2,nz=dx/L*th/2;const y0=k==='g'?.45:0;
+   const a1=[a[0]+nx,a[1]+nz],a2=[a[0]-nx,a[1]-nz],b1=[b[0]+nx,b[1]+nz],b2=[b[0]-nx,b[1]-nz];
+   Q([a1[0],y0,a1[1]],[b1[0],y0,b1[1]],[b1[0],h,b1[1]],[a1[0],h,a1[1]]);Q([b2[0],y0,b2[1]],[a2[0],y0,a2[1]],[a2[0],h,a2[1]],[b2[0],h,b2[1]]);Q([a1[0],h,a1[1]],[b1[0],h,b1[1]],[b2[0],h,b2[1]],[a2[0],h,a2[1]])}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(new Float32Array(pos.length/3*2),2));
+  for(const gg of drapeGeo(g,4)){gg.computeVertexNormals();const m=new THREE.Mesh(gg,M);m.castShadow=m.receiveShadow=true;m.userData.dr=1;scene.add(m)}}}
+// ===== фасады конкретных домов по их собственным фото (Wikimedia Commons, 2018+) =====
+// фото выпрямлено целиком и ложится ОДИН раз на всю длину уличного фасада; дворовые стены — штукатурка цвета дома
+const HOUSEPH={};// адрес OSM → {src, gf: доля высоты первого этажа в кадре, top: доля неба/крыши сверху, credit}
+const HPTEX={};function housePhotoMat(key,src){if(HPTEX[key])return HPTEX[key];const t=new THREE.TextureLoader().load(src);t.encoding=THREE.sRGBEncoding;t.anisotropy=8;t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;const m=new THREE.MeshLambertMaterial({map:t});FMATS.push(m);return HPTEX[key]=m}
+function houseWithPhoto(b,ph,base){const p=b.p;let cx=0,cz=0;for(const q of p){cx+=q[0];cz+=q[1]}cx/=p.length;cz/=p.length;
+ // уличные стены: дорога в 14 м перед стеной; берём цепочку, соосную самой длинной из них
+ const E=[];for(let i=0;i<p.length;i++){const A=p[i],B=p[(i+1)%p.length],L=Math.hypot(B[0]-A[0],B[1]-A[1]);if(L<.3)continue;let nx=-(B[1]-A[1])/L,nz=(B[0]-A[0])/L;const mx=(A[0]+B[0])/2,mz=(A[1]+B[1])/2;if((mx+nx-cx)**2+(mz+nz-cz)**2<(mx-cx)**2+(mz-cz)**2){nx=-nx;nz=-nz}E.push({A,B,L,nx,nz,i,road:roadDist(mx+nx*4,mz+nz*4)<14})}
+ let main=null;for(const e of E)if(e.road&&(!main||e.L>main.L))main=e;if(!main){let best=1e9;for(const e of E){const d=roadDist((e.A[0]+e.B[0])/2+e.nx*4,(e.A[1]+e.B[1])/2+e.nz*4);if(d<best){best=d;main=e}}}
+ const front=E.filter(e=>e.road&&e.nx*main.nx+e.nz*main.nz>.9&&Math.abs((e.A[0]-main.A[0])*main.nx+(e.A[1]-main.A[1])*main.nz)<4);if(!front.includes(main))front.push(main);
+ // u вдоль фасада: проекция на направление главной стены
+ const ux=-main.nz,uz=main.nx;let u0=1e9,u1=-1e9;for(const e of front)for(const q of[e.A,e.B]){const u=q[0]*ux+q[1]*uz;u0=Math.min(u0,u);u1=Math.max(u1,u)}
+ const H=b.h,pos=[],uv=[],pos2=[];const Q=(arr,A,B,y0,y1,uvA)=>{arr.push(A[0],y0,A[1],B[0],y0,B[1],B[0],y1,B[1],A[0],y0,A[1],B[0],y1,B[1],A[0],y1,A[1]);if(uvA)uv.push(...uvA)};
+ for(const e of E){if(front.includes(e)){const ua=(e.A[0]*ux+e.A[1]*uz-u0)/(u1-u0),ub=(e.B[0]*ux+e.B[1]*uz-u0)/(u1-u0);Q(pos,e.A,e.B,0,H,[ua,0,ub,0,ub,1,ua,0,ub,1,ua,1])}else Q(pos2,e.A,e.B,0,H)}
+ const mk=(arr,uvs,m)=>{if(!arr.length)return;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(arr,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs||new Float32Array(arr.length/3*2),2));g.computeVertexNormals();const m3=new THREE.Mesh(g,m);m3.position.y=EXB||0;m3.castShadow=m3.receiveShadow=true;m3.userData.dr=1;scene.add(m3)};
+ // фото-стены (двусторонние нормали считаем от порядка вершин — делаем материал двусторонним)
+ const pm=housePhotoMat(ph.key,ph.src);pm.side=THREE.DoubleSide;mk(pos,uv,pm);
+ const sm=mat(new THREE.Color(ph.wall||base).getHex(),{side:THREE.DoubleSide});mk(pos2,null,sm);
+ extrude(p,H-.05,H,[roofM,roofM])}
+// бордюр: вертикальная грань (со стороны дороги) и верх 30 см, из гранита; садится на рельеф
+const M_curb=new THREE.MeshLambertMaterial({color:WINTER?0xb7bcc1:0x9a9c9e,side:THREE.DoubleSide});
+function curb3D(list){const pos=[];const Q=(a,b,c,d)=>pos.push(...a,...b,...c,...a,...c,...d);
+ for(const[pp,side,w]of list){const F=offsetLine(pp,side*(w/2)),B=offsetLine(pp,side*(w/2+.3));for(let i=1;i<F.length;i++){const f0=F[i-1],f1=F[i],b0=B[i-1],b1=B[i];
+  Q([f0[0],.06,f0[1]],[f1[0],.06,f1[1]],[f1[0],.215,f1[1]],[f0[0],.215,f0[1]]);Q([f0[0],.215,f0[1]],[f1[0],.215,f1[1]],[b1[0],.215,b1[1]],[b0[0],.215,b0[1]])}}
+ if(!pos.length)return;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(new Float32Array(pos.length/3*2),2));g.computeVertexNormals();
+ for(const gg of drapeGeo(g,6)){gg.computeVertexNormals();const m=new THREE.Mesh(gg,M_curb);m.receiveShadow=true;m.userData.dr=1;scene.add(m)}}
+function flat(polys,y,m2,uvScale){const geos=[];const pos=[],uv=[],idx=[];let n=0;for(const p of polys){if(p.length<3)continue;const s=new THREE.Shape(p.map(([x,z])=>new THREE.Vector2(x,-z)));const g=new THREE.ShapeGeometry(s);const a=g.attributes.position.array;const ix=g.index?g.index.array:null;
+  for(let i=0;i<a.length;i+=3){pos.push(a[i],y,-a[i+1]);uv.push(a[i]/uvScale,-a[i+1]/uvScale)}if(ix)for(let i=0;i<ix.length;i+=3)idx.push(ix[i]+n,ix[i+2]+n,ix[i+1]+n);n+=a.length/3}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('normal',new THREE.Float32BufferAttribute(new Float32Array(pos.length).map((v,i)=>i%3===1?1:0),3));g.setIndex(idx);
+ m2.side=THREE.DoubleSide;let m0=null;for(const gg of drapeGeo(g,7)){const m=new THREE.Mesh(gg,m2);m.receiveShadow=m2!==M_plain;m.userData.dr=1;scene.add(m);m0=m0||m}return m0}
+
+// ---------- материалы земли ----------
+const GRC={spring:['#7f9a52','#94b060'],summer:['#4f7a34','#5f8c3c'],autumn:['#8a8a45','#a08a40']};
+const snowT=canvasTex(256,256,(g,w,h)=>{if(WINTER){g.fillStyle='#eef2f6';g.fillRect(0,0,w,h);for(let i=0;i<3000;i++){g.fillStyle=`rgba(${120+Math.random()*60},${140+Math.random()*60},${170+Math.random()*60},${Math.random()*.12})`;g.fillRect(Math.random()*w,Math.random()*h,2,2)}}
+ else{const[c1,c2]=GRC[SEASON];g.fillStyle=c1;g.fillRect(0,0,w,h);for(let i=0;i<5000;i++){g.fillStyle=Math.random()<.5?c2:`rgba(40,50,20,${Math.random()*.3})`;g.fillRect(Math.random()*w,Math.random()*h,1+Math.random()*2,2+Math.random()*3)}if(SEASON==='autumn')for(let i=0;i<500;i++){g.fillStyle=rp(['#c8862a','#d9a031','#a8521f','#e0b84a']);g.fillRect(Math.random()*w,Math.random()*h,3,2)}}});snowT.repeat.set(1,1);
+const grassT=canvasTex(256,256,(g,w,h)=>{if(WINTER){g.fillStyle='#e9eef1';g.fillRect(0,0,w,h);for(let i=0;i<900;i++){g.fillStyle=`rgba(${70+Math.random()*40},${100+Math.random()*40},${60+Math.random()*30},${Math.random()*.35})`;g.fillRect(Math.random()*w,Math.random()*h,2,3)}}
+ else{const[c1,c2]=GRC[SEASON];g.fillStyle=c2;g.fillRect(0,0,w,h);for(let i=0;i<6000;i++){g.fillStyle=Math.random()<.5?c1:`rgba(150,190,90,${Math.random()*.4})`;g.fillRect(Math.random()*w,Math.random()*h,1,2+Math.random()*4)}if(SEASON==='autumn')for(let i=0;i<900;i++){g.fillStyle=rp(['#c8862a','#d9a031','#a8521f','#e0b84a','#8a4a1a']);g.fillRect(Math.random()*w,Math.random()*h,3+Math.random()*2,2)}}});
+const paveT=canvasTex(256,256,(g,w,h)=>{g.fillStyle=WINTER?'#c3c8cd':'#a9adb1';g.fillRect(0,0,w,h);for(let i=0;i<800;i++){g.fillStyle=`rgba(0,0,0,${Math.random()*.08})`;g.fillRect(Math.random()*w,Math.random()*h,3,3)}g.strokeStyle='rgba(70,75,80,.35)';for(let i=0;i<=16;i++){g.beginPath();g.moveTo(i*16,0);g.lineTo(i*16,h);g.moveTo((i%2)*8,i*16);g.lineTo(w,i*16);g.stroke()}
+ if(WINTER)for(let i=0;i<50;i++){g.fillStyle=`rgba(248,250,252,${.4+Math.random()*.5})`;g.beginPath();g.arc(Math.random()*w,Math.random()*h,4+Math.random()*16,0,7);g.fill()}else if(SEASON==='autumn')for(let i=0;i<120;i++){g.fillStyle=rp(['#c8862a','#d9a031','#a8521f']);g.fillRect(Math.random()*w,Math.random()*h,4,3)}});
+const roadT=canvasTex(128,256,(g,w,h)=>{g.fillStyle='#3d4247';g.fillRect(0,0,w,h);for(let i=0;i<2500;i++){g.fillStyle=`rgba(0,0,0,${Math.random()*.25})`;g.fillRect(Math.random()*w,Math.random()*h,2,2)}for(let i=0;i<1200;i++){g.fillStyle=`rgba(255,255,255,${Math.random()*.06})`;g.fillRect(Math.random()*w,Math.random()*h,2,2)}
+ const sl=(x0,x1)=>{const gr=g.createLinearGradient(x0,0,x1,0);gr.addColorStop(0,'rgba(235,240,245,.95)');gr.addColorStop(1,'rgba(235,240,245,0)');g.fillStyle=gr;g.fillRect(Math.min(x0,x1),0,Math.abs(x1-x0),h)};if(WINTER){sl(0,12);sl(w,w-12)}else{g.fillStyle='rgba(240,240,235,.8)';g.fillRect(6,0,3,h);g.fillRect(w-9,0,3,h)}
+ g.fillStyle='rgba(240,240,235,.8)';for(let y=0;y<h;y+=64)g.fillRect(w/2-2,y,4,34)});roadT.wrapS=THREE.ClampToEdgeWrapping;const roadNM=canvasTex(128,256,(g,w,h)=>{g.fillStyle='#3d4247';g.fillRect(0,0,w,h);for(let i=0;i<2500;i++){g.fillStyle=`rgba(0,0,0,${Math.random()*.25})`;g.fillRect(Math.random()*w,Math.random()*h,2,2)}for(let i=0;i<1200;i++){g.fillStyle=`rgba(255,255,255,${Math.random()*.06})`;g.fillRect(Math.random()*w,Math.random()*h,2,2)}
+ const sl=(x0,x1)=>{const gr=g.createLinearGradient(x0,0,x1,0);gr.addColorStop(0,'rgba(235,240,245,.95)');gr.addColorStop(1,'rgba(235,240,245,0)');g.fillStyle=gr;g.fillRect(Math.min(x0,x1),0,Math.abs(x1-x0),h)};if(WINTER){sl(0,12);sl(w,w-12)}else{g.fillStyle='rgba(240,240,235,.8)';g.fillRect(6,0,3,h);g.fillRect(w-9,0,3,h)}});roadNM.wrapS=THREE.ClampToEdgeWrapping;
+// гранитная плитка площади Свободы «шахматкой» (как на фото); зимой — подметено, снег по краям плиток
+const plazaT=canvasTex(512,512,(g,w,h)=>{const r=mulberry(5);const n=8,S=w/n;for(let i=0;i<n;i++)for(let j=0;j<n;j++){const dark=(i+j)%2;const b=dark?(118+r()*14):(176+r()*12);g.fillStyle=`rgb(${b-4},${b},${b+4})`;g.fillRect(i*S,j*S,S,S);
+  for(let k=0;k<260;k++){const v=r();g.fillStyle=v<.5?`rgba(0,0,0,${.05+r()*.1})`:`rgba(255,255,255,${.04+r()*.1})`;g.fillRect(i*S+r()*S,j*S+r()*S,1+r()*2,1+r()*2)}}
+ g.strokeStyle='rgba(40,42,46,.55)';g.lineWidth=2;for(let i=0;i<=n;i++){g.beginPath();g.moveTo(i*S,0);g.lineTo(i*S,h);g.stroke();g.beginPath();g.moveTo(0,i*S);g.lineTo(w,i*S);g.stroke()}
+ if(WINTER){for(let k=0;k<900;k++){g.fillStyle=`rgba(240,244,248,${.25+r()*.45})`;const x=r()*w,y=r()*h;g.beginPath();g.ellipse(x,y,2+r()*9,1+r()*4,r()*3,0,7);g.fill()}g.strokeStyle='rgba(235,240,245,.55)';g.lineWidth=3;for(let i=0;i<=n;i++){g.beginPath();g.moveTo(i*S,0);g.lineTo(i*S,h);g.stroke()}}});
+// брусчатка (площадь Свободы, спуски): серый гранит, ряды со смещением, как на фото
+const settT=canvasTex(512,512,(g,w,h)=>{const r=mulberry(9);g.fillStyle='#3e4246';g.fillRect(0,0,w,h);const bh=16;for(let y=0,row=0;y<h;y+=bh,row++){let x=-(row%2)*12-r()*6;while(x<w){const bw=20+r()*10;const v=88+r()*46,tint=r()<.12?14:0;g.fillStyle=`rgb(${v+tint},${v},${v+4-tint})`;g.fillRect(x+1.5,y+1.5,bw-3,bh-3);g.fillStyle='rgba(255,255,255,.08)';g.fillRect(x+2,y+2,bw-5,3);x+=bw}}
+ if(WINTER)for(let k=0;k<1400;k++){g.fillStyle=`rgba(236,240,245,${.2+r()*.5})`;g.fillRect(r()*w,Math.floor(r()*h/bh)*bh-1+r()*3,3+r()*14,2)}});
+const M_sett=new THREE.MeshLambertMaterial({map:settT,side:THREE.DoubleSide});
+const plainT=canvasTex(128,128,(g,w,h)=>{g.fillStyle=WINTER?'#4a4f54':'#42474c';g.fillRect(0,0,w,h);for(let i=0;i<1300;i++){g.fillStyle=`rgba(0,0,0,${Math.random()*.22})`;g.fillRect(Math.random()*w,Math.random()*h,2,2)}for(let i=0;i<700;i++){g.fillStyle=`rgba(255,255,255,${Math.random()*.07})`;g.fillRect(Math.random()*w,Math.random()*h,2,2)}if(WINTER)for(let i=0;i<60;i++){g.fillStyle=`rgba(225,230,235,${.12+Math.random()*.2})`;g.beginPath();g.ellipse(Math.random()*w,Math.random()*h,2+Math.random()*6,1+Math.random()*2,Math.random()*3,0,7);g.fill()}});plainT.wrapS=plainT.wrapT=THREE.RepeatWrapping;const M_plain=new THREE.MeshLambertMaterial({map:plainT,side:THREE.DoubleSide});
+const M_roadNM=new THREE.MeshLambertMaterial({map:roadNM,side:THREE.DoubleSide});const M_road=new THREE.MeshLambertMaterial({map:roadT,side:THREE.DoubleSide}),M_walk=new THREE.MeshLambertMaterial({map:paveT,side:THREE.DoubleSide});
+
+// ================= ЗАГРУЗКА ДАННЫХ =================
+let D=null;const PEDS=[],CARS=[],Z=[],LAMPS=[],TL=[];let ROADG=null,PATHG=null,wheelDummy=null;
+async function loadCity(){const emb=document.getElementById('cityData');if(emb)return JSON.parse(emb.textContent);
+ const url=new URL('city.json',location.href).href;let last;for(let k=0;k<3;k++){try{const res=await fetch(url,{cache:'no-cache'});if(!res.ok)throw new Error('HTTP '+res.status);
+  if(res.body&&res.body.getReader){const total=+res.headers.get('content-length')||670000;const rd=res.body.getReader();let got=0;const chunks=[];for(;;){const{done,value}=await rd.read();if(done)break;chunks.push(value);got+=value.length;$('ldb').style.width=Math.min(100,got/total*100)+'%';$('ld').textContent=`Загружаем карту центра… ${Math.round(got/1024)} КБ`}
+   const all=new Uint8Array(got);let o=0;for(const c of chunks){all.set(c,o);o+=c.length}return JSON.parse(new TextDecoder().decode(all))}
+  return await res.json()}catch(e){last=e;console.warn('city.json',e);await new Promise(r=>setTimeout(r,800))}}throw last}
+function buildTerrain(){if(HG){// рельеф земли — сетка по карте высот (шаг как у данных)
+  const nx=HG.nx,nz=HG.nz,st=HG.st;const pos=new Float32Array(nx*nz*3),uv=new Float32Array(nx*nz*2);for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const k=j*nx+i,x=HG.x0+i*st,z=HG.z0+j*st;pos[k*3]=x;pos[k*3+1]=HG.a[k]-.03;pos[k*3+2]=z;uv[k*2]=x/10;uv[k*2+1]=-z/10}
+  const tT=snowT.clone();tT.needsUpdate=true;tT.repeat.set(1,1);const tm=new THREE.MeshLambertMaterial({map:tT,polygonOffset:true,polygonOffsetFactor:2,polygonOffsetUnits:4});const TS=32;
+  for(let j0=0;j0<nz-1;j0+=TS)for(let i0=0;i0<nx-1;i0+=TS){const j1=Math.min(nz-1,j0+TS),i1=Math.min(nx-1,i0+TS);const w=i1-i0+1,h=j1-j0+1;const p2=new Float32Array(w*h*3),u2=new Float32Array(w*h*2);
+   for(let j=0;j<h;j++)for(let i=0;i<w;i++){const k=(j0+j)*nx+(i0+i),q=j*w+i;p2.set(pos.subarray(k*3,k*3+3),q*3);u2.set(uv.subarray(k*2,k*2+2),q*2)}
+   const idx=[];for(let j=0;j<h-1;j++)for(let i=0;i<w-1;i++){const a=j*w+i,b=a+1,c=a+w,d=c+1;idx.push(a,c,b,b,c,d)}const tg=new THREE.BufferGeometry();tg.setAttribute('position',new THREE.BufferAttribute(p2,3));tg.setAttribute('uv',new THREE.BufferAttribute(u2,2));tg.setIndex(idx);tg.computeVertexNormals();
+   const terr=new THREE.Mesh(tg,tm);terr.receiveShadow=true;terr.userData.dr=1;scene.add(terr)}}}
+function build(){console.time('build');initH();HX=D.hx-4;HZ=D.hz-4;if(D.bx){BX1=D.bx[0]+4;BX2=D.bx[1]-4;BZ1=D.bz[0]+4;BZ2=D.bz[1]-4}else{BX1=-HX;BX2=HX;BZ1=-HZ;BZ2=HZ}buildTerrain();
+ const gm0=new THREE.MeshLambertMaterial({map:snowT,polygonOffset:true,polygonOffsetFactor:2,polygonOffsetUnits:4});snowT.repeat.set(400,400);
+ const ground=new THREE.Mesh(new THREE.PlaneGeometry(4000,4000),gm0);window.GROUND=ground;if(HG)ground.position.y=HG.a.reduce((m,v)=>Math.min(m,v),1e9)-1;ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;ground.userData.dr=1;scene.add(ground);
+
+ // площади, парки, вода
+ const A={};for(const a of D.areas)(A[a.t]=A[a.t]||[]).push(a.p);
+ const gm=new THREE.MeshLambertMaterial({map:grassT});grassT.repeat.set(1,1);
+ if(A.park)flat(A.park,.01,new THREE.MeshLambertMaterial({map:snowT}),6);
+ if(A.grass)flat(A.grass,.02,gm,8);if(A.flower)flat(A.flower,.025,mat(0xe2e0dc),8);if(A.wood)flat(A.wood,.018,gm,8);
+ if(A.plaza)flat(A.plaza,.015,new THREE.MeshLambertMaterial({map:plazaT}),12);if(A.parking)flat(A.parking,.035,mat(0x6c7176),10);if(A.pitch)flat(A.pitch,.03,mat(0x8fa39a),10);
+ {const dry=D.areas.filter(a=>a.t==='water'&&/Сух/.test(a.n||''));A.water=(A.water||[]).filter(p=>!dry.some(a=>a.p===p));for(const a of dry)dryFountain(a)}
+ if(A.water)flat(A.water,.06,WINTER?new THREE.MeshLambertMaterial({color:0xd6e6ee}):new THREE.MeshPhongMaterial({color:0x3f7f9e,shininess:120,specular:0xffffff}),10);if(A.monument)flat(A.monument,.05,mat(0x9aa0a6),10);
+ // дороги и дорожки
+ const W={primary:15,secondary:12,tertiary:10,residential:7.5,unclassified:7,living_street:6,service:4.5,primary_link:7,secondary_link:7,tertiary_link:7};
+ // узлы-перекрёстки (3+ направления) и отрезок без разметки перед ними (полширины самой широкой дороги узла + 2 м)
+ const JN=new Map();for(const r of D.roads){if(!r.r)continue;const w0=r.l?Math.max(6,r.l*3.4):W[r.t]||7;r.r.forEach((id,i)=>{const e=JN.get(id)||{n:0,w:0};e.n+=(i===0||i===r.r.length-1)?1:2;e.w=Math.max(e.w,w0);JN.set(id,e)})}
+ splitAtJ=r=>{if(!r.r)return[[r.p,1]];const P=r.p,cum=[0];for(let i=1;i<P.length;i++)cum.push(cum[i-1]+Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]));const T=cum[cum.length-1];
+  const iv=[];r.r.forEach((id,i)=>{const e=JN.get(id);if(e&&e.n>=3){const d=e.w/2+2;iv.push([cum[i]-d,cum[i]+d])}});if(!iv.length)return[[P,1]];iv.sort((a,b)=>a[0]-b[0]);
+  const at=t=>{t=Math.max(0,Math.min(T,t));let i=1;while(i<cum.length-1&&cum[i]<t)i++;const f=(t-cum[i-1])/((cum[i]-cum[i-1])||1);return[P[i-1][0]+(P[i][0]-P[i-1][0])*f,P[i-1][1]+(P[i][1]-P[i-1][1])*f]};
+  const seg=(a,b)=>{const o=[at(a)];for(let i=0;i<P.length;i++)if(cum[i]>a&&cum[i]<b)o.push(P[i]);o.push(at(b));return o};
+  const out=[];let t=0;for(const[a0,b0]of iv){const a=Math.max(0,a0),b=Math.min(T,b0);if(a>t+.3)out.push([seg(t,a),1]);if(b>Math.max(a,t)+.05)out.push([seg(Math.max(a,t),b),0]);t=Math.max(t,b)}if(T>t+.3)out.push([seg(t,T),1]);return out};
+ const rlj=[];const rl=[],rls=[],sw=[];for(const r of D.roads){let w=r.l?Math.max(6,r.l*3.4):W[r.t]||7;if(r.t==='service')w=4.5;r.w=w;{const RK={service:0,living_street:0,unclassified:1,residential:1,tertiary_link:2,tertiary:2,secondary_link:3,secondary:3,primary_link:4,primary:4};const yo=(RK[r.t]??1)*.007+(rl.length%3)*.0023;if(r.s==='sett')rls.push([r.p,w,yo]);else for(const[pp,mk]of splitAtJ(r))(mk?rl:rlj).push([pp,w,yo])}if(r.t!=='service')sw.push([r.p,w+7])}
+ {// деревья, фонари и лавочки из OSM, попавшие на проезжую часть, — переносим на тротуар
+  const SG=new Map(),C=25;for(const r of D.roads)for(let i=1;i<r.p.length;i++){const a=r.p[i-1],b=r.p[i];const x1=Math.floor(Math.min(a[0],b[0])/C)-1,x2=Math.floor(Math.max(a[0],b[0])/C)+1,z1=Math.floor(Math.min(a[1],b[1])/C)-1,z2=Math.floor(Math.max(a[1],b[1])/C)+1;for(let x=x1;x<=x2;x++)for(let z=z1;z<=z2;z++){const k=gk(x,z);if(!SG.has(k))SG.set(k,[]);SG.get(k).push([a,b,r.w])}}
+  const worst=(x,z)=>{let best=null;for(const sg of SG.get(gk(Math.floor(x/C),Math.floor(z/C)))||[]){const[d,px,pz]=segD(x,z,sg[0][0],sg[0][1],sg[1][0],sg[1][1]);const pen=sg[2]/2-d;if(pen>-.7&&(!best||pen>best.pen))best={pen,px,pz,sg}}return best};
+  {const PW=t=>t==='pedestrian'?7:t==='steps'?3:t==='path'?1.8:2.6;const SP=new Map();for(const r of D.paths){const w=PW(r.t);for(let i=1;i<r.p.length;i++){const a=r.p[i-1],b=r.p[i];const k=gk(Math.floor((a[0]+b[0])/2/C),Math.floor((a[1]+b[1])/2/C));for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){const kk=gk(Math.floor((a[0]+b[0])/2/C)+dx,Math.floor((a[1]+b[1])/2/C)+dz);if(!SP.has(kk))SP.set(kk,[]);SP.get(kk).push([a,b,w])}}}
+   // урны и фонари из OSM часто стоят на оси дорожки — ставим их у края
+   for(const p of D.pts){if(p.t!=='bin'&&p.t!=='lamp')continue;let best=null;for(const sg of SP.get(gk(Math.floor(p.x/C),Math.floor(p.z/C)))||[]){const[d,px,pz]=segD(p.x,p.z,sg[0][0],sg[0][1],sg[1][0],sg[1][1]);const pen=sg[2]/2-d;if(pen>-.25&&(!best||pen>best.pen))best={pen,px,pz,sg}}
+    if(!best)continue;let nx=p.x-best.px,nz=p.z-best.pz,L=Math.hypot(nx,nz);if(L<.05){const a=best.sg[0],b=best.sg[1];nx=-(b[1]-a[1]);nz=b[0]-a[0];L=Math.hypot(nx,nz)||1}const k=(best.sg[2]/2+(p.t==='bin'?.45:.6))/L;p.x=best.px+nx*k;p.z=best.pz+nz*k}}

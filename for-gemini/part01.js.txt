@@ -1,0 +1,188 @@
+// src/index.html, строки 1–187 (часть 1 из 8; картинки base64 и встроенные модули lib/ опущены)
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Харьков. Город</title>
+<meta name="claude:search" content="3D-игра в стиле ранних GTA по настоящей карте центра Харькова: площадь Свободы, Госпром, Сумская, сад Шевченко. Вид от третьего лица, машины, трамваи, полиция, доставка посылок, реальные кафе и магазины из OpenStreetMap.">
+<style>
+:root{--gold:#f2b705}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#0d1520;font:15px/1.4 system-ui,Segoe UI,sans-serif;color:#fff;user-select:none;-webkit-user-select:none}
+canvas#c{display:block;width:100vw;height:100vh;touch-action:none}
+.hud{position:fixed;left:14px;top:10px;font-weight:800;text-shadow:0 2px 0 #000,0 0 6px #000;pointer-events:none;z-index:2}
+.hud .clock{font:900 20px Impact,Arial Black,sans-serif}
+.hud .money{font:900 30px/1 Impact,Arial Black,sans-serif;color:#7CFC5A;letter-spacing:1px}
+.hud .stars{font-size:24px;color:#333;letter-spacing:2px}.hud .stars b{color:var(--gold)}
+.bars{display:flex;gap:6px;margin-top:4px}.bars div{width:90px;height:8px;background:#0008;border:1px solid #000}.bars i{display:block;height:100%}
+#where{font-size:14px;margin-top:4px;max-width:60vw}
+.rep{font-size:13px;color:#ffd35a;margin-top:2px}.qline{font-size:13px;color:#9fe0ff;margin-top:3px;max-width:62vw}
+.jlog{position:fixed;left:14px;bottom:calc(150px + env(safe-area-inset-bottom));max-width:min(62vw,420px);font:600 12px system-ui;color:#fff;text-shadow:0 1px 2px #000,0 0 4px #000;pointer-events:none;z-index:2}.jlog div{margin-top:3px;transition:opacity 1s}
+#mini{position:fixed;right:14px;top:10px;width:190px;height:190px;border-radius:50%;border:3px solid #000;box-shadow:0 0 0 2px #fff3;cursor:pointer;z-index:2}
+.zone{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:#000c;border:2px solid var(--gold);padding:8px 14px;border-radius:10px;font-weight:700;display:none;text-align:center;max-width:90vw;z-index:2}
+.msg{position:fixed;left:50%;top:22%;transform:translateX(-50%);font:900 clamp(30px,6vw,60px) Impact,Arial Black,sans-serif;color:var(--gold);text-shadow:0 3px 0 #000;display:none;text-align:center;pointer-events:none;z-index:2}
+.sub{position:fixed;left:50%;bottom:40px;transform:translateX(-50%);background:#000a;padding:6px 14px;border-radius:8px;max-width:92vw;text-align:center;pointer-events:none;opacity:0;transition:opacity .3s;z-index:2}
+.menu{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#0009;z-index:5}
+.menu.on{display:flex}
+.box{background:#101a26;border:2px solid #f2b70588;border-radius:14px;padding:18px;width:min(540px,94vw);max-height:90vh;overflow:auto}
+.box h2{margin:0 0 6px;font:900 28px Impact,Arial Black,sans-serif;color:var(--gold);letter-spacing:1px}
+.box p{margin:0 0 10px;color:#c6d1dc}
+.box button{display:block;width:100%;text-align:left;margin:6px 0;padding:11px 14px;border-radius:10px;border:1px solid #fff3;background:#1c2a3a;color:#fff;font:700 15px system-ui;cursor:pointer;min-height:46px}
+.box button:hover{background:#26394e}.box button small{display:block;font-weight:500;color:#9fb0c0}
+.box button:disabled{opacity:.45}
+.keys{font-size:13px;color:#9fb0c0}
+.bar0{height:8px;background:#1c2a3a;border-radius:8px;overflow:hidden;margin:10px 0}.bar0 i{display:block;height:100%;width:0;background:var(--gold);transition:width .2s}
+#mapov{position:fixed;inset:0;background:#0b121bf2;z-index:6;display:none;flex-direction:column}
+#mapov .top{display:flex;align-items:center;gap:10px;padding:10px 14px;flex-wrap:wrap}
+#mapov .top b{font:900 24px Impact,Arial Black,sans-serif;color:var(--gold)}
+#mapov button{background:#1c2a3a;color:#fff;border:1px solid #fff3;border-radius:10px;padding:10px 14px;font-weight:700;cursor:pointer}
+#bigmap{flex:1;width:100%;min-height:0;cursor:crosshair;touch-action:none}
+#joy{position:fixed;left:24px;bottom:24px;width:130px;height:130px;border-radius:50%;background:#fff2;border:2px solid #fff4;display:none;touch-action:none;z-index:3}
+#joy i{position:absolute;left:40px;top:40px;width:50px;height:50px;border-radius:50%;background:#fff6}
+.tb{position:fixed;right:20px;display:none;width:64px;height:64px;border-radius:50%;background:#000a;border:2px solid #fff6;color:#fff;font:900 16px system-ui;z-index:3}
+@media (pointer:coarse){#joy,.tb{display:block}#mini{width:120px;height:120px}}
+@keyframes blink{50%{opacity:.55}}
+.attr{position:fixed;right:8px;bottom:4px;font-size:11px;color:#fff9;z-index:2}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hud"><div class="clock" id="clk">08:00</div><div class="money" id="money">₴2000</div><div class="stars" id="stars">★★★★★</div>
+<div class="bars"><div title="Сытость"><i id="bfo" style="background:#e9902a"></i></div><div title="Энергия"><i id="ben" style="background:#3b8bff"></i></div></div><div id="rep" class="rep"></div><div id="where"></div><div id="qline" class="qline"></div></div><div id="jlog" class="jlog"></div>
+<canvas id="mini" width="380" height="380" title="Карта (M)"></canvas>
+<div id="alertbar" style="position:fixed;left:50%;top:10px;transform:translateX(-50%);background:#c62828;color:#fff;font:900 18px Impact,Arial Black,sans-serif;letter-spacing:1px;padding:8px 18px;border-radius:8px;display:none;z-index:3;animation:blink 1.2s infinite">ПОВІТРЯНА ТРИВОГА · ЙДИ В УКРИТТЯ (М)</div>
+<div class="zone" id="zone"></div>
+<div class="msg" id="msg"></div>
+<div class="sub" id="sub"></div>
+<div id="joy"><i></i></div>
+<button class="tb" id="tbE" style="bottom:150px">E</button><button class="tb" id="tbF" style="bottom:70px">F</button><button class="tb" id="tbP" style="bottom:230px">✊</button>
+<div id="mapov"><div class="top"><b>КАРТА ЦЕНТРА</b><span style="color:#9fb0c0;font-size:14px">Тап — метка GPS · тяни — двигать · два пальца или колесо — масштаб · M/Esc — закрыть</span><button id="wpClear" style="margin-left:auto">Убрать метку</button><button id="mapClose" style="background:#f2b705;color:#111;border:0">Закрыть</button></div><canvas id="bigmap"></canvas></div>
+<div class="menu on" id="menu"><div class="box" id="box"><h2>ХАРЬКОВ</h2><p id="ld">Загружаем карту центра…</p><div class="bar0"><i id="ldb"></i></div></div></div>
+<div class="attr">© OpenStreetMap · фото: В. Білоус, Star61, S. Bobok, М. Тітаренко (Wikimedia, CC BY-SA 4.0)</div>
+<!-- здесь встроен lib/kharkiv-world-pack.js (без export) -->
+<!-- здесь встроен lib/kharkiv-world-ext.js -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+if(!window.THREE){$('box').innerHTML='<h2>Ошибка</h2><p>Не загрузился 3D-движок. Проверь интернет и обнови страницу.</p>';throw 0}
+let LITE=false;try{LITE=localStorage.getItem('kh-lite')==='1'||/[?&]lite/.test(location.search)}catch(e){}
+const goLite=why=>{let was=false;try{was=localStorage.getItem('kh-lite')==='1';localStorage.setItem('kh-lite','1')}catch(e){}if(!was&&!window.__liteReload){window.__liteReload=1;console.warn('lite mode:',why);setTimeout(()=>location.reload(),300)}};
+{const ce=console.error.bind(console);console.error=(...a)=>{ce(...a);if(/WebGLProgram: shader error|CONTEXT_LOST/.test(String(a[0])))goLite('shader')}}
+let R=null;for(const o of(LITE?[]:[{antialias:true}]).concat([{antialias:false,powerPreference:'low-power'},{antialias:false,powerPreference:'low-power',failIfMajorPerformanceCaveat:false,precision:'mediump',depth:true,stencil:false}])){try{R=new(LITE&&THREE.WebGL1Renderer?THREE.WebGL1Renderer:THREE.WebGLRenderer)(Object.assign({canvas:$('c')},o));break}catch(e){LITE=true;console.warn('WebGL',o,e)}}
+if(!R){$('box').innerHTML='<h2>Нет 3D-графики</h2><p>Этот браузер или просмотрщик не дал игре WebGL, без него 3D не работает.</p><p>Что помогает:<br>• открыть файл в Chrome, Firefox, Edge или Safari, а не во встроенном просмотре файлов (на телефоне — «Открыть в браузере»);<br>• в настройках браузера включить аппаратное ускорение;<br>• закрыть лишние вкладки с 3D и обновить страницу;<br>• проверить на <a href="https://get.webgl.org" style="color:#f2b705">get.webgl.org</a>.</p>';throw 0}
+R.setPixelRatio(Math.min(devicePixelRatio,LITE?1:1.5));R.shadowMap.enabled=!LITE;R.shadowMap.type=THREE.PCFSoftShadowMap;
+$('c').addEventListener('webglcontextlost',e=>{e.preventDefault();running=false;const was=LITE;goLite('context lost');openMenu('ГРАФИКА СБРОСИЛАСЬ',was?'Видеокарта не справилась даже с упрощённой графикой. Прогресс сохранён.':'Видеокарта не справилась — перезапускаю с упрощённой графикой. Прогресс сохранён.',[['Перезапустить',()=>location.reload()]])});R.outputEncoding=THREE.sRGBEncoding;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.1;
+const scene=new THREE.Scene();const cam=new THREE.PerspectiveCamera(62,1,0.5,LITE?420:620);
+scene.fog=new THREE.Fog(0xc9d3dd,110,LITE?380:560);
+const hemi=new THREE.HemisphereLight(0xe4ecf5,0x7a838c,0.75);scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xfff0dc,1.0);sun.castShadow=!LITE;sun.shadow.mapSize.set(LITE?1024:2048,LITE?1024:2048);
+{const c=sun.shadow.camera;c.left=-95;c.right=95;c.top=95;c.bottom=-95;c.near=10;c.far=700;}sun.shadow.bias=-0.0008;scene.add(sun);scene.add(sun.target);
+const skyU={top:{value:new THREE.Color(0x6f93bf)},bot:{value:new THREE.Color(0xdfe6ee)}};
+const sky=new THREE.Mesh(new THREE.SphereGeometry(LITE?370:560,24,12),new THREE.ShaderMaterial({uniforms:skyU,side:THREE.BackSide,depthWrite:false,fog:false,
+ vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+ fragmentShader:'uniform vec3 top;uniform vec3 bot;varying vec3 vP;void main(){float h=clamp(normalize(vP).y*1.8+0.02,0.0,1.0);gl_FragColor=vec4(mix(bot,top,h),1.0);}'}));scene.add(sky);
+function resize(){R.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}addEventListener('resize',resize);resize();
+
+// ---------- утилиты ----------
+const LIN=m=>{if(m&&!m.userData.lin){if(m.color)m.color.convertSRGBToLinear();if(m.specular)m.specular.convertSRGBToLinear();m.userData.lin=1}return m};const LINO=o=>{o.traverse(c=>{if(c.material)(Array.isArray(c.material)?c.material:[c.material]).forEach(LIN)});return o};const lv=v=>Math.pow(v,2.2);
+const MC={};const mat=(c,o)=>{const k=c+(o?JSON.stringify(o):'');return MC[k]||(MC[k]=LIN(new THREE.MeshLambertMaterial(Object.assign({color:c},o||{}))))};
+const BOX=new THREE.BoxGeometry(1,1,1),CYL=new THREE.CylinderGeometry(1,1,1,12),CYL6=new THREE.CylinderGeometry(1,1,1,6),CYL8=new THREE.CylinderGeometry(1,1,1,8),CYLT=new THREE.CylinderGeometry(1,.82,1,10),SPH=new THREE.SphereGeometry(1,14,10),CONE=new THREE.ConeGeometry(1,1,9);
+function mesh(g,m,x,y,z,sx,sy,sz,par,noSh){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);if(!noSh){o.castShadow=true;o.receiveShadow=true}(par||scene).add(o);return o}
+function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const rr=mulberry(1654);const rp=a=>a[Math.floor(rr()*a.length)];
+function canvasTex(w,h,draw,srgb){const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');draw(g,w,h);const t=new THREE.CanvasTexture(c);if(srgb!==false)t.encoding=THREE.sRGBEncoding;t.anisotropy=8;t.wrapS=t.wrapT=THREE.RepeatWrapping;return t}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// ---------- сезон как в реальности (по киевскому времени) ----------
+const MONTH=+new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Kyiv',month:'numeric'}).format(new Date());
+const SEASON=[12,1,2].includes(MONTH)?'winter':[3,4,5].includes(MONTH)?'spring':[6,7,8].includes(MONTH)?'summer':'autumn';const WINTER=SEASON==='winter';
+const MONTHS=['січня','лютого','березня','квітня','травня','червня','липня','серпня','вересня','жовтня','листопада','грудня'];const DAYNUM=+new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Kyiv',day:'numeric'}).format(new Date());
+const SIGNS=[];
+function sign(text,x,y,z,ry,bg,fg,w,glow){const t=canvasTex(512,128,(g,W,H)=>{g.fillStyle=bg||'#c8102e';g.fillRect(0,0,W,H);g.strokeStyle='rgba(255,255,255,.25)';g.lineWidth=6;g.strokeRect(3,3,W-6,H-6);g.fillStyle=fg||'#fff';let fs=72;g.font=`bold ${fs}px Arial`;while(g.measureText(text).width>W-36&&fs>18){fs-=4;g.font=`bold ${fs}px Arial`}g.textAlign='center';g.textBaseline='middle';g.fillText(text,W/2,H/2+4)});t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;
+ const m=new THREE.MeshLambertMaterial({map:t,emissive:0xffffff,emissiveMap:t,emissiveIntensity:0});if(glow!==false)SIGNS.push(m);
+ const gr=new THREE.Group();const geo=new THREE.PlaneGeometry(w||8,(w||8)/4);const a=new THREE.Mesh(geo,m),b=new THREE.Mesh(geo,m);b.rotation.y=Math.PI;b.position.z=-.02;gr.add(a,b);gr.position.set(x,y,z);gr.rotation.y=ry||0;scene.add(gr);return gr}
+
+// ---------- текстуры фасадов (одна плитка = 16 м × 1 этаж) ----------
+const FMATS=[];const FC={};
+function hexA(h){return h}
+function floorTex(style,base,ground,lit,osb){const H=ground?84:66;return canvasTex(256,H,(g,W)=>{
+ const r=mulberry(base.length*31+(ground==='shop'?7:ground?5:3)+style.length+(osb?99:0));const ro=mulberry(base.length*17+(osb?5:1)+H);
+ if(lit){g.fillStyle='#000';g.fillRect(0,0,W,H)}else{g.fillStyle=base;g.fillRect(0,0,W,H);for(let i=0;i<260;i++){g.fillStyle=`rgba(0,0,0,${r()*.05})`;g.fillRect(r()*W,r()*H,2+r()*5,2+r()*12)}for(let i=0;i<40;i++){g.fillStyle=`rgba(255,255,255,${r()*.06})`;g.fillRect(r()*W,r()*H,3+r()*8,2)}
+  const st=g.createLinearGradient(0,0,0,H);st.addColorStop(0,'rgba(0,0,0,0)');st.addColorStop(1,'rgba(50,40,30,.12)');g.fillStyle=st;g.fillRect(0,0,W,H)}
+ const board=(x,y,w,h)=>{g.fillStyle='#c6a26a';g.fillRect(x,y,w,h);for(let i=0;i<40;i++){g.fillStyle=`rgba(${90+ro()*60},${60+ro()*40},20,${.25+ro()*.3})`;g.fillRect(x+ro()*w,y+ro()*h,2+ro()*5,1+ro()*2)}g.fillStyle='rgba(60,40,20,.6)';g.fillRect(x,y+h/2,w,1);for(const[a,b]of[[3,3],[w-4,3],[3,h-4],[w-4,h-4]]){g.fillStyle='#555';g.fillRect(x+a,y+b,1.5,1.5)}};
+ const glass=(x,y,w,h)=>{const boarded=osb&&ro()<.38;if(lit){if(!boarded&&r()<.4){g.fillStyle=r()<.8?'#ffc56a':'#bcd6ff';g.fillRect(x,y,w,h)}return}if(boarded){board(x,y,w,h);return true}
+  const gl=g.createLinearGradient(0,y,0,y+h);gl.addColorStop(0,'#7891a6');gl.addColorStop(.35,'#3a4a5a');gl.addColorStop(1,'#1c2630');g.fillStyle=gl;g.fillRect(x,y,w,h);g.fillStyle='rgba(255,255,255,.12)';g.beginPath();g.moveTo(x,y);g.lineTo(x+w*.6,y);g.lineTo(x,y+h*.5);g.fill();
+  if(r()<.45){g.fillStyle=rp(['#e9dcc0','#d8c6a8','#c9b7d8','#f0e6d0','#e6d2b0']);g.globalAlpha=.6;g.fillRect(x,y,w*.24,h);g.fillRect(x+w*.76,y,w*.24,h);g.globalAlpha=1}if(r()<.12){g.fillStyle='#d7d7d0';g.fillRect(x+2,y+h-6,w-4,5)}};
+ if(style==='gosprom'){if(!lit){g.fillStyle='rgba(60,60,55,.10)';for(let i=0;i<30;i++){const x=r()*W;g.fillRect(x,0,1+r()*3,H)}g.fillStyle='rgba(0,0,0,.10)';g.fillRect(0,H-6,W,6);g.fillStyle='rgba(255,255,255,.35)';g.fillRect(0,H-8,W,2)}
+  for(let c=0;c<8;c++){const x=c*32+6,y=12,w=20,h=36;if(lit){if(r()<.35){g.fillStyle=r()<.8?'#ffd28a':'#c8dcff';g.fillRect(x,y,w,h)}continue}
+   const bd=osb&&ro()<.3;if(bd){board(x,y,w,h);continue}
+   g.fillStyle='rgba(0,0,0,.22)';g.fillRect(x-1,y-1,w+2,h+2);const gl=g.createLinearGradient(0,y,0,y+h);gl.addColorStop(0,'#5d6d7a');gl.addColorStop(.5,'#2b343d');gl.addColorStop(1,'#1a2027');g.fillStyle=gl;g.fillRect(x,y,w,h);
+   g.fillStyle='rgba(255,255,255,.10)';g.fillRect(x,y,w*.45,h);
+   g.fillStyle='#ecece6';g.fillRect(x+w/2-1,y,2,h);g.fillRect(x,y+11,w,1.6);g.fillRect(x,y+24,w,1.6);
+   g.fillStyle='rgba(255,255,255,.7)';g.fillRect(x-2,y+h,w+4,2);g.fillStyle='rgba(0,0,0,.18)';g.fillRect(x-2,y+h+2,w+4,1.5)}
+  return}
+ if(style==='modern'){for(let c=0;c<6;c++){const x=c*42+4;glass(x,8,36,46);if(!lit){g.fillStyle='rgba(255,255,255,.75)';g.fillRect(x+17,8,2,46);g.fillRect(x,30,36,2)}}if(!lit){g.fillStyle='rgba(255,255,255,.6)';g.fillRect(0,H-10,W,10);for(let c=0;c<6;c+=2){g.fillStyle='rgba(40,50,60,.55)';g.fillRect(c*42+2,46,40,3);for(let i=0;i<8;i++)g.fillRect(c*42+3+i*5,40,1.5,7)}}return}
+ if(ground==='shop'){if(!lit){g.fillStyle='rgba(255,255,255,.14)';for(let y=0;y<H;y+=11)g.fillRect(0,y,W,2)}for(let b=0;b<4;b++){const x=b*64+7;if(!lit){g.fillStyle=rp(['#4a3a2c','#2b2f33','#5a2a24','#1f3b2e']);g.fillRect(x,10,50,H-14)}if(lit){if(r()<.8){g.fillStyle='#ffd08a';g.fillRect(x+4,14,42,H-22)}}else{const gl=g.createLinearGradient(0,14,0,H);gl.addColorStop(0,'#6d8597');gl.addColorStop(.5,'#2a3946');gl.addColorStop(1,'#151d24');g.fillStyle=gl;g.fillRect(x+4,14,42,H-22);g.fillStyle='rgba(255,255,255,.1)';g.fillRect(x+4,14,20,H-22);g.fillStyle='#3a2e24';g.fillRect(x+24,14,3,H-22);}}
+  if(!lit){g.fillStyle='rgba(255,255,255,.5)';g.fillRect(0,0,W,5);g.fillStyle='#55585c';g.fillRect(0,H-6,W,6)}return}
+ if(ground){if(!lit){g.fillStyle='rgba(255,255,255,.16)';for(let y=0;y<H;y+=12)g.fillRect(0,y,W,2);g.fillStyle='#5f6064';g.fillRect(0,H-12,W,12);g.fillStyle='rgba(0,0,0,.2)';g.fillRect(0,H-13,W,2)}
+  for(let b=0;b<4;b++){const x=b*64+18;if(!lit){g.fillStyle='rgba(255,255,255,.65)';g.fillRect(x-4,10,36,48)}glass(x,13,28,40);if(!lit){g.fillStyle='rgba(30,30,30,.55)';for(let i=0;i<6;i++)g.fillRect(x+i*5,13,1.6,40);g.fillRect(x,26,28,1.6);g.fillRect(x,40,28,1.6)}}if(!lit){g.fillStyle='rgba(255,255,255,.5)';g.fillRect(0,0,W,5)}return}
+ if(!lit){g.fillStyle='rgba(255,255,255,.16)';for(let b=0;b<=4;b++)g.fillRect(b*64-4,0,8,H);g.fillStyle='rgba(0,0,0,.07)';for(let b=0;b<=4;b++)g.fillRect(b*64+4,0,2,H)}
+ for(let b=0;b<4;b++){const x=b*64+18;const fr=style==='stalin'?'#ebe5d9':'#f3eee4';if(!lit){g.fillStyle='rgba(0,0,0,.28)';g.fillRect(x-4,10,36,47);g.fillStyle=fr;g.fillRect(x-3,11,34,44)}const bd=glass(x,14,28,38);
+  if(!lit){if(!bd){g.fillStyle=fr;g.fillRect(x+12.5,14,3,38);g.fillRect(x,26,28,3)}g.fillStyle='rgba(255,255,255,.62)';if(style==='classic'){if(b%2){g.beginPath();g.moveTo(x-6,10);g.lineTo(x+14,1);g.lineTo(x+34,10);g.fill();g.fillStyle='rgba(0,0,0,.12)';g.fillRect(x-6,10,40,1.5)}else{g.fillRect(x-6,4,40,5);g.fillStyle='rgba(0,0,0,.12)';g.fillRect(x-6,9,40,1.5)}g.fillStyle='rgba(255,255,255,.45)';g.fillRect(x+10,2,8,7)}g.fillStyle='rgba(255,255,255,.65)';g.fillRect(x-5,56,38,3);g.fillStyle='rgba(0,0,0,.15)';g.fillRect(x-5,59,38,1.5)}}
+ if(!lit&&style==='stalin'&&r()<.6){g.fillStyle='rgba(235,229,217,.95)';g.fillRect(70,58,116,5);g.fillStyle='rgba(60,60,60,.45)';for(let i=0;i<20;i++)g.fillRect(72+i*5.8,50,1.6,8)}
+ if(!lit){g.fillStyle='rgba(0,0,0,.1)';g.fillRect(0,H-2,W,2);g.fillStyle='rgba(255,255,255,.25)';g.fillRect(0,H-4,W,2)}},!lit)}
+// Фасад Госпрома из фото: «Держпром 02», автор Василь Білоус, CC BY-SA 4.0, Wikimedia Commons (фрагмент, кондиционеры убраны)
+const GOS_IMG='data:image/...;base64,(картинка опущена)';
+// Сталинский фасад из фото: «Харківський національний університет 2», автор Star61, CC BY-SA 4.0, Wikimedia Commons (выпрямлен, 3 окна × 2 этажа)
+const KAR_IMG='data:image/...;base64,(картинка опущена)';
+const PTEX={};function photoMat(key,src,TW,TH,mw,mh,wins,tint,tk){tk=tk==null?.72:tk;const k='__p'+key+(tint||'');if(FC[k])return FC[k];if(PTEX[key]){const P=PTEX[key];const m=new THREE.MeshLambertMaterial({map:P.t,emissive:0xffffff,emissiveMap:P.e,emissiveIntensity:0,color:tint?new THREE.Color(tint).lerp(new THREE.Color(0xffffff),tk):0xffffff});FMATS.push(m);return FC[k]=m}const NX=3,NY=3;const mk=()=>{const c=document.createElement('canvas');c.width=TW*NX;c.height=TH*NY;return c};const cb=mk(),ce=mk();
+ const t=new THREE.CanvasTexture(cb),e=new THREE.CanvasTexture(ce);t.encoding=e.encoding=THREE.sRGBEncoding;for(const q of[t,e]){q.wrapS=q.wrapT=THREE.RepeatWrapping;q.anisotropy=8;q.repeat.set(1/(mw*NX),1/(mh*NY))}
+ const im=new Image();im.onload=()=>{const g=cb.getContext('2d'),h=ce.getContext('2d');h.fillStyle='#000';h.fillRect(0,0,ce.width,ce.height);const r=mulberry(key.length*31);
+  for(let i=0;i<NX;i++)for(let j=0;j<NY;j++){g.drawImage(im,i*TW,j*TH);for(const[x0,y0,x1,y1]of wins)if(r()<.38){h.fillStyle=r()<.8?'#ffcf86':'#cfe0ff';h.globalAlpha=.6+r()*.4;h.fillRect(i*TW+x0,j*TH+y0,x1-x0,y1-y0)}}h.globalAlpha=1;t.needsUpdate=e.needsUpdate=true};im.src=src;
+ const m=new THREE.MeshLambertMaterial({map:t,emissive:0xffffff,emissiveMap:e,emissiveIntensity:0,color:tint?new THREE.Color(tint).lerp(new THREE.Color(0xffffff),tk):0xffffff});PTEX[key]={t,e};FMATS.push(m);return FC[k]=m}
+// Фасад модерна с Сумской: «Житловий будинок (вул. Сумська, 88, Харків) 07», автор Тітаренко Михайло, CC BY-SA 4.0 (цвет снят, красится в цвет дома)
+const SUM_IMG='data:image/...;base64,(картинка опущена)';const SUM_WINS=[[44,100,108,265],[134,100,198,265]];
+// Готель «Харків» («Інтернаціонал»), фото «Готель «Інтернаціонал».JPG», автор Tala tamila, CC BY-SA 4.0 (выпрямлен, 6 окон × 4 этажа; новогодние гирлянды оставлены)
+const HOT_IMG='data:image/...;base64,(картинка опущена)';const HOT_WINS=(()=>{const a=[];for(let c=0;c<6;c++)for(let r=0;r<4;r++)a.push([12+c*85,10+r*88,62+c*85,62+r*88]);return a})();
+// Банк «Північний» (вул. Сумська, 1, дом с «Градусником»): фото «Харків, вул. Сумська 1.jpg», автор Shev.vl.vas, CC BY-SA 4.0 (Wikimedia Commons; выпрямлен, один столбец окон, 4 этажа над первым; градусник убран из текстуры и сделан объёмным)
+const S1_IMG='data:image/...;base64,(картинка опущена)';
+const S1_WINS=[[45,62,135,135],[42,220,135,288],[30,365,85,450],[120,365,175,450],[28,512,85,610],[120,512,175,610]];
+const KAR_WINS=[[24,12,56,86],[108,12,141,86],[193,12,226,86],[24,128,56,192],[108,128,141,192],[193,128,226,192]];
+function gospromMat(){if(FC.__gos)return FC.__gos;const NX=4,NY=4,TW=256,TH=174;const mk=()=>{const c=document.createElement('canvas');c.width=TW*NX;c.height=TH*NY;return c};const cb=mk(),ce=mk();
+ const t=new THREE.CanvasTexture(cb),e=new THREE.CanvasTexture(ce);t.encoding=e.encoding=THREE.sRGBEncoding;for(const q of[t,e]){q.wrapS=q.wrapT=THREE.RepeatWrapping;q.anisotropy=8;q.repeat.set(1/(6.2*NX),1/(4.2*NY))}
+ const im=new Image();im.onload=()=>{const g=cb.getContext('2d'),h=ce.getContext('2d');h.fillStyle='#000';h.fillRect(0,0,ce.width,ce.height);const r=mulberry(77);
+  for(let i=0;i<NX;i++)for(let j=0;j<NY;j++){g.drawImage(im,i*TW,j*TH);for(const[x0,x1]of[[6,76],[89,160],[172,246]])if(r()<.38){h.fillStyle=r()<.8?'#ffcf86':'#cfe0ff';h.globalAlpha=.6+r()*.4;h.fillRect(i*TW+x0,j*TH+34,x1-x0,102)}}h.globalAlpha=1;t.needsUpdate=e.needsUpdate=true};im.src=GOS_IMG;
+ const m=new THREE.MeshLambertMaterial({map:t,emissive:0xffffff,emissiveMap:e,emissiveIntensity:0});FMATS.push(m);return FC.__gos=m}
+// «Кулиничі» по фото: белая надпись курсивом, синие круглые эмблемы; у метро — красный фриз (2015), у ХНАТОБ — серебристо-серый
+const KULM={};function kulFascia(red){const k=red?'r':'g';if(KULM[k])return KULM[k];const t=canvasTex(1024,128,(g,w,h)=>{const gr=g.createLinearGradient(0,0,0,h);if(red){gr.addColorStop(0,'#d4262f');gr.addColorStop(1,'#a8161f')}else{gr.addColorStop(0,'#b9c1c8');gr.addColorStop(1,'#8d969e')}g.fillStyle=gr;g.fillRect(0,0,w,h);
+  g.fillStyle='#fff';g.font='italic 700 84px Georgia, "Times New Roman", serif';g.textAlign='center';g.textBaseline='middle';g.fillText('Кулиничі',w/2,h/2+6);
+  for(const cx of[w*.17,w*.83]){g.fillStyle='#24357e';g.beginPath();g.arc(cx,h/2,44,0,7);g.fill();g.strokeStyle='#fff';g.lineWidth=5;g.beginPath();g.arc(cx,h/2,36,0,7);g.stroke();g.fillStyle='#fff';g.font='bold 22px Arial';g.fillText('1991',cx,h/2+2)}},true);t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;
+ const m=new THREE.MeshLambertMaterial({map:t,emissive:0xffffff,emissiveMap:t,emissiveIntensity:0});SIGNS.push(m);return KULM[k]=m}
+function kulWall(){if(KULM.w)return KULM.w;const t=canvasTex(256,128,(g,w,h)=>{g.fillStyle='#8c959d';g.fillRect(0,0,w,h);for(let b=0;b<2;b++){const x=b*128+10;const gl=g.createLinearGradient(0,0,0,h);gl.addColorStop(0,'#6f8496');gl.addColorStop(.5,'#2f3d49');gl.addColorStop(1,'#1d262e');g.fillStyle=gl;g.fillRect(x,10,108,h-14);g.fillStyle='rgba(255,220,160,.18)';g.fillRect(x,60,108,h-64);g.fillStyle='#c9d0d6';g.fillRect(x+52,10,4,h-14);g.fillRect(x,58,108,3)}});t.repeat.set(1/6.4,1/4.2);
+ const e=canvasTex(256,128,(g,w,h)=>{g.fillStyle='#000';g.fillRect(0,0,w,h);g.fillStyle='#ffd9a0';for(let b=0;b<2;b++)g.fillRect(b*128+10,10,108,h-14)});e.repeat.set(1/6.4,1/4.2);
+ const m=new THREE.MeshLambertMaterial({map:t,emissive:0xffffff,emissiveMap:e,emissiveIntensity:0});FMATS.push(m);return KULM.w=m}
+function facadeMat(style,base,ground,osb){if(style==='gosprom'&&!ground)return gospromMat();if(style==='stalinP'){if(!ground)return photoMat('kar',KAR_IMG,256,226,10.8,8,KAR_WINS,base);style='stalin'}if(style==='classic'&&!ground&&!osb)return photoMat('sum',SUM_IMG,256,280,4.6,4.2,SUM_WINS,base,.3);const k=style+base+(ground||'u')+(osb?'o':'');if(FC[k])return FC[k];const t=floorTex(style,base,ground,false,osb),e=floorTex(style,base,ground,true,osb);const sy=ground?4.2:3.3;t.repeat.set(1/16,1/sy);e.repeat.set(1/16,1/sy);
+ const m=new THREE.MeshLambertMaterial({map:t,emissive:0xffffff,emissiveMap:e,emissiveIntensity:0});FMATS.push(m);return FC[k]=m}
+const roofM=mat(WINTER?0xedf1f5:0x6f757b);
+const UVG={generateTopUV(g,v,a,b,c){return[new THREE.Vector2(v[a*3],v[a*3+1]),new THREE.Vector2(v[b*3],v[b*3+1]),new THREE.Vector2(v[c*3],v[c*3+1])]},
+ generateSideWallUV(g,v,a,b,c,d){const ax=v[a*3],ay=v[a*3+1],bx=v[b*3],by=v[b*3+1];let dx=bx-ax,dy=by-ay;const L=Math.hypot(dx,dy)||1;dx/=L;dy/=L;const u=i=>v[i*3]*dx+v[i*3+1]*dy;
+  return[new THREE.Vector2(u(a),v[a*3+2]),new THREE.Vector2(u(b),v[b*3+2]),new THREE.Vector2(u(c),v[c*3+2]),new THREE.Vector2(u(d),v[d*3+2])]}};
+let EXB=null;const PLINTH=new THREE.MeshLambertMaterial({color:0x8d8780});
+function extrude(pts,y0,y1,mats){try{const m=extrude0(pts,y0,y1,mats);if(m&&HG){m.position.y+=EXB!=null?EXB:THmin(pts);m.userData.dr=1}return m}catch(e){return null}}
+// ===== рельеф: карта высот (Copernicus DEM, очищена от домов и деревьев), м относительно медианы района =====
+let HG=null;function initH(){const h=D.hgt;HG=h?{x0:h.x0,z0:h.z0,st:h.st,nx:h.nx,nz:h.nz,a:Float32Array.from(h.d,v=>v/10)}:null}
+function TH(x,z){if(!HG)return 0;let fx=(x-HG.x0)/HG.st,fz=(z-HG.z0)/HG.st;fx=Math.max(0,Math.min(HG.nx-1.001,fx));fz=Math.max(0,Math.min(HG.nz-1.001,fz));const i=Math.floor(fx),j=Math.floor(fz),u=fx-i,v=fz-j,a=HG.a,n=HG.nx;
+ return(a[j*n+i]*(1-u)+a[j*n+i+1]*u)*(1-v)+(a[(j+1)*n+i]*(1-u)+a[(j+1)*n+i+1]*u)*v}
+function THmin(p){let m=1e9;for(const[x,z]of p)m=Math.min(m,TH(x,z));let cx=0,cz=0;for(const[x,z]of p){cx+=x;cz+=z}return Math.min(m,TH(cx/p.length,cz/p.length))}
+// основание дома на склоне: от нижней точки, цоколь не выше 0,9 м; с верхней стороны стена уходит в грунт, как у настоящих домов
+function baseH(p){if(p._bh!=null)return p._bh;const a=THmin(p),b=THmax(p);let f=-1e9,best=1e9,bf=-1e9;
+ // дом встаёт на уровень тротуара перед уличным фасадом (рельеф берём в 3 м снаружи стены, по верхней точке вдоль фасада):
+ // витрины не уходят под тротуар, цоколь появляется только вниз по склону (не выше 2,2 м)
+ let cx=0,cz=0;for(const q of p){cx+=q[0];cz+=q[1]}cx/=p.length;cz/=p.length;
+ for(let i=0;i<p.length;i++){const A=p[i],B=p[(i+1)%p.length],L=Math.hypot(B[0]-A[0],B[1]-A[1]);if(L<2)continue;let nx=-(B[1]-A[1])/L,nz=(B[0]-A[0])/L;const mx=(A[0]+B[0])/2,mz=(A[1]+B[1])/2;if((mx+nx-cx)**2+(mz+nz-cz)**2<(mx-cx)**2+(mz-cz)**2){nx=-nx;nz=-nz}
+  const d=typeof RP!=='undefined'&&RP?roadDist(mx+nx*3,mz+nz*3):99;let h=-1e9;for(const t of[.1,.5,.9]){const x=A[0]+(B[0]-A[0])*t+nx*3,z=A[1]+(B[1]-A[1])*t+nz*3;h=Math.max(h,TH(x,z))}
+  if(d<10)f=Math.max(f,h);if(d<best){best=d;bf=h}}
+ const fr=(f>-1e9?f:bf>-1e9&&best<25?bf:Math.min(b,a+.9))+(f>-1e9||best<25?.2:0);return p._bh=Math.max(a,Math.min(fr,a+2.2,b+.6))}
+function THmax(p){let m=-1e9;for(const[x,z]of p)m=Math.max(m,TH(x,z));return m}
+// накидываем плоскую геометрию на рельеф: дробим треугольники до maxL метров и поднимаем вершины
