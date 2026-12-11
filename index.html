@@ -1135,6 +1135,7 @@ const HOUSEPH={
  'Сумська, 19':{faces:[{dir:[1,0],src:'photos/sumska-19.jpg',uw:30}],h:16,wall:'#c8c0c4'},
  'Сумська, 23':{faces:[{dir:[1,0],src:'photos/sumska-23.jpg'}],h:10.5,wall:'#e2b98f'},
  'Сумська, 41':{faces:[{dir:[-.45,.89],src:'photos/sumska-41.jpg'}],h:16,wall:'#d9c4cf'},
+ 'Сумська, 57':{faces:[{dir:[.79,.61],src:'photos/sumska-57.jpg'}],h:12.5,wall:'#e3c27a'},
  'Сумська, 2':{faces:[{dir:[-1,0],src:'photos/sumska-2-w.jpg'},{dir:[0,1],src:'photos/sumska-2-s.jpg'}],h:17.5,wall:'#b8c8c8'},
 };// адрес OSM → {src, gf: доля высоты первого этажа в кадре, top: доля неба/крыши сверху, credit}
 const HPTEX={};function housePhotoMat(key,src){if(HPTEX[key])return HPTEX[key];const t=new THREE.TextureLoader().load(src);t.encoding=THREE.sRGBEncoding;t.anisotropy=8;t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;const m=new THREE.MeshLambertMaterial({map:t});FMATS.push(m);return HPTEX[key]=m}
@@ -1926,6 +1927,7 @@ const CREDITS={photos:[
  ['Сумская, 19, 2020','«Будинок вул. Сумська, 19.jpg»','Tala tamila','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Будинок_вул._Сумська,_19.jpg'],
  ['Сумская, 23, 2018','«Сумська 23 у 2018.jpg»','Tala tamila','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Сумська_23_у_2018.jpg'],
  ['Сумская, 41 / просп. Незалежності, 17, 2020','«Пр. Незалежності 17.jpg»','Овчинников Владимир Владимирович','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Пр._Незалежності_17.jpg'],
+ ['Сумская, 57, 2021','«Sumskaya 57 01.jpg»','Dmitry Glazunov','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Sumskaya_57_01.jpg'],
  ['Сумская, 2, 2019','«Харків, Сумська 2 DSCN4454.jpg»','Качуровська','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Харків,_Сумська_2_DSCN4454.jpg'],
  ['Сумская, 1 (дом с «Градусником»), 2019','«Банк «Північний» (Харків).jpg»','Motik20071','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Банк_«Північний»_(Харків).jpg']],
  data:[
