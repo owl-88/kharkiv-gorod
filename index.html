@@ -1353,6 +1353,7 @@ function build(){console.time('build');initH();initLake();HX=D.hx-4;HZ=D.hz-4;if
    if(!window.GTM){const t=new THREE.TextureLoader().load('photos/gorsovet-tower.jpg');t.encoding=THREE.sRGBEncoding;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(1/9,1/6.2);t.anisotropy=4;window.GTM=new THREE.MeshLambertMaterial({map:t})}
    extrude(b.p,Math.max(m0||0,23.9),b.h,[mat(0xefece4),GTM]);continue}
   if(b.part&&/Виконавчий комітет Харківської міської ради/.test(b.pn||'')&&b.h<=24.5)continue;// нижні частини перекриває основний корпус з фото — без двоїння
+  if(b.n==='Сьомий склад'){seventhSklad(b,m.cx,m.cz);continue}if(b.k==='retail'&&b.ad==='Григорія Сковороди, 37'){mcdPavilion(b,m.cx,m.cz);continue}
   if(b.k==='commercial'&&Math.hypot(m.cx-486,m.cz+210)<4){stekliashka(b,m.cx,m.cz);continue}
   if(b.k==='roof'&&Math.hypot(m.cx+101,m.cz-685.6)<4){okkoStation(b,m.cx,m.cz);continue}if(b.k==='roof'&&Math.hypot(m.cx+116.6,m.cz-675)<3){smallCanopy(b,m.cx,m.cz);continue}
   if(b.part&&b.mat==='glass'&&Math.hypot(m.cx-122,m.cz-1204)<8){museumCube(b,m.cx,m.cz);continue}// новий корпус Історичного музею — скляний куб з білою аркою (фото 2020–2023)
@@ -1523,12 +1524,13 @@ function odaCrown(b,cx,cz,H){let best=null;for(let i=0;i<b.p.length;i++){const a
 // парапеты из тёмного полированного гранита с поручнями из нержавейки, над тоннелем — белая вывеска: пиктограмма, название UA/латиницей, номер линии; рядом столб с логотипом
 const MLINE={'Університет':2,'Історичний музей':2,'Ярослава Мудрого':2,'Пушкінська':2,'Держпром':3,'Архітектора Бекетова':3,'Наукова':3,'Захисників України':3,'Майдан Конституції':1,'Центральний ринок':1},MLC={1:'#d3262e',2:'#1565c0',3:'#2e7d32'};
 function uaLat(t){const M={а:'a',б:'b',в:'v',г:'h',ґ:'g',д:'d',е:'e',є:'ie',ж:'zh',з:'z',и:'y',і:'i',ї:'i',й:'i',к:'k',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'kh',ц:'ts',ч:'ch',ш:'sh',щ:'shch',ь:'',ю:'iu',я:'ia',"'":'','’':''};let o='';for(const ch of t){const l=ch.toLowerCase();const r=M[l];if(r==null){o+=ch;continue}o+=ch!==l&&r?r[0].toUpperCase()+r.slice(1):r}return o.replace(/ Muzei/,' Muzei')}
-const MSIGN={};function metroSignTex(n){if(MSIGN[n])return MSIGN[n];const ln=MLINE[n]||1;return MSIGN[n]=canvasTex(1024,224,(g,W,H)=>{g.fillStyle='#f4f4f2';g.fillRect(0,0,W,H);g.fillStyle='#d3262e';g.fillRect(16,16,192,192);
+// вивіска входу (фото 29.09.2026, «Архітектора Бекетова»): квадрат-піктограма кольору лінії, назва темним, латиниця сірим, праворуч у рамці — номер виходу
+const MSIGN={};function metroSignTex(n,ex){const key=n+'|'+(ex||1);if(MSIGN[key])return MSIGN[key];const ln=MLINE[n]||1;return MSIGN[key]=canvasTex(1024,224,(g,W,H)=>{g.fillStyle='#f4f4f2';g.fillRect(0,0,W,H);g.fillStyle=MLC[ln];g.fillRect(16,16,192,192);
   g.fillStyle='#fff';g.beginPath();g.moveTo(52,180);g.quadraticCurveTo(70,30,96,40);g.lineTo(112,110);g.lineTo(128,40);g.quadraticCurveTo(154,30,172,180);g.lineTo(148,180);g.quadraticCurveTo(140,95,132,92);g.lineTo(112,150);g.lineTo(92,92);g.quadraticCurveTo(84,95,76,180);g.closePath();g.fill();
-  g.textBaseline='middle';let fs=82;g.font=`bold ${fs}px Arial`;while(g.measureText(n).width>680&&fs>40){fs-=4;g.font=`bold ${fs}px Arial`}g.fillStyle='#c8102e';g.fillText(n,236,78);
-  g.font='46px Arial';g.fillStyle='#3a3a3a';g.fillText(uaLat(n),238,162);g.strokeStyle=MLC[ln];g.lineWidth=6;g.strokeRect(936,132,64,64);g.fillStyle=MLC[ln];g.font='bold 48px Arial';g.textAlign='center';g.fillText(String(ln),968,166)},true)}
+  g.textBaseline='middle';let fs=82;g.font=`bold ${fs}px Arial`;while(g.measureText(n).width>680&&fs>40){fs-=4;g.font=`bold ${fs}px Arial`}g.fillStyle='#1d1d1d';g.fillText(n,236,78);
+  g.font='46px Arial';g.fillStyle='#3a3a3a';g.fillText(uaLat(n),238,162);g.strokeStyle='#333';g.lineWidth=4;g.strokeRect(940,140,56,56);g.fillStyle='#333';g.font='bold 42px Arial';g.textAlign='center';g.fillText(String(ex||1),968,170)},true)}
 const STEPT=canvasTex(128,512,(g,W,H)=>{for(let i=0;i<32;i++){const y=i*H/32,k=i/32;const v=Math.round(150-k*135);g.fillStyle=`rgb(${v},${v+2},${v+4})`;g.fillRect(0,y,W,H/32);g.fillStyle=`rgba(0,0,0,${.35+k*.3})`;g.fillRect(0,y+H/32-3,W,3)}g.fillStyle='rgba(200,205,210,.5)';g.fillRect(W/2-2,0,4,H*.7)});
-function metroEntrance(p){let best=null,bd=25;for(const r of D.roads){if(r.t==='service')continue;for(let i=1;i<r.p.length;i++){const[d]=segD(p.x,p.z,r.p[i-1][0],r.p[i-1][1],r.p[i][0],r.p[i][1]);if(d<bd){bd=d;best=[r.p[i-1],r.p[i]]}}}
+const MEX={};function metroEntrance(p){let best=null,bd=25;for(const r of D.roads){if(r.t==='service')continue;for(let i=1;i<r.p.length;i++){const[d]=segD(p.x,p.z,r.p[i-1][0],r.p[i-1][1],r.p[i][0],r.p[i][1]);if(d<bd){bd=d;best=[r.p[i-1],r.p[i]]}}}
  const ang=best?Math.atan2(best[1][0]-best[0][0],best[1][1]-best[0][1]):0;const g=new THREE.Group();g.position.set(p.x,0,p.z);g.rotation.y=ang;scene.add(g);
  const GR=mat(0x2a2d31),ST=pbrMat(0xc9ced3,{roughness:.25,metalness:.85}),TR=mat(0x6e7277),RS=mat(0x303337);
  // настоящий спуск: проём 3,1×6,2 м, 16 гранитных ступеней на глубину 3,5 м, стены из тёмного гранита до низа, внизу — проход под вывеской
@@ -1541,7 +1543,7 @@ function metroEntrance(p){let best=null,bd=25;for(const r of D.roads){if(r.t==='
  mesh(BOX,GR,0,-3.7,-.2,3.84,.2,6.6,g,true);// дно
  mesh(PLANE,new THREE.MeshBasicMaterial({color:0x07080a}),0,-2.35,-3.24,2.9,2.5,1,g,true);// проход вглубь (тёмный)
  const lampG=mesh(BOX,new THREE.MeshBasicMaterial({color:0xfff3d6}),0,-.95,-3.2,2.4,.06,.25,g,true);// светильник над проходом
- const sg=mesh(PLANE,new THREE.MeshLambertMaterial({map:metroSignTex(p.n||''),emissive:0x111111}),0,2.15,-3.24,3.6,.79,1,g,true);
+ const sg=mesh(PLANE,new THREE.MeshLambertMaterial({map:metroSignTex(p.n||'',(MEX[p.n]=(MEX[p.n]||0)+1)),emissive:0x111111}),0,2.15,-3.24,3.6,.79,1,g,true);
  mesh(BOX,GR,0,2.15,-3.32,3.84,1.1,.25,g);// подложка вывески над стеной
  // «окно» в земле: невидимая крышка пишет глубину до тротуара — земля, плитка и снег поверх проёма не рисуются, а ступени видны
  {const hole=new THREE.Mesh(new THREE.BoxGeometry(3.16,1,6.2),new THREE.MeshBasicMaterial({colorWrite:false}));{const ca0=Math.cos(ang),sa0=Math.sin(ang);let mn=1e9,mx=-1e9;for(const[u,v]of[[-1.6,-3.2],[1.6,-3.2],[1.6,3],[-1.6,3],[0,0],[-1.6,0],[1.6,0],[0,3],[0,-3.2]]){const h=TH(p.x+u*ca0+v*sa0,p.z-u*sa0+v*ca0);mn=Math.min(mn,h);mx=Math.max(mx,h)}const hh=.39+(mx-mn);hole.scale.y=hh;hole.position.set(0,-.02+hh/2,-.1);if(HG){g.userData.dr=1;g.position.y=mn-.03}}hole.renderOrder=-1;g.add(hole);
@@ -1808,6 +1810,24 @@ function stekliashka(b,cx,cz){const p=b.p;const WH=mat(0xf3f3f1);const gt=canvas
  const sc=canvasTex(256,160,(q,w,h)=>{const gr=q.createLinearGradient(0,0,w,h);gr.addColorStop(0,'#0b5fa8');gr.addColorStop(1,'#16a2c8');q.fillStyle=gr;q.fillRect(0,0,w,h);q.fillStyle='#ffd500';q.fillRect(0,h-34,w,34);q.fillStyle='#fff';q.font='bold 30px Arial';q.textAlign='center';q.fillText('ХАРКІВ',w/2,64);q.font='22px Arial';q.fillText('ласкаво просимо',w/2,100);q.fillStyle='#0b3d6e';q.font='bold 20px Arial';q.fillText('•  •  •',w/2,h-10)},true);
  const sm=new THREE.MeshBasicMaterial({map:sc});for(const sz of[-1,1]){const pl=mesh(PLANE,sm,0,1.9,sz*.21,4.9,2.8,1,g,true);if(sz<0)pl.rotation.y=Math.PI}
  addPoly(p,3.6,'«Стекляшка»');LM.push(['«Стекляшка»',cx,cz,'#3d4e5c'])}
+
+// ===== «Сьомий склад» (Скрипника, 7): старі цегляні склади, у дворі — відкритий фудкорт із сімома закладами, другий поверх-галерея; гірлянди над двором =====
+let BRICKM=null;function brickMat(){if(BRICKM)return BRICKM;const t=canvasTex(256,256,(g,w,h)=>{const r=mulberry(12);g.fillStyle='#6d3b2c';g.fillRect(0,0,w,h);for(let y=0;y<h;y+=8)for(let x=-((y/8)%2)*8;x<w;x+=16){const v=r();g.fillStyle=`rgb(${120+v*40|0},${58+v*22|0},${44+v*16|0})`;g.fillRect(x+1,y+1,14,6)}
+  for(let x=20;x<w;x+=64){g.fillStyle='#2a2a2a';g.fillRect(x,40,30,56);g.beginPath();g.arc(x+15,40,15,Math.PI,0);g.fill();g.fillStyle='#e9e4da';g.fillRect(x-3,96,36,5);g.fillStyle='#1f2a2e';g.fillRect(x,168,30,56);g.beginPath();g.arc(x+15,168,15,Math.PI,0);g.fill();g.strokeStyle='#555';g.lineWidth=2;g.strokeRect(x,168,30,56);g.beginPath();g.moveTo(x+15,153);g.lineTo(x+15,224);g.stroke()}});t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(1/8,1/7.4);BRICKM=new THREE.MeshLambertMaterial({map:t});return BRICKM}
+function seventhSklad(b,cx,cz){extrude(b.p,0,b.h,[mat(0x4a4038),brickMat()]);
+ // напис на фасаді до вулиці Скрипника
+ let best=null;for(let i=0;i<b.p.length;i++){const a=b.p[i],c=b.p[(i+1)%b.p.length],L=Math.hypot(c[0]-a[0],c[1]-a[1]);if(L<8)continue;let nx=-(c[1]-a[1])/L,nz=(c[0]-a[0])/L;if(pip((a[0]+c[0])/2+nx*.5,(a[1]+c[1])/2+nz*.5,b.p)){nx=-nx;nz=-nz}const mx=(a[0]+c[0])/2,mz=(a[1]+c[1])/2;const rd=roadDist(mx+nx*4,mz+nz*4);if(!best||rd<best.rd)best={rd,mx,mz,nx,nz,L}}
+ if(best){const t=sign('7Й СКЛАД',best.mx+best.nx*.12,b.h-1.2,best.mz+best.nz*.12,Math.atan2(best.nx,best.nz),'#1b1b1b','#f2b705',Math.min(7,best.L*.6));}
+ // гірлянди вздовж двору (вздовж стін комплексу, з боку внутрішнього проходу)
+ const pts=[];for(let i=0;i<b.p.length;i++){const a=b.p[i],c=b.p[(i+1)%b.p.length],L=Math.hypot(c[0]-a[0],c[1]-a[1]);for(let t=1;t<L;t+=1.2)pts.push([a[0]+(c[0]-a[0])*t/L,a[1]+(c[1]-a[1])*t/L])}
+ const bulb=new THREE.MeshBasicMaterial({color:0xffd98a});inst(SPH,bulb,pts.filter((q,i)=>i%2===0),(q,o)=>{o.position.set(q[0],(EXB||0)+3.4,q[1]);o.scale.setScalar(.07)});
+ LM.push(['«Сьомий склад»',cx,cz,'#8a4a35'])}
+// ===== McDonald's (Григорія Сковороди, 37, біля метро «Архітектора Бекетова»): скляний павільйон під темним фризом; за даними OSM і мережі зараз тимчасово зачинений =====
+function mcdPavilion(b,cx,cz){const gt=canvasTex(128,128,(g,w,h)=>{const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#5d6e78');gr.addColorStop(1,'#2a333a');g.fillStyle=gr;g.fillRect(0,0,w,h);g.fillStyle='#2b2b2b';for(let x=0;x<w;x+=32)g.fillRect(x,0,3,h)});gt.wrapS=gt.wrapT=THREE.RepeatWrapping;gt.repeat.set(1/2.5,1/3.6);
+ extrude(b.p,0,3.6,[mat(0x2f2f2f),new THREE.MeshPhongMaterial({map:gt,shininess:70})]);extrude(scaleP(b.p,cx,cz,1.03),3.6,4.6,[mat(0x2f2f2f),mat(0x3a3530)]);
+ let best=null;for(let i=0;i<b.p.length;i++){const a=b.p[i],c=b.p[(i+1)%b.p.length],L=Math.hypot(c[0]-a[0],c[1]-a[1]);if(L<5)continue;let nx=-(c[1]-a[1])/L,nz=(c[0]-a[0])/L;if(pip((a[0]+c[0])/2+nx*.5,(a[1]+c[1])/2+nz*.5,b.p)){nx=-nx;nz=-nz}const mx=(a[0]+c[0])/2,mz=(a[1]+c[1])/2;const rd=roadDist(mx+nx*4,mz+nz*4);if(!best||rd<best.rd)best={rd,mx,mz,nx,nz,L}}
+ if(best){sign("McDonald's",best.mx+best.nx*.2,4.1,best.mz+best.nz*.2,Math.atan2(best.nx,best.nz),'#2f2f2f','#ffc72c',Math.min(5,best.L*.5));sign('Тимчасово зачинено',best.mx+best.nx*.08,2.2,best.mz+best.nz*.08,Math.atan2(best.nx,best.nz),'#f4f4f2','#222',1.8,false)}
+ addPoly(b.p,4.6,"McDonald's");LM.push(["McDonald's",cx,cz,'#ffc72c'])}
 
 // ================= ЛАВОЧКИ вдоль дорожек =================
 function benches(BE){const segs=[];for(const r of D.paths.concat(D.roads)){const w=r.w||(r.t==='pedestrian'?7:r.t==='steps'?3:r.t==='path'?1.8:2.6);for(let i=1;i<r.p.length;i++)segs.push([r.p[i-1],r.p[i],w])}
