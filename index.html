@@ -2121,11 +2121,11 @@ function nikolsky(b,cx,cz){const p=b.p,H=b.h||17.3,NF=4,FL=H/NF;const y0=EXB!=nu
   const pm=new THREE.Mesh(rg,new THREE.MeshLambertMaterial({map:t,polygonOffset:true,polygonOffsetFactor:-2}));pm.userData.dr=1;pm.userData.noSnow=1;pm.receiveShadow=true;scene.add(pm)}
  {const bdir=Math.atan2(MP[1]-CC[1],MP[0]-CC[0]);const e1=Math.atan2(E1[1]-CC[1],E1[0]-CC[0]),e2=Math.atan2(E2[1]-CC[1],E2[0]-CC[0]);
   // за фото з дрона: лава-амфітеатр лише по дузі від правого пілона (бік Миколаївської) до фасаду навпроти входу; лівий бік (Сковороди) відкритий — площа зливається з тротуаром
-  let lo=e2+.45,hi=bdir+Math.PI+.8;while(hi<lo)hi+=Math.PI*2;
+  let lo=e2+.45,hi=bdir+Math.PI+.05;while(hi<lo)hi+=Math.PI*2;
   const WD=new THREE.MeshLambertMaterial({color:0xb08e5c}),SS=mat(0x8d877c);
   const TIER=[[10.9,11.6,.3],[11.6,12.3,.6],[12.3,13.5,.9]];
   for(const[r0,r1,hh]of TIER){const pts=[],N=40;for(let k=0;k<=N;k++){const a=lo+(hi-lo)*k/N;pts.push(new THREE.Vector2(CC[0]+Math.cos(a)*r1,-(CC[1]+Math.sin(a)*r1)))}for(let k=N;k>=0;k--){const a=lo+(hi-lo)*k/N;pts.push(new THREE.Vector2(CC[0]+Math.cos(a)*r0,-(CC[1]+Math.sin(a)*r0)))}
-   const eg=new THREE.ExtrudeGeometry(new THREE.Shape(pts),{depth:hh,bevelEnabled:false,curveSegments:1});eg.rotateX(-Math.PI/2);const em=new THREE.Mesh(eg,[WD,SS]);em.position.y=yP-.05;em.userData.dr=1;em.castShadow=true;em.receiveShadow=true;scene.add(em)}
+   let yMin=yP;for(let k=0;k<=24;k++){const an=lo+(hi-lo)*k/24;for(const rr2 of[r0,r1+.6]){yMin=Math.min(yMin,TH(CC[0]+Math.cos(an)*rr2,CC[1]+Math.sin(an)*rr2))}}/* на схилі лава не повинна висіти — низ опускаємо до найнижчої точки землі */const base=yMin-.15;const eg=new THREE.ExtrudeGeometry(new THREE.Shape(pts),{depth:yP+hh-base,bevelEnabled:false,curveSegments:1});eg.rotateX(-Math.PI/2);const em=new THREE.Mesh(eg,[WD,SS]);em.position.y=base;em.userData.dr=1;em.castShadow=true;em.receiveShadow=true;scene.add(em)}
   const RL=pbrMat(0x2a2d30,{metalness:.7,roughness:.4}),FB=mat(0x2f3a2c),FL2=mat(SEASON==='summer'?0xd86a9a:0xe8ecee);
   const nA=Math.round((hi-lo)*13.6/1.2);for(let k=0;k<=nA;k++){const a=lo+(hi-lo)*k/nA;const x=CC[0]+Math.cos(a)*13.42,z=CC[1]+Math.sin(a)*13.42;mesh(BOX,RL,x,yP+.9+.5,z,.05,1,.05,null).userData.dr=1;
    if(k<nA){const a2=lo+(hi-lo)*(k+.5)/nA,L=13.42*(hi-lo)/nA;const tb=mesh(BOX,RL,CC[0]+Math.cos(a2)*13.42,yP+1.9,CC[1]+Math.sin(a2)*13.42,L,.05,.05,null);tb.rotation.y=-a2-Math.PI/2;tb.userData.dr=1;
