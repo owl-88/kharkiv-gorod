@@ -1125,38 +1125,41 @@ function fences(list){if(!list||!list.length)return;list=list.filter(f=>f.k!=='f
 // ===== фасады конкретных домов по их собственным фото (Wikimedia Commons, 2018+) =====
 // фото выпрямлено целиком и ложится ОДИН раз на всю длину уличного фасада; дворовые стены — штукатурка цвета дома
 const HOUSEPH={
- 'Сумська, 1':{key:'sumska-1',src:'photos/sumska-1.jpg',dir:[0,1],tile:{src:'photos/sumska-1-tile.jpg',mw:4.3},wall:'#d9c7ad'},
- 'Сумська, 3':{faces:[{dir:[1,0],src:'photos/sumska-3.jpg'}],h:7.5,wall:'#d79a86'},
- 'Сумська, 4':{at:[258,1098],faces:[{dir:[-1,0],src:'photos/sumska-4.jpg',uw:30,right:1}],h:14,wall:'#d8b77c'},
- 'Сумська, 5':{faces:[{dir:[1,0],src:'photos/sumska-5.jpg',uw:17}],h:20.6,wall:'#cbb9a8'},
- 'Сумська, 7/9':{faces:[{dir:[1,0],src:'photos/sumska-7.jpg',uw:36}],h:20.5,wall:'#b89a94'},
- 'Сумська, 17':{faces:[{dir:[1,0],src:'photos/sumska-17.jpg',uw:20}],wall:'#c9b48e'},
- 'Сумська, 19':{faces:[{dir:[1,0],src:'photos/sumska-19.jpg',uw:30}],h:16,wall:'#c8c0c4'},
- 'Сумська, 23':{faces:[{dir:[1,0],src:'photos/sumska-23.jpg'}],h:10.5,wall:'#e2b98f'},
- 'Сумська, 41':{faces:[{dir:[-.45,.89],src:'photos/sumska-41.jpg'}],h:16,wall:'#d9c4cf'},
- 'Сумська, 57':{faces:[{dir:[.79,.61],src:'photos/sumska-57.jpg'}],h:12.5,wall:'#e3c27a'},
- 'Сумська, 88':{faces:[{dir:[-.8,-.6],src:'photos/sumska-88.jpg'}],h:16,wall:'#7f9c8c'},
- 'Григорія Сковороди, 7':{faces:[{dir:[.98,.19],src:'photos/skovorody-7.jpg'}],h:21,wall:'#e6d19c'},
- 'Григорія Сковороди, 40':{faces:[{dir:[-.73,-.69],src:'photos/skovorody-40.jpg',uw:28}],h:18,wall:'#a9acab'},
- 'Сумська, 2':{faces:[{dir:[-1,0],src:'photos/sumska-2-w.jpg'},{dir:[0,1],src:'photos/sumska-2-s.jpg'}],h:17.5,wall:'#b8c8c8'},
+ 'Сумська, 1':{gf:.29,key:'sumska-1',src:'photos/sumska-1.jpg',dir:[0,1],tile:{src:'photos/sumska-1-tile.jpg',mw:4.3},wall:'#d9c7ad'},
+ 'Сумська, 3':{gf:.4,faces:[{dir:[1,0],src:'photos/sumska-3.jpg'}],h:7.5,wall:'#d79a86'},
+ 'Сумська, 4':{gf:.22,at:[258,1098],faces:[{dir:[-1,0],src:'photos/sumska-4.jpg',uw:30,right:1}],h:14,wall:'#d8b77c'},
+ 'Сумська, 5':{gf:.22,faces:[{dir:[1,0],src:'photos/sumska-5.jpg',uw:17}],h:20.6,wall:'#cbb9a8'},
+ 'Сумська, 7/9':{gf:.36,faces:[{dir:[1,0],src:'photos/sumska-7.jpg',uw:36}],h:20.5,wall:'#b89a94'},
+ 'Сумська, 17':{gf:.25,faces:[{dir:[1,0],src:'photos/sumska-17.jpg',uw:20}],wall:'#c9b48e'},
+ 'Сумська, 19':{gf:.34,faces:[{dir:[1,0],src:'photos/sumska-19.jpg',uw:30}],h:16,wall:'#c8c0c4'},
+ 'Сумська, 23':{gf:.48,faces:[{dir:[1,0],src:'photos/sumska-23.jpg'}],h:10.5,wall:'#e2b98f'},
+ 'Сумська, 41':{gf:.3,faces:[{dir:[-.45,.89],src:'photos/sumska-41.jpg'}],h:16,wall:'#d9c4cf'},
+ 'Сумська, 57':{gf:.45,faces:[{dir:[.79,.61],src:'photos/sumska-57.jpg'}],h:12.5,wall:'#e3c27a'},
+ 'Сумська, 88':{gf:.34,faces:[{dir:[-.8,-.6],src:'photos/sumska-88.jpg'}],h:16,wall:'#7f9c8c'},
+ 'Григорія Сковороди, 7':{gf:.22,faces:[{dir:[.98,.19],src:'photos/skovorody-7.jpg'}],h:21,wall:'#e6d19c'},
+ 'Григорія Сковороди, 40':{gf:.25,faces:[{dir:[-.73,-.69],src:'photos/skovorody-40.jpg',uw:28}],h:18,wall:'#a9acab'},
+ 'Сумська, 2':{gf:.36,faces:[{dir:[-1,0],src:'photos/sumska-2-w.jpg'},{dir:[0,1],src:'photos/sumska-2-s.jpg'}],h:17.5,wall:'#b8c8c8'},
 };// адрес OSM → {src, gf: доля высоты первого этажа в кадре, top: доля неба/крыши сверху, credit}
 const HPTEX={};function housePhotoMat(key,src){if(HPTEX[key])return HPTEX[key];const t=new THREE.TextureLoader().load(src);t.encoding=THREE.sRGBEncoding;t.anisotropy=8;t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;const m=new THREE.MeshLambertMaterial({map:t});FMATS.push(m);return HPTEX[key]=m}
 function houseWithPhoto(b,ph,base){if(ph.h)b.h=ph.h;const p=b.p;let cx=0,cz=0;for(const q of p){cx+=q[0];cz+=q[1]}cx/=p.length;cz/=p.length;
  // стены с внешними нормалями; «уличная» — если в 14 м перед ней проезжая часть
  const E=[];for(let i=0;i<p.length;i++){const A=p[i],B=p[(i+1)%p.length],L=Math.hypot(B[0]-A[0],B[1]-A[1]);if(L<.3)continue;let nx=-(B[1]-A[1])/L,nz=(B[0]-A[0])/L;const mx=(A[0]+B[0])/2,mz=(A[1]+B[1])/2;if((mx+nx-cx)**2+(mz+nz-cz)**2<(mx-cx)**2+(mz-cz)**2){nx=-nx;nz=-nz}E.push({A,B,L,nx,nz,i,road:roadDist(mx+nx*4,mz+nz*4)<14})}
- const H=b.h,used=new Set();const Q=(arr,A,B,y0,y1)=>arr.push(A[0],y0,A[1],B[0],y0,B[1],B[0],y1,B[1],A[0],y0,A[1],B[0],y1,B[1],A[0],y1,A[1]);
+ const H=b.h,used=new Set();const gf=ph.gf||.25,G=Math.max(3.2,Math.min(6,H*gf));
+ const Q=(arr,A,B,y0,y1)=>arr.push(A[0],y0,A[1],B[0],y0,B[1],B[0],y1,B[1],A[0],y0,A[1],B[0],y1,B[1],A[0],y1,A[1]);
+ // первый этаж без фото: на снимках там летние прохожие, машины и вывески — строим витрины в цвет дома, вывески ставит OSM
+ extrude(p,0,G,[roofM,facadeMat('classic',ph.wall||base,'shop',false)]);
  const mk=(arr,uvs,m)=>{if(!arr.length)return;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(arr,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs||new Float32Array(arr.length/3*2),2));g.computeVertexNormals();const m3=new THREE.Mesh(g,m);m3.position.y=EXB||0;m3.castShadow=m3.receiveShadow=true;m3.userData.dr=1;scene.add(m3)};
  // каждый фасад со своим фото: ложится один раз на всю длину стены, обращённой в сторону dir
  const faces=ph.faces||[{dir:ph.dir,src:ph.src,key:ph.key}];
  for(const f of faces){let main=null;if(f.dir){for(const e of E)if(!used.has(e)&&e.nx*f.dir[0]+e.nz*f.dir[1]>.8&&(!main||e.L>main.L))main=e}if(!main)for(const e of E)if(!used.has(e)&&e.road&&(!main||e.L>main.L))main=e;if(!main)continue;
   const front=E.filter(e=>!used.has(e)&&e.nx*main.nx+e.nz*main.nz>.9&&Math.abs((e.A[0]-main.A[0])*main.nx+(e.A[1]-main.A[1])*main.nz)<4);
-  const ux=-main.nz,uz=main.nx;let u0=1e9,u1=-1e9;for(const e of front)for(const q of[e.A,e.B]){const u=q[0]*ux+q[1]*uz;u0=Math.min(u0,u);u1=Math.max(u1,u)}
+  const ux=main.nz,uz=-main.nx;let u0=1e9,u1=-1e9;for(const e of front)for(const q of[e.A,e.B]){const u=q[0]*ux+q[1]*uz;u0=Math.min(u0,u);u1=Math.max(u1,u)}
   const span=f.uw?f.uw:(u1-u0),off=f.uw&&f.right?(u1-u0)-f.uw:0;
-  const pos=[],uv=[];for(const e of front){used.add(e);const ua=(e.A[0]*ux+e.A[1]*uz-u0-off)/span,ub=(e.B[0]*ux+e.B[1]*uz-u0-off)/span;Q(pos,e.A,e.B,0,H);uv.push(ua,0,ub,0,ub,1,ua,0,ub,1,ua,1)}
+  const g0=f.gf!=null?f.gf:gf;const pos=[],uv=[];for(const e of front){used.add(e);const ua=(e.A[0]*ux+e.A[1]*uz-u0-off)/span,ub=(e.B[0]*ux+e.B[1]*uz-u0-off)/span;Q(pos,e.A,e.B,G,H);uv.push(ua,g0,ub,g0,ub,1,ua,g0,ub,1,ua,1)}
   const pm=housePhotoMat(f.key||f.src,f.src);pm.side=THREE.DoubleSide;if(f.uw)pm.map.wrapS=THREE.MirroredRepeatWrapping;mk(pos,uv,pm)}
  // прочие стены: уличные — повторяющийся фрагмент того же дома (если есть), дворовые — штукатурка цвета дома
  const pos2=[],pos3=[],uv3=[];let acc=0;
- for(const e of E){if(used.has(e))continue;if(ph.tile&&e.road){const a=acc/ph.tile.mw,c=(acc+e.L)/ph.tile.mw;acc+=e.L;Q(pos3,e.A,e.B,0,H);uv3.push(a,0,c,0,c,1,a,0,c,1,a,1)}else Q(pos2,e.A,e.B,0,H)}
+ for(const e of E){if(used.has(e))continue;if(ph.tile&&e.road){const a=acc/ph.tile.mw,c=(acc+e.L)/ph.tile.mw;acc+=e.L;Q(pos3,e.A,e.B,G,H);uv3.push(a,gf,c,gf,c,1,a,gf,c,1,a,1)}else Q(pos2,e.A,e.B,G,H)}
  mk(pos2,null,mat(new THREE.Color(ph.wall||base).getHex(),{side:THREE.DoubleSide}));
  if(pos3.length){const tm=housePhotoMat((ph.key||'')+'-t',ph.tile.src);tm.map.wrapS=THREE.RepeatWrapping;tm.side=THREE.DoubleSide;mk(pos3,uv3,tm)}
  extrude(p,H-.05,H,[roofM,roofM])}
