@@ -1352,6 +1352,7 @@ function build(){console.time('build');initH();initLake();HX=D.hx-4;HZ=D.hz-4;if
    if(!window.GTM){const t=new THREE.TextureLoader().load('photos/gorsovet-tower.jpg');t.encoding=THREE.sRGBEncoding;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(1/9,1/6.2);t.anisotropy=4;window.GTM=new THREE.MeshLambertMaterial({map:t})}
    extrude(b.p,Math.max(m0||0,23.9),b.h,[mat(0xefece4),GTM]);continue}
   if(b.part&&/Виконавчий комітет Харківської міської ради/.test(b.pn||'')&&b.h<=24.5)continue;// нижні частини перекриває основний корпус з фото — без двоїння
+  if(b.k==='commercial'&&Math.hypot(m.cx-486,m.cz+210)<4){stekliashka(b,m.cx,m.cz);continue}
   if(b.k==='roof'&&Math.hypot(m.cx+101,m.cz-685.6)<4){okkoStation(b,m.cx,m.cz);continue}if(b.k==='roof'&&Math.hypot(m.cx+116.6,m.cz-675)<3){smallCanopy(b,m.cx,m.cz);continue}
   if(b.part&&b.mat==='glass'&&Math.hypot(m.cx-122,m.cz-1204)<8){museumCube(b,m.cx,m.cz);continue}// новий корпус Історичного музею — скляний куб з білою аркою (фото 2020–2023)
   if(phd){}else if(b.part&&/Банк «Північний»/.test(b.pn||'')){houseWithPhoto(b,HOUSEPH['Сумська, 1'],'#d6bfa3')}// фото всего южного фасада 2019 г. (градусник и часы — на фото)
@@ -1797,6 +1798,16 @@ function buildSigns(){const L=(D.sig||[]).filter(s=>s.k!=='s');if(!L.length)retu
   const fm=new THREE.MeshLambertMaterial({map:signTex(k),transparent:true,alphaTest:.4,side:THREE.FrontSide});const pg=new THREE.PlaneGeometry(.7,.7);
   inst(pg,fm,P,(q,o)=>{o.position.set(q[0]-Math.sin(q[2])*.04,2.45,q[1]-Math.cos(q[2])*.04);o.rotation.y=q[2]+Math.PI});inst(pg,BK,P,(q,o)=>{o.position.set(q[0],2.45,q[1]);o.rotation.y=q[2]})}}
 
+// ===== «Стекляшка» біля метро «Університет» (фото 2020, Наталья Шамина): низький скляний павільйон під білим плоским козирком, на даху — світлодіодний екран =====
+function stekliashka(b,cx,cz){const p=b.p;const WH=mat(0xf3f3f1);const gt=canvasTex(128,128,(g,w,h)=>{const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#8fa4b4');gr.addColorStop(1,'#3d4e5c');g.fillStyle=gr;g.fillRect(0,0,w,h);g.fillStyle='rgba(240,240,236,.95)';for(let x=0;x<w;x+=32)g.fillRect(x,0,4,h);g.fillRect(0,h-14,w,14)});gt.wrapS=gt.wrapT=THREE.RepeatWrapping;gt.repeat.set(1/2.4,1/3);
+ extrude(scaleP(p,cx,cz,.97),0,3.0,[WH,new THREE.MeshPhongMaterial({map:gt,shininess:80,specular:0x99aabb})]);extrude(scaleP(p,cx,cz,1.06),3.0,3.6,[WH,WH]);
+ // екран на даху
+ let L=0,A=null,B=null;for(let i=0;i<p.length;i++){const a=p[i],c=p[(i+1)%p.length],l=Math.hypot(c[0]-a[0],c[1]-a[1]);if(l>L){L=l;A=a;B=c}}
+ const ang=Math.atan2(B[0]-A[0],B[1]-A[1]);const g=new THREE.Group();g.position.set(cx,(EXB||0)+3.6,cz);g.rotation.y=ang+Math.PI/2;g.userData.dr=1;scene.add(g);mesh(BOX,mat(0x1b1d20),0,1.9,0,5.2,3.1,.4,g);for(const sx of[-1,1])mesh(BOX,mat(0x55595e),sx*1.6,.4,0,.2,.8,.3,g);
+ const sc=canvasTex(256,160,(q,w,h)=>{const gr=q.createLinearGradient(0,0,w,h);gr.addColorStop(0,'#0b5fa8');gr.addColorStop(1,'#16a2c8');q.fillStyle=gr;q.fillRect(0,0,w,h);q.fillStyle='#ffd500';q.fillRect(0,h-34,w,34);q.fillStyle='#fff';q.font='bold 30px Arial';q.textAlign='center';q.fillText('ХАРКІВ',w/2,64);q.font='22px Arial';q.fillText('ласкаво просимо',w/2,100);q.fillStyle='#0b3d6e';q.font='bold 20px Arial';q.fillText('•  •  •',w/2,h-10)},true);
+ const sm=new THREE.MeshBasicMaterial({map:sc});for(const sz of[-1,1]){const pl=mesh(PLANE,sm,0,1.9,sz*.21,4.9,2.8,1,g,true);if(sz<0)pl.rotation.y=Math.PI}
+ addPoly(p,3.6,'«Стекляшка»');LM.push(['«Стекляшка»',cx,cz,'#3d4e5c'])}
+
 // ================= ЛАВОЧКИ вдоль дорожек =================
 function benches(BE){const segs=[];for(const r of D.paths.concat(D.roads)){const w=r.w||(r.t==='pedestrian'?7:r.t==='steps'?3:r.t==='path'?1.8:2.6);for(let i=1;i<r.p.length;i++)segs.push([r.p[i-1],r.p[i],w])}
  const SG=new Map();segs.forEach(sg=>{const k=gk(Math.floor((sg[0][0]+sg[1][0])/2/30),Math.floor((sg[0][1]+sg[1][1])/2/30));if(!SG.has(k))SG.set(k,[]);SG.get(k).push(sg)});
@@ -1965,14 +1976,18 @@ function alertTick(){if(!S.alerts){if(ALERT.on){ALERT.on=false;sirenOff();$('ale
  if(ALERT.on&&t>=ALERT.end){ALERT.on=false;ALERT.next=t+240+Math.random()*420;big('ВІДБІЙ ТРИВОГИ','#7CFC5A');$('alertbar').style.display='none';sirenOff()}}
 
 const LM=[];
-function placeVenues(){const COL={cafe:['#5a3a26','#fff'],restaurant:['#5a1b14','#f3d9a4'],fast_food:['#c0392b','#fff'],bank:['#0b6e4f','#fff'],pharmacy:['#1e8c3a','#fff'],post_office:['#da291c','#fff'],bar:['#2b2b2b','#f2b705'],pub:['#2b2b2b','#f2b705']};
+const SIGNOCC={};function placeVenues(){const COL={cafe:['#5a3a26','#fff'],restaurant:['#5a1b14','#f3d9a4'],fast_food:['#c0392b','#fff'],bank:['#0b6e4f','#fff'],pharmacy:['#1e8c3a','#fff'],post_office:['#da291c','#fff'],bar:['#2b2b2b','#f2b705'],pub:['#2b2b2b','#f2b705']};
  const ACT={cafe:[['Кофе',-75,{en:15,fo:3}],['Кофе и десерт',-160,{en:15,fo:18}]],restaurant:[['Обед',-450,{fo:60,en:5}]],fast_food:[['Перекусить',-160,{fo:42}]],bar:[['Посидеть с друзьями',-220,{t:60,fo:10,en:-5}]],pub:[['Пиво с друзьями',-220,{t:60,fo:10,en:-5}]],pharmacy:[['Витамины',-120,{en:12}]],'shop:convenience':[['Продукты и перекус',-140,{fo:30}]],'shop:bakery':[['Пирожок',-45,{fo:18}]],'shop:beverages':[['Чай с собой',-40,{en:5}]],'shop:kiosk':[['Перекус в киоске',-60,{fo:15}]]};
  for(const p of D.pts){if(p.t!=='poi'||!p.n)continue;let best=null,bd=20;const c=[];for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const g=GRID.get(gk(Math.floor(p.x/CS)+i,Math.floor(p.z/CS)+j));if(g)c.push(...g)}
   for(const o of new Set(c))for(let i=0,j=o.p.length-1;i<o.p.length;j=i++){const[d,px,pz]=segD(p.x,p.z,o.p[j][0],o.p[j][1],o.p[i][0],o.p[i][1]);if(d<bd){bd=d;best={o,px,pz,ax:o.p[j][0],az:o.p[j][1],bx:o.p[i][0],bz:o.p[i][1]}}}
   if(!best)continue;let ex=best.bx-best.ax,ez=best.bz-best.az;const L=Math.hypot(ex,ez)||1;let nx=-ez/L,nz=ex/L;if(pip(best.px+nx*.5,best.pz+nz*.5,best.o.p)){nx=-nx;nz=-nz}
-  const[bg,fg]=COL[p.a]||['#22303e','#fff'];const w=Math.min(9,2.2+p.n.length*.42);const sx=best.px+nx*.12,sz=best.pz+nz*.12;
-  if(best.o.h<5)continue;best.o.shop=1;sign(p.n,sx,3.6,sz,Math.atan2(nx,nz),bg,fg,w);
-  const acts=p.a==='post_office'&&/Нова пошта|Укрпошта|Meest/.test(p.n)?[['Взять посылку (миссия)',0,{mission:1}]]:/coworking/i.test(p.n)?[['Фриланс 3 ч (+1100₴)',1100,{t:180,en:-15}],['Кофе',-80,{en:15}]]:(SHOPCAT[p.a]||[])[1]||ACT[p.a]||[['Осмотреться',0,{t:5}]];
+  const[bg,fg]=COL[p.a]||['#22303e','#fff'];
+  // вивіска як справжня: над вітриною першого поверху, по ширині назви (до 5 м), у межах стіни, без накладання на сусідні вивіски — інакше зсуваємо вздовж стіни, а якщо місця немає, не вішаємо
+  if(best.o.h<5)continue;best.o.shop=1;const w=Math.min(5,Math.max(2,1.3+p.n.length*.27));let sx=best.px+nx*.1,sz=best.pz+nz*.1;
+  {const ux=ex/L,uz=ez/L;const key=best.ax+','+best.az+'|'+best.bx+','+best.bz;const occ=SIGNOCC[key]||(SIGNOCC[key]=[]);const t0=(best.px-best.ax)*ux+(best.pz-best.az)*uz;let tt=null;
+   for(const dt of[0,.5,-.5,1,-1,1.5,-1.5,2,-2,2.5,-2.5,3,-3,4,-4,5,-5]){const t=t0+dt;if(t-w/2<.4||t+w/2>L-.4)continue;if(occ.some(([a,b2])=>t+w/2+.3>a&&t-w/2-.3<b2))continue;tt=t;break}
+   if(tt!=null){occ.push([tt-w/2,tt+w/2]);sx=best.ax+ux*tt+nx*.1;sz=best.az+uz*tt+nz*.1;sign(p.n,sx,3.55,sz,Math.atan2(nx,nz),bg,fg,w)}}
+  const acts=/Буфет/.test(p.n||'')?[['Квадратна піца',-45,{fo:25}],['Піца і томатний сік',-70,{fo:28,en:5}],['Окрошка в склянці',-55,{fo:15}]]:p.a==='post_office'&&/Нова пошта|Укрпошта|Meest/.test(p.n)?[['Взять посылку (миссия)',0,{mission:1}]]:/coworking/i.test(p.n)?[['Фриланс 3 ч (+1100₴)',1100,{t:180,en:-15}],['Кофе',-80,{en:15}]]:(SHOPCAT[p.a]||[])[1]||ACT[p.a]||[['Осмотреться',0,{t:5}]];
   if(acts)Z.push({name:p.n,x:sx+nx*1.6,z:sz+nz*1.6,acts,a:p.a,oh:p.oh,ad:p.ad})}}
 // граф дорог
 function graph(list){const node=new Map();list.forEach((w,wi)=>{if(!w.r)return;w.r.forEach((id,i)=>{if(!node.has(id))node.set(id,[]);node.get(id).push([wi,i])})});return{list,node}}
@@ -2271,6 +2286,7 @@ const CREDITS={photos:[
  ['Исторический музей (новый корпус) — по фото 2020–2023','«Будівля історичного музею у Харкові» и др., категория «M. F. Sumtsov Kharkiv Historical Museum»','авторы Wikimedia Commons','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/Category:M._F._Sumtsov_Kharkiv_Historical_Museum'],
  ['Монумент Независимости, майдан Конституции — по фото 2018–2021','категория «Monument of Independence (Kharkiv)»','авторы Wikimedia Commons','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/Category:Monument_of_Independence_(Kharkiv)'],
  ['Башня горсовета, 2020','«Konstytutsii Square, 7 (Kharkiv) 2020 - 01.jpg»','Serhii Bobok','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Konstytutsii_Square,_7_(Kharkiv)_2020_-_01.jpg'],
+ ['«Стекляшка» у метро «Университет», 2020','«Стекляшка, Харьков.jpg» и др.','Наталья Шамина','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:%D0%A1%D1%82%D0%B5%D0%BA%D0%BB%D1%8F%D1%88%D0%BA%D0%B0,_%D0%A5%D0%B0%D1%80%D1%8C%D0%BA%D0%BE%D0%B2.jpg'],
  ['Горсовет (майдан Конституции, 7), 2021','«Ploshad Konstitucii 07 03.jpg»','Dmitry Glazunov','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Ploshad_Konstitucii_07_03.jpg'],
  ['Сумская, 2, 2019','«Харків, Сумська 2 DSCN4454.jpg»','Качуровська','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Харків,_Сумська_2_DSCN4454.jpg'],
  ['Сумская, 1 (дом с «Градусником»), 2019','«Банк «Північний» (Харків).jpg»','Motik20071','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Банк_«Північний»_(Харків).jpg']],
