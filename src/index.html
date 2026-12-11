@@ -1118,6 +1118,24 @@ function fences(list){if(!list||!list.length)return;
    Q([a1[0],y0,a1[1]],[b1[0],y0,b1[1]],[b1[0],h,b1[1]],[a1[0],h,a1[1]]);Q([b2[0],y0,b2[1]],[a2[0],y0,a2[1]],[a2[0],h,a2[1]],[b2[0],h,b2[1]]);Q([a1[0],h,a1[1]],[b1[0],h,b1[1]],[b2[0],h,b2[1]],[a2[0],h,a2[1]])}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(new Float32Array(pos.length/3*2),2));
   for(const gg of drapeGeo(g,4)){gg.computeVertexNormals();const m=new THREE.Mesh(gg,M);m.castShadow=m.receiveShadow=true;m.userData.dr=1;scene.add(m)}}}
+// ===== фасады конкретных домов по их собственным фото (Wikimedia Commons, 2018+) =====
+// фото выпрямлено целиком и ложится ОДИН раз на всю длину уличного фасада; дворовые стены — штукатурка цвета дома
+const HOUSEPH={};// адрес OSM → {src, gf: доля высоты первого этажа в кадре, top: доля неба/крыши сверху, credit}
+const HPTEX={};function housePhotoMat(key,src){if(HPTEX[key])return HPTEX[key];const t=new THREE.TextureLoader().load(src);t.encoding=THREE.sRGBEncoding;t.anisotropy=8;t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;const m=new THREE.MeshLambertMaterial({map:t});FMATS.push(m);return HPTEX[key]=m}
+function houseWithPhoto(b,ph,base){const p=b.p;let cx=0,cz=0;for(const q of p){cx+=q[0];cz+=q[1]}cx/=p.length;cz/=p.length;
+ // уличные стены: дорога в 14 м перед стеной; берём цепочку, соосную самой длинной из них
+ const E=[];for(let i=0;i<p.length;i++){const A=p[i],B=p[(i+1)%p.length],L=Math.hypot(B[0]-A[0],B[1]-A[1]);if(L<.3)continue;let nx=-(B[1]-A[1])/L,nz=(B[0]-A[0])/L;const mx=(A[0]+B[0])/2,mz=(A[1]+B[1])/2;if((mx+nx-cx)**2+(mz+nz-cz)**2<(mx-cx)**2+(mz-cz)**2){nx=-nx;nz=-nz}E.push({A,B,L,nx,nz,i,road:roadDist(mx+nx*4,mz+nz*4)<14})}
+ let main=null;for(const e of E)if(e.road&&(!main||e.L>main.L))main=e;if(!main){let best=1e9;for(const e of E){const d=roadDist((e.A[0]+e.B[0])/2+e.nx*4,(e.A[1]+e.B[1])/2+e.nz*4);if(d<best){best=d;main=e}}}
+ const front=E.filter(e=>e.road&&e.nx*main.nx+e.nz*main.nz>.9&&Math.abs((e.A[0]-main.A[0])*main.nx+(e.A[1]-main.A[1])*main.nz)<4);if(!front.includes(main))front.push(main);
+ // u вдоль фасада: проекция на направление главной стены
+ const ux=-main.nz,uz=main.nx;let u0=1e9,u1=-1e9;for(const e of front)for(const q of[e.A,e.B]){const u=q[0]*ux+q[1]*uz;u0=Math.min(u0,u);u1=Math.max(u1,u)}
+ const H=b.h,pos=[],uv=[],pos2=[];const Q=(arr,A,B,y0,y1,uvA)=>{arr.push(A[0],y0,A[1],B[0],y0,B[1],B[0],y1,B[1],A[0],y0,A[1],B[0],y1,B[1],A[0],y1,A[1]);if(uvA)uv.push(...uvA)};
+ for(const e of E){if(front.includes(e)){const ua=(e.A[0]*ux+e.A[1]*uz-u0)/(u1-u0),ub=(e.B[0]*ux+e.B[1]*uz-u0)/(u1-u0);Q(pos,e.A,e.B,0,H,[ua,0,ub,0,ub,1,ua,0,ub,1,ua,1])}else Q(pos2,e.A,e.B,0,H)}
+ const mk=(arr,uvs,m)=>{if(!arr.length)return;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(arr,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs||new Float32Array(arr.length/3*2),2));g.computeVertexNormals();const m3=new THREE.Mesh(g,m);m3.position.y=EXB||0;m3.castShadow=m3.receiveShadow=true;m3.userData.dr=1;scene.add(m3)};
+ // фото-стены (двусторонние нормали считаем от порядка вершин — делаем материал двусторонним)
+ const pm=housePhotoMat(ph.key,ph.src);pm.side=THREE.DoubleSide;mk(pos,uv,pm);
+ const sm=mat(new THREE.Color(ph.wall||base).getHex(),{side:THREE.DoubleSide});mk(pos2,null,sm);
+ extrude(p,H-.05,H,[roofM,roofM])}
 // бордюр: вертикальная грань (со стороны дороги) и верх 30 см, из гранита; садится на рельеф
 const M_curb=new THREE.MeshLambertMaterial({color:WINTER?0xb7bcc1:0x9a9c9e,side:THREE.DoubleSide});
 function curb3D(list){const pos=[];const Q=(a,b,c,d)=>pos.push(...a,...b,...c,...a,...c,...d);
@@ -1224,7 +1242,8 @@ function build(){console.time('build');initH();HX=D.hx-4;HZ=D.hz-4;if(D.bx){BX1=
     if(red){const aw=mesh(BOX,mat(0x7a1d24),mx+nx*1.3,H-1.15,mz+nz*1.3,L,.12,2.2,null);aw.rotation.order='YXZ';aw.rotation.y=ry;aw.rotation.x=.18}
     else{const n=Math.max(2,Math.round(L/3.2));for(let k=0;k<=n;k++){const t=k/n,px=a[0]+(c[0]-a[0])*t+nx*.15,pz=a[1]+(c[1]-a[1])*t+nz*.15;const p=mesh(BOX,mat(0x9aa3ab),px,H/2,pz,.35,H,.3,null);p.rotation.y=ry}}}
    if(o){o.shop=1;o.h=H}continue}
-  if(b.part&&/Банк «Північний»/.test(b.pn||'')){const G1=b.h*.25,TH1=b.h-G1;extrude(b.p,0,G1,[roofM,facadeMat('classic','#d6bfa3','shop',false)]);extrude(b.p,G1,b.h,[roofM,photoMat('s1',S1_IMG,200,628,4.4*TH1/13.8,TH1,S1_WINS)]);gradusnyk(b,G1,TH1)}
+  const phd=!b.part&&b.ad&&HOUSEPH[b.ad]&&!m0;if(phd)houseWithPhoto(b,HOUSEPH[b.ad],base);
+  if(phd){}else if(b.part&&/Банк «Північний»/.test(b.pn||'')){const G1=b.h*.25,TH1=b.h-G1;extrude(b.p,0,G1,[roofM,facadeMat('classic','#d6bfa3','shop',false)]);extrude(b.p,G1,b.h,[roofM,photoMat('s1',S1_IMG,200,628,4.4*TH1/13.8,TH1,S1_WINS)]);gradusnyk(b,G1,TH1)}
   else{if(!inG&&m0<1&&b.h>=7&&style!=='modern'){extrude(b.p,0,4.2,[roofM,facadeMat(style,base,o&&o.shop?'shop':'plain',m.osb)]);low=4.2}
   extrude(b.p,low,b.h,[inG&&m0>2?mat(0xb4b6b1):roofM,facadeMat(style,base,false,m.osb)]);}
   const area=Math.abs(b.p.reduce((s,q,i)=>{const n=b.p[(i+1)%b.p.length];return s+q[0]*n[1]-n[0]*q[1]},0))/2;
@@ -1741,7 +1760,7 @@ function nearest(list,maxD,get){let best=null,bd=maxD;for(const o of list){const
 function openMenu(t,p,items){if(document.pointerLockElement)document.exitPointerLock();for(const k in K)K[k]=0;$('box').innerHTML=`<h2>${t}</h2><p>${p}</p>`+items.map((it,i)=>`<button data-i="${i}" ${it[2]?'disabled':''}>${esc(it[0])}${it[3]?`<small>${esc(it[3])}</small>`:''}</button>`).join('');
  $('box').querySelectorAll('button').forEach(b=>b.onclick=()=>{const f=items[+b.dataset.i][1];closeMenu();if(f)f()});$('menu').classList.add('on')}
 function closeMenu(){$('menu').classList.remove('on')}
-function pause(){openMenu('ПАУЗА','Деньги, время и место сохраняются автоматически.',[['Продолжить',null],['Воздушные тревоги: '+(S.alerts?'вкл':'выкл'),()=>{S.alerts=!S.alerts;save();alertTick();sub('Тревоги '+(S.alerts?'включены':'выключены'))},0,'сирена и укрытие в метро'],['Графика: '+(LITE?'упрощённая':'полная'),()=>{try{localStorage.setItem('kh-lite',LITE?'0':'1')}catch(e){}save();location.reload()},0,LITE?'включить тени и сглаживание':'если тормозит или вылетает'],['Задания Харькова',kwQuestMenu,0,'репутация, гривны, метки GPS'],['Журнал событий',kwJournal],['Вызвать такси',callTaxi,0,'клавиша T'],['Сумка',bagMenu,0,'покупки из магазинов'],['Начать заново у Госпрома',()=>{try{localStorage.removeItem(KEY)}catch(e){}begin(null,'derzh')}],['Начать заново у Оперного',()=>{try{localStorage.removeItem(KEY)}catch(e){}begin(null,'opera')}]])}
+function pause(){openMenu('ПАУЗА','Деньги, время и место сохраняются автоматически.',[['Продолжить',null],['Воздушные тревоги: '+(S.alerts?'вкл':'выкл'),()=>{S.alerts=!S.alerts;save();alertTick();sub('Тревоги '+(S.alerts?'включены':'выключены'))},0,'сирена и укрытие в метро'],['Графика: '+(LITE?'упрощённая':'полная'),()=>{try{localStorage.setItem('kh-lite',LITE?'0':'1')}catch(e){}save();location.reload()},0,LITE?'включить тени и сглаживание':'если тормозит или вылетает'],['Задания Харькова',kwQuestMenu,0,'репутация, гривны, метки GPS'],['Журнал событий',kwJournal],['Вызвать такси',callTaxi,0,'клавиша T'],['Источники и авторы',creditsMenu,0,'фото, карта, рельеф — кто и на каких условиях'],['Сумка',bagMenu,0,'покупки из магазинов'],['Начать заново у Госпрома',()=>{try{localStorage.removeItem(KEY)}catch(e){}begin(null,'derzh')}],['Начать заново у Оперного',()=>{try{localStorage.removeItem(KEY)}catch(e){}begin(null,'opera')}]])}
 function skip(min){S.t+=min;while(S.t>=1440){S.t-=1440;S.day++}}
 function toggleCar(){if(!running)return;if(inCar&&inCar.taxi){const c=inCar;inCar=null;P.visible=true;P.position.set(c.g.position.x+Math.cos(c.g.rotation.y)*2.4,0,c.g.position.z-Math.sin(c.g.rotation.y)*2.4);sub('Вышли из такси раньше. Деньги не возвращаются.');endTaxi();return}if(!inCar&&TAXI&&TAXI.phase==='wait'&&nearest([TAXI.c],5,c=>c.g.position)){boardTaxi();return}
  if(inCar){const c=inCar;inCar=null;c.ai=false;c.sp=0;P.visible=true;let ex=c.g.position.x+Math.cos(c.g.rotation.y)*2.4,ez=c.g.position.z-Math.sin(c.g.rotation.y)*2.4;if(blocked(ex,ez,.4)){ex=c.g.position.x-Math.cos(c.g.rotation.y)*2.4;ez=c.g.position.z+Math.sin(c.g.rotation.y)*2.4}P.position.set(ex,0,ez);return}
@@ -1867,6 +1886,22 @@ function boardTaxi(){const T=TAXI;if(!T||T.phase!=='wait')return false;if(Math.h
 function skipTaxi(){const T=TAXI;if(!T||T.phase!=='ride')return;const rest=T.pts.slice(T.k);let L=0;for(let i=1;i<rest.length;i++)L+=Math.hypot(rest[i][0]-rest[i-1][0],rest[i][1]-rest[i-1][1]);skip(Math.max(1,Math.round(L/9/60)));const e=T.pts[T.pts.length-1];T.c.g.position.set(e[0],0,e[1]);arriveTaxi()}
 function arriveTaxi(){const c=TAXI.c,d=TAXI.d;inCar=null;P.visible=true;const rx=Math.cos(c.g.rotation.y),rz=-Math.sin(c.g.rotation.y);const sd=((d.x-c.g.position.x)*rx+(d.z-c.g.position.z)*rz)>=0?1:-1;let ex=c.g.position.x+rx*sd*2.6,ez=c.g.position.z+rz*sd*2.6;if(blocked(ex,ez,.4)){ex=c.g.position.x-rx*sd*2.6;ez=c.g.position.z-rz*sd*2.6}P.position.set(ex,0,ez);big('ПРИЕХАЛИ','#7CFC5A');sub('Приехали: '+TAXI.d.n+'. Хорошего дня!');endTaxi();save()}
 function endTaxi(){const c=TAXI.c;TAXI=null;c.taxi=0;c.ai=false;c.g.visible=false;const i=CARS.indexOf(c);if(i>=0)CARS.splice(i,1);scene.remove(c.g)}
+// ===== Источники и авторы (меню «Источники и авторы»): все фото и данные, которые использованы в игре =====
+const CREDITS={photos:[
+ ['Госпром — фасад','«Василь Білоус Держпром 02.jpg»','Василь Білоус','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Василь_Білоус_Держпром_02.jpg'],
+ ['Сталинские фасады, ОДА','«Харківський національний університет 2»','Star61','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Харківський_національний_університет_2.jpg'],
+ ['Фасады модерна','«Житловий будинок (вул. Сумська, 88, Харків) 07»','Тітаренко Михайло','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Житловий_будинок_(вул._Сумська,_88,_Харків)_07.jpg'],
+ ['Гостиница «Харків»','«Готель «Інтернаціонал».JPG»','Tala tamila','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Готель_«Інтернаціонал».JPG'],
+ ['Оперный театр — облицовка','«Kharkiv National Academic Opera and Ballet Theatre 2020 - 03»','Serhii Bobok','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Kharkiv_National_Academic_Opera_and_Ballet_Theatre_2020_-_03.jpg'],
+ ['Сумская, 1 (дом с «Градусником»)','«Харків, вул. Сумська 1.jpg»','Shev.vl.vas','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Харків,_вул._Сумська_1.jpg']],
+ data:[
+ ['Карта: дома, дороги, магазины, заборы, часы работы','© участники OpenStreetMap','ODbL 1.0','https://www.openstreetmap.org/copyright'],
+ ['Рельеф','Copernicus DEM GLO-30, © DLR e.V. 2010–2014 и © Airbus Defence and Space GmbH 2014–2018, предоставлено в рамках программы Copernicus (ЕС/ЕКА)','Copernicus DEM licence','https://spacedata.copernicus.eu/collections/copernicus-digital-elevation-model'],
+ ['Факты о местах (описания, даты)','Википедия (статьи о Держпроме, соборах, площадях)','CC BY-SA 4.0','https://uk.wikipedia.org/'],
+ ['Цены в магазинах и такси','оценка по средним ценам в Харькове, не официальные данные','—','']]};
+function creditsMenu(){const P=CREDITS.photos.map(([w,f,a,l,u])=>`<b>${esc(w)}</b><br><small>${esc(f)} — ${esc(a)}, ${esc(l)}, Wikimedia Commons<br><a href="${u}" target="_blank" rel="noopener">${esc(u.replace('https://',''))}</a></small>`).join('<br>');
+ const Dt=CREDITS.data.map(([w,a,l,u])=>`<b>${esc(w)}</b><br><small>${esc(a)}${l&&l!=='—'?', '+esc(l):''}${u?`<br><a href="${u}" target="_blank" rel="noopener">${esc(u.replace('https://',''))}</a>`:''}</small>`).join('<br>');
+ openMenu('ИСТОЧНИКИ И АВТОРЫ','<div style="max-height:52vh;overflow:auto;text-align:left">Фото фасадов выпрямлены, обрезаны и перекрашены для игры; изменённые версии распространяются на тех же условиях (CC BY-SA 4.0).<br><br><u>Фото</u><br>'+P+'<br><br><u>Данные</u><br>'+Dt+'</div>',[['Закрыть',null]])}
 // миссии доставки — по настоящим адресам
 let beam=null;
 function startMission(from){if(S.mission){sub('Посылка уже у вас. Везите по жёлтой метке.');return}const pool=LM.map(([n,x,z])=>({n,x,z})).concat(Z.filter(q=>!q.metro&&!q.door&&q.name!==from.name).map(q=>({n:q.name,x:q.x,z:q.z})));
