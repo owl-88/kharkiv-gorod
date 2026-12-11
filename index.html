@@ -1386,7 +1386,7 @@ function build(){console.time('build');initH();initLake();HX=D.hx-4;HZ=D.hz-4;if
  if(LK){for(let i=TP.length-1;i>=0;i--){const t=TP[i];if(t[0]>LK.bb[0]&&t[0]<LK.bb[2]&&t[1]>LK.bb[1]&&t[1]<LK.bb[3]&&lakeSD(t[0],t[1])<LK.band+.8)TP.splice(i,1)}}// на ступенях каскада деревьев нет — только вазоны
  {// никаких деревьев в чашах фонтанов и водоёмах (и в 1,5 м от бортика)
   const WP=D.areas.filter(a=>a.t==='water'||a.t==='fountain').map(a=>a.p);const dE=(x,z,p)=>{let m=1e9;for(let i=0;i<p.length;i++){const[d]=segD(x,z,p[i][0],p[i][1],p[(i+1)%p.length][0],p[(i+1)%p.length][1]);if(d<m)m=d}return m};
-  const FP=D.pts.filter(q=>q.t==='fountain');let rm=0;
+  const FP=D.pts.filter(q=>q.t==='fountain'||q.t==='metro');let rm=0;
   for(let i=TP.length-1;i>=0;i--){const[x,z]=TP[i];if(WP.some(p=>{let x1=1e9,x2=-1e9,z1=1e9,z2=-1e9;for(const q of p){x1=Math.min(x1,q[0]);x2=Math.max(x2,q[0]);z1=Math.min(z1,q[1]);z2=Math.max(z2,q[1])}if(x<x1-2||x>x2+2||z<z1-2||z>z2+2)return false;return pip(x,z,p)||dE(x,z,p)<1.5})||FP.some(q=>Math.hypot(q.x-x,q.z-z)<4)){TP.splice(i,1);rm++}}window.__treesInWater=rm}
  plantTrees(TP);fences(D.fen);
  // стволы — препятствия для игрока и машин (камеру не цепляют)
@@ -1428,8 +1428,7 @@ function build(){console.time('build');initH();initLake();HX=D.hx-4;HZ=D.hz-4;if
  for(const p of D.pts)if(p.t==='cross'){let best=null,bd=6;for(const r of D.roads)for(let i=1;i<r.p.length;i++){const[d]=segD(p.x,p.z,r.p[i-1][0],r.p[i-1][1],r.p[i][0],r.p[i][1]);if(d<bd){bd=d;best=[r,i]}}if(!best)continue;const[r,i]=best;const a=Math.atan2(r.p[i][0]-r.p[i-1][0],r.p[i][1]-r.p[i-1][1]);
   const z=new THREE.Mesh(new THREE.PlaneGeometry(r.w-1,4),zm);z.rotation.set(-Math.PI/2,0,a+Math.PI/2);z.rotation.order='YXZ';z.rotation.set(-Math.PI/2,a,0,'YXZ');z.position.set(p.x,.125,p.z);scene.add(z)}
  // входы в метро
- for(const p of D.pts)if(p.t==='metro'){const g=new THREE.Group();g.position.set(p.x,0,p.z);scene.add(g);{const GRm=mat(0x6b3d36);mesh(BOX,GRm,-1.75,.55,0,.55,1.1,4.4,g);mesh(BOX,GRm,1.75,.55,0,.55,1.1,4.4,g);mesh(BOX,GRm,0,.55,-2.1,4.05,1.1,.5,g);mesh(BOX,mat(0x7d4a42),-1.75,1.12,0,.62,.06,4.5,g);mesh(BOX,mat(0x7d4a42),1.75,1.12,0,.62,.06,4.5,g)}mesh(BOX,mat(0x2a2f35),0,.05,0,3,.1,4,g,true);mesh(CYL8,mat(0x2a2f35),2.4,2.2,1.8,.1,4.4,.1,g);{const lg=metroLogo();g.add(lg);lg.position.set(2.4,4.75,1.8)}
-  Z.push({name:'Метро «'+(p.n||'')+'»',x:p.x,z:p.z+2.5,metro:p.n||'метро',acts:[]})}
+ for(const p of D.pts)if(p.t==='metro')metroEntrance(p);
  // остановки
  for(const p of D.pts)if(p.t==='stop')busStop(p);
  ROADG=graph(D.roads.filter(r=>r.t!=='service'&&!r.arch));PATHG=graph(D.paths.filter(p=>['footway','pedestrian','path'].includes(p.t)));
@@ -1495,8 +1494,30 @@ function odaCrown(b,cx,cz,H){let best=null;for(let i=0;i<b.p.length;i++){const a
  const fl=new THREE.Mesh(new THREE.PlaneGeometry(2.4,1.6),new THREE.MeshLambertMaterial({map:canvasTex(64,42,(q,w,h)=>{q.fillStyle='#0057b7';q.fillRect(0,0,w,h/2);q.fillStyle='#ffd700';q.fillRect(0,h/2,w,h/2)}),side:THREE.DoubleSide}));fl.position.set(0,9.6,0);g.add(fl);mesh(CYL6,mat(0x888888),-1.3,8.4,0,.05,4,.05,g);FLAGS.push(fl);LM.push(['Облгосадминистрация',cx,cz,'#c9b9a4'])}
 
 // у метро «Університет» (по Street View): серый вентблок с круглыми решётками и ряд киосков рядом с «Кулиничами»
+// вход в метро по фото 2016–2025 (Commons, «Kharkiv Metro station entrances»): спуск в подземный переход вдоль тротуара,
+// парапеты из тёмного полированного гранита с поручнями из нержавейки, над тоннелем — белая вывеска: пиктограмма, название UA/латиницей, номер линии; рядом столб с логотипом
+const MLINE={'Університет':2,'Історичний музей':2,'Ярослава Мудрого':2,'Пушкінська':2,'Держпром':3,'Архітектора Бекетова':3,'Наукова':3,'Захисників України':3,'Майдан Конституції':1,'Центральний ринок':1},MLC={1:'#d3262e',2:'#1565c0',3:'#2e7d32'};
+function uaLat(t){const M={а:'a',б:'b',в:'v',г:'h',ґ:'g',д:'d',е:'e',є:'ie',ж:'zh',з:'z',и:'y',і:'i',ї:'i',й:'i',к:'k',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'kh',ц:'ts',ч:'ch',ш:'sh',щ:'shch',ь:'',ю:'iu',я:'ia',"'":'','’':''};let o='';for(const ch of t){const l=ch.toLowerCase();const r=M[l];if(r==null){o+=ch;continue}o+=ch!==l&&r?r[0].toUpperCase()+r.slice(1):r}return o.replace(/ Muzei/,' Muzei')}
+const MSIGN={};function metroSignTex(n){if(MSIGN[n])return MSIGN[n];const ln=MLINE[n]||1;return MSIGN[n]=canvasTex(1024,224,(g,W,H)=>{g.fillStyle='#f4f4f2';g.fillRect(0,0,W,H);g.fillStyle='#d3262e';g.fillRect(16,16,192,192);
+  g.fillStyle='#fff';g.beginPath();g.moveTo(52,180);g.quadraticCurveTo(70,30,96,40);g.lineTo(112,110);g.lineTo(128,40);g.quadraticCurveTo(154,30,172,180);g.lineTo(148,180);g.quadraticCurveTo(140,95,132,92);g.lineTo(112,150);g.lineTo(92,92);g.quadraticCurveTo(84,95,76,180);g.closePath();g.fill();
+  g.textBaseline='middle';let fs=82;g.font=`bold ${fs}px Arial`;while(g.measureText(n).width>680&&fs>40){fs-=4;g.font=`bold ${fs}px Arial`}g.fillStyle='#c8102e';g.fillText(n,236,78);
+  g.font='46px Arial';g.fillStyle='#3a3a3a';g.fillText(uaLat(n),238,162);g.strokeStyle=MLC[ln];g.lineWidth=6;g.strokeRect(936,132,64,64);g.fillStyle=MLC[ln];g.font='bold 48px Arial';g.textAlign='center';g.fillText(String(ln),968,166)},true)}
+const STEPT=canvasTex(128,512,(g,W,H)=>{for(let i=0;i<32;i++){const y=i*H/32,k=i/32;const v=Math.round(150-k*135);g.fillStyle=`rgb(${v},${v+2},${v+4})`;g.fillRect(0,y,W,H/32);g.fillStyle=`rgba(0,0,0,${.35+k*.3})`;g.fillRect(0,y+H/32-3,W,3)}g.fillStyle='rgba(200,205,210,.5)';g.fillRect(W/2-2,0,4,H*.7)});
+function metroEntrance(p){let best=null,bd=25;for(const r of D.roads){if(r.t==='service')continue;for(let i=1;i<r.p.length;i++){const[d]=segD(p.x,p.z,r.p[i-1][0],r.p[i-1][1],r.p[i][0],r.p[i][1]);if(d<bd){bd=d;best=[r.p[i-1],r.p[i]]}}}
+ const ang=best?Math.atan2(best[1][0]-best[0][0],best[1][1]-best[0][1]):0;const g=new THREE.Group();g.position.set(p.x,0,p.z);g.rotation.y=ang;scene.add(g);
+ const GR=pbrMat(0x1f2124,{roughness:.45,metalness:0}),ST=pbrMat(0xc9ced3,{roughness:.25,metalness:.85});
+ for(const sx of[-1,1]){mesh(BOX,GR,sx*1.75,.5,-.2,.34,1,6.4,g);mesh(BOX,ST,sx*1.62,1.02,-.2,.05,.05,6.2,g);for(let k=0;k<5;k++)mesh(CYL8,ST,sx*1.62,.98,-3+k*1.4,.025,.12,.025,g)}
+ mesh(BOX,GR,0,1.35,-3.35,3.84,2.7,.5,g);// стенка над тоннелем
+ const sg=mesh(PLANE,new THREE.MeshLambertMaterial({map:metroSignTex(p.n||''),emissive:0x111111}),0,2.15,-3.09,3.6,.79,1,g,true);
+ mesh(PLANE,new THREE.MeshBasicMaterial({color:0x0b0c0e}),0,.9,-3.095,3.1,1.8,1,g,true);// чёрный проём тоннеля
+ const st=mesh(PLANE,new THREE.MeshLambertMaterial({map:STEPT}),0,.07,-.2,3.16,6.2,1,g,true);st.rotation.x=-Math.PI/2;
+ mesh(CYL8,ST,0,.55,-.2,.03,1.1,.03,g,true);// средний поручень (стойка)
+ {mesh(CYL8,mat(0x2a2f35),2.35,2.2,2.6,.08,4.4,.08,g);const lg=metroLogo();g.add(lg);lg.position.set(2.35,4.75,2.6);const uk=sign('УКРИТТЯ ↓',0,0,0,0,'#1f5fbf','#fff',1.6,false);scene.remove(uk);g.add(uk);uk.position.set(2.35,3.25,2.66)}
+ const ca=Math.cos(ang),sa=Math.sin(ang),W=(u,v)=>[p.x+u*ca+v*sa,p.z-u*sa+v*ca];
+ for(const sx of[-1,1])addPoly([W(sx*1.92,-3.6),W(sx*1.58,-3.6),W(sx*1.58,3),W(sx*1.92,3)].map(q=>q),1.1,'парапет метро');addPoly([W(-1.92,-3.6),W(1.92,-3.6),W(1.92,-3.1),W(-1.92,-3.1)],2.7,'метро');
+ const zp=W(0,1.2);Z.push({name:'Метро «'+(p.n||'')+'»',x:zp[0],z:zp[1],metro:p.n||'метро',acts:[]})}
 // знак Харківського метрополітену (Wikimedia Commons «Kharkiv Metro logo.svg», public domain): белый двусторонний щит с логотипом на столбе
-let MLOGO_M=null;function metroLogo(){if(!MLOGO_M){const t=new THREE.TextureLoader().load('photos/metro-logo.png');t.encoding=THREE.sRGBEncoding;t.anisotropy=4;MLOGO_M=new THREE.MeshLambertMaterial({map:t,emissive:0x222222})}
+let MLOGO_M=null;function metroLogo(){if(!MLOGO_M){const t=new THREE.TextureLoader().load('photos/metro-logo.png');t.encoding=THREE.sRGBEncoding;t.anisotropy=4;MLOGO_M=new THREE.MeshLambertMaterial({map:t,transparent:true,alphaTest:.05,emissive:0x222222})}
  const g=new THREE.Group();mesh(BOX,mat(0xf4f4f2),0,0,0,1.9,1.2,.12,g);mesh(BOX,mat(0x2a2f35),0,0,0,1.98,1.28,.08,g);for(const sz of[-1,1]){const m=mesh(PLANE,MLOGO_M,0,0,sz*.065,1.8,1.08,1,g,true);if(sz<0)m.rotation.y=Math.PI}return g}
 function metroSquare(){const mt=D.pts.find(p=>p.t==='metro'&&p.n==='Університет'&&Math.hypot(p.x-249,p.z+64)<30);if(!mt)return;
  const spot=(x,z,r)=>{for(let k=0;k<40;k++){const a=k*2.4,d=k*.6;const px=x+Math.cos(a)*d,pz=z+Math.sin(a)*d;if(!blocked(px,pz,r)&&roadDist(px,pz)>1.2)return[px,pz]}return null};
@@ -1735,7 +1756,7 @@ function streetLife(){
 function hideParked(q){const z=new THREE.Matrix4().makeScale(0,0,0);const P=PK[q[5]];if(!P)return;for(const m of Object.values(P)){m.setMatrixAt(q.ii,z);m.instanceMatrix.needsUpdate=true}}
 // ================= ХАРЬКОВ СЕГОДНЯ =================
 function today(){
- for(const z of Z.filter(q=>q.metro))sign('УКРИТТЯ ↓',z.x+2,2.8,z.z-.6,0,'#1f5fbf','#fff',2.6,false);
+
  const sh=DOORL.filter(()=>rr()<.16);for(const d of sh){const ax=d.nz,az=-d.nx;sign('УКРИТТЯ →',d.x+ax*1.9+d.nx*.06,3.2,d.z+az*1.9+d.nz*.06,d.a,'#1f5fbf','#fff',1.9,false)}
  const bags=[];const bagAt=(x,z,a,len,rows)=>{const ax=Math.cos(a),az=-Math.sin(a);const n=Math.round(len/.62);for(let r=0;r<rows;r++)for(let i=0;i<n-r%2;i++){const o=(i-(n-1)/2+(r%2)*.5)*.62;bags.push([x+ax*o,z+az*o,.13+r*.25,a+(rr()-.5)*.15])}};
  DOORL.filter(()=>rr()<.07).forEach(d=>{const ax=d.nz,az=-d.nx;bagAt(d.x+d.nx*.5+ax*3.4,d.z+d.nz*.5+az*3.4,d.a,2.6,5)});
