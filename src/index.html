@@ -1018,7 +1018,7 @@ const KULM={};function kulFascia(red){const k=red?'r':'g';if(KULM[k])return KULM
 function kulWall(){if(KULM.w)return KULM.w;const t=canvasTex(256,128,(g,w,h)=>{g.fillStyle='#8c959d';g.fillRect(0,0,w,h);for(let b=0;b<2;b++){const x=b*128+10;const gl=g.createLinearGradient(0,0,0,h);gl.addColorStop(0,'#6f8496');gl.addColorStop(.5,'#2f3d49');gl.addColorStop(1,'#1d262e');g.fillStyle=gl;g.fillRect(x,10,108,h-14);g.fillStyle='rgba(255,220,160,.18)';g.fillRect(x,60,108,h-64);g.fillStyle='#c9d0d6';g.fillRect(x+52,10,4,h-14);g.fillRect(x,58,108,3)}});t.repeat.set(1/6.4,1/4.2);
  const e=canvasTex(256,128,(g,w,h)=>{g.fillStyle='#000';g.fillRect(0,0,w,h);g.fillStyle='#ffd9a0';for(let b=0;b<2;b++)g.fillRect(b*128+10,10,108,h-14)});e.repeat.set(1/6.4,1/4.2);
  const m=new THREE.MeshLambertMaterial({map:t,emissive:0xffffff,emissiveMap:e,emissiveIntensity:0});FMATS.push(m);return KULM.w=m}
-function facadeMat(style,base,ground,osb){if(style==='gosprom'&&!ground)return gospromMat();if(style==='stalinP'){if(!ground)return photoMat('kar',KAR_IMG,256,226,10.8,8,KAR_WINS,base);style='stalin'}if(style==='classic'&&!ground&&!osb)return photoMat('sum',SUM_IMG,256,280,4.6,4.2,SUM_WINS,base,.3);const k=style+base+(ground||'u')+(osb?'o':'');if(FC[k])return FC[k];const t=floorTex(style,base,ground,false,osb),e=floorTex(style,base,ground,true,osb);const sy=ground?4.2:3.3;t.repeat.set(1/16,1/sy);e.repeat.set(1/16,1/sy);
+function facadeMat(style,base,ground,osb){if(style==='gosprom'&&!ground)return gospromMat();if(style==='stalinP')style='stalin';/* фото-плитки фасадів прибрано: лише намальовані фасади */const k=style+base+(ground||'u')+(osb?'o':'');if(FC[k])return FC[k];const t=floorTex(style,base,ground,false,osb),e=floorTex(style,base,ground,true,osb);const sy=ground?4.2:3.3;t.repeat.set(1/16,1/sy);e.repeat.set(1/16,1/sy);
  const m=new THREE.MeshLambertMaterial({map:t,emissive:0xffffff,emissiveMap:e,emissiveIntensity:0});FMATS.push(m);return FC[k]=m}
 const roofM=mat(WINTER?0xedf1f5:0x6f757b);
 const UVG={generateTopUV(g,v,a,b,c){return[new THREE.Vector2(v[a*3],v[a*3+1]),new THREE.Vector2(v[b*3],v[b*3+1]),new THREE.Vector2(v[c*3],v[c*3+1])]},
@@ -1107,7 +1107,9 @@ let splitAtJ=r=>[[r.p,1]];
 // ограждения из OSM: металлические заборы (прутья), стены, подпорные стенки, живые изгороди, отбойники; через них не пройти
 // заборы ставим только подтверждённые фото (номер ограды OSM → источник фото); стены, подпорные стенки, изгороди — по OSM
 const FENCE_OK={};
-function fences(list){if(!list||!list.length)return;const MP=D.pts.filter(q=>q.t==='metro');const inZoo=f=>D.zoo&&f.p.every(q=>pip(q[0],q[1],D.zoo.p));list=list.filter(f=>(f.k!=='f'||FENCE_OK[f.id]||inZoo(f))&&!f.p.some(q=>MP.some(m=>Math.hypot(m.x-q[0],m.z-q[1])<9)));// стенки подземных переходов из OSM заменены моделью входа в метро
+// ділянки, де огорожу видно на фото: Бурсацький узвіз (чорна кована огорожа вздовж бульвару, фото 2020, Serhii Bobok)
+const FENCE_ZONES=[[-112,1084,40,1121]];const inFZ=f=>FENCE_ZONES.some(([x1,z1,x2,z2])=>f.p.every(q=>q[0]>x1&&q[0]<x2&&q[1]>z1&&q[1]<z2));
+function fences(list){if(!list||!list.length)return;const MP=D.pts.filter(q=>q.t==='metro');const inZoo=f=>D.zoo&&f.p.every(q=>pip(q[0],q[1],D.zoo.p));list=list.filter(f=>(f.k!=='f'||FENCE_OK[f.id]||inZoo(f)||inFZ(f))&&!f.p.some(q=>MP.some(m=>Math.hypot(m.x-q[0],m.z-q[1])<9)));// стенки подземных переходов из OSM заменены моделью входа в метро
  const barT=canvasTex(256,64,(g,w,h)=>{g.clearRect(0,0,w,h);g.fillStyle='#fff';g.fillRect(0,3,w,4);g.fillRect(0,h-9,w,4);for(let x=6;x<w;x+=16)g.fillRect(x,3,3,h-6);g.fillRect(0,0,7,h)},true);
  const fM=LITE?new THREE.MeshLambertMaterial({color:0x1e2721,map:barT,alphaTest:.5,side:THREE.DoubleSide}):LIN(new THREE.MeshStandardMaterial({color:0x1e2721,map:barT,alphaTest:.5,side:THREE.DoubleSide,metalness:.6,roughness:.5}));
  const solid={w:[.35,mat(0xb8ab98)],r:[.45,mat(0x8f8e89)],h:[.9,mat(WINTER?0x34432f:0x2f5a2a)],g:[.12,mat(0x9ea3a8)]};
@@ -1196,6 +1198,13 @@ function towerKit(b,from,to){const p=b.p;extrude(p,from,to,[mat(0xefece4),new TH
  const m=new THREE.Mesh(geoFrom(G),new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}));m.position.y=y0;m.userData.dr=1;m.castShadow=true;scene.add(m);const g2=new THREE.Mesh(geoFrom(Gg),new THREE.MeshPhongMaterial({vertexColors:true,shininess:90,side:THREE.DoubleSide}));g2.position.y=y0;g2.userData.dr=1;scene.add(g2)}
 // параметри будинків (за фото, що раніше були наклеєні; тепер — лише зразок)
 const HOUSEKIT={
+ 'Бурсацький узвіз, 3':{h:10.7,gf:4,wall:'#e6c27a',trim:'#f4ecd6',bay:2.8,pil:1,win:'rect',bands:1,fh:3.3},
+ 'Бурсацький узвіз, 5':{gf:3.8,wall:'#ead9b8',trim:'#f5efe2',bay:2.9,win:'hood',fh:3.4},
+ 'Бурсацький узвіз, 7':{gf:3.2,wall:'#ead9b8',trim:'#f5efe2',bay:2.9,win:'rect',fh:3.2},
+ 'Бурсацький узвіз, 7/14':{gf:3.8,wall:'#e8d3ae',trim:'#f5efe2',bay:3,win:'arch',fh:3.4},
+ 'Бурсацький узвіз, 14/7':{gf:3.2,wall:'#e8d3ae',trim:'#f5efe2',bay:3,win:'rect',fh:3.2},
+ 'Бурсацький узвіз, 6':{gf:4,wall:'#f0eadc',trim:'#fbf8f1',bay:3,win:'arch',pil:1,fh:3.4},
+ 'Бурсацький узвіз, 8':{gf:3.8,wall:'#e9d6b5',trim:'#f6efe0',bay:3,win:'hood',fh:3.4},
  'Сумська, 1':{h:25.8,gf:5.6,wall:'#ece6dc',base:'#7b675c',trim:'#f6f2ea',gwin:'arch',gw:2.6,bay:3.0,pil:1,win:'rect',fh:3.6},
  'Сумська, 2':{h:17.5,gf:4.6,wall:'#a8c2d2',trim:'#f1f4f4',gwin:'arch',bay:3.0,pil:1,bands:1,top:['ped','hood','arch'],balc:[1],fh:4},
  'Сумська, 3':{h:9,gf:4.2,wall:'#c97c6f',trim:'#f0e3b8',gwin:'rect',bay:2.8,pil:1,win:'arch',fh:4.2},
@@ -1400,14 +1409,14 @@ function build(){console.time('build');initH();initLake();HX=D.hx-4;HZ=D.hz-4;if
   if(b.part&&/Банк «Північний»/.test(b.pn||'')&&PAREA(b.p)<500)continue;// детальная OSM-модель (стены-кольца, окна-блоки) заменена фото-фасадом
   if(/Храм|Собор|Церква|церква/.test(b.n||'')&&b.k==='church'&&b.h<45){church(b,m.cx,m.cz);continue}
   if(/Інтернаціонал/.test(b.n||'')){hotelKharkiv(b,m.cx,m.cz,o);continue}
-  if(/обласна військова адміністрація|обласна державна адміністрація/.test(b.n||'')){extrude(b.p,0,4.2,[roofM,facadeMat('stalin','#d8c7a6','plain',false)]);extrude(b.p,4.2,b.h+4,[roofM,photoMat('kar',KAR_IMG,256,226,10.8,8,KAR_WINS,'#d8c7a6')]);odaCrown(b,m.cx,m.cz,b.h+4);if(o)o.h=b.h+4;continue}
+  if(/обласна військова адміністрація|обласна державна адміністрація/.test(b.n||'')){extrude(b.p,0,4.2,[roofM,facadeMat('stalin','#d8c7a6','plain',false)]);houseKit({p:b.p,h:b.h+4},{h:b.h+4,gf:4.2,wall:'#d8c7a6',base:'#b9a684',trim:'#efe6d2',bay:3.4,pil:1,win:'rect',top:[0,0,0,0,'arch'],fh:3.8,cols:1,colFrom:1});odaCrown(b,m.cx,m.cz,b.h+4);if(o)o.h=b.h+4;continue}
   if(/Кулиничі/.test(b.n||'')&&b.h<12){const red=m.cz<0;const H=4.2;extrude(b.p,0,H,[roofM,kulWall()]);
    for(let i=0;i<b.p.length;i++){const a=b.p[i],c=b.p[(i+1)%b.p.length];const L=Math.hypot(c[0]-a[0],c[1]-a[1]);if(L<2.5)continue;let nx=-(c[1]-a[1])/L,nz=(c[0]-a[0])/L;const mx=(a[0]+c[0])/2,mz=(a[1]+c[1])/2;if(pip(mx+nx*.5,mz+nz*.5,b.p)){nx=-nx;nz=-nz}const ry=Math.atan2(nx,nz);
     const f=mesh(BOX,kulFascia(red),mx+nx*.35,H-.45,mz+nz*.35,L+.5,.9,.7,null);f.rotation.y=ry;
     if(red){const aw=mesh(BOX,mat(0x7a1d24),mx+nx*1.3,H-1.15,mz+nz*1.3,L,.12,2.2,null);aw.rotation.order='YXZ';aw.rotation.y=ry;aw.rotation.x=.18}
     else{const n=Math.max(2,Math.round(L/3.2));for(let k=0;k<=n;k++){const t=k/n,px=a[0]+(c[0]-a[0])*t+nx*.15,pz=a[1]+(c[1]-a[1])*t+nz*.15;const p=mesh(BOX,mat(0x9aa3ab),px,H/2,pz,.35,H,.3,null);p.rotation.y=ry}}}
    if(o){o.shop=1;o.h=H}continue}
-  const phd=!b.part&&b.ad&&HOUSEPH[b.ad]&&!m0&&(!HOUSEPH[b.ad].at||Math.hypot(m.cx-HOUSEPH[b.ad].at[0],m.cz-HOUSEPH[b.ad].at[1])<15);if(phd){if(HOUSEKIT[b.ad]){houseKit(b,HOUSEKIT[b.ad]);if(b.ad==='Сумська, 1')gradusnyk(b,5.4,(b.h*.86-5.4)/.82)}else houseWithPhoto(b,HOUSEPH[b.ad],base)}
+  const HP0=b.ad&&(HOUSEPH[b.ad]||HOUSEKIT[b.ad]);const phd=!b.part&&HP0&&!m0&&(!HP0.at||Math.hypot(m.cx-HP0.at[0],m.cz-HP0.at[1])<15);if(phd){if(HOUSEKIT[b.ad]){houseKit(b,HOUSEKIT[b.ad]);if(b.ad==='Сумська, 1')gradusnyk(b,5.4,(b.h*.86-5.4)/.82)}else houseWithPhoto(b,HOUSEPH[b.ad],base)}
   if(b.part&&/Виконавчий комітет Харківської міської ради/.test(b.pn||'')&&b.h>31){// башня горсовета: белые пинакли-шпили по углам (фото 2020)
    const W2=mat(0xefece4);const g=new THREE.Group();g.position.set(m.cx,(EXB||0)+b.h,m.cz);scene.add(g);mesh(BOX,W2,0,.5,0,1.1,1,1.1,g);mesh(CYL8,W2,0,1.6,0,.42,1.4,.42,g);mesh(SPH,W2,0,2.6,0,.45,.6,.45,g);mesh(CONE,W2,0,4,0,.16,2.4,.16,g);mesh(SPH,mat(0xd8c070),0,5.3,0,.12,.12,.12,g);g.scale.setScalar(1.7);g.userData.dr=1}
   if(b.part&&/Виконавчий комітет Харківської міської ради/.test(b.pn||'')&&b.h>24){// башня горсовета: ярус з ліпним рослинним фризом і вікнами між пілястрами (фото 2020, Serhii Bobok)
@@ -1439,7 +1448,7 @@ function build(){console.time('build');initH();initLake();HX=D.hx-4;HZ=D.hz-4;if
   if(/Північний корпус/.test(b.n))LM.push(['Каразинский университет',x,z,'#8fb7ff']);else if(/ХНАТОБ/.test(b.n))LM.push(['Оперный театр',x,z,'#ddd']);else if(/Інтернаціонал|^Харків$/.test(b.n)&&b.h>20)LM.push(['Отель «Харьков»',x,z,'#e0c080']);else if(/Kharkiv Palace/.test(b.n))LM.push(['Kharkiv Palace',x,z,'#e0c080']);else if(/Храм/.test(b.n))LM.push(['Храм Жён-Мироносиц',x,z,'#d9a520']);else if(/Океанаріум/.test(b.n))LM.push(['Океанариум',x,z,'#78c8de']);else if(/Медичний університет|медичний університет/.test(b.n)&&!LM.some(l=>l[0]==='Медуниверситет'))LM.push(['Медуниверситет',x,z,'#c8a0a0']);else if(/Будинок будівельних/.test(b.n))LM.push(['Дом строительных организаций',x,z,'#c9b9a4']);else if(/Будинок Військового/.test(b.n))LM.push(['Дом военного ведомства',x,z,'#c9b9a4'])}
  {const seen=new Set();for(let i=LM.length-1;i>=0;i--){if(seen.has(LM[i][0]))LM.splice(i,1);else seen.add(LM[i][0])}}
  EXB=null;// деревья (инстансы)
- const TP=[];for(const p of D.pts)if(p.t==='tree')TP.push([p.x,p.z]);
+ const TP=[];for(const p of D.pts)if(p.t==='tree'){const t=[p.x,p.z];if(p.x>-110&&p.x<38&&p.z>1086&&p.z<1119)t.weep=1;TP.push(t)}// на бульварі Бурсацького узвозу — невисокі плакучі дерева (фото 2020)
  const scat=(polys,density,cap)=>{let c=0;const okR=(x,z)=>!RP||roadDist(x,z)>1.6;for(const p of polys){let x1=1e9,x2=-1e9,z1=1e9,z2=-1e9;for(const[x,z]of p){x1=Math.min(x1,x);x2=Math.max(x2,x);z1=Math.min(z1,z);z2=Math.max(z2,z)}const area=(x2-x1)*(z2-z1);const n=Math.min(density<30?2600:600,Math.round(area/density));for(let i=0;i<n&&c<cap;i++){const x=x1+rr()*(x2-x1),z=z1+rr()*(z2-z1);if(pip(x,z,p)&&!blocked(x,z,2)&&okR(x,z)){TP.push([x,z]);c++}}}};
  const SHP=D.areas.filter(a=>a.t==='park'&&/Шевченка/.test(a.n||'')).map(a=>a.p);const inSH=(x,z)=>SHP.some(p=>pip(x,z,p));window.inSH=inSH;const cen=p=>[p.reduce((s,q)=>s+q[0],0)/p.length,p.reduce((s,q)=>s+q[1],0)/p.length];
  const GW=[],OW=[];for(const p of(A.wood||[])){const[cx,cz]=cen(p);(inSH(cx,cz)?GW:OW).push(p)}
@@ -1468,7 +1477,7 @@ function build(){console.time('build');initH();initLake();HX=D.hx-4;HZ=D.hz-4;if
  plantTrees(TP);fences(D.fen);
  // стволы — препятствия для игрока и машин (камеру не цепляют)
  for(const t of TP){const r=t.big?.32:.24,[x,z]=t;const o=addPoly([[x-r,z-r],[x+r,z-r],[x+r,z+r],[x-r,z+r]],4,null);o.tree=1}
- metroSquare();arches();if(D.zoo)buildZoo(D.zoo);{const MN=D.areas.find(a=>a.t==='monument'&&/Україна, що летить/.test(a.n||''));if(MN)independenceMonument(MN.p.reduce((s2,q)=>s2+q[0],0)/MN.p.length,MN.p.reduce((s2,q)=>s2+q[1],0)/MN.p.length)}
+ metroSquare();arches();bursatskyi();if(D.zoo)buildZoo(D.zoo);{const MN=D.areas.find(a=>a.t==='monument'&&/Україна, що летить/.test(a.n||''));if(MN)independenceMonument(MN.p.reduce((s2,q)=>s2+q[0],0)/MN.p.length,MN.p.reduce((s2,q)=>s2+q[1],0)/MN.p.length)}
  // фонари, лавочки (реальные точки)
  const dm=DM;
  const KSQ=D.areas.find(a=>a.t==='square'&&pip(121,1250,a.p)||a.t==='square'&&Math.hypot(a.p.reduce((s2,q)=>s2+q[0],0)/a.p.length-136,a.p.reduce((s2,q)=>s2+q[1],0)/a.p.length-1226)<4);
@@ -1665,7 +1674,7 @@ function dryFountain(a){const cx=a.p.reduce((s,q)=>s+q[0],0)/a.p.length,cz=a.p.r
 // Готель «Харків» по фото: охристый фасад с балконами (фото-текстура), светлый первый этаж с арочными витринами, белый портик из четырёх колонн, светодиодный экран над ним
 function hotelKharkiv(b,cx,cz,o){const H=b.h,G=5.2;const gT=canvasTex(512,128,(g,w,h)=>{g.fillStyle='#ece5d3';g.fillRect(0,0,w,h);for(let i=0;i<4;i++){const x=i*128+22;g.fillStyle='#ffffff';g.fillRect(x-6,22,96,h-22);g.beginPath();g.arc(x+42,40,48,Math.PI,0);g.fill();const gr=g.createLinearGradient(0,20,0,h);gr.addColorStop(0,'#5e7486');gr.addColorStop(1,'#1d262e');g.fillStyle=gr;g.fillRect(x,40,84,h-48);g.beginPath();g.arc(x+42,40,42,Math.PI,0);g.fill();g.fillStyle='#e9e6df';g.fillRect(x+40,4,4,h)}
   g.fillStyle='rgba(0,0,0,.08)';g.fillRect(0,h-10,w,10)});gT.repeat.set(1/13,1/G);const gE=canvasTex(512,128,(g,w,h)=>{g.fillStyle='#000';g.fillRect(0,0,w,h);g.fillStyle='#ffd9a0';for(let i=0;i<4;i++){const x=i*128+22;g.fillRect(x,40,84,h-48)}},false);gE.repeat.set(1/13,1/G);
- const gm=new THREE.MeshLambertMaterial({map:gT,emissive:0xffffff,emissiveMap:gE,emissiveIntensity:0});FMATS.push(gm);extrude(b.p,0,G,[roofM,gm]);extrude(b.p,G,H,[roofM,photoMat('hot',HOT_IMG,512,353,19.2,14.4,HOT_WINS,'#ffc46b',.45)]);
+ const gm=new THREE.MeshLambertMaterial({map:gT,emissive:0xffffff,emissiveMap:gE,emissiveIntensity:0});FMATS.push(gm);extrude(b.p,0,G,[roofM,gm]);houseKit({p:b.p,h:H},{h:H,gf:G,wall:'#e2a85c',trim:'#f3e3c4',bay:3.2,win:'rect',bands:1,balc:[1,2,3,4,5],balcEvery:2,fh:3.2});
  extrude(scaleP(b.p,cx,cz,1.004),H-1.2,H,[roofM,mat(0xd9c39a)]);
  // самая длинная сторона к площади
  let best=null;const sq=D.areas.find(a=>a.t==='square');const sx=sq?sq.p.reduce((s,q)=>s+q[0],0)/sq.p.length:cx,sz=sq?sq.p.reduce((s,q)=>s+q[1],0)/sq.p.length:cz;
@@ -1871,6 +1880,13 @@ function stekliashka(b,cx,cz){const p=b.p;const WH=mat(0xf3f3f1);const gt=canvas
  const sm=new THREE.MeshBasicMaterial({map:sc});for(const sz of[-1,1]){const pl=mesh(PLANE,sm,0,1.9,sz*.21,4.9,2.8,1,g,true);if(sz<0)pl.rotation.y=Math.PI}
  addPoly(p,3.6,'«Стекляшка»');LM.push(['«Стекляшка»',cx,cz,'#3d4e5c'])}
 
+// ===== Бурсацький узвіз (фото 2020): бульвар між проїжджими частинами — пішохідна алея з червоно-сірої плитки, стрижені живоплоти вздовж газонів =====
+function bursatskyi(){const IN=(x,z)=>x>-112&&x<40&&z>1084&&z<1121;const brk=canvasTex(128,128,(g,w,h)=>{const r=mulberry(14);for(let y=0;y<h;y+=16)for(let x=-((y/16)%2)*16;x<w;x+=32){const red=r()<.55;const v=r()*20;g.fillStyle=red?`rgb(${150+v|0},${78+v*.5|0},${66+v*.4|0})`:`rgb(${132+v|0},${130+v|0},${128+v|0})`;g.fillRect(x+1,y+1,30,14)}});brk.repeat.set(1/2,1/2);const bm=new THREE.MeshLambertMaterial({map:brk});
+ for(const r of D.paths){if(!r.p.every(q=>IN(q[0],q[1])))continue;ribbon([[r.p,(r.w||3)+.2]],.07,bm,1)}
+ const hed=[];for(const a of D.areas){if(a.t!=='grass'||!a.p.every(q=>IN(q[0],q[1])))continue;const p=a.p;let cx=0,cz=0;for(const q of p){cx+=q[0];cz+=q[1]}cx/=p.length;cz/=p.length;
+  for(let i=0;i<p.length;i++){const A=p[i],C=p[(i+1)%p.length],L=Math.hypot(C[0]-A[0],C[1]-A[1]);if(L<20)continue;const ux=(C[0]-A[0])/L,uz=(C[1]-A[1])/L;let nx=-uz,nz=ux;if(!pip((A[0]+C[0])/2+nx*.6,(A[1]+C[1])/2+nz*.6,p)){nx=-nx;nz=-nz}
+   for(let t=1;t<L-1;t+=1.4)hed.push([A[0]+ux*t+nx*.5,A[1]+uz*t+nz*.5,Math.atan2(ux,uz)])}}
+ inst(BOX,mat(WINTER?0xe9edf0:0x3f6b3a),hed,(q,o)=>{o.position.set(q[0],.3,q[1]);o.rotation.y=q[2];o.scale.set(.55,.6,1.45)});inst(BOX,mat(0x34502f),hed,(q,o)=>{o.position.set(q[0],.12,q[1]);o.rotation.y=q[2];o.scale.set(.57,.24,1.47)})}
 // ===== «Сьомий склад» (Скрипника, 7): старі цегляні склади, у дворі — відкритий фудкорт із сімома закладами, другий поверх-галерея; гірлянди над двором =====
 let BRICKM=null;function brickMat(){if(BRICKM)return BRICKM;const t=canvasTex(256,256,(g,w,h)=>{const r=mulberry(12);g.fillStyle='#6d3b2c';g.fillRect(0,0,w,h);for(let y=0;y<h;y+=8)for(let x=-((y/8)%2)*8;x<w;x+=16){const v=r();g.fillStyle=`rgb(${120+v*40|0},${58+v*22|0},${44+v*16|0})`;g.fillRect(x+1,y+1,14,6)}
   for(let x=20;x<w;x+=64){g.fillStyle='#2a2a2a';g.fillRect(x,40,30,56);g.beginPath();g.arc(x+15,40,15,Math.PI,0);g.fill();g.fillStyle='#e9e4da';g.fillRect(x-3,96,36,5);g.fillStyle='#1f2a2e';g.fillRect(x,168,30,56);g.beginPath();g.arc(x+15,168,15,Math.PI,0);g.fill();g.strokeStyle='#555';g.lineWidth=2;g.strokeRect(x,168,30,56);g.beginPath();g.moveTo(x+15,153);g.lineTo(x+15,224);g.stroke()}});t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(1/8,1/7.4);BRICKM=new THREE.MeshLambertMaterial({map:t});return BRICKM}
@@ -1936,10 +1952,16 @@ function spruceGeo(seed){const pos=[],uv=[],idx=[];let n=0;const r=mulberry(seed
  quad(lean*H,H-.6,0,lean*H,H+.5,0,.18,0,0);quad(lean*H,H-.6,0,lean*H,H+.5,0,0,0,.18);
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();
  const G={pos:[],nor:[],col:[],idx:[],c:[.24,.18,.14]};cylSeg(G,0,0,0,lean*H,H,0,.26,.03,6);return{cards:g,wood:geoFrom(G)}}
+// плакуче дерево (як на бульварі Бурсацького узвозу): штамб ~2 м, з верхівки — пасма гілок, що звисають майже до землі; взимку — золотаво-бурі, зі снігом
+function weepGeo(){const G={pos:[],nor:[],col:[],idx:[],c:[.29,.22,.16]};cylSeg(G,0,0,0,0,2.2,0,.11,.08,6);const r=mulberry(9);
+ for(let k=0;k<30;k++){const a=k/30*Math.PI*2+r()*.2,R0=.25+r()*.25,R1=1.1+r()*.5;let px=0,py=2.2,pz=0;const pts=[[Math.cos(a)*R0,2.5+r()*.3],[Math.cos(a)*R1*.8,2.75+r()*.2],[Math.cos(a)*R1,2.3],[Math.cos(a)*(R1+.1),1.4],[Math.cos(a)*(R1+.15),.55+r()*.3]];
+  G.c=k%3?[.58,.45,.24]:[.5,.38,.2];for(const[rx,y]of pts){const nx=rx,nz=Math.sin(a)*Math.abs(rx/Math.cos(a)||0);const qx=Math.cos(a)*Math.abs(rx),qz=Math.sin(a)*Math.abs(rx);cylSeg(G,px,py,pz,qx,y,qz,.025,.018,4);px=qx;py=y;pz=qz}
+  if(WINTER&&k%2){G.c=[.95,.96,.97];cylSeg(G,Math.cos(a)*R1*.8,2.79,Math.sin(a)*R1*.8,Math.cos(a)*R1,2.36,Math.sin(a)*R1,.022,.016,4)}}
+ return geoFrom(G)}
 function plantTrees(TP){const T=[0,1,2,3].map(i=>bareTree(101+i*37));const wm=new THREE.MeshLambertMaterial({vertexColors:true}),cm=new THREE.MeshLambertMaterial({map:twigT,alphaTest:.35,side:THREE.DoubleSide,transparent:false}),SG=[spruceGeo(31),spruceGeo(77),spruceGeo(123)],cards=twigCards(),spm=new THREE.MeshLambertMaterial({map:spruceT,alphaTest:.4,side:THREE.DoubleSide});
- const groups=[[],[],[],[],[],[],[]];TP.forEach((tq)=>{const[x,z]=tq;const h=Math.abs(Math.round(x*13+z*7));const isSpr=tq.spr?true:tq.dec?h%25===0:h%10<2;const q0=[x,z,rr()*Math.PI*2,tq.big?1.25+rr()*.55:.8+rr()*.55];if(isSpr&&RP&&roadDist(x,z)<3.4){groups[h%4].push(q0);return}groups[isSpr?4+(h%3):h%4].push(q0)});
+ const groups=[[],[],[],[],[],[],[],[]];TP.forEach((tq)=>{const[x,z]=tq;const h=Math.abs(Math.round(x*13+z*7));const isSpr=tq.spr?true:tq.dec?h%25===0:h%10<2;const q0=[x,z,rr()*Math.PI*2,tq.big?1.25+rr()*.55:.8+rr()*.55];if(tq.weep){q0[3]=.9+rr()*.25;groups[7].push(q0);return}if(isSpr&&RP&&roadDist(x,z)<3.4){groups[h%4].push(q0);return}groups[isSpr?4+(h%3):h%4].push(q0)});
  groups.forEach((L,gi)=>{if(!L.length)return;const set=(im)=>{L.forEach((q,i)=>{DM.position.set(q[0],0,q[1]);DM.rotation.set(0,q[2],0);DM.scale.setScalar(q[3]);DM.updateMatrix();im.setMatrixAt(i,DM.matrix)});im.castShadow=true;im.receiveShadow=true;scene.add(im)};
-  if(gi>=4){const sg=SG[gi-4];set(new THREE.InstancedMesh(sg.wood,wm,L.length));const sc=new THREE.InstancedMesh(sg.cards,spm,L.length);set(sc);return}set(new THREE.InstancedMesh(T[gi].wood,wm,L.length));set(new THREE.InstancedMesh(T[gi].snow,wm,L.length));const c=new THREE.InstancedMesh(cards,cm,L.length);set(c);c.castShadow=false})}
+  if(gi===7){const wg=weepGeo();set(new THREE.InstancedMesh(wg,wm,L.length));return}if(gi>=4){const sg=SG[gi-4];set(new THREE.InstancedMesh(sg.wood,wm,L.length));const sc=new THREE.InstancedMesh(sg.cards,spm,L.length);set(sc);return}set(new THREE.InstancedMesh(T[gi].wood,wm,L.length));set(new THREE.InstancedMesh(T[gi].snow,wm,L.length));const c=new THREE.InstancedMesh(cards,cm,L.length);set(c);c.castShadow=false})}
 // ================= ПАМЯТНИК ШЕВЧЕНКО =================
 const BRONZE=0x3a3426,GRAN=0x55565a;
 function statue(par,x,y,z,ry,k,pose,f){const g=person({coat:BRONZE,pants:BRONZE,skin:0x46443a,hair:BRONZE,f,scarf:BRONZE,gloves:0x46443a,k});scene.remove(g);par.add(g);g.position.set(x,y,z);g.rotation.y=ry;const u=g.userData;
@@ -2007,10 +2029,10 @@ function streetLife(){
    for(let i=1;i<r.p.length;i++){const a=r.p[i-1],b=r.p[i];const L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<6)continue;const ux=(b[0]-a[0])/L,uz=(b[1]-a[1])/L;const rx=-uz*side,rz=ux*side;
     for(let t=3;t<L-3;t+=pk?6.2:4.5){const x=a[0]+ux*t,z=a[1]+uz*t;
      if(pk&&parked.length<280&&rr()<.6&&!nearJ(x,z,13)&&!nearC(x,z,8)){const px=x+rx*(w/2+.3),pz=z+rz*(w/2+.3);if(!blocked(px,pz,1.2)&&!parked.some(q=>Math.abs(q[0]-px)<4.6&&Math.abs(q[1]-pz)<4.6)){parked.push([px,pz,Math.atan2(ux,uz)+(rr()<.5?0:Math.PI)]);continue}}
-     if(piles.length<1300&&rr()<.55&&!nearC(x,z,4)&&!nearJ(x,z,7)){const px=x+rx*(w/2+.75),pz=z+rz*(w/2+.75);if(!blocked(px,pz,.5))piles.push([px,pz,.5+rr()*1.1,rr()*3])}}}}}
+     if(piles.length<1300&&rr()<.55&&!nearC(x,z,4)&&!nearJ(x,z,7)){const px=x+rx*(w/2+.75),pz=z+rz*(w/2+.75);if(!blocked(px,pz,.5)&&carEdge(px,pz)>.35)piles.push([px,pz,.5+rr()*1.1,rr()*3])}}}}}
  // тротуар на 15 см выше проезжей части + гранитный бордюр с вертикальной гранью (у перекрёстков — разрыв, бордюр не режет дорогу)
  ribbon(walks,.215,M_walk,4,true);curb3D(curbs);
- if(WINTER)inst(SPH,mat(0xdfe5ea),piles,(q,o)=>{o.position.set(q[0],0,q[1]);o.rotation.y=q[3];o.scale.set(q[2]*1.5,q[2]*.5,q[2]*.9)});
+ if(false)inst(SPH,mat(0xdfe5ea),piles,(q,o)=>{o.position.set(q[0],0,q[1]);o.rotation.y=q[3];o.scale.set(q[2]*1.5,q[2]*.5,q[2]*.9)});
  // припаркованные машины в снегу
  parked.forEach(q=>{const[cc,nm,k]=rp(CARCOL);q.push(cc,nm,k);const M=MODELS[k];const ca=Math.cos(q[2]),sa=Math.sin(q[2]);const c=[[-M.W/2,-M.L/2],[M.W/2,-M.L/2],[M.W/2,M.L/2],[-M.W/2,M.L/2]].map(([a,b])=>[q[0]+a*ca+b*sa,q[1]-a*sa+b*ca]);q.o=addPoly(c,1.5,'car');PARKED.push(q)});
  PK={};const tc=new THREE.Color();for(const k of['vaz','lanos','tavria','sedan']){const L=parked.filter(q=>q[5]===k);if(!L.length)continue;L.forEach((q,i)=>q.ii=i);const M=MODELS[k],G=carGeo(k);const P={};
