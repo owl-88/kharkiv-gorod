@@ -141,6 +141,7 @@ for nid,t in nodes_tagged:
     if not kind: continue
     d={'x':x,'z':z,'t':kind}
     if name: d['n']=name
+    if kind=='stop' and t.get('shelter') in('yes','no'): d['sh']=t['shelter']
     if kind=='poi': d['a']=t.get('amenity') or ('shop:'+t.get('shop',''))
     if kind=='poi' and t.get('opening_hours'): d['oh']=t['opening_hours']
     if kind=='poi' and t.get('addr:housenumber'): d['ad']=(t.get('addr:street','').replace(' вулиця','').replace('вулиця ','')+', '+t['addr:housenumber']).strip(', ')
