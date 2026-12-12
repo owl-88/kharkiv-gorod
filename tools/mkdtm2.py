@@ -2,6 +2,7 @@
 # з них відкидаємо залишки крон/дахів (робастна нижня оцінка в околі 25 м), заповнюємо решту й згладжуємо слабко (σ≈12 м), щоб справжні узвози лишались крутими
 import sys,json,math,numpy as np,cv2
 sys.path.insert(0,'/home/claude/dem');from elev import elev
+import math
 CJ=sys.argv[1];D=json.load(open(CJ));LAT0,LON0=D['lat0'],D['lon0']
 R=6371000;KX=R*math.cos(math.radians(LAT0))*math.pi/180;KZ=R*math.pi/180
 st=5;XS=[q[0] for r in D['roads']+D['paths'] for q in r['p']]+[q[0] for a in D['areas'] for q in a['p']]+list(D['bx']);ZS=[q[1] for r in D['roads']+D['paths'] for q in r['p']]+[q[1] for a in D['areas'] for q in a['p']]+list(D['bz'])
@@ -41,6 +42,35 @@ for a in D['areas']:
   plane=c[0]*np.arange(G.shape[1])[None,:]+c[1]*np.arange(G.shape[0])[:,None]+c[2]
   w=cv2.GaussianBlur(cv2.dilate(m,np.ones((3,3),np.uint8)).astype(np.float32)/255,(0,0),1.6)
   Hf=(Hf*(1-w)+plane*w).astype(np.float32)
+# УЗВОЗИ йдуть у виїмці схилу: профіль дороги монотонно спадає до нижнього кінця, береги з укосом піднімаються до навколишньої землі
+DESC=('Клочківський узвіз','Бурсацький узвіз','Соборний узвіз','Скрипниківський узвіз','Куликівський узвіз')
+from collections import defaultdict
+for nm in DESC:
+  segs=[r['p'] for r in D['roads'] if r.get('n')==nm]
+  if not segs:continue
+  pts=[q for p in segs for q in p]
+  # точки дороги через 5 м і їх висоти
+  S=[]
+  for p in segs:
+    for i in range(1,len(p)):
+      a,b=p[i-1],p[i];L=math.hypot(b[0]-a[0],b[1]-a[1]);n=max(1,int(L/4))
+      for k in range(n+1):S.append((a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n))
+  hv=lambda x,z:float(Hf[min(max(int(round((z-z0)/st)),0),Hf.shape[0]-1),min(max(int(round((x-x0)/st)),0),Hf.shape[1]-1)])
+  # головна вісь узвозу: від найвищої кінцевої точки до найнижчої
+  ends=[p[0] for p in segs]+[p[-1] for p in segs];hi=max(ends,key=lambda q:hv(*q));lo=min(ends,key=lambda q:hv(*q))
+  ax,az=lo[0]-hi[0],lo[1]-hi[1];AL=math.hypot(ax,az) or 1;ax/=AL;az/=AL
+  H0,H1=hv(*hi),min(hv(*lo),min(float(elev(LAT0-z/KZ,LON0+x/KX)) for x,z in S))
+  prof=lambda x,z:H0+(H1-H0)*min(1,max(0,((x-hi[0])*ax+(z-hi[1])*az)/AL))**1.15
+  w=6.5;bank=.32;cut=0
+  for (x,z) in S:
+    t=prof(x,z);ci,cj=int(round((z-z0)/st)),int(round((x-x0)/st))
+    for di in range(-6,7):
+      for dj in range(-6,7):
+        i,j=ci+di,cj+dj
+        if not(0<=i<Hf.shape[0] and 0<=j<Hf.shape[1]):continue
+        d=math.hypot(di*st,dj*st);lim=t+max(0,d-w)*bank
+        if Hf[i,j]>lim:Hf[i,j]=lim;cut+=1
+  print('узвіз',nm,'верх',round(H0,1),'низ',round(H1,1),'клітинок прорізано',cut)
 # площадка «Дзеркального струменя» (фото 2018–2021): рівна гранітна площа з неглибокими сходами — вирівнюємо круг 35 м навколо фонтану
 for b in D['b']:
   if 'струмін' in (b.get('n') or ''):
