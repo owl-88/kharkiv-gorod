@@ -1476,6 +1476,7 @@ function build(){console.time('build');initH();initLake();HX=D.hx-4;HZ=D.hz-4;if
   if(b.part&&/Виконавчий комітет Харківської міської ради/.test(b.pn||'')&&b.h<=24.5)continue;// нижні частини перекриває основний корпус з фото — без двоїння
   if(b.n==='ТРЦ «Нікольський»'){nikolsky(b,m.cx,m.cz);continue}
   if(b.n==='Кіноконцертна зала "Україна"'){kkzUkraina(b);continue}
+  if(b.n==='Villa Tartufo'){villaTartufo(b);tmpc.set('#2a2e31');tmpc.lerp(snowC,WINTER?.2:0);hipRoof(b.p,4.7+(EXB||0),3.2,m.cx,m.cz,ROOF,tmpc);continue}
   if(b.n==='Кристал'&&Math.hypot(m.cx-128,m.cz-370)<15){crystalCafe(b);continue}
   if(b.n==='Сьомий склад'){seventhSklad(b,m.cx,m.cz);continue}if(b.k==='retail'&&b.ad==='Григорія Сковороди, 37'){mcdPavilion(b,m.cx,m.cz);continue}
   if(b.k==='commercial'&&Math.hypot(m.cx-486,m.cz+210)<4){stekliashka(b,m.cx,m.cz);continue}
@@ -2007,6 +2008,17 @@ function poeziiSquare(){const P0=poezPlan();if(!P0)return;const{K,MX,MZ,CR,IN,st
  POEZ.lamps=LP.length;
 }
 const POEZ={};
+// ===== ресторан у саду Шевченка (контур OSM «Villa Tartufo»; фото «Сад Шевченка. Зима. Вхід до ресторану», 2022, і «Ресторан у саду», 2023, Andreeva Aliona01, CC BY-SA 4.0):
+// скляні стіни в темних рамах, білі ліпні пілястри на кутах і біля входу, мідно-руда смуга під карнизом, крутий темний фальцевий дах
+function villaTartufo(b){const p=b.p;b.h=4.7;const y0=EXB!=null?EXB:THmin(p);const GLS=new THREE.MeshPhongMaterial({color:0x1f2a32,shininess:80,specular:0x5d6f7c,side:THREE.DoubleSide}),FR=mat(0x1f2326),WH=mat(0xf3f1ea),CU=mat(0x8a3f2a);
+ extrude(p,0,.35,[mat(0x8d8a84),mat(0x8d8a84)]);addPoly(p,4.7,null);
+ for(let i=0;i<p.length;i++){const A=p[i],C=p[(i+1)%p.length],L=Math.hypot(C[0]-A[0],C[1]-A[1]);if(L<.5)continue;let nx=-(C[1]-A[1])/L,nz=(C[0]-A[0])/L;if(pip((A[0]+C[0])/2+nx*.4,(A[1]+C[1])/2+nz*.4,p)){nx=-nx;nz=-nz}const ry=Math.atan2(nx,nz),mx=(A[0]+C[0])/2,mz=(A[1]+C[1])/2;
+  const gl=mesh(PLANE,GLS,mx,y0+2.35,mz,L,4,1,null,true);gl.rotation.y=ry;gl.userData.dr=1;
+  const n=Math.max(1,Math.round(L/1.5));for(let k=1;k<n;k++){const t=k/n;const f=mesh(BOX,FR,A[0]+(C[0]-A[0])*t+nx*.04,y0+2.35,A[1]+(C[1]-A[1])*t+nz*.04,.08,4,.08,null);f.rotation.y=ry;f.userData.dr=1}
+  const tr=mesh(BOX,FR,mx+nx*.04,y0+2.6,mz+nz*.04,L,.08,.08,null);tr.rotation.y=ry;tr.userData.dr=1;
+  const cu=mesh(BOX,CU,mx+nx*.12,y0+4.45,mz+nz*.12,L+.3,.5,.12,null);cu.rotation.y=ry;cu.userData.dr=1}
+ for(const[x,z]of p){const g=new THREE.Group();g.position.set(x,y0,z);g.userData.dr=1;scene.add(g);mesh(BOX,WH,0,2.2,0,.75,4.4,.75,g);mesh(BOX,WH,0,4.25,0,.95,.3,.95,g);mesh(BOX,WH,0,.25,0,.95,.5,.95,g);for(let y=.9;y<4;y+=.6)mesh(BOX,WH,0,y,0,.82,.08,.82,g)}
+ Z.push({name:'Ресторан у саду Шевченка',x:275,z:91,a:'restaurant',acts:[['Обід',-450,{fo:60,en:5}]]})}
 // ===== Кафе «Кристал» у саду Шевченка (фото «Сад Шевченка. Зима 2021. Кафе Кристал», Andreeva Aliona01, CC BY-SA 4.0): круглий одноповерховий павільйон,
 // скляна стіна за кільцем білих колон під плоским круглим дахом з білим карнизом; позаду — службовий корпус
 function crystalCafe(b){const p=b.p;const cx=129,cz=363,R=14.2;const y0=THmin(p);const g=new THREE.Group();g.position.set(cx,y0,cz);g.userData.dr=1;scene.add(g);
@@ -2722,6 +2734,7 @@ function arriveTaxi(){const c=TAXI.c,d=TAXI.d;inCar=null;P.visible=true;const rx
 function endTaxi(){const c=TAXI.c;TAXI=null;c.taxi=0;c.ai=false;c.g.visible=false;const i=CARS.indexOf(c);if(i>=0)CARS.splice(i,1);scene.remove(c.g)}
 // ===== Источники и авторы (меню «Источники и авторы»): все фото и данные, которые использованы в игре =====
 const CREDITS={photos:[
+ ['Ресторан у саду Шевченка, 2022–2023','«Сад Шевченка. Зима. Вхід до ресторану», «Ресторан у саду»','Andreeva Aliona01','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/Category:Cafe_in_Shevchenko_Garden'],
  ['Кафе «Кристал», сад Шевченка, 2021','«Сад Шевченка. Зима 2021. Кафе Кристал»','Andreeva Aliona01','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/Category:Crystal,_Shevchenko_Garden'],
  ['ККЗ «Україна», сад Шевченка, 2021','«Concert Hall Ukraine Kharkiv 2021» (серія)','Serhii Bobok','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/Category:Ukraina_concert_hall,_Kharkiv'],
  ['Знак метро у входов','«Kharkiv Metro logo.svg»','КП «Харківський метрополітен» (векторизация — участник Wikimedia Commons)','Public domain','https://commons.wikimedia.org/wiki/File:Kharkiv_Metro_logo.svg'],
