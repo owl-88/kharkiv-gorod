@@ -1031,7 +1031,7 @@ function extrude(pts,y0,y1,mats){try{const m=extrude0(pts,y0,y1,mats);if(m&&HG){
   // дом на склоне: низ стен опускаем до тротуара в каждой точке — витрины идут вниз вместе с улицей, без серой «подставки»
   if(Math.abs(y0)<.01){const P=m.geometry.attributes.position,by=m.position.y;for(let i=0;i<P.count;i++)if(Math.abs(P.getY(i)-y0)<.01){const t=TH(P.getX(i),P.getZ(i))+.18-by;if(t<P.getY(i)-.02&&t>-3.5)P.setY(i,t)}P.needsUpdate=true;m.geometry.computeBoundingSphere();m.geometry.computeVertexNormals()}}return m}catch(e){return null}}
 // ===== рельеф: карта высот (Copernicus DEM, очищена от домов и деревьев), м относительно медианы района =====
-let HG=null,NKP=null,NKY=0,NKB=null;function initH(){const h=D.hgt;HG=h?{x0:h.x0,z0:h.z0,st:h.st,nx:h.nx,nz:h.nz,a:Float32Array.from(h.d,v=>v/10)}:null;
+let LOWR=null,HG=null,NKP=null,NKY=0,NKB=null;function initH(){const h=D.hgt;HG=h?{x0:h.x0,z0:h.z0,st:h.st,nx:h.nx,nz:h.nz,a:Float32Array.from(h.d,v=>v/10)}:null;
  // ТРЦ «Нікольський» стоїть на схилі: усередині підлоги горизонтальні на рівні входу, рельєф під будівлею не показуємо
  {const b=D.b.find(b=>b.n==='ТРЦ «Нікольський»');if(b&&HG){NKP=b.p;NKY=THo(363.4,1357);NKB=[1e9,1e9,-1e9,-1e9];for(const[x,z]of b.p){NKB[0]=Math.min(NKB[0],x);NKB[1]=Math.min(NKB[1],z);NKB[2]=Math.max(NKB[2],x);NKB[3]=Math.max(NKB[3],z)}}}}
 function TH(x,z){if(LK&&x>LK.bb[0]&&x<LK.bb[2]&&z>LK.bb[1]&&z<LK.bb[3])return lakeH(x,z);if(NKP&&x>NKB[0]&&x<NKB[2]&&z>NKB[1]&&z<NKB[3]&&pip(x,z,NKP)){let dm=1e9;for(let i=0,j=NKP.length-1;i<NKP.length;j=i++)dm=Math.min(dm,segD(x,z,NKP[j][0],NKP[j][1],NKP[i][0],NKP[i][1])[0]);if(dm>.8)return NKY}return THo(x,z)}
@@ -1234,6 +1234,16 @@ let KITP=null;function kitPre(){KITP=[];for(const b of D.b){if(b.ad&&/^Рима�
  for(const b of D.b)if(!b.part&&b.ad&&(HOUSEKIT[b.ad]||HOUSEPH[b.ad]))KITP.push(b)}
 const inKit=(x,z)=>KITP&&KITP.some(k=>pip(x,z,k.p));
 const HOUSEKIT={
+ // Григорія Сковороди — за фото Commons 2020–2026 (див. «Джерела»): 3 — модерн, сіра штукатурка з ліпними панно на еркері; 14 (інститут Мечникова) — світлий неокласицизм з колонами;
+ // 31 — рожевий двоповерховий з білими лиштвами; 41 і 57 — рустований камінь; 53 — білий модерн; 54 — світло-вохристий сталінський; 62 — білий з арковими вікнами
+ 'Григорія Сковороди, 3':{gf:4.6,wall:'#c9c6bb',trim:'#f1efe8',bay:3,pil:1,win:'rect',balc:[2,3],balcEvery:3,fh:3.4},
+ 'Григорія Сковороди, 14':{gf:5,wall:'#d9dad6',trim:'#f4f4f2',gwin:'rect',bay:3.2,cols:1,colFrom:0,win:'rect',bands:1,fh:4},
+ 'Григорія Сковороди, 31':{gf:3.6,wall:'#d99aa0',trim:'#f8f2ee',bay:2.8,win:'hood',fh:3.4},
+ 'Григорія Сковороди, 41':{gf:4.4,wall:'#a89c86',trim:'#c9bfae',rust:'#7d725f',stripe:'all',bay:3,win:'rect',fh:3.4},
+ 'Григорія Сковороди, 53':{gf:4.4,wall:'#e3e2dd',trim:'#fbfbf8',bay:3,pil:1,win:'rect',bands:1,fh:3.4},
+ 'Григорія Сковороди, 54':{gf:4.8,wall:'#d8cfb6',trim:'#efe9da',bay:3.2,win:'rect',balc:[1,2,3,4],balcEvery:3,fh:3.3},
+ 'Григорія Сковороди, 57':{gf:4.2,wall:'#a99b84',trim:'#c8bca8',rust:'#7a6e5c',stripe:'all',bay:3,win:'ped',fh:3.5},
+ 'Григорія Сковороди, 62':{gf:4,wall:'#eef0ef',trim:'#ffffff',gwin:'arch',bay:3.2,pil:1,win:'arch',fh:3.6},
  // Римарська — за фото Commons 2018–2025 (див. «Джерела»): «Саламандра» (22) — вохра з колосальними колонами і арковими вікнами першого поверху; 23 — рожевий модерн з арками;
  // 19 — світлий модерн; 9 — жовтий двоповерховий; 4 — білий одноповерховий на бутовому цоколі; філармонія (21) — кремова з білими пілястрами
  'Римарська, 22':{gf:5.2,wall:'#d8c27c',trim:'#f2ead0',gwin:'arch',gw:2.4,bay:3.2,cols:1,colFrom:1,win:'rect',balc:[1],balcEvery:2,fh:3.7},
@@ -1390,7 +1400,10 @@ function rotunda(cx,cz,R,H){const y0=EXB||0,G=new THREE.Group();G.position.set(c
  mesh(CYL,mat(0xc9c7c0),0,.25,0,R+.4,.5,R+.4,G);for(let i=0;i<8;i++){const a=i*Math.PI/4;mesh(CYL8,wh,Math.cos(a)*R,.5+H/2,Math.sin(a)*R,.18,H,.18,G)}
  mesh(CYL,wh,0,.5+H+.25,0,R+.35,.5,R+.35,G);const d=new THREE.Mesh(new THREE.SphereGeometry(R+.3,20,8,0,Math.PI*2,0,Math.PI/2),rf);d.scale.y=.55;d.position.y=.5+H+.5;G.add(d);mesh(SPH,wh,0,.5+H+.5+(R+.3)*.55+.15,0,.25,.4,.25,G)}
 function buildTerrain(){if(HG){// рельеф земли — сетка по карте высот (шаг как у данных)
-  const nx=HG.nx,nz=HG.nz,st=HG.st;const pos=new Float32Array(nx*nz*3),uv=new Float32Array(nx*nz*2);for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const k=j*nx+i,x=HG.x0+i*st,z=HG.z0+j*st;pos[k*3]=x;pos[k*3+1]=HG.a[k]-.03;pos[k*3+2]=z;uv[k*2]=x/10;uv[k*2+1]=-z/10}
+  // під дорогами й тротуарами сітку рельєфу малюємо на 35 см нижче, щоб сніг не «проростав» крізь асфальт і бруківку (висоти для руху — без змін)
+  LOWR=new Float32Array(HG.nx*HG.nz);for(const r of D.roads){const w=(r.l?Math.max(6,r.l*3.4):7)/2+5;for(let q=1;q<r.p.length;q++){const a=r.p[q-1],b=r.p[q];const i0=Math.max(0,Math.floor((Math.min(a[0],b[0])-w-HG.x0)/HG.st)),i1=Math.min(HG.nx-1,Math.ceil((Math.max(a[0],b[0])+w-HG.x0)/HG.st)),j0=Math.max(0,Math.floor((Math.min(a[1],b[1])-w-HG.z0)/HG.st)),j1=Math.min(HG.nz-1,Math.ceil((Math.max(a[1],b[1])+w-HG.z0)/HG.st));
+   for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const x=HG.x0+i*HG.st,z=HG.z0+j*HG.st;if(segD(x,z,a[0],a[1],b[0],b[1])[0]<w)LOWR[j*HG.nx+i]=.35}}}
+  const nx=HG.nx,nz=HG.nz,st=HG.st;const pos=new Float32Array(nx*nz*3),uv=new Float32Array(nx*nz*2);for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const k=j*nx+i,x=HG.x0+i*st,z=HG.z0+j*st;pos[k*3]=x;pos[k*3+1]=HG.a[k]-.03-(LOWR?LOWR[k]:0);pos[k*3+2]=z;uv[k*2]=x/10;uv[k*2+1]=-z/10}
   const tT=snowT.clone();tT.needsUpdate=true;tT.repeat.set(1,1);const tm=new THREE.MeshLambertMaterial({map:tT,polygonOffset:true,polygonOffsetFactor:2,polygonOffsetUnits:4});
   if(NKP){const pts=NKP.slice(0,64);const U={nkP:{value:pts.map(([x,z])=>new THREE.Vector2(x,z)).concat(Array(64-pts.length).fill(new THREE.Vector2()))},nkN:{value:pts.length}};
    tm.onBeforeCompile=sh=>{Object.assign(sh.uniforms,U);sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWP;').replace('#include <project_vertex>','#include <project_vertex>\nvWP=(modelMatrix*vec4(transformed,1.)).xyz;');
@@ -1525,7 +1538,7 @@ function build(){console.time('build');initH();initLake();HX=D.hx-4;HZ=D.hz-4;if
     const ca=Math.cos(ba),sa=Math.sin(ba);let u1=1e9,u2=-1e9,v1=1e9,v2=-1e9;for(const[x,z]of p){const u=(x-cx)*ca+(z-cz)*sa,v=-(x-cx)*sa+(z-cz)*ca;u1=Math.min(u1,u);u2=Math.max(u2,u);v1=Math.min(v1,v);v2=Math.max(v2,v)}
     for(let v=v1+R*.6;v<v2;v+=R)for(let u=u1+R*.6+((Math.round((v-v1)/R)%2)?R*.5:0);u<u2;u+=R){const ju=(rr()-.5)*R*.22,jv=(rr()-.5)*R*.22;const x=cx+(u+ju)*ca-(v+jv)*sa,z=cz+(u+ju)*sa+(v+jv)*ca;if(pip(x,z,p)&&free(x,z,R*.82))put(x,z)}}}
    for(let i=c0;i<TP.length;i++){if(!TP[i].spr)TP[i].dec=garden?1:0;if(!garden)TP[i].big=rr()<.6?1:0}return TP.length-c0};
-  window.__gardenTrees=plantWood(GW,7.5,4000,true);OW.sort((a,b)=>{const[ax,az]=cen(a),[bx,bz]=cen(b);return Math.hypot(ax-200,az-400)-Math.hypot(bx-200,bz-400)});window.__woodTrees=0}// правило проєкту: дерева лише з OSM (точки natural=tree); у лісосмугах, парках і газонах вигаданих дерев не саджаємо. Виняток — сад Шевченка, розставлений за фото
+  window.__gardenTrees=plantWood(GW,7.5,4000,true);OW.sort((a,b)=>{const[ax,az]=cen(a),[bx,bz]=cen(b);return Math.hypot(ax-200,az-400)-Math.hypot(bx-200,bz-400)});window.__woodTrees=plantWood(OW,9.5,5200,false)}if(A.park)scat(D.areas.filter(a=>a.t==='park'&&!/Шевченка/.test(a.n||'')).map(a=>a.p),70,1600);/* сквери й парки (зокрема біля Дзеркального струменя) — з деревами, поза алеями */// лісові масиви з OSM (natural=wood / landuse=forest) — дерева там є; рядами, як у міських скверах. Газони й парки без позначки дерев — без вигаданих дерев. Правило проєкту: дерева лише з OSM (точки natural=tree); у лісосмугах, парках і газонах вигаданих дерев не саджаємо. Виняток — сад Шевченка, розставлений за фото
  if(LK){for(let i=TP.length-1;i>=0;i--){const t=TP[i];if(t[0]>LK.bb[0]&&t[0]<LK.bb[2]&&t[1]>LK.bb[1]&&t[1]<LK.bb[3]&&lakeSD(t[0],t[1])<LK.band+.8)TP.splice(i,1)}}// на ступенях каскада деревьев нет — только вазоны
  {// никаких деревьев в чашах фонтанов и водоёмах (и в 1,5 м от бортика)
   const WP=D.areas.filter(a=>a.t==='water'||a.t==='fountain').map(a=>a.p);const dE=(x,z,p)=>{let m=1e9;for(let i=0;i<p.length;i++){const[d]=segD(x,z,p[i][0],p[i][1],p[(i+1)%p.length][0],p[(i+1)%p.length][1]);if(d<m)m=d}return m};
@@ -1534,7 +1547,7 @@ function build(){console.time('build');initH();initLake();HX=D.hx-4;HZ=D.hz-4;if
  plantTrees(TP);fences(D.fen);
  // стволы — препятствия для игрока и машин (камеру не цепляют)
  for(const t of TP){const r=t.big?.32:.24,[x,z]=t;const o=addPoly([[x-r,z-r],[x+r,z-r],[x+r,z+r],[x-r,z+r]],4,null);o.tree=1}
- metroSquare();arches();bursatskyi();oldSigns();rymTower();if(D.zoo)buildZoo(D.zoo);{const MN=D.areas.find(a=>a.t==='monument'&&/Україна, що летить/.test(a.n||''));if(MN)independenceMonument(MN.p.reduce((s2,q)=>s2+q[0],0)/MN.p.length,MN.p.reduce((s2,q)=>s2+q[1],0)/MN.p.length)}
+ metroSquare();arches();bursatskyi();oldSigns();rymTower();bookMarket();if(D.zoo)buildZoo(D.zoo);{const MN=D.areas.find(a=>a.t==='monument'&&/Україна, що летить/.test(a.n||''));if(MN)independenceMonument(MN.p.reduce((s2,q)=>s2+q[0],0)/MN.p.length,MN.p.reduce((s2,q)=>s2+q[1],0)/MN.p.length)}
  // фонари, лавочки (реальные точки)
  const dm=DM;
  const KSQ=D.areas.find(a=>a.t==='square'&&pip(121,1250,a.p)||a.t==='square'&&Math.hypot(a.p.reduce((s2,q)=>s2+q[0],0)/a.p.length-136,a.p.reduce((s2,q)=>s2+q[1],0)/a.p.length-1226)<4);
@@ -1932,8 +1945,10 @@ function buildSigns(){const L=(D.sig||[]).filter(s=>s.k!=='s');if(!L.length)retu
   inst(pg,fm,P,(q,o)=>{o.position.set(q[0]-Math.sin(q[2])*.04,2.45,q[1]-Math.cos(q[2])*.04);o.rotation.y=q[2]+Math.PI});inst(pg,BK,P,(q,o)=>{o.position.set(q[0],2.45,q[1]);o.rotation.y=q[2]})}
  // знаки на розтяжках: трос поперек проїжджої частини на висоті ~6 м між двома опорами контактної мережі, знак висить над смугою
  {const W2=mat(0x2a2c2e),PL=mat(0x7d8288);const poles=[],signs={};for(const k in HANG)for(const[x,z,h,w]of HANG[k]){const rx=-Math.cos(h),rz=Math.sin(h);const hw=(w||8)/2+1.2;
-   const ax=x+rx*hw,az=z+rz*hw,bx=x-rx*hw,bz=z-rz*hw;poles.push([ax,az],[bx,bz]);const cab=mesh(CYL6,W2,x,6.2,z,.015,hw*2,.015,null);cab.rotation.order='YXZ';cab.rotation.y=Math.atan2(rx,rz);cab.rotation.x=Math.PI/2;cab.userData.dr=1;
-   const sx=x+rx*(w||8)/4,sz=z+rz*(w||8)/4;(signs[k]||(signs[k]=[])).push([sx,sz,h]);mesh(CYL6,W2,sx,5.95,sz,.01,.5,.01,null).userData.dr=1}
+   const out=sg=>{let d=hw;for(;d<16;d+=.5){const px=x+rx*sg*d,pz=z+rz*sg*d;if(carEdge(px,pz)>=.6&&!inMedian(px,pz))return[px,pz,d]}return null};/* опори — лише на тротуарі, не на проїжджій частині */
+   const A=out(1),Bq=out(-1);if(!A||!Bq)continue;poles.push([A[0],A[1]],[Bq[0],Bq[1]]);const cx2=(A[0]+Bq[0])/2,cz2=(A[1]+Bq[1])/2,LL=Math.hypot(A[0]-Bq[0],A[1]-Bq[1]);
+   const cab=mesh(CYL6,W2,cx2,TH(cx2,cz2)+6.2,cz2,.015,LL,.015,null);cab.rotation.order='YXZ';cab.rotation.y=Math.atan2(rx,rz);cab.rotation.x=Math.PI/2;cab.userData.dr=1;
+   const sx=x+rx*(w||8)/4,sz=z+rz*(w||8)/4;(signs[k]||(signs[k]=[])).push([sx,sz,h]);mesh(CYL6,W2,sx,TH(sx,sz)+5.95,sz,.01,.5,.01,null).userData.dr=1}
   inst(CYL8,PL,poles,(q,o)=>{o.position.set(q[0],3.3,q[1]);o.scale.set(.09,6.6,.09)});
   for(const k in signs){const P2=signs[k];const fm=new THREE.MeshLambertMaterial({map:signTex(k),transparent:true,alphaTest:.4,side:THREE.FrontSide});const pg=new THREE.PlaneGeometry(.7,.7);
    inst(pg,fm,P2,(q,o)=>{o.position.set(q[0]-Math.sin(q[2])*.04,5.45,q[1]-Math.cos(q[2])*.04);o.rotation.y=q[2]+Math.PI});inst(pg,BK,P2,(q,o)=>{o.position.set(q[0],5.45,q[1]);o.rotation.y=q[2]})}
@@ -1961,6 +1976,15 @@ function rymTower(){const bs=D.b.filter(b=>b.ad==='Римарська, 7');if(!b
  const g=new THREE.Group();g.position.set(tx,THmin(b.p)+b.h,tz);g.userData.dr=1;scene.add(g);const WT=mat(0xe9e6df),BL=new THREE.MeshPhongMaterial({color:0x2f6fb5,shininess:60,specular:0x8fb6e0}),GD=new THREE.MeshPhongMaterial({color:0xd6b04a,shininess:90,specular:0xffeeaa});
  mesh(CYL8,WT,0,2.2,0,2.1,4.4,2.1,g);for(let k=0;k<8;k++){const a=k/8*6.28+.39;const w=mesh(BOX,mat(0x22313b),Math.sin(a)*2.0,2.6,Math.cos(a)*2.0,.7,1.6,.05,g);w.rotation.y=a}
  mesh(CYL8,WT,0,4.6,0,2.35,.4,2.35,g);const d=mesh(SPH,BL,0,4.8,0,2.1,2.6,2.1,g);d.scale.y=1.25;mesh(CYL8,GD,0,7.7,0,.18,.9,.18,g);mesh(SPH,GD,0,8.4,0,.32,.4,.32,g);mesh(CONE,GD,0,9.2,0,.08,1.2,.08,g)}
+// ===== Книжковий ринок «Райський куточок» («Балка», Клочківська, 30): назва — на фасаді до Клочківської; крамниці — ті, що позначені в OSM усередині ринку (реальні назви)
+function bookMarket(){const B=D.b.find(b=>/Книжковий ринок/.test(b.n||''));if(!B)return;const p=B.p;let cx=0,cz=0;for(const[x,z]of p){cx+=x;cz+=z}cx/=p.length;cz/=p.length;
+ const near=(x,z)=>{let bd=1e9,bx=x,bz=z,nx=0,nz=1;for(let i=0;i<p.length;i++){const A=p[i],C=p[(i+1)%p.length];const[d,px,pz]=segD(x,z,A[0],A[1],C[0],C[1]);if(d<bd){bd=d;bx=px;bz=pz;const L=Math.hypot(C[0]-A[0],C[1]-A[1])||1;nx=-(C[1]-A[1])/L;nz=(C[0]-A[0])/L;if(pip(px+nx*.5,pz+nz*.5,p)){nx=-nx;nz=-nz}}}return[bx,bz,nx,nz]};
+ {let best=null;for(let i=0;i<p.length;i++){const A=p[i],C=p[(i+1)%p.length],L=Math.hypot(C[0]-A[0],C[1]-A[1]);if(L<12)continue;let nx=-(C[1]-A[1])/L,nz=(C[0]-A[0])/L;if(pip((A[0]+C[0])/2+nx*.5,(A[1]+C[1])/2+nz*.5,p)){nx=-nx;nz=-nz}const rd=roadDist((A[0]+C[0])/2+nx*6,(A[1]+C[1])/2+nz*6);if(!best||rd<best.rd)best={mx:(A[0]+C[0])/2,mz:(A[1]+C[1])/2,nx,nz,rd}}
+  if(best){const t=sign('КНИЖКОВИЙ РИНОК',best.mx+best.nx*.1,0,best.mz+best.nz*.1,Math.atan2(best.nx,best.nz),'#1f3f6b','#fff',7,true);t.position.y=TH(best.mx,best.mz)+3.0;t.userData.dr=1;
+   Z.push({name:'Книжковий ринок «Райський куточок»',x:best.mx+best.nx*2,z:best.mz+best.nz*2,a:'marketplace',oh:'Tu-Su 08:00-15:00',acts:[['Купити вживану книжку',-80,{t:20,en:3}],['Купити нову книжку',-250,{t:20,en:3}]]})}}
+ let k=0;for(const q of D.pts){if(q.t!=='poi'||!q.n||!pip(q.x,q.z,p))continue;const[bx,bz,nx,nz]=near(q.x,q.z);const books=/books|stationery|games/.test(q.a||'');
+  Z.push({name:q.n+' (книжковий ринок)',x:bx+nx*1.5,z:bz+nz*1.5,a:q.a,acts:books?[['Купити книжку',-200,{t:15,en:2}],['Купити зошити й канцтовари',-90,{t:10}]]:[['Подивитися товар',0,{t:10}]]});k++}
+ window.__bm=k}
 // ===== Майдан Поезії: трикутний сквер між Сковороди (кол. Пушкінська) і Жон Мироносиць. Погруддя Пушкіна (1904) знято 9.11.2022, постамент розібрано 5.06.2024,
 // після чого «Харківзеленбуд» упорядкував територію — у грі на місці постаменту клумба; гранітна бруківка, газони, лави, ліхтарі, липи по краях
 function wallNear(x,z,r){let best=null,bd=r||6;const c=[];for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const g=GRID.get(gk(Math.floor(x/CS)+i,Math.floor(z/CS)+j));if(g)c.push(...g)}
@@ -2737,6 +2761,7 @@ function arriveTaxi(){const c=TAXI.c,d=TAXI.d;inCar=null;P.visible=true;const rx
 function endTaxi(){const c=TAXI.c;TAXI=null;c.taxi=0;c.ai=false;c.g.visible=false;const i=CARS.indexOf(c);if(i>=0)CARS.splice(i,1);scene.remove(c.g)}
 // ===== Источники и авторы (меню «Источники и авторы»): все фото и данные, которые использованы в игре =====
 const CREDITS={photos:[
+ ['Вулиця Григорія Сковороди, будинки 3, 14, 31, 41, 53, 54, 57, 62 (2020–2026)','категорії «N Hryhoriia Skovorody Street, Kharkiv»','автори Wikimedia Commons (див. сторінки файлів)','CC BY / CC BY-SA','https://commons.wikimedia.org/wiki/Category:Hryhoriia_Skovorody_Street,_Kharkiv'],
  ['Ресторан у саду Шевченка, 2022–2023','«Сад Шевченка. Зима. Вхід до ресторану», «Ресторан у саду»','Andreeva Aliona01','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/Category:Cafe_in_Shevchenko_Garden'],
  ['Кафе «Кристал», сад Шевченка, 2021','«Сад Шевченка. Зима 2021. Кафе Кристал»','Andreeva Aliona01','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/Category:Crystal,_Shevchenko_Garden'],
  ['ККЗ «Україна», сад Шевченка, 2021','«Concert Hall Ukraine Kharkiv 2021» (серія)','Serhii Bobok','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/Category:Ukraina_concert_hall,_Kharkiv'],
