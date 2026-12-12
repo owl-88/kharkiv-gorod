@@ -939,10 +939,22 @@ scene.fog=new THREE.Fog(0xc9d3dd,110,LITE?380:560);
 const hemi=new THREE.HemisphereLight(0xe4ecf5,0x7a838c,0.75);scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xfff0dc,1.0);sun.castShadow=!LITE;sun.shadow.mapSize.set(LITE?1024:2048,LITE?1024:2048);
 {const c=sun.shadow.camera;c.left=-95;c.right=95;c.top=95;c.bottom=-95;c.near=10;c.far=700;}sun.shadow.bias=-0.0008;scene.add(sun);scene.add(sun.target);
-const skyU={top:{value:new THREE.Color(0x6f93bf)},bot:{value:new THREE.Color(0xdfe6ee)}};
-const sky=new THREE.Mesh(new THREE.SphereGeometry(LITE?370:560,24,12),new THREE.ShaderMaterial({uniforms:skyU,side:THREE.BackSide,depthWrite:false,fog:false,
+const skyU={top:{value:new THREE.Color(0x6f93bf)},bot:{value:new THREE.Color(0xdfe6ee)},sunD:{value:new THREE.Vector3(.4,.6,.3)},sunC:{value:new THREE.Color(0xfff0dc)},cT:{value:0},cov:{value:.5},cDay:{value:1}};
+/* небо: градієнт + сонце + кучеві хмари (fbm), що повільно пливуть; нижня сторона хмар темніша, край — підсвічений сонцем */
+const sky=new THREE.Mesh(new THREE.SphereGeometry(LITE?370:560,32,16),new THREE.ShaderMaterial({uniforms:skyU,side:THREE.BackSide,depthWrite:false,fog:false,
  vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
- fragmentShader:'uniform vec3 top;uniform vec3 bot;varying vec3 vP;void main(){float h=clamp(normalize(vP).y*1.8+0.02,0.0,1.0);gl_FragColor=vec4(mix(bot,top,h),1.0);}'}));scene.add(sky);
+ fragmentShader:`uniform vec3 top;uniform vec3 bot;uniform vec3 sunD;uniform vec3 sunC;uniform float cT;uniform float cov;uniform float cDay;varying vec3 vP;
+ float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+ float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);}
+ float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<${LITE?4:6};i++){v+=a*ns(p);p=p*2.03+vec2(1.7,9.2);a*=.5;}return v;}
+ void main(){vec3 d=normalize(vP);float h=clamp(d.y*1.8+0.02,0.,1.);vec3 col=mix(bot,top,h);
+  float sd=max(dot(d,normalize(sunD)),0.);col+=sunC*(pow(sd,600.)*3.*cDay+pow(sd,12.)*.18*cDay);
+  if(d.y>0.){vec2 uv=d.xz/(d.y+.12)*.9+vec2(cT*.012,cT*.004);float n=fbm(uv);float n2=fbm(uv*1.9+vec2(5.,3.));
+   float c=smoothstep(1.-cov,1.-cov+.16,n*.75+n2*.35);float thick=smoothstep(1.-cov,1.,n);
+   vec3 lit=mix(vec3(.62,.66,.72),vec3(1.),cDay)*mix(vec3(1.),sunC,.25);vec3 shade=mix(vec3(.18,.2,.26),vec3(.72,.76,.84),cDay);
+   vec3 cc=mix(lit,shade,thick*.85)+sunC*pow(sd,6.)*.35*cDay*(1.-thick);
+   float fade=smoothstep(0.,.18,d.y);col=mix(col,cc,c*fade*.95);}
+  gl_FragColor=vec4(col,1.);}`}));scene.add(sky);
 function resize(){R.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}addEventListener('resize',resize);resize();
 
 // ---------- утилиты ----------
@@ -1037,6 +1049,16 @@ function extrude(pts,y0,y1,mats){try{const m=extrude0(pts,y0,y1,mats);if(m&&HG){
 // ===== рельеф: карта высот (Copernicus DEM, очищена от домов и деревьев), м относительно медианы района =====
 let SQ=null;function sqH(x,z){if(!SQ)return null;const fx=x-SQ.x0,fz=z-SQ.z0;if(fx<0||fz<0||fx>SQ.W-1.001||fz>SQ.H-1.001)return null;const i=Math.floor(fx),j=Math.floor(fz),u=fx-i,v=fz-j,G=SQ.G,W=SQ.W;const a=G[j*W+i],b=G[j*W+i+1],c=G[(j+1)*W+i],d=G[(j+1)*W+i+1];if(a!==a||b!==b||c!==c||d!==d){const q=G[Math.round(fz)*W+Math.round(fx)];return q===q?q:null}return(a*(1-u)+b*u)*(1-v)+(c*(1-u)+d*u)*v}
 let LOWR=null,HG=null,NKP=null,NKY=0,NKB=null;function initH(){const h=D.hgt;HG=h?{x0:h.x0,z0:h.z0,st:h.st,nx:h.nx,nz:h.nz,a:Float32Array.from(h.d,v=>v/10)}:null;
+ // горби з DSM (дахи/крони у дворах, парках, посадках): морфологічне «відкриття» вікном ~65 м зрізає вузькі горби, широкі схили й улоговини лишаються;
+ // біля осей вулиць (12 м) не чіпаємо — мости й насипи стоять, як були
+ if(HG){const n=HG.nx,m=HG.nz,a=HG.a,R=6,off=[];for(let dj=-R;dj<=R;dj++)for(let di=-R;di<=R;di++)if(di*di+dj*dj<=R*R+1)off.push([di,dj]);
+  const morph=(src,mn)=>{const o=new Float32Array(n*m);for(let j=0;j<m;j++)for(let i=0;i<n;i++){let v=mn?1e9:-1e9;for(const[di,dj]of off){const ii=i+di,jj=j+dj;if(ii<0||jj<0||ii>=n||jj>=m)continue;const q=src[jj*n+ii];v=mn?Math.min(v,q):Math.max(v,q)}o[j*n+i]=v}return o};
+  const op=morph(morph(a,true),false);const near=new Uint8Array(n*m);
+  for(const r of D.roads){if(r.t==='service')continue;for(let q=1;q<r.p.length;q++){const A=r.p[q-1],B=r.p[q],w=12;const i0=Math.max(0,Math.floor((Math.min(A[0],B[0])-w-HG.x0)/HG.st)),i1=Math.min(n-1,Math.ceil((Math.max(A[0],B[0])+w-HG.x0)/HG.st)),j0=Math.max(0,Math.floor((Math.min(A[1],B[1])-w-HG.z0)/HG.st)),j1=Math.min(m-1,Math.ceil((Math.max(A[1],B[1])+w-HG.z0)/HG.st));
+   for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++)if(segD(HG.x0+i*HG.st,HG.z0+j*HG.st,A[0],A[1],B[0],B[1])[0]<w)near[j*n+i]=1}}
+  let cut=new Float32Array(n*m);for(let k=0;k<n*m;k++)cut[k]=near[k]?0:Math.max(0,a[k]-(op[k]+.3));
+  for(let it=0;it<2;it++){const c2=new Float32Array(n*m);for(let j=0;j<m;j++)for(let i=0;i<n;i++){let s2=0,c=0;for(let dj=-1;dj<=1;dj++)for(let di=-1;di<=1;di++){const ii=i+di,jj=j+dj;if(ii<0||jj<0||ii>=n||jj>=m)continue;s2+=cut[jj*n+ii];c++}c2[j*n+i]=s2/c}cut=c2}
+  let nb=0;for(let k=0;k<n*m;k++){if(cut[k]>.05)nb++;a[k]-=cut[k]}window.__bumps=nb}
  // дороги рівні: висоту вздовж осі згладжуємо (±15 м), поперек проїзна частина й тротуари на одному рівні — горби DTM не пробиваються
  if(HG){const RK={service:0,living_street:0,unclassified:1,residential:1,tertiary_link:2,tertiary:2,secondary_link:3,secondary:3,primary_link:4,primary:4};const A0=HG.a.slice(),n=HG.nx,st=HG.st;HG.a0=A0;
   const H0=(x,z)=>{let fx=(x-HG.x0)/st,fz=(z-HG.z0)/st;fx=Math.max(0,Math.min(n-1.001,fx));fz=Math.max(0,Math.min(HG.nz-1.001,fz));const i=Math.floor(fx),j=Math.floor(fz),u=fx-i,v=fz-j;return(A0[j*n+i]*(1-u)+A0[j*n+i+1]*u)*(1-v)+(A0[(j+1)*n+i]*(1-u)+A0[(j+1)*n+i+1]*u)*v};
@@ -1064,7 +1086,7 @@ let LOWR=null,HG=null,NKP=null,NKY=0,NKB=null;function initH(){const h=D.hgt;HG=
    let PL=null;{let n0=0,sx=0,sz=0,sy=0,sxx=0,szz=0,sxz=0,sxy=0,szy=0;for(let z=bz0;z<=bz1;z+=4)for(let x=bx0;x<=bx1;x+=4){if(!pip(x,z,park.p)||off(x,z)[0]<WO)continue;const y=ref(x,z)+HT,X=x-bx0,Z=z-bz0;n0++;sx+=X;sz+=Z;sy+=y;sxx+=X*X;szz+=Z*Z;sxz+=X*Z;sxy+=X*y;szy+=Z*y}
     if(n0>10){const M=[[sxx,sxz,sx],[sxz,szz,sz],[sx,sz,n0]],V=[sxy,szy,sy];const det=m=>m[0][0]*(m[1][1]*m[2][2]-m[1][2]*m[2][1])-m[0][1]*(m[1][0]*m[2][2]-m[1][2]*m[2][0])+m[0][2]*(m[1][0]*m[2][1]-m[1][1]*m[2][0]);const D0=det(M);const rep=(c)=>M.map((r,i)=>r.map((v,k)=>k===c?V[i]:v));PL=[det(rep(0))/D0,det(rep(1))/D0,det(rep(2))/D0]}}
    for(let j=0;j<H;j++)for(let i=0;i<W;i++){const x=bx0+i,z=bz0+j;const[o,px,pz]=off(x,z);const inP=pip(x,z,park.p);if(o<6.8||(!inP&&o>WO))continue;if(o<WO&&(z<Z0-6||z>Z1+6))continue;
-    const side=THo(px,pz);let h;if(o<WO)h=side;else{let ter=PL?PL[0]*(x-bx0)+PL[1]*(z-bz0)+PL[2]:ref(x,z)+HT;if(!(o<WO+6&&z>Z0-3&&z<Z1+3)){let dE=1e9;for(let k=0,m=park.p.length-1;k<park.p.length;m=k++)dE=Math.min(dE,segD(x,z,park.p[m][0],park.p[m][1],park.p[k][0],park.p[k][1])[0]);if(dE<6){const e=ref(x,z)+.15;ter=e+(ter-e)*(dE/6)*(dE/6)*(3-2*dE/6)}}h=ter;const g=GAP.find(g=>Math.hypot(g[0]-x,g[1]-z)<3.2);if(g&&o<WO+ND*SD)h=side+(ter-side)*Math.max(0,o-WO)/(ND*SD)}G[j*W+i]=h}
+    const side=THo(px,pz);let h;if(o<WO)h=side;else{let ter=PL?PL[0]*(x-bx0)+PL[1]*(z-bz0)+PL[2]:ref(x,z)+HT;if(o<WO+20){const k=Math.max(0,o-WO)/20,sm=k*k*(3-2*k);ter=side+HT+(ter-side-HT)*sm}/* біля стінки сквер рівно на 0,9 м вище тротуару */if(!(o<WO+6&&z>Z0-3&&z<Z1+3)){let dE=1e9;for(let k=0,m=park.p.length-1;k<park.p.length;m=k++)dE=Math.min(dE,segD(x,z,park.p[m][0],park.p[m][1],park.p[k][0],park.p[k][1])[0]);if(dE<6){const e=ref(x,z)+.15;ter=e+(ter-e)*(dE/6)*(dE/6)*(3-2*dE/6)}}h=ter;const g=GAP.find(g=>Math.hypot(g[0]-x,g[1]-z)<3.2);if(g&&o<WO+ND*SD)h=side+(ter-side)*Math.max(0,o-WO)/(ND*SD)}G[j*W+i]=h}
    SQ={park:park.p,G,W,H,x0:bx0,z0:bz0,WO,Z0,Z1,GAP,off,ND,SD};window.__sq=()=>GAP.map(g=>g.map(v=>+v.toFixed(1)));
    for(let j=0;j<HG.nz;j++)for(let i=0;i<n;i++){const x=HG.x0+i*HG.st,z=HG.z0+j*HG.st;const v=sqH(x,z);if(v!=null)HG.a[j*n+i]=v}}}
  // ТРЦ «Нікольський» стоїть на схилі: усередині підлоги горизонтальні на рівні входу, рельєф під будівлею не показуємо
@@ -3039,11 +3061,11 @@ function applyLighting(){const{el,az}=sunPos();const day=ss(-6,6,el),gold=el>-4?
  tT.copy(SKY.nightT).lerp(SKY.duskT,ss(-12,-5,el)).lerp(SKY.goldT,ss(-4,2,el)).lerp(SKY.dayT,ss(4,18,el));
  if(WINTER){tB.lerp(C_(0xc7cfd8),.25*day)}// зимняя дымка — холодная, не «молоко»
  if(ALERT&&ALERT.on){tB.lerp(C_(0x8a8fa3),.18);tT.lerp(C_(0x2c3247),.15)}
- skyU.bot.value.copy(tB);skyU.top.value.copy(tT);scene.fog.color.copy(tB).convertSRGBToLinear();scene.fog.far=(LITE?380:560)*(.72+.28*day);scene.fog.near=110*(.6+.4*day);
+ if(!LITE&&!(ALERT&&ALERT.on)){tT.lerp(C_(0x2a64b8),.5*day);tB.lerp(C_(0xb4cbe4),.35*day)}/* ясне глибоке небо, як на референсах */skyU.bot.value.copy(tB);skyU.top.value.copy(tT);skyU.sunD.value.copy(SUNDIR);skyU.sunC.value.copy(sun.color);skyU.cDay.value=Math.max(.15,day);skyU.cT.value=performance.now()/1000;skyU.cov.value=WINTER?.44:.38;scene.fog.color.copy(tB).convertSRGBToLinear();scene.fog.far=(LITE?380:560)*(.72+.28*day);scene.fog.near=(LITE?110:170)*(.6+.4*day);
  // солнце (ночью — луна: холодный слабый свет сверху)
- const e=Math.max(el,0)*Math.PI/180;if(el>-1){SUNDIR.set(Math.cos(e)*Math.sin(az),Math.max(.05,Math.sin(e)),-Math.cos(e)*Math.cos(az)).normalize();sun.color.copy(SUNC.lo).lerp(SUNC.hi,ss(3,22,el));sun.intensity=ss(-1,4,el)*(.3+.85*ss(0,22,el))*(WINTER?.92:1)}
+ const e=Math.max(el,0)*Math.PI/180;if(el>-1){SUNDIR.set(Math.cos(e)*Math.sin(az),Math.max(.05,Math.sin(e)),-Math.cos(e)*Math.cos(az)).normalize();sun.color.copy(SUNC.lo).lerp(SUNC.hi,ss(3,22,el));sun.intensity=ss(-1,4,el)*(.3+.85*ss(0,22,el))*(WINTER?.92:1)*(LITE?1:1.3)}
  else{SUNDIR.set(-Math.sin(az)*.5,.8,Math.cos(az)*.5).normalize();sun.color.copy(SUNC.moon);sun.intensity=.16*ss(-1,-8,el)}
- hemi.intensity=.2+.6*day;hemi.color.copy(C_(0x8fa2c4)).lerp(C_(0xe4ecf5),day);hemi.groundColor.copy(C_(0x2a2f38)).lerp(C_(0x7a838c),day);
+ hemi.intensity=.2+(LITE?.6:.5)*day;hemi.color.copy(C_(0x8fa2c4)).lerp(C_(0xe4ecf5),day);hemi.groundColor.copy(C_(0x2a2f38)).lerp(C_(0x7a838c),day);
  R.toneMappingExposure=1.06+.22*(1-day)+.05*gold;
  // свет в окнах, вывесках, фонарях — плавно с сумерками
  const on=1-ss(-3,5,el);LC.day=day;LC.on=on;LC.warm=gold;
