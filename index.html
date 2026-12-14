@@ -1089,30 +1089,19 @@ let LOWR=null,HG=null,NKP=null,NKY=0,NKB=null;function initH(){const h=D.hgt;HG=
  if(HG){const n=HG.nx,m=HG.nz,a=HG.a,R=6,off=[];for(let dj=-R;dj<=R;dj++)for(let di=-R;di<=R;di++)if(di*di+dj*dj<=R*R+1)off.push([di,dj]);
   const morph=(src,mn)=>{const o=new Float32Array(n*m);for(let j=0;j<m;j++)for(let i=0;i<n;i++){let v=mn?1e9:-1e9;for(const[di,dj]of off){const ii=i+di,jj=j+dj;if(ii<0||jj<0||ii>=n||jj>=m)continue;const q=src[jj*n+ii];v=mn?Math.min(v,q):Math.max(v,q)}o[j*n+i]=v}return o};
   const op=morph(morph(a,true),false);const near=new Uint8Array(n*m);
-  for(const r of D.roads){if(r.t==='service')continue;for(let q=1;q<r.p.length;q++){const A=r.p[q-1],B=r.p[q],w=12;const i0=Math.max(0,Math.floor((Math.min(A[0],B[0])-w-HG.x0)/HG.st)),i1=Math.min(n-1,Math.ceil((Math.max(A[0],B[0])+w-HG.x0)/HG.st)),j0=Math.max(0,Math.floor((Math.min(A[1],B[1])-w-HG.z0)/HG.st)),j1=Math.min(m-1,Math.ceil((Math.max(A[1],B[1])+w-HG.z0)/HG.st));
+  for(const r of D.roads){if(!['30172944','38108623','537304484'].includes(String(r.id)))continue;/* лише мости */for(let q=1;q<r.p.length;q++){const A=r.p[q-1],B=r.p[q],w=12;const i0=Math.max(0,Math.floor((Math.min(A[0],B[0])-w-HG.x0)/HG.st)),i1=Math.min(n-1,Math.ceil((Math.max(A[0],B[0])+w-HG.x0)/HG.st)),j0=Math.max(0,Math.floor((Math.min(A[1],B[1])-w-HG.z0)/HG.st)),j1=Math.min(m-1,Math.ceil((Math.max(A[1],B[1])+w-HG.z0)/HG.st));
    for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++)if(segD(HG.x0+i*HG.st,HG.z0+j*HG.st,A[0],A[1],B[0],B[1])[0]<w)near[j*n+i]=1}}
   let cut=new Float32Array(n*m);for(let k=0;k<n*m;k++)cut[k]=near[k]?0:Math.max(0,a[k]-(op[k]+.3));
   for(let it=0;it<2;it++){const c2=new Float32Array(n*m);for(let j=0;j<m;j++)for(let i=0;i<n;i++){let s2=0,c=0;for(let dj=-1;dj<=1;dj++)for(let di=-1;di<=1;di++){const ii=i+di,jj=j+dj;if(ii<0||jj<0||ii>=n||jj>=m)continue;s2+=cut[jj*n+ii];c++}c2[j*n+i]=s2/c}cut=c2}
   let nb=0;for(let k=0;k<n*m;k++){if(cut[k]>.05)nb++;a[k]-=cut[k]}window.__bumps=nb}
- // дороги рівні: висоту вздовж осі згладжуємо (±15 м), поперек проїзна частина й тротуари на одному рівні — горби DTM не пробиваються
- if(HG){const RK={service:0,living_street:0,unclassified:1,residential:1,tertiary_link:2,tertiary:2,secondary_link:3,secondary:3,primary_link:4,primary:4};const A0=HG.a.slice(),n=HG.nx,st=HG.st;HG.a0=A0;
-  const H0=(x,z)=>{let fx=(x-HG.x0)/st,fz=(z-HG.z0)/st;fx=Math.max(0,Math.min(n-1.001,fx));fz=Math.max(0,Math.min(HG.nz-1.001,fz));const i=Math.floor(fx),j=Math.floor(fz),u=fx-i,v=fz-j;return(A0[j*n+i]*(1-u)+A0[j*n+i+1]*u)*(1-v)+(A0[(j+1)*n+i]*(1-u)+A0[(j+1)*n+i+1]*u)*v};
-  const W=new Float32Array(n*HG.nz),T=new Float32Array(n*HG.nz),K=new Int8Array(n*HG.nz).fill(-1);
-  for(const r of D.roads){if(r.t==='service')continue;const rk=RK[r.t]??1,w=r.t==='service'?4.5:r.l?Math.max(6,r.l*3.4):7,full=w/2+(rk?7:1.5),ramp=full+6;/* рівно до фасадів: тротуар і вхід у будинок на одному рівні з дорогою */
-   const S=[],P=r.p;let acc=0;S.push([P[0][0],P[0][1],0]);for(let i=1;i<P.length;i++){const ax=P[i-1][0],az=P[i-1][1],L=Math.hypot(P[i][0]-ax,P[i][1]-az),k=Math.max(1,Math.ceil(L/2));for(let q=1;q<=k;q++)S.push([ax+(P[i][0]-ax)*q/k,az+(P[i][1]-az)*q/k,acc+L*q/k]);acc+=L}
-   let h=S.map(q=>H0(q[0],q[1]));{/* «відкриття» вздовж осі (±25 м): прибирає горби на дорозі (крони, дроти, авто в DSM) */const win=(arr,f)=>arr.map((_,i)=>{let v=arr[i];for(let j=i;j>=0&&S[i][2]-S[j][2]<=25;j--)v=f(v,arr[j]);for(let j=i+1;j<arr.length&&S[j][2]-S[i][2]<=25;j++)v=f(v,arr[j]);return v});h=win(win(h,Math.min),Math.max)}for(let it=0;it<2;it++){const o=h.slice();for(let i=0;i<h.length;i++){let sm=0,c=0;for(let j=i;j>=0&&S[i][2]-S[j][2]<=15;j--){sm+=h[j];c++}for(let j=i+1;j<h.length&&S[j][2]-S[i][2]<=15;j++){sm+=h[j];c++}o[i]=sm/c}h=o}
-   for(let q=1;q<S.length;q++){const a=S[q-1],b=S[q];const i0=Math.max(0,Math.floor((Math.min(a[0],b[0])-ramp-HG.x0)/st)),i1=Math.min(n-1,Math.ceil((Math.max(a[0],b[0])+ramp-HG.x0)/st)),j0=Math.max(0,Math.floor((Math.min(a[1],b[1])-ramp-HG.z0)/st)),j1=Math.min(HG.nz-1,Math.ceil((Math.max(a[1],b[1])+ramp-HG.z0)/st));
-    for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const x=HG.x0+i*st,z=HG.z0+j*st;const[d,px,pz]=segD(x,z,a[0],a[1],b[0],b[1]);if(d>=ramp)continue;const wt=d<=full?1:1-(d-full)/(ramp-full),k=j*n+i;
-     if(wt>W[k]+1e-4||(wt>=W[k]-1e-4&&rk>K[k])){const L=Math.hypot(b[0]-a[0],b[1]-a[1])||1,t=Math.hypot(px-a[0],pz-a[1])/L;W[k]=wt;K[k]=rk;T[k]=h[q-1]+(h[q]-h[q-1])*t}}}}
-  for(let k=0;k<W.length;k++)if(W[k]>0){const w=W[k]*W[k]*(3-2*W[k]);HG.a[k]=A0[k]*(1-w)+T[k]*w}
-  /* між вулицями — «натягнута плівка» (рівняння Лапласа): рівень вулиць, площ і води плавно з'єднується, без горбів; DSM лише в глибині великих парків (>25 м від вулиць, ±2 м) */
-  {const m=HG.nz,N=n*m,a=HG.a,fix=new Uint8Array(N);for(let k=0;k<N;k++)if(W[k]>=.999)fix[k]=1;
-   for(const ar of D.areas){if(ar.t!=='water')continue;let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9;for(const[x,z]of ar.p){x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z)}
-    for(let j=Math.max(0,Math.floor((z0-HG.z0)/st));j<=Math.min(m-1,Math.ceil((z1-HG.z0)/st));j++)for(let i=Math.max(0,Math.floor((x0-HG.x0)/st));i<=Math.min(n-1,Math.ceil((x1-HG.x0)/st));i++)if(pip(HG.x0+i*st,HG.z0+j*st,ar.p))fix[j*n+i]=1}
-   const op=a.slice(),mem=a.slice();for(let it=0;it<(LITE?220:420);it++){for(let j=1;j<m-1;j++)for(let i=1;i<n-1;i++){const k=j*n+i;if(fix[k])continue;const v=(mem[k-1]+mem[k+1]+mem[k-n]+mem[k+n])*.25;mem[k]+=1.85*(v-mem[k])}}
-   const dist=new Int16Array(N).fill(9999),Q=new Int32Array(N);let qh=0,qt=0;for(let k=0;k<N;k++)if(fix[k]){dist[k]=0;Q[qt++]=k}
-   while(qh<qt){const k=Q[qh++],d=dist[k]+1,i=k%n;for(const nb of[i>0?k-1:-1,i<n-1?k+1:-1,k-n,k+n]){if(nb<0||nb>=N||dist[nb]<=d)continue;dist[nb]=d;Q[qt++]=nb}}
-   for(let k=0;k<N;k++){if(fix[k])continue;const dm=dist[k]*st,t=Math.max(0,Math.min(1,(dm-25)/35));a[k]=mem[k]+t*Math.max(-2,Math.min(2,op[k]-mem[k]))}}}
+  // рельєф — одна плавна поверхня: після зрізу горбів DSM згладжуємо всю сітку (гаусс ~15 м). Вулиці, площі й тротуари лежать на тій самій поверхні — без сходинок на перехрестях, ям і горбів; мости (3 у межах мапи) — за вихідним рельєфом
+  if(HG){const n=HG.nx,m=HG.nz,st=HG.st,N=n*m,a=HG.a;HG.a0=a.slice();const BRG=new Set(['30172944','38108623','537304484']);const keep=new Float32Array(N);
+   for(const r of D.roads){if(!BRG.has(String(r.id)))continue;for(let q=1;q<r.p.length;q++){const A=r.p[q-1],B=r.p[q],w=14;const i0=Math.max(0,Math.floor((Math.min(A[0],B[0])-w-HG.x0)/st)),i1=Math.min(n-1,Math.ceil((Math.max(A[0],B[0])+w-HG.x0)/st)),j0=Math.max(0,Math.floor((Math.min(A[1],B[1])-w-HG.z0)/st)),j1=Math.min(m-1,Math.ceil((Math.max(A[1],B[1])+w-HG.z0)/st));
+    for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const d=segD(HG.x0+i*st,HG.z0+j*st,A[0],A[1],B[0],B[1])[0];if(d<w)keep[j*n+i]=Math.max(keep[j*n+i],d<6?1:1-(d-6)/8)}}}
+   const sg=3,R2=9,ker=[];let ks=0;for(let i=-R2;i<=R2;i++){const v=Math.exp(-i*i/(2*sg*sg));ker.push(v);ks+=v}for(let i=0;i<ker.length;i++)ker[i]/=ks;
+   const tmp=new Float32Array(N),out=new Float32Array(N);for(let j=0;j<m;j++)for(let i=0;i<n;i++){let v=0;for(let t=-R2;t<=R2;t++){const ii=Math.min(n-1,Math.max(0,i+t));v+=a[j*n+ii]*ker[t+R2]}tmp[j*n+i]=v}
+   for(let j=0;j<m;j++)for(let i=0;i<n;i++){let v=0;for(let t=-R2;t<=R2;t++){const jj=Math.min(m-1,Math.max(0,j+t));v+=tmp[jj*n+i]*ker[t+R2]}out[j*n+i]=v}
+   for(let k=0;k<N;k++)a[k]=out[k]*(1-keep[k])+HG.a0[k]*keep[k]}
  // сквер «Дзеркальний струмінь»: DSM тут бере крони каштанів за землю (+4 м). За фото (Street View 2015, від користувача):
  // тротуар Сумської на рівні дороги, далі гранітна підпірна стінка ~0,9 м, сквер — на рівні її верху; входи сходами там, де в OSM доріжки
  if(HG){const park=D.areas.find(a=>a.t==='park'&&pip(380,530,a.p));const SL=[];for(const r of D.roads)if(r.n==='Сумська вулиця'&&r.p.some(([x,z])=>x>320&&x<390&&z>420&&z<640))for(let i=1;i<r.p.length;i++)SL.push([r.p[i-1],r.p[i]]);
@@ -1195,7 +1184,7 @@ function medianFill(){const M=new THREE.MeshLambertMaterial({map:asphT,side:THRE
     if(cg&&cg.w===wg)cg.p.push(m);else{const last=cg&&cg.p[cg.p.length-1];if(cg&&cg.p.length>1)gapL.push([cg.p,cg.w,0]);cg={w:wg,p:last?[last,m]:[m]}}}else flush()}}
   flush();if(out.length){ribbon(out,.07,M,9,false);MEDIAN.push(...gapL)}}}
 function ribbon(lines,y,mat2,vScale,discs){const pos=[],uv=[],idx=[];let n=0;
- for(const[pts,w,yo]of lines){const yy=y+(yo||0);let dist=0;const base=n;for(let i=0;i<pts.length;i++){const[x,z]=pts[i];const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)];let tx=b[0]-a[0],tz=b[1]-a[1];const L=Math.hypot(tx,tz)||1;tx/=L;tz/=L;
+ for(const[pts0,w,yo]of lines){/* дробимо на відрізки ≤4 м — стрічка лягає на рельєф, без горбів і пробоїн */const pts=[pts0[0]];for(let i=1;i<pts0.length;i++){const p=pts0[i-1],q=pts0[i],L=Math.hypot(q[0]-p[0],q[1]-p[1]),k=Math.ceil(L/4);for(let j=1;j<=k;j++)pts.push([p[0]+(q[0]-p[0])*j/k,p[1]+(q[1]-p[1])*j/k])}const yy=y+(yo||0);let dist=0;const base=n;for(let i=0;i<pts.length;i++){const[x,z]=pts[i];const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)];let tx=b[0]-a[0],tz=b[1]-a[1];const L=Math.hypot(tx,tz)||1;tx/=L;tz/=L;
    let k=1;if(i>0&&i<pts.length-1){const ux=x-a[0],uz=z-a[1],ul=Math.hypot(ux,uz)||1;const c=(ux/ul)*tx+(uz/ul)*tz;k=Math.min(2.2,1/Math.max(.3,Math.sqrt((1+c)/2)))}
    const nx=-tz*w/2*k,nz=tx*w/2*k;if(i>0)dist+=Math.hypot(x-pts[i-1][0],z-pts[i-1][1]);pos.push(x+nx,yy,z+nz,x-nx,yy,z-nz);uv.push(0,dist/vScale,1,dist/vScale);
    if(i>0)idx.push(n-2,n,n-1,n-1,n,n+1);n+=2}
