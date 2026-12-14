@@ -958,7 +958,32 @@ const sky=new THREE.Mesh(new THREE.SphereGeometry(LITE?370:560,32,16),new THREE.
    vec3 cc=mix(lit,shade,thick*.85)+sunC*pow(sd,6.)*.35*cDay*(1.-thick);
    float fade=smoothstep(0.,.18,d.y);col=mix(col,cc,c*fade*.95);}
   gl_FragColor=vec4(col,1.);}`}));scene.add(sky);
-function resize(){R.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}addEventListener('resize',resize);resize();
+function resize(){R.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+/* ПК: м'яке затінення в кутах і стиках (SSAO з буфера глибини того ж кадру — сцена малюється один раз) + згладжування країв (FXAA); на телефонах і в LITE вимкнено */
+let POST=null;try{if(!LITE&&!MOB&&R.capabilities.isWebGL2&&!/[?&]noao/.test(location.search)){
+ const mkRT=(w,h,d)=>{const t=new THREE.WebGLRenderTarget(w,h,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:!!d});if(d){t.depthTexture=new THREE.DepthTexture(w,h);t.depthTexture.type=THREE.UnsignedIntType}return t};
+ const qs=new THREE.Scene(),qc=new THREE.OrthographicCamera(-1,1,1,-1,0,1),quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),null);quad.frustumCulled=false;qs.add(quad);
+ const VS='varying vec2 vU;void main(){vU=uv;gl_Position=vec4(position.xy,0.,1.);}';
+ const AO=new THREE.ShaderMaterial({uniforms:{tD:{value:null},pInv:{value:new THREE.Matrix4()},P:{value:new THREE.Matrix4()},res:{value:new THREE.Vector2()},rad:{value:1.4},fogF:{value:300.}},vertexShader:VS,depthTest:false,depthWrite:false,
+  fragmentShader:`uniform sampler2D tD;uniform mat4 pInv;uniform mat4 P;uniform vec2 res;uniform float rad;uniform float fogF;varying vec2 vU;
+  vec3 vp(vec2 u){float d=texture2D(tD,u).x;vec4 c=pInv*vec4(u*2.-1.,d*2.-1.,1.);return c.xyz/c.w;}
+  void main(){float d0=texture2D(tD,vU).x;if(d0>=.99999){gl_FragColor=vec4(1.);return;}vec3 p=vp(vU);vec2 px=1./res;
+   vec3 px1=vp(vU+vec2(px.x,0.)),px0=vp(vU-vec2(px.x,0.)),py1=vp(vU+vec2(0.,px.y)),py0=vp(vU-vec2(0.,px.y));
+   vec3 dx=abs(px1.z-p.z)<abs(p.z-px0.z)?px1-p:p-px0,dy=abs(py1.z-p.z)<abs(p.z-py0.z)?py1-p:p-py0;vec3 n=normalize(cross(dx,dy));
+   float sr=rad*P[1][1]/(-p.z)*.5;float ang=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)*6.2832;float ao=0.;
+   for(int i=0;i<12;i++){float fi=float(i);float r=sr*(fi+.5)/12.;float a=ang+fi*2.399;vec2 u=vU+vec2(cos(a),sin(a))*r;if(u.x<0.||u.y<0.||u.x>1.||u.y>1.)continue;vec3 v=vp(u)-p;float L=length(v);ao+=max(0.,dot(n,v/L)-.12)*(1.-smoothstep(rad*.4,rad*1.6,L));}
+   ao=1.-ao/12.*2.4;ao=mix(ao,1.,smoothstep(fogF*.35,fogF*.8,-p.z));gl_FragColor=vec4(vec3(clamp(ao,0.,1.)),1.);}`});
+ const FIN=new THREE.ShaderMaterial({uniforms:{tC:{value:null},tA:{value:null},res:{value:new THREE.Vector2()}},vertexShader:VS,depthTest:false,depthWrite:false,toneMapped:false,
+  fragmentShader:`uniform sampler2D tC;uniform sampler2D tA;uniform vec2 res;varying vec2 vU;float lu(vec3 c){return dot(c,vec3(.299,.587,.114));}
+  void main(){vec2 p=1./res;vec3 cM=texture2D(tC,vU).rgb,cN=texture2D(tC,vU+vec2(0.,p.y)).rgb,cS=texture2D(tC,vU-vec2(0.,p.y)).rgb,cE=texture2D(tC,vU+vec2(p.x,0.)).rgb,cW=texture2D(tC,vU-vec2(p.x,0.)).rgb;
+   float lM=lu(cM),lN=lu(cN),lS=lu(cS),lE=lu(cE),lW=lu(cW);float mn=min(lM,min(min(lN,lS),min(lE,lW))),mx=max(lM,max(max(lN,lS),max(lE,lW)));vec3 c=cM;
+   if(mx-mn>max(.04,mx*.12)){vec2 dir=vec2(-((lN)-(lS)),(lE)-(lW));float dr=max(abs(dir.x)+abs(dir.y),1e-4);dir=clamp(dir/dr,-1.,1.)*p;c=(texture2D(tC,vU+dir*.5).rgb+texture2D(tC,vU-dir*.5).rgb+cM)/3.;}
+   vec2 q=p*2.;float a=(texture2D(tA,vU).r*2.+texture2D(tA,vU+vec2(q.x,0.)).r+texture2D(tA,vU-vec2(q.x,0.)).r+texture2D(tA,vU+vec2(0.,q.y)).r+texture2D(tA,vU-vec2(0.,q.y)).r)/6.;
+   gl_FragColor=vec4(c*a,1.);}`});
+ POST={rt:null,ao:null,w:0,h:0,size(){const pr=R.getPixelRatio(),w=Math.floor(innerWidth*pr),h=Math.floor(innerHeight*pr);if(w===this.w&&h===this.h)return;this.w=w;this.h=h;if(this.rt){this.rt.dispose();this.rt.depthTexture.dispose();this.ao.dispose()}this.rt=mkRT(w,h,true);this.rt.texture.encoding=THREE.sRGBEncoding;this.ao=mkRT(w>>1,h>>1,false)},
+  render(){this.size();R.setRenderTarget(this.rt);R.render(scene,cam);AO.uniforms.tD.value=this.rt.depthTexture;AO.uniforms.pInv.value.copy(cam.projectionMatrixInverse);AO.uniforms.P.value.copy(cam.projectionMatrix);AO.uniforms.res.value.set(this.w>>1,this.h>>1);AO.uniforms.fogF.value=scene.fog?scene.fog.far:400;quad.material=AO;R.setRenderTarget(this.ao);R.render(qs,qc);
+   FIN.uniforms.tC.value=this.rt.texture;FIN.uniforms.tA.value=this.ao.texture;FIN.uniforms.res.value.set(this.w,this.h);quad.material=FIN;R.setRenderTarget(null);R.render(qs,qc)}}}}catch(e){console.warn('POST',e);POST=null}
+function draw(){if(POST&&!window.__noPost){try{POST.render();return}catch(e){console.warn(e);POST=null;R.setRenderTarget(null)}}R.render(scene,cam)}addEventListener('resize',resize);resize();
 
 // ---------- утилиты ----------
 const LIN=m=>{if(m&&!m.userData.lin){if(m.color)m.color.convertSRGBToLinear();if(m.specular)m.specular.convertSRGBToLinear();m.userData.lin=1}return m};const LINO=o=>{o.traverse(c=>{if(c.material)(Array.isArray(c.material)?c.material:[c.material]).forEach(LIN)});return o};const lv=v=>Math.pow(v,2.2);
@@ -1574,12 +1599,14 @@ function build(){console.time('build');initH();initLake();HX=D.hx-4;HZ=D.hz-4;if
   if(phd){}else if(b.part&&/Банк «Північний»/.test(b.pn||'')){houseKit(b,HOUSEKIT['Сумська, 1']);gradusnyk(b,5.4,(b.h*.86-5.4)/.82)}// фото всего южного фасада 2019 г. (градусник и часы — на фото)
   else if(b.part&&inKit(m.cx,m.cz)){}
   else{if(!inG&&m0<1&&b.h>=7&&style!=='modern'){const pt=HG&&EXB!=null?(()=>{/* вітрини — від рівня тротуару вздовж вуличного фасаду, а не від найвищої точки під усім будинком */const fr=b.p.filter(q=>RP&&roadDist(q[0],q[1])<6);const L=fr.length?fr:b.p;return Math.max(0,(fr.length?L.reduce((s2,q)=>s2+TH(q[0],q[1]),0)/L.length:Math.max(...L.map(q=>TH(q[0],q[1]))))-EXB-.05)})():0;if(pt>.35&&pt<b.h-6){extrude(b.p,0,pt,[roofM,PLINTH]);extrude(b.p,pt,pt+4.2,[roofM,facadeMat(style,base,o&&o.shop?'shop':'plain',m.osb)]);low=pt+4.2}else{extrude(b.p,0,4.2,[roofM,facadeMat(style,base,o&&o.shop?'shop':'plain',m.osb)]);low=4.2}}
-  extrude(b.p,low,b.h,[inG&&m0>2?mat(0xb4b6b1):roofM,facadeMat(style,base,false,m.osb)]);}
+  extrude(b.p,low,b.h,[inG&&m0>2?mat(0xb4b6b1):roofM,facadeMat(style,base,false,m.osb)]);
+  if(!inG&&!b.part&&m0<1&&b.h>=7&&style!=='modern'&&b.p.length<=40)ornRing(b.p,EXB||0,b.h,low,base)}
   const area=Math.abs(b.p.reduce((s,q,i)=>{const n=b.p[(i+1)%b.p.length];return s+q[0]*n[1]-n[0]*q[1]},0))/2;
   const wantRoof=['hipped','gabled','pyramidal','mansard','half-hipped','side_hipped','gambrel'].includes(b.rs)||(!b.rs&&style==='classic'&&!b.part&&b.p.length<=16&&b.h<=24&&area>60);
   if(wantRoof&&!inG&&area>40){tmpc.set(b.rc&&/^#[0-9a-f]{6}$/i.test(b.rc)?b.rc:rp(['#3d5a4a','#6b3f2e','#6e757c','#5a6670','#7a4a3a']));tmpc.lerp(snowC,WINTER?.62:0);hipRoof(b.p,b.h+(EXB||0),Math.min(5.5,Math.sqrt(area)*.2),m.cx,m.cz,ROOF,tmpc)}
   if(o&&!b.part&&b.h>=6&&m0<1){const ds=doorSpot(b.p,m.cx,m.cz);if(ds){ds.yb=EXB;ds.b=b;ds.o=o}DOORS.push(ds)}}
  {const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(ROOF.pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(ROOF.col,3));g.computeVertexNormals();const mm=new THREE.Mesh(g,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}));mm.castShadow=mm.receiveShadow=true;mm.userData.dr=1;scene.add(mm)}
+ ornFlush();
  placeDoors(DOORS.filter(Boolean));
  for(const d of DOORS){if(!d||!d.b||d.o.shop)continue;const k=d.b.k;if(!(['apartments','residential','house','dormitory'].includes(k)||(k==='yes'&&!d.b.n&&d.b.h<=33)))continue;Z.push({door:1,name:'Подъезд'+(d.b.ad?', '+d.b.ad:''),x:d.x+d.nx*1.1,z:d.z+d.nz*1.1,acts:[]})}
  // мачта Госпрома
@@ -1845,6 +1872,19 @@ function freeStatic(){const dyn=new Set(),dg=new Set(),dt=new Set();const mark=o
   const ms=Array.isArray(o.material)?o.material:[o.material];for(const m of ms)if(m)for(const k of['map','normalMap','emissiveMap','alphaMap']){const t=m[k];if(!t||dt.has(t)||seenT.has(t)||!t.isCanvasTexture)continue;seenT.add(t);t.onUpdate=function(){const im=this.image;if(im&&im.width)this.image={width:im.width,height:im.height}};nT++}});
  /* один кадр без відсікання — усе статичне вивантажується на GPU, і копії в JS звільняються одразу, а не під час гри */try{const fc=[];scene.traverse(o=>{if(o.isMesh&&o.frustumCulled&&o.visible){fc.push(o);o.frustumCulled=false}});R.render(scene,cam);for(const o of fc)o.frustumCulled=true}catch(e){console.warn(e)}
  window.__freed=[nG,nT]}
+/* об'ємні деталі звичайних класичних будинків (замість пласких коробок): двоступінчастий карниз, міжповерховий поясок над першим поверхом, цоколь; одна спільна геометрія з вершинними кольорами */
+const ORN={pos:[],col:[]};function ornRing(p,y0,h,low,base){let ar=0;for(let i=0;i<p.length;i++){const q=p[i],n=p[(i+1)%p.length];ar+=q[0]*n[1]-n[0]*q[1]}const sg=ar>0?-1:1;const N=p.length;
+ const off=(d)=>p.map((q,i)=>{const a=p[(i-1+N)%N],c=p[(i+1)%N];let n1x=-(q[1]-a[1]),n1z=q[0]-a[0],n2x=-(c[1]-q[1]),n2z=c[0]-q[0];const l1=Math.hypot(n1x,n1z)||1,l2=Math.hypot(n2x,n2z)||1;n1x/=l1;n1z/=l1;n2x/=l2;n2z/=l2;let mx=n1x+n2x,mz=n1z+n2z;const ml=Math.hypot(mx,mz)||1;mx/=ml;mz/=ml;const k=Math.min(2.5,1/Math.max(.4,mx*n1x+mz*n1z));return[q[0]+sg*mx*d*k,q[1]+sg*mz*d*k]});
+ const C=new THREE.Color(base),T=C.clone().lerp(new THREE.Color(0xf4f0e6),.55),D2=C.clone().multiplyScalar(.78);
+ const ring=(d,ya,yb,col)=>{const o=off(d),P=ORN.pos,K=ORN.col;const push=(v,c)=>{P.push(v[0],v[1],v[2]);K.push(c.r,c.g,c.b)};
+  for(let i=0;i<N;i++){const j=(i+1)%N,a=p[i],b=p[j],oa=o[i],ob=o[j];
+   const tri=(u,v,w)=>{push(u,col);push(v,col);push(w,col)};
+   const A=[oa[0],ya,oa[1]],B=[ob[0],ya,ob[1]],A2=[oa[0],yb,oa[1]],B2=[ob[0],yb,ob[1]],I=[a[0],yb,a[1]],J=[b[0],yb,b[1]],Ib=[a[0],ya,a[1]],Jb=[b[0],ya,b[1]];
+   tri(A,B,B2);tri(A,B2,A2);tri(I,A2,B2);tri(I,B2,J);tri(Ib,Jb,B);tri(Ib,B,A)}};
+ const Y=y0+h;ring(.32,Y-.42,Y-.12,T);ring(.18,Y-.62,Y-.42,T);/* карниз */
+ if(low>=3&&low<h-3)ring(.1,y0+low-.08,y0+low+.14,T);/* поясок над першим поверхом */
+ ring(.07,y0-.3,y0+.55,D2)/* цоколь */}
+function ornFlush(){window.__ornT=ORN.pos.length/9;if(!ORN.pos.length)return;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(ORN.pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(ORN.col,3));g.computeVertexNormals();const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}));m.castShadow=m.receiveShadow=true;m.userData.dr=1;scene.add(m);ORN.pos=[];ORN.col=[]}
 function liftScene(){if(!HG)return;const dyn=new Set();for(const c of CARS)dyn.add(c.g);for(const p of PEDS)dyn.add(p.g);dyn.add(P);dyn.add(sky);dyn.add(snow);const M4=new THREE.Matrix4(),V=new THREE.Vector3();
  // посадка на склон: крупный предмет — по нижней точке пятна опоры (край не висит), мелкий — с заглублением 5 см; плоские (зебры, люки) — ровно по рельефу
  const BX=new THREE.Box3();const liftObj=o=>{BX.setFromObject(o);if(BX.isEmpty()){o.position.y+=TH(o.position.x,o.position.z);return}const sx=BX.max.x-BX.min.x,sz=BX.max.z-BX.min.z,sy=BX.max.y-BX.min.y;
@@ -3078,7 +3118,7 @@ const snowGeo=new THREE.BufferGeometry();const SN=2200,sa=new Float32Array(SN*3)
 snowGeo.setAttribute('position',new THREE.BufferAttribute(sa,3));const snow=new THREE.Points(snowGeo,new THREE.PointsMaterial({color:0xffffff,size:.22,transparent:true,opacity:.85}));snow.visible=WINTER;snow.frustumCulled=false;scene.add(snow);
 let last=performance.now(),saveT=0,cullT=0,streetT=0,phase=0,curStreet='';
 const DAY=new THREE.Color(WINTER?0xd3dbe3:SEASON==='summer'?0xbcd4ea:0xc8d2dc),NIGHT=new THREE.Color(0x0c1422),DUSK=new THREE.Color(0x8a7a92),TOPD=new THREE.Color(WINTER?0x5f86b5:0x3f78c0),TOPN=new THREE.Color(0x03070f),tmpC=new THREE.Color();
-function loop(now){requestAnimationFrame(loop);tbSync();const dt=Math.min(.05,(now-last)/1000);last=now;if(running&&!$('menu').classList.contains('on')&&!mapOpen())step(dt,now);if(window.__fc){const f=__fc;cam.position.set(f[0],f[1],f[2]);cam.lookAt(f[3],f[4],f[5]);sky.position.copy(cam.position);sun.position.set(f[3]+SUNDIR.x*300,f[4]+SUNDIR.y*300,f[5]+SUNDIR.z*300);sun.target.position.set(f[3],0,f[5])}if(CHUNKS.length)cullChunks();R.render(scene,cam)}
+function loop(now){requestAnimationFrame(loop);tbSync();const dt=Math.min(.05,(now-last)/1000);last=now;if(running&&!$('menu').classList.contains('on')&&!mapOpen())step(dt,now);if(window.__fc){const f=__fc;cam.position.set(f[0],f[1],f[2]);cam.lookAt(f[3],f[4],f[5]);sky.position.copy(cam.position);sun.position.set(f[3]+SUNDIR.x*300,f[4]+SUNDIR.y*300,f[5]+SUNDIR.z*300);sun.target.position.set(f[3],0,f[5])}if(CHUNKS.length)cullChunks();draw()}
 // ===== солнце Харькова: высота и азимут по дате и времени игры (49,99° с. ш., 36,23° в. д., Киевское время с переходом на летнее) =====
 const SUNDIR=new THREE.Vector3(.4,.6,.3);const LC={day:1,warm:0,on:0};
 function sunPos(){const now=new Date();const Y=now.getFullYear(),dt=new Date(Y,MONTH-1,DAYNUM+S.day-1);const N=Math.round((dt-new Date(Y,0,0))/864e5);
