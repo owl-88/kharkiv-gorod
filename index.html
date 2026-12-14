@@ -961,7 +961,7 @@ const sky=new THREE.Mesh(new THREE.SphereGeometry(LITE?370:560,32,16),new THREE.
    vec3 cc=mix(lit,shade,thick*.85)+sunC*pow(sd,6.)*.35*cDay*(1.-thick);
    float fade=smoothstep(0.,.18,d.y);col=mix(col,cc,c*fade*.95);}
   gl_FragColor=vec4(col,1.);}`}));scene.add(sky);
-function resize(){R.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+function resize(){R.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.fov=cam.aspect<1?Math.min(82,62/Math.pow(cam.aspect,.35)):62;/* вертикальний екран телефону — ширший огляд */cam.updateProjectionMatrix()}
 /* ПК: м'яке затінення в кутах і стиках (SSAO з буфера глибини того ж кадру — сцена малюється один раз) + згладжування країв (FXAA); на телефонах і в LITE вимкнено */
 let POST=null;try{if(!LITE&&!MOB&&R.capabilities.isWebGL2&&!/[?&]noao/.test(location.search)){
  const mkRT=(w,h,d)=>{const t=new THREE.WebGLRenderTarget(w,h,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:!!d});if(d){t.depthTexture=new THREE.DepthTexture(w,h);t.depthTexture.type=THREE.UnsignedIntType}return t};
@@ -3237,9 +3237,9 @@ function qualApply(c){if(LITE||c===QUAL.cur)return;QUAL.cur=c;const hi=c==='high
 function setQual(lv,fromMenu){QUAL.lv=lv;try{localStorage.setItem('kh-q',lv);if(lv==='low')localStorage.setItem('kh-lite','1');else if(LITE)localStorage.setItem('kh-lite','0')}catch(e){}
  if(lv==='low'&&!LITE){save();location.reload();return}if(lv!=='low'&&LITE){save();location.reload();return}
  if(lv==='auto'){QUAL.done=false;QUAL.t0=0;qualApply('high')}else qualApply(lv);if(fromMenu)pause()}
-window.__q={get Q(){return QUAL},set:(l)=>setQual(l)};function qualTick(now){if(QUAL.lv!=='auto'||QUAL.done||LITE||!running)return;if(!QUAL.t0){QUAL.t0=now;QUAL.n=0;return}QUAL.n++;const dt=now-QUAL.t0;if(dt<6000)return;const fps=QUAL.n*1000/dt;QUAL.t0=0;
+window.__q={get Q(){return QUAL},set:(l)=>setQual(l)};function qualTick(now){if(QUAL.lv!=='auto'||QUAL.done||LITE||!running)return;if($('menu').classList.contains('on')){QUAL.t0=0;return}if(!QUAL.w)QUAL.w=now+10000;if(now<QUAL.w)return;/* перші 10 с — завантаження кварталів, не міряємо */if(!QUAL.t0){QUAL.t0=now;QUAL.n=0;return}QUAL.n++;const dt=now-QUAL.t0;if(dt<6000)return;const fps=QUAL.n*1000/dt;QUAL.t0=0;
  if(fps<28&&QUAL.cur==='high'){qualApply('mid');sub('Графика: среднее качество — для плавности (в паузе можно изменить)');return}
- if(fps<20&&QUAL.cur==='mid'){QUAL.done=true;try{localStorage.setItem('kh-lite','1')}catch(e){}sub('Компьютер не тянет полную графику — включаю упрощённую');setTimeout(()=>{save();location.reload()},2500);return}QUAL.done=true}
+ if(fps<20&&QUAL.cur==='mid'&&!MOB){QUAL.done=true;try{localStorage.setItem('kh-lite','1')}catch(e){}sub('Компьютер не тянет полную графику — включаю упрощённую');setTimeout(()=>{save();location.reload()},2500);return}QUAL.done=true}
 let UPB=null;function loop(now){requestAnimationFrame(loop);qualTick(now);tbSync();tileTick();if(UPB){for(const o of UPB)o.frustumCulled=true;UPB=null}if(window.__UPQ&&window.__UPQ.length){UPB=window.__UPQ.splice(0,2000);for(const o of UPB)o.frustumCulled=false}const dt=Math.min(.05,(now-last)/1000);last=now;if(running&&!$('menu').classList.contains('on')&&!mapOpen())step(dt,now);if(window.__fc){const f=__fc;cam.position.set(f[0],f[1],f[2]);cam.lookAt(f[3],f[4],f[5]);sky.position.copy(cam.position);sun.position.set(f[3]+SUNDIR.x*300,f[4]+SUNDIR.y*300,f[5]+SUNDIR.z*300);sun.target.position.set(f[3],0,f[5])}if(CHUNKS.length)cullChunks();draw()}
 // ===== солнце Харькова: высота и азимут по дате и времени игры (49,99° с. ш., 36,23° в. д., Киевское время с переходом на летнее) =====
 const SUNDIR=new THREE.Vector3(.4,.6,.3);const LC={day:1,warm:0,on:0};
@@ -3302,8 +3302,8 @@ function step(dt,now){
   for(const p of PEDS)if(p.g.visible)p.g.position.y=TH(p.g.position.x,p.g.position.z);if(!inCar&&P.visible===false){} }
  alertTick();kwTick(dt);taxiTick(dt);crowdTick(dt);FLAGS.forEach((f,i)=>f.rotation.z=Math.sin(now/600+i)*.08);
  policeTick(dt);missionTick(dt);if(S.wp&&Math.hypot(S.wp.x-tp.x,S.wp.z-tp.z)<10){big('НА МЕСТЕ','#c13cff');setWp(null)}
- const dist=inCar?(inCar.L>6?18:11):6;let cx=tp.x+Math.sin(camYaw)*Math.cos(camPitch)*dist,cz=tp.z+Math.cos(camYaw)*Math.cos(camPitch)*dist,cy=tp.y+1.7+Math.sin(camPitch)*dist;
- for(let k=1;k<=8;k++){const f=k/8;const o=blocked(tp.x+(cx-tp.x)*f,tp.z+(cz-tp.z)*f,.2);if(o&&o!==true&&!o.tree&&(o.base||0)+o.h>cy-1){const ff=Math.max(.25,(k-1)/8+.02);cx=tp.x+(cx-tp.x)*ff;cz=tp.z+(cz-tp.z)*ff;cy=tp.y+1.7+(cy-tp.y-1.7)*ff;break}}
+ const dist=(inCar?(inCar.L>6?18:11):6)*(cam.aspect<1?1.25:1);let cx=tp.x+Math.sin(camYaw)*Math.cos(camPitch)*dist,cz=tp.z+Math.cos(camYaw)*Math.cos(camPitch)*dist,cy=tp.y+1.7+Math.sin(camPitch)*dist;
+ for(let k=1;k<=8;k++){const f=k/8;const o=blocked(tp.x+(cx-tp.x)*f,tp.z+(cz-tp.z)*f,.2);if(o&&o!==true&&!o.tree&&(o.base||0)+o.h>cy-1){const ff=Math.max(.45,(k-1)/8+.02);cx=tp.x+(cx-tp.x)*ff;cz=tp.z+(cz-tp.z)*ff;cy=tp.y+1.7+(cy-tp.y-1.7)*ff+(1-ff)*2.6;/* біля стіни камера не впирається в потилицю — трохи піднімається */break}}
  cam.position.set(cx,Math.max(TH(cx,cz)+.6,cy),cz);cam.lookAt(tp.x,tp.y+1.6,tp.z);sky.position.copy(cam.position);sun.position.set(tp.x+SUNDIR.x*300,tp.y+SUNDIR.y*300,tp.z+SUNDIR.z*300);sun.target.position.set(tp.x,0,tp.z);
  snow.position.set(tp.x,tp.y,tp.z);const a=snowGeo.attributes.position.array;for(let i=0;i<a.length;i+=3){a[i+1]-=dt*3;if(a[i+1]<0)a[i+1]=50}snowGeo.attributes.position.needsUpdate=true;
  const z=!inCar&&nearest(Z,3.2,q=>q);let zt='';if(z)zt=`<b>${esc(z.name)}</b><br>E — ${z.metro?'спуститься в метро':z.door?'позвонить в домофон':'выбрать'}`;else if(!inCar){const c=nearest(CARS,4,c=>c.g.position);if(c&&c.kind!=='police'&&c.kind!=='tram')zt=`<b>${c.name}</b><br>F — ${c.ai?'угнать':'сесть'}`;else{const q=nearest(PARKED,3.6,q=>({x:q[0],z:q[1]}));if(q)zt=`<b>${q[4]}</b> (припаркован)<br>F — вскрыть и угнать`}}
