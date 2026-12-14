@@ -30,6 +30,9 @@ canvas#c{display:block;width:100vw;height:100vh;touch-action:none}
 .box button{display:block;width:100%;text-align:left;margin:6px 0;padding:11px 14px;border-radius:10px;border:1px solid #fff3;background:#1c2a3a;color:#fff;font:700 15px system-ui;cursor:pointer;min-height:46px}
 .box button:hover{background:#26394e}.box button small{display:block;font-weight:500;color:#9fb0c0}
 .box button:disabled{opacity:.45}
+.hwrap{display:flex;gap:12px;align-items:flex-start}#hcv{border-radius:10px;flex:none;width:150px;height:214px;touch-action:none;cursor:grab}.hcol{flex:1;min-width:0}#hnm{width:100%;box-sizing:border-box;padding:9px 11px;border-radius:9px;border:1px solid #fff4;background:#0b131c;color:#fff;font:700 16px system-ui;margin-bottom:6px}
+.hrow{margin:7px 0 3px;font:600 12px system-ui;color:#9fb0c0}.hrow>span{display:block;margin-bottom:3px}.hch{display:flex;flex-wrap:wrap;gap:5px}.hch b{padding:6px 10px;border-radius:8px;border:1px solid #fff3;background:#1c2a3a;color:#fff;font:600 13px system-ui;cursor:pointer}.hch b.on{background:#f2b705;color:#111;border-color:#f2b705}
+.hsw{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}.hsw i{width:26px;height:26px;border-radius:50%;border:2px solid #fff3;cursor:pointer}.hsw i.on{border-color:#f2b705;box-shadow:0 0 0 2px #f2b705}.hnote{font:500 12px system-ui;color:#9fb0c0}.hbt{display:flex;gap:8px}.hbt button{text-align:center}#hok{background:#f2b705;color:#111}
 .keys{font-size:13px;color:#9fb0c0}
 .bar0{height:8px;background:#1c2a3a;border-radius:8px;overflow:hidden;margin:10px 0}.bar0 i{display:block;height:100%;width:0;background:var(--gold);transition:width .2s}
 #mapov{position:fixed;inset:0;background:#0b121bf2;z-index:6;display:none;flex-direction:column}
@@ -2664,19 +2667,30 @@ const PG={};function pgeo(){if(PG.coat)return PG;const L=(pts,n)=>new THREE.Lath
  PG.limb=new THREE.CylinderGeometry(1,.86,1,10);PG.ball=new THREE.SphereGeometry(1,12,9);PG.head=new THREE.SphereGeometry(1,16,12);
  PG.shoe=(()=>{const g=new THREE.SphereGeometry(1,10,8,0,Math.PI*2,0,Math.PI/2);g.scale(1,1,1);return g})();PG.collar=new THREE.TorusGeometry(.1,.035,6,14);return PG}
 function person(o){o=o||{};const G=pgeo();const g=new THREE.Group();const add=(par,geo,c,x,y,z,sx,sy,sz)=>{const m=new THREE.Mesh(geo,mat(c));m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=true;par.add(m);return m};
- const coat=o.coat||0x2c4a7a,pants=o.pants||0x22252a,skin=o.skin||0xe3b896,hair=o.hair||0x3a2a1e,shoe=0x17171a;const hips=new THREE.Group();hips.position.y=.93;g.add(hips);const legs=[];
- [-1,1].forEach(s=>{const th=new THREE.Group();th.position.set(s*.095,0,0);hips.add(th);add(th,G.limb,pants,0,-.23,0,.078,.46,.082);add(th,G.ball,pants,0,-.46,0,.07,.07,.072);const kn=new THREE.Group();kn.position.y=-.46;th.add(kn);add(kn,G.limb,pants,0,-.2,0,.066,.4,.068);
+ const coat=o.coat||0x2c4a7a,pants=o.pants||0x22252a,skin=o.skin||0xe3b896,shoe=o.shoe||0x17171a,fem=o.sex?o.sex==='f':!!o.f,old=o.age==='o';let hair=o.hair||0x3a2a1e;if(old)hair=new THREE.Color(hair).lerp(new THREE.Color(0xb4b4b0),.72).getHex();/* літні — сиве волосся */
+ const coatT=o.coatT||(o.f?'coat':'jacket'),hairS=o.hairS||(o.f?'long':'short'),puf=coatT==='puffer'?1.13:1,tee=coatT==='tee',sleeve=tee?skin:coat;
+ const hips=new THREE.Group();hips.position.y=.93;g.add(hips);const legs=[];
+ [-1,1].forEach(s=>{const th=new THREE.Group();th.position.set(s*(fem?.088:.095),0,0);hips.add(th);add(th,G.limb,pants,0,-.23,0,.078,.46,.082);add(th,G.ball,pants,0,-.46,0,.07,.07,.072);const kn=new THREE.Group();kn.position.y=-.46;th.add(kn);add(kn,G.limb,pants,0,-.2,0,.066,.4,.068);
   add(kn,G.shoe,shoe,0,-.44,.045,.065,.085,.135);add(kn,G.limb,shoe,0,-.4,0,.068,.08,.068);legs.push([th,kn])});
- const torso=new THREE.Group();hips.add(torso);add(torso,o.f?G.coatF:G.coat,coat,0,0,0,1,1,.72);if(!o.f)add(torso,G.skirtM,coat,0,0,0,1,1,.72);
+ const torso=new THREE.Group();hips.add(torso);if(old)torso.rotation.x=.13;/* літня людина трохи сутулиться */add(torso,coatT==='coat'?G.coatF:G.coat,coat,0,0,0,puf*(fem?.95:1),1,.72*puf);if(coatT==='jacket'||coatT==='puffer')add(torso,G.skirtM,coat,0,0,0,puf,1,.72*puf);else if(tee)add(torso,G.skirtM,pants,0,.02,0,.97,.3,.7);
  add(torso,BOX,0x111111,0,.25,.148,.012,.62,.008);if(o.detail)for(let i=0;i<4;i++)add(torso,G.ball,0x0e0e0e,.03,.08+i*.13,.15,.012,.012,.006);
- const col=add(torso,G.collar,o.scarf||0x8b1e1e,0,.66,0,1,1,1);col.rotation.x=Math.PI/2;add(torso,G.limb,skin,0,.71,0,.045,.08,.045);
- const head=new THREE.Group();head.position.y=.86;torso.add(head);add(head,G.head,skin,0,0,0,.1,.122,.108);add(head,G.ball,skin,0,-.07,.03,.075,.05,.07);
+ if(o.scarf!==0){const col=add(torso,G.collar,o.scarf||0x8b1e1e,0,.66,0,1,1,1);col.rotation.x=Math.PI/2}add(torso,G.limb,skin,0,.71,0,.045,.08,.045);
+ const head=new THREE.Group();head.position.y=.86;if(old)head.rotation.x=-.1;torso.add(head);add(head,G.head,skin,0,0,0,.1,.122,.108);add(head,G.ball,skin,0,-.07,.03,.075,.05,.07);
  if(o.detail){for(const s of[-1,1])add(head,G.ball,skin,s*.098,0,-.005,.02,.032,.02);add(head,G.ball,skin,0,-.01,.108,.018,.028,.02);
  for(const s of[-1,1]){add(head,G.ball,0xf4f2ee,s*.036,.02,.088,.018,.012,.01);add(head,G.ball,0x1b1b1b,s*.036,.02,.096,.009,.009,.006);add(head,BOX,hair,s*.036,.048,.095,.03,.006,.006)}
  add(head,BOX,0x9a5a50,0,-.05,.1,.035,.007,.006)}else for(const s of[-1,1])add(head,BOX,0x1b1b1b,s*.036,.02,.1,.02,.014,.006);
- if(o.hat){add(head,G.head,o.hat,0,.045,-.005,.112,.1,.118);add(head,G.limb,o.hat,0,.02,0,.116,.04,.122);add(head,G.ball,o.hat,0,.15,0,.035,.035,.035)}else{add(head,G.head,hair,0,.035,-.014,.107,.11,.115);if(o.f)add(head,BOX,hair,0,-.09,-.07,.19,.26,.05)}
- const arms=[];[-1,1].forEach(s=>{const sh=new THREE.Group();sh.position.set(s*.225,.58,0);torso.add(sh);add(sh,G.ball,coat,0,0,0,.075,.075,.075);add(sh,G.limb,coat,0,-.15,0,.06,.31,.062);const el=new THREE.Group();el.position.y=-.3;sh.add(el);add(el,G.ball,coat,0,0,0,.058,.058,.058);
-  add(el,G.limb,coat,0,-.13,0,.055,.27,.057);add(el,G.limb,0x1a1a1a,0,-.27,0,.052,.03,.054);add(el,G.ball,o.gloves||skin,0,-.32,.008,.042,.055,.03);arms.push([sh,el])});
+ if(old&&o.detail)for(const s of[-1,1])add(head,BOX,0xb08a74,s*.06,.0,.09,.012,.022,.004);/* зморшки біля очей */
+ {const b=o.beard;if(b&&b!=='none'&&!fem){const bc=b==='stub'?new THREE.Color(skin).lerp(new THREE.Color(hair),.55).getHex():hair;
+  if(b==='stub')add(head,G.ball,bc,0,-.068,.03,.079,.055,.075);if(b==='short')add(head,G.ball,bc,0,-.08,.035,.084,.066,.079);if(b==='full'){add(head,G.ball,bc,0,-.1,.04,.09,.088,.083);for(const s of[-1,1])add(head,G.ball,bc,s*.07,-.04,.02,.03,.06,.06)}
+  if(b==='must'||b==='short'||b==='full')add(head,BOX,hair,0,-.035,.104,.052,.013,.014)}}/* борода і вуса */
+ const ht=o.hat?(o.hatT||'knit'):null;
+ if(ht==='knit'){add(head,G.head,o.hat,0,.045,-.005,.112,.1,.118);add(head,G.limb,o.hat,0,.02,0,.116,.04,.122);add(head,G.ball,o.hat,0,.15,0,.035,.035,.035)}
+ else if(ht==='cap'){add(head,G.shoe,o.hat,0,.03,-.008,.11,.095,.117);add(head,BOX,o.hat,0,.035,.1,.11,.008,.07);if(hairS==='long')add(head,BOX,hair,0,-.09,-.07,.19,.26,.05)}
+ else if(hairS==='bald'){for(const s of[-1,1])add(head,G.ball,hair,s*.088,-.005,-.03,.03,.05,.07);add(head,G.ball,hair,0,-.01,-.08,.08,.05,.04)}
+ else if(hairS==='buzz')add(head,G.head,hair,0,.028,-.012,.103,.1,.11);
+ else{add(head,G.head,hair,0,.035,-.014,.107,.11,.115);if(hairS==='long')add(head,BOX,hair,0,-.09,-.07,.19,.26,.05);if(hairS==='pony'){add(head,G.ball,hair,0,.03,-.115,.035,.035,.035);add(head,G.limb,hair,0,-.06,-.125,.025,.16,.025)}}
+ const arms=[];[-1,1].forEach(s=>{const sh=new THREE.Group();sh.position.set(s*(fem?.205:.225)*puf,.58,0);torso.add(sh);add(sh,G.ball,coat,0,0,0,.075*puf,.075*puf,.075*puf);add(sh,G.limb,tee?coat:coat,0,tee?-.08:-.15,0,.06*puf,tee?.16:.31,.062*puf);if(tee)add(sh,G.limb,skin,0,-.22,0,.05,.16,.052);const el=new THREE.Group();el.position.y=-.3;sh.add(el);add(el,G.ball,sleeve,0,0,0,.058,.058,.058);
+  add(el,G.limb,sleeve,0,-.13,0,.055*(tee?.85:puf),.27,.057*(tee?.85:puf));if(!tee)add(el,G.limb,0x1a1a1a,0,-.27,0,.052,.03,.054);add(el,G.ball,o.gloves||skin,0,-.32,.008,.042,.055,.03);arms.push([sh,el])});
  {const bl=new THREE.Mesh(BLOBG,BLOBM);bl.scale.set(.85,1,.85);bl.position.y=.03;bl.renderOrder=1;g.add(bl)}/* контактна тінь під ногами */
  g.userData={legs,arms,hips,ph:Math.random()*6};g.scale.setScalar(o.k||1);scene.add(g);LINO(g);return g}
 function animWalk(g,sp,dt){const u=g.userData;u.ph+=sp*dt*2.3;const s=Math.sin(u.ph),amp=Math.min(1,sp/2.5)*(sp>6?.95:.6);
@@ -2819,9 +2833,49 @@ const SIG=[];
 
 // ================= ИГРОК И СОСТОЯНИЕ =================
 const P=person({coat:0x1d3557,pants:0x1b1e24,hat:0x111111,scarf:0xf2b705,gloves:0x222222,detail:true});P.visible=false;
+
+// ================= СТВОРЕННЯ ПЕРСОНАЖА =================
+/* вибір зовнішності: ім'я, стать, вік, шкіра, зачіска, борода, шапка, шарф, верхній одяг, штани, взуття; одяг підлаштовується під сезон */
+const HC={skin:[0xf1cfb4,0xe3b896,0xd9a882,0xc99674,0xa8734f,0x7a4e33],hair:[0x1a1a1a,0x2a1d14,0x4a3424,0x8a6a3a,0xc9a96a,0x8a3a1e,0x9a9a96],
+ coat:[0x1d3557,0x1f2a36,0x3a2f2a,0x5a1f24,0x2f3d2a,0x444a52,0x6b4a2f,0x1d1d1d,0x7a6a55,0x8a2a3a,0xd8d0c0,0xc9a24a],pants:[0x1b1e24,0x2e3a4f,0x3a5a8a,0x4a4038,0x6b6250,0x2b2b2b,0xc9b89a],
+ shoe:[0x17171a,0x3a2618,0x5a3a22,0xe8e8e8,0x2a3a5a],hat:[0x111111,0x8b1e1e,0x2c4a7a,0x6a6a6a,0xd8d0c0,0xf2b705],scarf:[0xf2b705,0x8b1e1e,0x2c4a7a,0xd8d0c0,0x3a6a3a,0x444444]};
+const HOPT={sex:[['m','Мужчина'],['f','Женщина']],age:[['y','Молодой'],['m','Средних лет'],['o','Пожилой']],hairS:[['short','Короткая'],['buzz','Ёжик'],['long','Длинная'],['pony','Хвост'],['bald','Лысина']],
+ beard:[['none','Нет'],['stub','Щетина'],['short','Короткая'],['full','Густая'],['must','Усы']],hatT:[['none','Нет'],['knit','Шапка'],['cap','Кепка']],scarfOn:[[1,'Есть'],[0,'Нет']],coatT:[['coat','Пальто'],['jacket','Куртка'],['puffer','Пуховик']]};
+const HNAMES={m:['Олександр','Андрій','Дмитро','Сергій','Максим','Тарас','Богдан','Іван','Микола','Олег'],f:['Олена','Ірина','Наталія','Оксана','Юлія','Марія','Катерина','Анна','Софія','Вікторія']};
+let HERO={name:'',sex:'m',age:'m',skin:1,hair:1,hairS:'short',beard:'none',hatT:'knit',hatC:0,scarfOn:1,scarfC:0,coatT:'jacket',coatC:0,pants:0,shoe:0};
+try{const h=JSON.parse(localStorage.getItem('kharkiv-hero')||'null');if(h)HERO=Object.assign(HERO,h)}catch(e){}
+function heroOpts(h,det){const sum=SEASON==='summer',warm=SEASON==='spring'||SEASON==='autumn';const hatOn=h.hatT!=='none'&&!sum&&(WINTER||h.hatT==='cap');
+ return{sex:h.sex,age:h.age,skin:HC.skin[h.skin],hair:HC.hair[h.hair],hairS:h.hairS,beard:h.sex==='f'?'none':h.beard,hat:hatOn?HC.hat[h.hatC]:null,hatT:h.hatT,
+  scarf:h.scarfOn&&!sum&&(WINTER||warm)?HC.scarf[h.scarfC]:0,coat:HC.coat[h.coatC],coatT:sum?'tee':(warm&&h.coatT==='puffer'?'jacket':h.coatT),pants:HC.pants[h.pants],shoe:HC.shoe[h.shoe],gloves:WINTER?0x222222:undefined,detail:det,k:h.age==='o'?.97:h.sex==='f'?.96:1}}
+function applyHero(h){if(h)HERO=Object.assign(HERO,h);const n=person(heroOpts(HERO,true));scene.remove(n);while(P.children.length)P.remove(P.children[0]);while(n.children.length)P.add(n.children[0]);
+ const kn=P.userData.knock;P.userData=n.userData;if(kn)P.userData.knock=kn;P.scale.copy(n.scale);try{localStorage.setItem('kharkiv-hero',JSON.stringify(HERO))}catch(e){}}
+function heroRand(){const r=a=>a[Math.floor(Math.random()*a.length)],ri=a=>Math.floor(Math.random()*a.length);const sex=r(['m','f']);
+ Object.assign(HERO,{sex,age:r(['y','m','m','o']),skin:ri(HC.skin),hair:ri(HC.hair.slice(0,6)),hairS:sex==='f'?r(['long','pony','short']):r(['short','buzz','short','bald']),beard:sex==='f'?'none':r(['none','none','stub','short','full','must']),
+  hatT:r(['none','knit','knit','cap']),hatC:ri(HC.hat),scarfOn:r([0,1,1]),scarfC:ri(HC.scarf),coatT:r(['coat','jacket','puffer']),coatC:ri(HC.coat),pants:ri(HC.pants),shoe:ri(HC.shoe)});if(!HERO.name||Object.values(HNAMES).flat().includes(HERO.name))HERO.name=r(HNAMES[sex])}
+let HPV=null;/* превʼю: та сама відеокарта, маленька окрема сцена, картинка копіюється в canvas */
+function heroPrev(){if(!HPV){const sc=new THREE.Scene();sc.add(new THREE.HemisphereLight(0xdde6f0,0x5a5048,.95));const dl=new THREE.DirectionalLight(0xfff4e6,.9);dl.position.set(2,4,3);sc.add(dl);
+  const cam=new THREE.PerspectiveCamera(24,.7,.1,20);cam.position.set(0,1.15,3.6);cam.lookAt(0,.92,0);const W=196,H=280;const rt=new THREE.WebGLRenderTarget(W,H);rt.texture.encoding=THREE.sRGBEncoding;
+  HPV={sc,cam,rt,W,H,buf:new Uint8Array(W*H*4),g:null,a:.5,t:0}}
+ if(HPV.g)HPV.sc.remove(HPV.g);const g=person(heroOpts(HERO,true));scene.remove(g);HPV.sc.add(g);HPV.g=g;heroDraw()}
+function heroDraw(){const c=$('hcv');if(!c||!HPV)return;HPV.g.rotation.y=HPV.a;const o=R.getRenderTarget();R.setRenderTarget(HPV.rt);R.setClearColor(0x1a2838,1);R.clear();R.render(HPV.sc,HPV.cam);R.readRenderTargetPixels(HPV.rt,0,0,HPV.W,HPV.H,HPV.buf);R.setRenderTarget(o);
+ const q=c.getContext('2d'),im=q.createImageData(HPV.W,HPV.H),W4=HPV.W*4;for(let y=0;y<HPV.H;y++)im.data.set(HPV.buf.subarray((HPV.H-1-y)*W4,(HPV.H-y)*W4),y*W4);q.putImageData(im,0,0)}
+function heroMenu(done){if(document.pointerLockElement)document.exitPointerLock();for(const k in K)K[k]=0;$('menu').classList.add('on');
+ const sw=(k,list)=>`<div class="hsw">${list.map((c,i)=>`<i data-k="${k}" data-v="${i}" class="${HERO[k]===i?'on':''}" style="background:#${c.toString(16).padStart(6,'0')}"></i>`).join('')}</div>`;
+ const ch=(k)=>`<div class="hch">${HOPT[k].map(([v,t])=>`<b data-k="${k}" data-v="${v}" class="${String(HERO[k])===String(v)?'on':''}">${t}</b>`).join('')}</div>`;
+ const row=(t,h)=>`<div class="hrow"><span>${t}</span>${h}</div>`;const f=HERO.sex==='f',sum=SEASON==='summer';
+ $('box').innerHTML=`<h2>ПЕРСОНАЖ</h2><div class="hwrap"><canvas id="hcv" width="196" height="280"></canvas><div class="hcol">
+  <input id="hnm" maxlength="20" placeholder="Имя" value="${esc(HERO.name)}">`+row('Пол',ch('sex'))+row('Возраст',ch('age'))+row('Кожа',sw('skin',HC.skin))+row('Волосы',sw('hair',HC.hair))+row('Причёска',ch('hairS'))+(f?'':row('Борода',ch('beard')))+`</div></div>`
+  +row('Головной убор',ch('hatT'))+(HERO.hatT!=='none'?sw('hatC',HC.hat):'')+row('Шарф',ch('scarfOn'))+(HERO.scarfOn?sw('scarfC',HC.scarf):'')+row('Верхняя одежда',ch('coatT'))+sw('coatC',HC.coat)+row('Брюки',sw('pants',HC.pants))+row('Обувь',sw('shoe',HC.shoe))
+  +`<p class="hnote">${sum?'Сейчас лето: вместо верхней одежды — футболка того же цвета, без шапки и шарфа.':WINTER?'Сейчас зима: шапка, шарф и перчатки — как выберете.':'Межсезонье: вязаная шапка только зимой, пуховик заменяется курткой.'}</p>
+  <div class="hbt"><button id="hrnd">Случайно</button><button id="hok">Готово</button></div>`;
+ const nm=$('hnm');nm.oninput=()=>{HERO.name=nm.value.replace(/[<>]/g,'').slice(0,20)};
+ $('box').querySelectorAll('[data-k]').forEach(e=>e.onclick=()=>{const k=e.dataset.k;let v=e.dataset.v;HERO[k]=(e.tagName==='I'||k==='scarfOn')?+v:v;heroMenu(done)});
+ $('hrnd').onclick=()=>{heroRand();heroMenu(done)};$('hok').onclick=()=>{if(!HERO.name.trim())HERO.name=HNAMES[HERO.sex][0];clearInterval(HPV&&HPV.iv);applyHero();done()};
+ heroPrev();clearInterval(HPV.iv);let dr=null;const c=$('hcv');c.onpointerdown=e=>{dr=e.clientX;c.setPointerCapture(e.pointerId)};c.onpointermove=e=>{if(dr!=null){HPV.a+=(e.clientX-dr)*.02;dr=e.clientX;heroDraw()}};c.onpointerup=()=>dr=null;
+ HPV.iv=setInterval(()=>{if(!$('hcv')){clearInterval(HPV.iv);return}if(dr==null){HPV.a+=.03;heroDraw()}},60)}
 const S={alerts:true,money:2000,fo:70,en:90,t:8*60,day:1,wanted:0,wantT:0,ach:{},mission:null,delivered:0,wp:null};
 let inCar=null,camYaw=Math.PI,camPitch=.3,running=false;const KEY='kharkiv-city-v3';
-function save(){try{localStorage.setItem(KEY,JSON.stringify({money:S.money,fo:S.fo,en:S.en,t:S.t,day:S.day,ach:S.ach,alerts:S.alerts,delivered:S.delivered,rep:S.rep,kwq:S.kwq,inv:S.inv||{},x:P.position.x,z:P.position.z}))}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({money:S.money,fo:S.fo,en:S.en,t:S.t,day:S.day,ach:S.ach,alerts:S.alerts,delivered:S.delivered,rep:S.rep,kwq:S.kwq,inv:S.inv||{},hero:HERO,x:P.position.x,z:P.position.z}))}catch(e){}}
 function loadSave(){try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return null}}
 const K={};let drag=null;const cv=$('c');
 addEventListener('keydown',e=>{if(e.code==='KeyM'&&running&&!$('menu').classList.contains('on')){mapOpen()?closeMap():openMap();return}if(mapOpen()){if(e.code==='Escape')closeMap();return}if($('menu').classList.contains('on'))return;K[e.code]=1;if(e.code==='KeyF')toggleCar();if(e.code==='KeyT')callTaxi();if(e.code==='KeyE')interact();if(e.code==='Escape')pause()});addEventListener('keyup',e=>K[e.code]=0);
@@ -2851,7 +2905,7 @@ function nearest(list,maxD,get){let best=null,bd=maxD;for(const o of list){const
 function openMenu(t,p,items){if(document.pointerLockElement)document.exitPointerLock();for(const k in K)K[k]=0;$('box').innerHTML=`<h2>${t}</h2><p>${p}</p>`+items.map((it,i)=>`<button data-i="${i}" ${it[2]?'disabled':''}>${esc(it[0])}${it[3]?`<small>${esc(it[3])}</small>`:''}</button>`).join('');
  $('box').querySelectorAll('button').forEach(b=>b.onclick=()=>{const f=items[+b.dataset.i][1];closeMenu();if(f)f()});$('menu').classList.add('on')}
 function closeMenu(){$('menu').classList.remove('on')}
-function pause(){let eco=false;try{eco=localStorage.getItem('kh-eco')==='1'}catch(e){}openMenu('ПАУЗА','Деньги, время и место сохраняются автоматически.',[['Продолжить',null],['Экономный режим для телефона: '+(eco?'вкл':'выкл'),()=>{try{localStorage.setItem('kh-eco',eco?'0':'1')}catch(e){}sub('Меньше людей и машин — после перезагрузки страницы.')}],['Воздушные тревоги: '+(S.alerts?'вкл':'выкл'),()=>{S.alerts=!S.alerts;save();alertTick();sub('Тревоги '+(S.alerts?'включены':'выключены'))},0,'сирена и укрытие в метро'],['Качество: '+({auto:'авто',high:'высокое',mid:'среднее',low:'низкое'})[QUAL.lv],()=>{const o=['auto','high','mid','low'];const n=o[(o.indexOf(QUAL.lv)+1)%4];setQual(n,true)},0,'авто — подбирает по скорости компьютера'],['Задания Харькова',kwQuestMenu,0,'репутация, гривны, метки GPS'],['Журнал событий',kwJournal],['Вызвать такси',callTaxi,0,'клавиша T'],['Источники и авторы',creditsMenu,0,'фото, карта, рельеф — кто и на каких условиях'],['Сумка',bagMenu,0,'покупки из магазинов'],['Начать заново у Госпрома',()=>{try{localStorage.removeItem(KEY)}catch(e){}begin(null,'derzh')}],['Начать заново у Оперного',()=>{try{localStorage.removeItem(KEY)}catch(e){}begin(null,'opera')}]])}
+function pause(){let eco=false;try{eco=localStorage.getItem('kh-eco')==='1'}catch(e){}openMenu('ПАУЗА','Деньги, время и место сохраняются автоматически.',[['Продолжить',null],['Экономный режим для телефона: '+(eco?'вкл':'выкл'),()=>{try{localStorage.setItem('kh-eco',eco?'0':'1')}catch(e){}sub('Меньше людей и машин — после перезагрузки страницы.')}],['Воздушные тревоги: '+(S.alerts?'вкл':'выкл'),()=>{S.alerts=!S.alerts;save();alertTick();sub('Тревоги '+(S.alerts?'включены':'выключены'))},0,'сирена и укрытие в метро'],['Качество: '+({auto:'авто',high:'высокое',mid:'среднее',low:'низкое'})[QUAL.lv],()=>{const o=['auto','high','mid','low'];const n=o[(o.indexOf(QUAL.lv)+1)%4];setQual(n,true)},0,'авто — подбирает по скорости компьютера'],['Задания Харькова',kwQuestMenu,0,'репутация, гривны, метки GPS'],['Журнал событий',kwJournal],['Вызвать такси',callTaxi,0,'клавиша T'],['Источники и авторы',creditsMenu,0,'фото, карта, рельеф — кто и на каких условиях'],['Сумка',bagMenu,0,'покупки из магазинов'],['Внешность персонажа',()=>heroMenu(()=>{save();closeMenu()}),0,'одежда, причёска, борода'],['Начать заново',()=>heroMenu(()=>{try{localStorage.removeItem(KEY)}catch(e){}startMenu()}),0,'новый персонаж и место старта']])}
 function skip(min){S.t+=min;while(S.t>=1440){S.t-=1440;S.day++}}
 function toggleCar(){if(!running)return;if(inCar&&inCar.taxi){const c=inCar;inCar=null;P.visible=true;P.position.set(c.g.position.x+Math.cos(c.g.rotation.y)*2.4,0,c.g.position.z-Math.sin(c.g.rotation.y)*2.4);sub('Вышли из такси раньше. Деньги не возвращаются.');endTaxi();return}if(!inCar&&TAXI&&TAXI.phase==='wait'&&nearest([TAXI.c],5,c=>c.g.position)){boardTaxi();return}
  if(inCar){const c=inCar;inCar=null;c.ai=false;c.sp=0;c.vx=null;c.roll=0;c.pitchD=0;P.visible=true;let ex=c.g.position.x+Math.cos(c.g.rotation.y)*2.4,ez=c.g.position.z-Math.sin(c.g.rotation.y)*2.4;if(blocked(ex,ez,.4)){ex=c.g.position.x-Math.cos(c.g.rotation.y)*2.4;ez=c.g.position.z+Math.sin(c.g.rotation.y)*2.4}P.position.set(ex,0,ez);return}
@@ -3242,6 +3296,7 @@ function step(dt,now){
 
 // ================= СТАРТ =================
 function freeSpot(x,z){for(let r=0;r<80;r+=2)for(let k=0;k<Math.max(1,r*2);k++){const a=k/Math.max(1,r*2)*Math.PI*2,px=x+Math.cos(a)*r,pz=z+Math.sin(a)*r;if(!blocked(px,pz,.6)&&roadDist(px,pz)>1.5)return[px,pz,a]}return[x,z,0]}
+function startMenu(){openMenu('ГДЕ НАЧАТЬ?',(HERO.name?esc(HERO.name)+', в':'В')+'ыберите место в центре Харькова.',[['ТРЦ «Никольский»',()=>begin(null,'nik'),0,'площадь с фонтаном у входа, майдан Конституции'],['Держпром',()=>begin(null,'derzh'),0,'площадь Свободы, метро «Держпром»'],['Оперный театр',()=>begin(null,'opera'),0,'ХНАТОБ, сад Шевченко'],['Назад к персонажу',()=>heroMenu(startMenu)]])}
 const STARTS={nik:{t:'Вы на площади перед ТРЦ «Никольский». E у входа — зайти внутрь.'},derzh:{t:'Площадь Свободы, у метро «Держпром». M — карта, F — машина, E — выбрать действие.'},opera:{t:'Оперный театр (ХНАТОБ), сад Шевченко рядом. M — карта, F — машина, E — выбрать действие.'}};
 
 // упрощение контура (Рамер–Дуглас–Пекер), чтобы фото-фасад не дробился на мелких отрезках OSM
@@ -3332,12 +3387,12 @@ function begin(sv,spot){
   if(spot==='nik'&&NIK.door){const d=NIK.door;const[px,pz]=freeSpot(355+Math.sin(d[2])*4,1362.5+Math.cos(d[2])*4);P.position.set(px,0,pz);camYaw=Math.atan2(px-d[0],pz-d[1]);P.rotation.y=camYaw+Math.PI}
   else if(spot==='opera'){const o=(D.lm||[]).find(b=>/ХНАТОБ/.test(b.n))||{x:240,z:468};const[px,pz,a]=freeSpot(o.x+100,o.z+10);P.position.set(px,0,pz);camYaw=Math.atan2(px-o.x,pz-o.z);P.rotation.y=camYaw+Math.PI}
   else{const m=Z.find(q=>q.metro&&/Держпром/.test(q.metro))||Z.find(q=>q.metro)||{x:0,z:0};P.position.set(m.x,0,m.z+3);if(blocked(P.position.x,P.position.z,.4))P.position.set(m.x+3,0,m.z)}}
- P.visible=true;running=true;tileTick(true);if(QUAL.lv==='high'||QUAL.lv==='mid')qualApply(QUAL.lv);closeMenu();kwInit();save();sub(sv?'С возвращением! M — карта, F — машина, E — выбрать действие.':(STARTS[spot]||STARTS.derzh).t)}
+ applyHero(sv&&sv.hero);P.visible=true;running=true;tileTick(true);if(QUAL.lv==='high'||QUAL.lv==='mid')qualApply(QUAL.lv);closeMenu();kwInit();save();sub((HERO.name?esc(HERO.name)+', ':'')+(sv?'с возвращением! M — карта, F — машина, E — выбрать действие.':(STARTS[spot]||STARTS.derzh).t))}
 (async()=>{try{D=await loadCity()}catch(e){$('box').innerHTML='<h2>Ошибка</h2><p>Не удалось загрузить карту города (city.json): '+esc(String(e&&e.message||e))+'. Обнови страницу.</p>';return}
  $('ld').textContent='Строим город…';await new Promise(r=>setTimeout(r,30));
  build();for(const p of D.pts)if(p.t==='signal')SIG.push(p);{let eco=LITE||MOB;try{const v=localStorage.getItem('kh-eco');if(v==='1')eco=true;else if(v==='0'&&!LITE)eco=false}catch(e){}spawnTraffic(eco?80:150);spawnTraffic(3,true);spawnTrams();spawnPeds(eco?140:260)}spawnCops(10);console.timeEnd('build');LINO(scene);liftScene();chunkInstanced();collectSmall();bakeMap();freeStatic();
  const sv=loadSave();openMenu('ХАРЬКОВ','Настоящий центр города по карте OpenStreetMap: площадь Свободы, Госпром, Сумская, сад Шевченко. Зима, ₴2000 в кармане.',
-  [['Начать у ТРЦ «Никольский»',()=>begin(null,'nik'),0,'площадь с фонтаном у входа, майдан Конституции'],['Начать у Держпрома',()=>begin(null,'derzh'),0,'площадь Свободы, метро «Держпром»'],['Начать у Оперного театра',()=>begin(null,'opera'),0,'ХНАТОБ, сад Шевченко']].concat(sv?[['Продолжить ('+Math.floor(sv.money)+'₴, день '+sv.day+')',()=>begin(sv)]]:[]));
+  (sv?[['Продолжить ('+(sv.hero&&sv.hero.name?esc(sv.hero.name)+', ':'')+Math.floor(sv.money)+'₴, день '+sv.day+')',()=>begin(sv)]]:[]).concat([['Новая игра',()=>heroMenu(startMenu),0,'создать персонажа и выбрать, где начать']]));
  $('box').insertAdjacentHTML('beforeend','<p class="keys">WASD — идти / ехать · Shift — бег · мышь с зажатой кнопкой или двойной клик — камера · F — сесть / угнать · E — выбрать · ЛКМ — удар · Пробел — тормоз · M — карта · Esc — пауза</p>')})();
 requestAnimationFrame(loop);
 window.__topple=()=>{toppleSax();return KWst.reputation};window.__saxEnd=()=>{SAX.t=.999;crowdTick(.1)};window.__poezK=()=>POEZ.K.map(q=>[q[0],q[1],q[2],+roadDist(q[0],q[1]).toFixed(1)]);window.__poezT=()=>POEZ.TR;window.__med=()=>MEDIAN.map(m=>[m[0].length,m[1]]);window.__poez=()=>({n:POEZ.K&&POEZ.K.length,tr:POEZ.TR&&POEZ.TR.length,c:[POEZ.MX,POEZ.MZ]});window.__cp=(c,f,s,dt)=>carPhys(c,f,s,dt);window.__mv=(c,dt)=>moveCar(c,dt);window.__nik=()=>({lift:NIK.lift,LY:NIK.LY,sax:SAX&&[SAX.x,SAX.z,SAX.down],crowd:CROWD.length,door:NIK.door});window.__game={S,P,CARS,Z,PEDS,ALERT,cam,scene,R,groundH,HZ_,get D(){return D},view(x,z,yaw,pitch){P.position.set(x,0,z);if(yaw!=null)camYaw=yaw;if(pitch!=null)camPitch=pitch}};
