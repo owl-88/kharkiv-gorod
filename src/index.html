@@ -928,16 +928,18 @@ window.KharkivWorldExt = {
 const $=id=>document.getElementById(id);
 if(!window.THREE){$('box').innerHTML='<h2>Ошибка</h2><p>Не загрузился 3D-движок. Проверь интернет и обнови страницу.</p>';throw 0}
 let LITE=false;try{LITE=localStorage.getItem('kh-lite')==='1'||/[?&]lite/.test(location.search)}catch(e){}
+/* телефон/планшет: iOS вивантажує вкладку при нестачі пам'яті — легший профіль (менші текстури вивісок, без рельєфу текстур, менше трафіку) */
+const MOB=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const goLite=why=>{let was=false;try{was=localStorage.getItem('kh-lite')==='1';localStorage.setItem('kh-lite','1')}catch(e){}if(!was&&!window.__liteReload){window.__liteReload=1;console.warn('lite mode:',why);setTimeout(()=>location.reload(),300)}};
 {const ce=console.error.bind(console);console.error=(...a)=>{ce(...a);if(/WebGLProgram: shader error|CONTEXT_LOST/.test(String(a[0])))goLite('shader')}}
 let R=null;for(const o of(LITE?[]:[{antialias:true}]).concat([{antialias:false,powerPreference:'low-power'},{antialias:false,powerPreference:'low-power',failIfMajorPerformanceCaveat:false,precision:'mediump',depth:true,stencil:false}])){try{R=new(LITE&&THREE.WebGL1Renderer?THREE.WebGL1Renderer:THREE.WebGLRenderer)(Object.assign({canvas:$('c')},o));break}catch(e){LITE=true;console.warn('WebGL',o,e)}}
 if(!R){$('box').innerHTML='<h2>Нет 3D-графики</h2><p>Этот браузер или просмотрщик не дал игре WebGL, без него 3D не работает.</p><p>Что помогает:<br>• открыть файл в Chrome, Firefox, Edge или Safari, а не во встроенном просмотре файлов (на телефоне — «Открыть в браузере»);<br>• в настройках браузера включить аппаратное ускорение;<br>• закрыть лишние вкладки с 3D и обновить страницу;<br>• проверить на <a href="https://get.webgl.org" style="color:#f2b705">get.webgl.org</a>.</p>';throw 0}
-R.setPixelRatio(Math.min(devicePixelRatio,LITE?1:1.5));R.shadowMap.enabled=!LITE;R.shadowMap.type=THREE.PCFSoftShadowMap;
+R.setPixelRatio(Math.min(devicePixelRatio,LITE?1:MOB?1.25:1.5));R.shadowMap.enabled=!LITE;R.shadowMap.type=THREE.PCFSoftShadowMap;
 $('c').addEventListener('webglcontextlost',e=>{e.preventDefault();running=false;const was=LITE;goLite('context lost');openMenu('ГРАФИКА СБРОСИЛАСЬ',was?'Видеокарта не справилась даже с упрощённой графикой. Прогресс сохранён.':'Видеокарта не справилась — перезапускаю с упрощённой графикой. Прогресс сохранён.',[['Перезапустить',()=>location.reload()]])});R.outputEncoding=THREE.sRGBEncoding;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.1;
 const scene=new THREE.Scene();const cam=new THREE.PerspectiveCamera(62,1,0.5,LITE?420:620);
 scene.fog=new THREE.Fog(0xc9d3dd,110,LITE?380:560);
 const hemi=new THREE.HemisphereLight(0xe4ecf5,0x7a838c,0.75);scene.add(hemi);
-const sun=new THREE.DirectionalLight(0xfff0dc,1.0);sun.castShadow=!LITE;sun.shadow.mapSize.set(LITE?1024:2048,LITE?1024:2048);
+const sun=new THREE.DirectionalLight(0xfff0dc,1.0);sun.castShadow=!LITE;sun.shadow.mapSize.set(LITE||MOB?1024:2048,LITE||MOB?1024:2048);
 {const c=sun.shadow.camera;c.left=-95;c.right=95;c.top=95;c.bottom=-95;c.near=10;c.far=700;}sun.shadow.bias=-0.0008;scene.add(sun);scene.add(sun.target);
 const skyU={top:{value:new THREE.Color(0x6f93bf)},bot:{value:new THREE.Color(0xdfe6ee)},sunD:{value:new THREE.Vector3(.4,.6,.3)},sunC:{value:new THREE.Color(0xfff0dc)},cT:{value:0},cov:{value:.5},cDay:{value:1}};
 /* небо: градієнт + сонце + кучеві хмари (fbm), що повільно пливуть; нижня сторона хмар темніша, край — підсвічений сонцем */
@@ -946,7 +948,7 @@ const sky=new THREE.Mesh(new THREE.SphereGeometry(LITE?370:560,32,16),new THREE.
  fragmentShader:`uniform vec3 top;uniform vec3 bot;uniform vec3 sunD;uniform vec3 sunC;uniform float cT;uniform float cov;uniform float cDay;varying vec3 vP;
  float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
  float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);}
- float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<${LITE?4:6};i++){v+=a*ns(p);p=p*2.03+vec2(1.7,9.2);a*=.5;}return v;}
+ float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<${LITE||MOB?4:6};i++){v+=a*ns(p);p=p*2.03+vec2(1.7,9.2);a*=.5;}return v;}
  void main(){vec3 d=normalize(vP);float h=clamp(d.y*1.8+0.02,0.,1.);vec3 col=mix(bot,top,h);
   float sd=max(dot(d,normalize(sunD)),0.);col+=sunC*(pow(sd,600.)*3.*cDay+pow(sd,12.)*.18*cDay);
   if(d.y>0.){vec2 uv=d.xz/(d.y+.12)*.9+vec2(cT*.012,cT*.004);float n=fbm(uv);float n2=fbm(uv*1.9+vec2(5.,3.));
@@ -968,7 +970,7 @@ function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a
 const rr=mulberry(1654);const rp=a=>a[Math.floor(rr()*a.length)];
 function canvasTex(w,h,draw,srgb){const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');draw(g,w,h);const t=new THREE.CanvasTexture(c);if(srgb!==false)t.encoding=THREE.sRGBEncoding;t.anisotropy=8;t.wrapS=t.wrapT=THREE.RepeatWrapping;return t}
 /* рельєф із самої текстури: висота = яскравість, нормалі — Собель; лише повна графіка (на телефоні в LITE — як було) */
-const NRMC=new Map();function nrmOf(t,k){if(LITE||!t||!t.image||!t.image.getContext)return null;const im=t.image;let nc=NRMC.get(im);if(!nc){const w=im.width,h=im.height,src=im.getContext('2d').getImageData(0,0,w,h).data,H=new Float32Array(w*h);for(let i=0;i<w*h;i++)H[i]=(src[i*4]*.3+src[i*4+1]*.59+src[i*4+2]*.11)/255;
+const NRMC=new Map();function nrmOf(t,k){if(LITE||MOB||!t||!t.image||!t.image.getContext)return null;const im=t.image;let nc=NRMC.get(im);if(!nc){const w=im.width,h=im.height,src=im.getContext('2d').getImageData(0,0,w,h).data,H=new Float32Array(w*h);for(let i=0;i<w*h;i++)H[i]=(src[i*4]*.3+src[i*4+1]*.59+src[i*4+2]*.11)/255;
  nc=document.createElement('canvas');nc.width=w;nc.height=h;const g=nc.getContext('2d'),o=g.createImageData(w,h),d=o.data,at=(x,y)=>H[((y+h)%h)*w+((x+w)%w)];
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const dx=(at(x+1,y-1)+2*at(x+1,y)+at(x+1,y+1))-(at(x-1,y-1)+2*at(x-1,y)+at(x-1,y+1)),dy=(at(x-1,y+1)+2*at(x,y+1)+at(x+1,y+1))-(at(x-1,y-1)+2*at(x,y-1)+at(x+1,y-1));let nx=-dx*k,ny=dy*k,nz=1;const L=Math.hypot(nx,ny,nz);const q=(y*w+x)*4;d[q]=(nx/L*.5+.5)*255;d[q+1]=(ny/L*.5+.5)*255;d[q+2]=(nz/L*.5+.5)*255;d[q+3]=255}
  g.putImageData(o,0,0);NRMC.set(im,nc)}const n=new THREE.CanvasTexture(nc);n.wrapS=t.wrapS;n.wrapT=t.wrapT;n.repeat=t.repeat;n.offset=t.offset;n.anisotropy=t.anisotropy;return n}
@@ -979,8 +981,9 @@ const MONTH=+new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Kyiv',month:'nume
 const SEASON=[12,1,2].includes(MONTH)?'winter':[3,4,5].includes(MONTH)?'spring':[6,7,8].includes(MONTH)?'summer':'autumn';const WINTER=SEASON==='winter';
 const MONTHS=['січня','лютого','березня','квітня','травня','червня','липня','серпня','вересня','жовтня','листопада','грудня'];const DAYNUM=+new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Kyiv',day:'numeric'}).format(new Date());
 const SIGNS=[];
-function sign(text,x,y,z,ry,bg,fg,w,glow){const t=canvasTex(512,128,(g,W,H)=>{g.fillStyle=bg||'#c8102e';g.fillRect(0,0,W,H);g.strokeStyle='rgba(255,255,255,.25)';g.lineWidth=6;g.strokeRect(3,3,W-6,H-6);g.fillStyle=fg||'#fff';let fs=72;g.font=`bold ${fs}px Arial`;while(g.measureText(text).width>W-36&&fs>18){fs-=4;g.font=`bold ${fs}px Arial`}g.textAlign='center';g.textBaseline='middle';g.fillText(text,W/2,H/2+4)});t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;
- const m=new THREE.MeshLambertMaterial({map:t,emissive:0xffffff,emissiveMap:t,emissiveIntensity:0});if(glow!==false)SIGNS.push(m);
+const SIGNC=new Map();/* однакові вивіски ділять текстуру й матеріал */
+function sign(text,x,y,z,ry,bg,fg,w,glow){const key=text+'|'+bg+'|'+fg+'|'+(glow!==false);let m=SIGNC.get(key);if(!m){const t=canvasTex(MOB||LITE?256:512,MOB||LITE?64:128,(g,W,H)=>{g.fillStyle=bg||'#c8102e';g.fillRect(0,0,W,H);g.strokeStyle='rgba(255,255,255,.25)';g.lineWidth=H*.047;g.strokeRect(H*.023,H*.023,W-H*.047,H-H*.047);g.fillStyle=fg||'#fff';let fs=H*.5625;g.font=`bold ${fs}px Arial`;while(g.measureText(text).width>W-H*.28&&fs>H*.14){fs-=H*.031;g.font=`bold ${fs}px Arial`}g.textAlign='center';g.textBaseline='middle';g.fillText(text,W/2,H/2+H*.03)});t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;
+ m=new THREE.MeshLambertMaterial({map:t,emissive:0xffffff,emissiveMap:t,emissiveIntensity:0});if(glow!==false)SIGNS.push(m);SIGNC.set(key,m)}
  const gr=new THREE.Group();const geo=new THREE.PlaneGeometry(w||8,(w||8)/4);const a=new THREE.Mesh(geo,m),b=new THREE.Mesh(geo,m);b.rotation.y=Math.PI;b.position.z=-.02;gr.add(a,b);gr.position.set(x,y,z);gr.rotation.y=ry||0;scene.add(gr);return gr}
 
 // ---------- текстуры фасадов (одна плитка = 16 м × 1 этаж) ----------
@@ -1832,6 +1835,15 @@ function hotelKharkiv(b,cx,cz,o){const H=b.h,G=5.2;const gT=canvasTex(512,128,(g
  if(o){o.h=H}LM.push(['Отель «Харьков»',cx,cz,'#e0c080'])}
 
 // всё, что поставлено «на ноль» (деревья, фонари, лавочки, памятники, остановки, вывески…), ставим на рельеф
+/* пам'ять: після завантаження на відеокарту статичні вершини й полотна текстур у JS більше не потрібні — звільняємо (iPhone вивантажував вкладку) */
+function freeStatic(){const dyn=new Set(),dg=new Set(),dt=new Set();const mark=o=>o&&o.traverse(q=>{dyn.add(q);if(q.geometry)dg.add(q.geometry);const ms=Array.isArray(q.material)?q.material:[q.material];for(const m of ms)if(m)for(const k of['map','normalMap','emissiveMap','alphaMap'])if(m[k])dt.add(m[k])});
+ for(const c of CARS)mark(c.g);for(const p of PEDS)mark(p.g);mark(P);mark(sky);mark(snow);for(const c of(window.COPS||[]))mark(c.g);
+ scene.traverse(q=>{const ms=Array.isArray(q.material)?q.material:[q.material];if(q.geometry&&(!q.isMesh||ms.some(m=>m&&m.wireframe)))dg.add(q.geometry)});/* каркасні й лінійні об'єкти читають масиви під час рендеру */
+ const drop=function(){this.array=null};const seenG=new Set(),seenT=new Set();let nG=0,nT=0;
+ scene.traverse(o=>{if(!o.isMesh||dyn.has(o))return;const g=o.geometry;if(g&&!dg.has(g)&&!seenG.has(g)&&!o.isSkinnedMesh){seenG.add(g);if(!g.boundingSphere)g.computeBoundingSphere();if(!g.boundingBox)g.computeBoundingBox();for(const k in g.attributes){const at=g.attributes[k];if(at.isInterleavedBufferAttribute)continue;at.onUpload(drop)}if(g.index)g.index.onUpload(drop);nG++}
+  const ms=Array.isArray(o.material)?o.material:[o.material];for(const m of ms)if(m)for(const k of['map','normalMap','emissiveMap','alphaMap']){const t=m[k];if(!t||dt.has(t)||seenT.has(t)||!t.isCanvasTexture)continue;seenT.add(t);t.onUpdate=function(){const im=this.image;if(im&&im.width)this.image={width:im.width,height:im.height}};nT++}});
+ /* один кадр без відсікання — усе статичне вивантажується на GPU, і копії в JS звільняються одразу, а не під час гри */try{const fc=[];scene.traverse(o=>{if(o.isMesh&&o.frustumCulled&&o.visible){fc.push(o);o.frustumCulled=false}});R.render(scene,cam);for(const o of fc)o.frustumCulled=true}catch(e){console.warn(e)}
+ window.__freed=[nG,nT]}
 function liftScene(){if(!HG)return;const dyn=new Set();for(const c of CARS)dyn.add(c.g);for(const p of PEDS)dyn.add(p.g);dyn.add(P);dyn.add(sky);dyn.add(snow);const M4=new THREE.Matrix4(),V=new THREE.Vector3();
  // посадка на склон: крупный предмет — по нижней точке пятна опоры (край не висит), мелкий — с заглублением 5 см; плоские (зебры, люки) — ровно по рельефу
  const BX=new THREE.Box3();const liftObj=o=>{BX.setFromObject(o);if(BX.isEmpty()){o.position.y+=TH(o.position.x,o.position.z);return}const sx=BX.max.x-BX.min.x,sz=BX.max.z-BX.min.z,sy=BX.max.y-BX.min.y;
@@ -3233,7 +3245,7 @@ function begin(sv,spot){
  P.visible=true;running=true;closeMenu();kwInit();save();sub(sv?'С возвращением! M — карта, F — машина, E — выбрать действие.':(STARTS[spot]||STARTS.derzh).t)}
 (async()=>{try{D=await loadCity()}catch(e){$('box').innerHTML='<h2>Ошибка</h2><p>Не удалось загрузить карту города (city.json): '+esc(String(e&&e.message||e))+'. Обнови страницу.</p>';return}
  $('ld').textContent='Строим город…';await new Promise(r=>setTimeout(r,30));
- build();for(const p of D.pts)if(p.t==='signal')SIG.push(p);{let eco=LITE;try{eco=eco||localStorage.getItem('kh-eco')==='1'}catch(e){}spawnTraffic(eco?80:150);spawnTraffic(3,true);spawnTrams();spawnPeds(eco?140:260)}spawnCops(10);console.timeEnd('build');LINO(scene);liftScene();chunkInstanced();collectSmall();bakeMap();
+ build();for(const p of D.pts)if(p.t==='signal')SIG.push(p);{let eco=LITE||MOB;try{const v=localStorage.getItem('kh-eco');if(v==='1')eco=true;else if(v==='0'&&!LITE)eco=false}catch(e){}spawnTraffic(eco?80:150);spawnTraffic(3,true);spawnTrams();spawnPeds(eco?140:260)}spawnCops(10);console.timeEnd('build');LINO(scene);liftScene();chunkInstanced();collectSmall();bakeMap();freeStatic();
  const sv=loadSave();openMenu('ХАРЬКОВ','Настоящий центр города по карте OpenStreetMap: площадь Свободы, Госпром, Сумская, сад Шевченко. Зима, ₴2000 в кармане.',
   [['Начать у ТРЦ «Никольский»',()=>begin(null,'nik'),0,'площадь с фонтаном у входа, майдан Конституции'],['Начать у Держпрома',()=>begin(null,'derzh'),0,'площадь Свободы, метро «Держпром»'],['Начать у Оперного театра',()=>begin(null,'opera'),0,'ХНАТОБ, сад Шевченко']].concat(sv?[['Продолжить ('+Math.floor(sv.money)+'₴, день '+sv.day+')',()=>begin(sv)]]:[]));
  $('box').insertAdjacentHTML('beforeend','<p class="keys">WASD — идти / ехать · Shift — бег · мышь с зажатой кнопкой или двойной клик — камера · F — сесть / угнать · E — выбрать · ЛКМ — удар · Пробел — тормоз · M — карта · Esc — пауза</p>')})();
