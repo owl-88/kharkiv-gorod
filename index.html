@@ -2685,7 +2685,7 @@ const randPerson=()=>SEASON==='summer'?person({coat:rp(SUMMER_T),pants:rp([0x2e3
 
 // ================= МАШИНЫ =================
 const glassM=LITE?new THREE.MeshPhongMaterial({color:0x223240,shininess:100,specular:0x9ab6cc}):LIN(new THREE.MeshStandardMaterial({color:0x1b2732,metalness:.1,roughness:.12,envMapIntensity:1.1})),chromeM=pbrMat(0xb9c0c6,{metalness:.9,roughness:.25}),blackM=mat(0x121314),
- HLM=new THREE.MeshLambertMaterial({color:0xfff6dc,emissive:0xfff0c0,emissiveIntensity:.1}),TLM=new THREE.MeshLambertMaterial({color:0x8a1010,emissive:0xff2020,emissiveIntensity:.2});
+ HLM=new THREE.MeshLambertMaterial({color:0xfff6dc,emissive:0xfff0c0,emissiveIntensity:.1}),TLM=new THREE.MeshLambertMaterial({color:0x8a1010,emissive:0xff2020,emissiveIntensity:.2});const glassT=new THREE.MeshStandardMaterial({color:0x1b2732,metalness:.1,roughness:.08,envMapIntensity:1.1,transparent:true,opacity:.34,depthWrite:false}),glassC=new THREE.MeshStandardMaterial({color:0x16202a,metalness:.15,roughness:.06,envMapIntensity:1.3,transparent:true,opacity:.58,depthWrite:false}),CABM=new THREE.MeshLambertMaterial({vertexColors:true});
 const policeSide=canvasTex(256,64,(g,w,h)=>{g.fillStyle='#0b3d91';g.fillRect(0,0,w,h);g.fillStyle='#ffd400';g.fillRect(0,h-10,w,10);g.fillStyle='#fff';g.font='bold 36px Arial';g.textAlign='center';g.textBaseline='middle';g.fillText('ПОЛІЦІЯ',w/2,h/2-4)});policeSide.wrapS=policeSide.wrapT=THREE.ClampToEdgeWrapping;
 const CARCOL=[[0xd8d0b8,'ВАЗ-2107','vaz'],[0x2e5c8a,'Daewoo Lanos','lanos'],[0x8a2222,'ВАЗ-2106','vaz'],[0x5d6d3a,'ЗАЗ Таврия','tavria'],[0xe8e8e8,'Daewoo Lanos','lanos'],[0x2b2b2b,'ВАЗ-2107','vaz'],[0x7a8a99,'Skoda Octavia','sedan'],[0x4a2a5a,'ЗАЗ Таврия','tavria'],[0xb0b5ba,'Renault Logan','sedan'],[0x1c1c1c,'Toyota Camry','sedan'],[0xf0f0f0,'Daewoo Lanos','lanos'],[0x3b5f3b,'ВАЗ-2107','vaz'],[0x9a9fa5,'Skoda Octavia','sedan'],[0x6a1a1a,'Daewoo Lanos','lanos']];
 const MODELS={
@@ -2714,13 +2714,50 @@ function extrudeR(pts,W,bev,seg){const sh=new THREE.Shape(pts.map(([x,y])=>new T
 function mergeGroups(list){const B=[[],[]];for(const g0 of list){const g=g0.index?g0.toNonIndexed():g0;const P=g.attributes.position.array,N=g.attributes.normal.array,U=g.attributes.uv.array;for(const gr of g.groups){const b=B[gr.materialIndex||0];for(let i=gr.start;i<gr.start+gr.count;i++)b.push([P[i*3],P[i*3+1],P[i*3+2],N[i*3],N[i*3+1],N[i*3+2],U[i*2],U[i*2+1]])}}
  const pos=[],nor=[],uv=[];const g=new THREE.BufferGeometry();let st=0;B.forEach((b,mi)=>{for(const v of b){pos.push(v[0],v[1],v[2]);nor.push(v[3],v[4],v[5]);uv.push(v[6],v[7])}g.addGroup(st,b.length,mi);st+=b.length});g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));return g}
 const BIGK={bus:1,tram:1,bus12:1,troll:1};const CGEO={};function carGeo(kind){if(CGEO[kind])return CGEO[kind];const M=MODELS[kind];const big=!!BIGK[kind];let body,cw=M.W;
- if(big){body=extrudeSide(M.body,M.W-.08,.03);body.computeVertexNormals()}
- else{const belt=M.win[0][0][1]-.02;cw=M.W*.8;const lo=extrudeR(clipY(M.body,belt,true),M.W,.07,3),up=extrudeR(clipY(M.body,belt-.01,false),cw,.045,2);lo.computeVertexNormals();up.computeVertexNormals();body=mergeGroups([lo,up])}
+ let pan=null,cab=null;const HOL=big&&!LITE&&!MOB&&kind!=='tram';
+ if(HOL){/* ПК: порожній кузов на рівні вікон — видно салон крізь скло */const sill=Math.min(...M.win.map(w=>Math.min(...w.map(q=>q[1]))))-.02,top=Math.max(...M.win.map(w=>Math.max(...w.map(q=>q[1]))))+.02;
+  const lo=extrudeSide(clipY(M.body,sill,true),M.W-.08,.03),up=extrudeSide(clipY(M.body,top,false),M.W-.08,.03);lo.computeVertexNormals();up.computeVertexNormals();body=mergeGroups([lo,up]);
+  const ym=(sill+top)/2;let x0=1e9,x1=-1e9;for(let i=0;i<M.body.length;i++){const a=M.body[i],c=M.body[(i+1)%M.body.length];if((a[1]-ym)*(c[1]-ym)<=0&&a[1]!==c[1]){const x=a[0]+(c[0]-a[0])*(ym-a[1])/(c[1]-a[1]);x0=Math.min(x0,x);x1=Math.max(x1,x)}}
+  const sp=M.win.map(w=>[Math.min(...w.map(q=>q[0])),Math.max(...w.map(q=>q[0]))]).sort((p,q)=>p[0]-q[0]);const gaps=[];let cur=x0+.02;for(const[s0,s1]of sp){if(s0-cur>.02)gaps.push([cur,s0]);cur=Math.max(cur,s1)}if(x1-.02-cur>.02)gaps.push([cur,x1-.02]);
+  const bx=[];const box=(cx,cy,cz,sx,sy,sz)=>{const g=new THREE.BoxGeometry(sx,sy,sz);g.translate(cx,cy,cz);bx.push(g)};
+  for(const[g0,g1]of gaps)for(const sd of[-1,1])box(sd*(M.W/2-.06),ym,(g0+g1)/2,.06,top-sill,g1-g0);
+  if(M.rw){const r0=Math.min(M.rw[0][1],M.rw[1][1]);if(r0>sill)box(0,(sill+r0)/2,x0+.03,M.W-.12,r0-sill,.06)}
+  pan=mergeG(bx);
+  /* салон: підлога, сидіння вздовж бортів, жовті поручні, місце водія — одна геометрія з кольорами вершин */
+  const P=[],C=[],col=(g,c)=>{const q=g.index?g.toNonIndexed():g;const cc=new THREE.Color(c);P.push(...q.attributes.position.array);for(let i=0;i<q.attributes.position.count;i++)C.push(cc.r,cc.g,cc.b)};
+  const fl=sill-(kind==='bus'?.85:.95),Wi=M.W-.2;{const g=new THREE.BoxGeometry(Wi,.06,x1-x0-.3);g.translate(0,fl,(x0+x1)/2);col(g,0x3b3f44)}
+  for(let z=x0+1.1;z<x1-(kind==='bus'?1.9:2.6);z+=.82)for(const sd of[-1,1]){const g=new THREE.BoxGeometry(.48,.1,.46);g.translate(sd*(Wi/2-.3),fl+.45,z);col(g,0x2d3b52);const b2=new THREE.BoxGeometry(.48,.55,.08);b2.translate(sd*(Wi/2-.3),fl+.78,z-.21);col(b2,0x2d3b52)}
+  for(let z=x0+1.4;z<x1-1.2;z+=2.1)for(const sd of[-1,1]){const g=new THREE.CylinderGeometry(.025,.025,top+.25-fl,6);g.translate(sd*(Wi/2-.62),(top+.25+fl)/2,z);col(g,0xf2c200)}
+  for(const sd of[-1,1]){const g=new THREE.CylinderGeometry(.022,.022,x1-x0-1.4,6);g.rotateX(Math.PI/2);g.translate(sd*.45,top+.12,(x0+x1)/2);col(g,0xf2c200)}
+  {const dz=x1-(kind==='bus'?.9:1.05),dx=Wi/2-.5;const s1=new THREE.BoxGeometry(.5,.1,.5);s1.translate(dx,fl+.48,dz-.1);col(s1,0x1f1f1f);const s2=new THREE.BoxGeometry(.5,.62,.1);s2.translate(dx,fl+.82,dz-.38);col(s2,0x1f1f1f);
+   const t=new THREE.BoxGeometry(.42,.56,.26);t.translate(dx,fl+.86,dz-.12);col(t,[0x2b3440,0x3d3d3d,0x23395a][Math.floor(Math.random()*3)]);const hd=new THREE.SphereGeometry(.12,8,6);hd.scale(1,1.15,1.05);hd.translate(dx,fl+1.3,dz-.12);col(hd,0xd9a988);const hr=new THREE.SphereGeometry(.125,8,5,0,Math.PI*2,0,1.4);hr.translate(dx,fl+1.33,dz-.14);col(hr,0x2a211b);
+   const wh=new THREE.TorusGeometry(.2,.025,5,12);wh.rotateX(-1.1);wh.translate(dx,fl+1.05,dz+.32);col(wh,0x111111);const da=new THREE.BoxGeometry(Wi,.35,.5);da.translate(0,fl+.95,x1-.35);col(da,0x23272b)}
+  const cg=new THREE.BufferGeometry();cg.setAttribute('position',new THREE.Float32BufferAttribute(P,3));cg.setAttribute('color',new THREE.Float32BufferAttribute(C,3));cg.computeVertexNormals();cab=cg}
+ else if(big){body=extrudeSide(M.body,M.W-.08,.03);body.computeVertexNormals()}
+ else{const belt=M.win[0][0][1]-.02;cw=M.W*.8;const lo=extrudeR(clipY(M.body,belt,true),M.W,.07,3);lo.computeVertexNormals();
+  const wtop=Math.max(...M.win.map(w=>Math.max(...w.map(q=>q[1]))))+.015;
+  if(!LITE&&!MOB&&kind!=='police'){/* ПК: кабіна порожня — дах, стійки між бічними вікнами; салон із сидіннями й водієм */const up=extrudeR(clipY(M.body,wtop,false),cw,.045,2);up.computeVertexNormals();body=mergeGroups([lo,up]);
+   const ym=(belt+wtop)/2;let x0=1e9,x1=-1e9;for(let i=0;i<M.body.length;i++){const a2=M.body[i],c2=M.body[(i+1)%M.body.length];if((a2[1]-ym)*(c2[1]-ym)<=0&&a2[1]!==c2[1]){const x=a2[0]+(c2[0]-a2[0])*(ym-a2[1])/(c2[1]-a2[1]);x0=Math.min(x0,x);x1=Math.max(x1,x)}}
+   const sp=M.win.map(w=>[Math.min(...w.map(q=>q[0])),Math.max(...w.map(q=>q[0]))]).sort((p,q)=>p[0]-q[0]);const bx=[];const box=(cx,cy,cz,sx,sy,sz)=>{const g=new THREE.BoxGeometry(sx,sy,sz);g.translate(cx,cy,cz);bx.push(g)};
+   for(let i=1;i<sp.length;i++){const g0=sp[i-1][1],g1=sp[i][0];if(g1-g0>.01)for(const sd of[-1,1])box(sd*(cw/2-.03),ym,(g0+g1)/2,.05,wtop-belt+.02,g1-g0+.02)}
+   for(const sd of[-1,1]){box(sd*(cw/2-.03),ym,(x1+sp[sp.length-1][1])/2,.05,wtop-belt+.02,Math.max(.04,x1-sp[sp.length-1][1]));box(sd*(cw/2-.03),ym,(x0+sp[0][0])/2,.05,wtop-belt+.02,Math.max(.04,sp[0][0]-x0))}
+   const slant=(p1,p2)=>{if(!p1||!p2)return;const dz=p2[0]-p1[0],dy=p2[1]-p1[1],L2=Math.hypot(dz,dy);for(const sd of[-1,1]){const g=new THREE.BoxGeometry(.07,L2+.04,.08);g.rotateX(Math.atan2(dz,dy));g.translate(sd*(cw/2-.04),(p1[1]+p2[1])/2,(p1[0]+p2[0])/2);bx.push(g)}};if(M.ws)slant(M.ws[0],M.ws[1]);if(M.rw)slant(M.rw[0],M.rw[1]);/* стійки A і C */
+   pan=mergeG(bx);
+   const P=[],C=[],col=(g,c)=>{const q=g.index?g.toNonIndexed():g;const cc=new THREE.Color(c);P.push(...q.attributes.position.array);for(let i=0;i<q.attributes.position.count;i++)C.push(cc.r,cc.g,cc.b)};
+   const fl=belt-.62,zF=sp[0][1]-.45>x0?Math.min(x1-.75,(sp[0][0]+sp[sp.length-1][1])/2+.35):x1-.8,zR=zF-.95,SC=0x3a3a3c;
+   for(const sd of[-1,1]){const s1=new THREE.BoxGeometry(.48,.12,.5);s1.translate(sd*cw*.24,fl+.32,zF);col(s1,SC);const s2=new THREE.BoxGeometry(.48,.62,.1);s2.translate(sd*cw*.24,fl+.66,zF-.27);col(s2,SC)}
+   if(zR-.4>x0){const r1=new THREE.BoxGeometry(cw-.15,.12,.5);r1.translate(0,fl+.32,zR);col(r1,SC);const r2=new THREE.BoxGeometry(cw-.15,.58,.1);r2.translate(0,fl+.64,zR-.27);col(r2,SC)}
+   const da=new THREE.BoxGeometry(cw-.08,.2,.4);da.translate(0,belt-.06,Math.min(x1-.35,zF+.75));col(da,0x202326);
+   const dx=cw*.24,t=new THREE.BoxGeometry(.4,.5,.24);t.translate(dx,fl+.62,zF-.08);col(t,[0x2b3440,0x3d3d3d,0x4a3a2c,0x23395a,0x6b2a2a][Math.floor(Math.random()*5)]);
+   const hd=new THREE.SphereGeometry(.11,8,6);hd.scale(1,1.15,1.05);hd.translate(dx,fl+1.0,zF-.08);col(hd,0xd9a988);const hr=new THREE.SphereGeometry(.115,8,5,0,Math.PI*2,0,1.4);hr.translate(dx,fl+1.03,zF-.1);col(hr,0x2a211b);
+   const wh=new THREE.TorusGeometry(.17,.022,5,12);wh.rotateX(-1.0);wh.translate(dx,fl+.78,zF+.42);col(wh,0x111111);
+   const cg=new THREE.BufferGeometry();cg.setAttribute('position',new THREE.Float32BufferAttribute(P,3));cg.setAttribute('color',new THREE.Float32BufferAttribute(C,3));cg.computeVertexNormals();cab=cg}
+  else{const up=extrudeR(clipY(M.body,belt-.01,false),cw,.045,2);up.computeVertexNormals();body=mergeGroups([lo,up])}}
  const gl=M.win.map(w=>extrudeSide(w,big?M.W+.03:cw+.11,0));if(M.ws)gl.push(quadGeo(M.ws[0],M.ws[1],big?M.W*.86:cw+.02));if(M.rw)gl.push(quadGeo(M.rw[0],M.rw[1],big?M.W*.84:cw));
- let rx0=M.rw?M.rw[1][0]:M.body[1][0],rx1=M.ws?M.ws[1][0]:M.body[M.body.length-2][0],ry=Math.max(...M.body.map(q=>q[1]));return CGEO[kind]={body,glass:mergeG(gl),roof:[rx0,rx1,ry]}}
+ let rx0=M.rw?M.rw[1][0]:M.body[1][0],rx1=M.ws?M.ws[1][0]:M.body[M.body.length-2][0],ry=Math.max(...M.body.map(q=>q[1]));return CGEO[kind]={body,glass:mergeG(gl),roof:[rx0,rx1,ry],pan,cab,hol:!!pan}}
 const plateT=canvasTex(128,32,g=>{g.fillStyle='#fff';g.fillRect(0,0,128,32);g.fillStyle='#0057b7';g.fillRect(0,0,16,32);g.fillStyle='#ffd700';g.fillRect(0,16,16,16);g.fillStyle='#111';g.font='bold 20px Arial';g.fillText('AX 4271 KX',20,23)});plateT.wrapS=plateT.wrapT=THREE.ClampToEdgeWrapping;const plateM=new THREE.MeshLambertMaterial({map:plateT});
 function car(x,z,h,color,kind,name){kind=MODELS[kind]?kind:'vaz';const M=MODELS[kind],G=carGeo(kind);const g=new THREE.Group();const add=(geo,m,px,py,pz,sx,sy,sz)=>mesh(geo,m,px,py,pz,sx,sy,sz,g);const L=M.L,W=M.W;
- const bc=kind==='police'?0xf4f4f4:kind==='tram'?0xf1e6c8:color;const BMK=LITE?THREE.MeshPhongMaterial:THREE.MeshStandardMaterial,bo=LITE?{shininess:60,specular:0x666666}:{metalness:.35,roughness:.36,envMapIntensity:.9};const bm=LIN(new BMK(Object.assign({color:bc},bo)));const bmS=LIN(new BMK(Object.assign({color:bc,map:decal(kind)},bo)));const body=new THREE.Mesh(G.body,[bmS,bm]);body.castShadow=body.receiveShadow=true;g.add(body);const gl=new THREE.Mesh(G.glass,glassM);g.add(gl);
+ const bc=kind==='police'?0xf4f4f4:kind==='tram'?0xf1e6c8:color;const BMK=LITE?THREE.MeshPhongMaterial:THREE.MeshStandardMaterial,bo=LITE?{shininess:60,specular:0x666666}:{metalness:.35,roughness:.36,envMapIntensity:.9};const bm=LIN(new BMK(Object.assign({color:bc},bo)));const bmS=LIN(new BMK(Object.assign({color:bc,map:decal(kind)},bo)));const body=new THREE.Mesh(G.body,[bmS,bm]);body.castShadow=body.receiveShadow=true;g.add(body);const gl=new THREE.Mesh(G.glass,G.hol?(BIGK[kind]?glassT:glassC):glassM);g.add(gl);if(G.hol){const pn=new THREE.Mesh(G.pan,bm);pn.castShadow=true;g.add(pn);const cb=new THREE.Mesh(G.cab,CABM);g.add(cb)}
  /* у автобусів і тролейбусів — дзеркала на кронштейнах і двірники */
  let drv=null;{const big=!!BIGK[kind];
   if(big){for(const s2 of[-1,1]){const arm=add(BOX,blackM,s2*(W/2+.16),2.05,L/2-.05,.32,.04,.04);const mr=add(BOX,blackM,s2*(W/2+.33),1.85,L/2-.08,.06,.42,.18)}
