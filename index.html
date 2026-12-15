@@ -1374,6 +1374,8 @@ const HOUSEKIT={
  'Бурсацький узвіз, 6':{gf:4,wall:'#f0eadc',trim:'#fbf8f1',bay:3,win:'arch',pil:1,fh:3.4},
  'Бурсацький узвіз, 8':{gf:3.8,wall:'#e9d6b5',trim:'#f6efe0',bay:3,win:'hood',fh:3.4},
  'Сумська, 1':{h:25.8,gf:5.6,wall:'#ece6dc',base:'#7b675c',trim:'#f6f2ea',gwin:'arch',gw:2.6,bay:3.0,pil:1,win:'rect',fh:3.6},
+ // Різдвяна, 29 — Управління КП «Харківський метрополітен» (Street View 2015 від користувача): сірі бетонні стрічки, червоні простінки між вікнами, червоний торець
+ 'Різдвяна, 29':{gf:4.2,wall:'#8f8d87',trim:'#a3342d',base:'#7d2b26',bay:3.0,pil:1,win:'rect',fh:3.3,shop:false},
  'Сумська, 2':{h:17.5,gf:4.6,wall:'#a6bfc0',/* сіро-блакитно-зелена — за фото Commons і фото 2018+ */trim:'#f1f4f4',gwin:'arch',bay:3.0,pil:1,bands:1,top:['ped','hood','arch'],balc:[1],fh:4},
  'Сумська, 3':{h:9,gf:4.2,wall:'#c97c6f',trim:'#f0e3b8',gwin:'rect',bay:2.8,pil:1,win:'arch',fh:4.2},
  'Сумська, 4':{h:14,gf:4.4,wall:'#d8a775',trim:'#f0e6d1',bay:3.1,pil:1,bands:1,win:'ped',fh:3.4},
@@ -1596,6 +1598,10 @@ function build(){console.time('build');initH();initLake();HX=D.hx-4;HZ=D.hz-4;if
   if(b.hp)continue;// контур разложен на 3D-части OSM — рисуем только части
   if(D.lake&&!b.part&&((Math.abs(m.cx-104)<5&&Math.abs(m.cz-208)<5)||(Math.abs(m.cx-212.5)<5&&Math.abs(m.cz-194)<5))){rotunda(m.cx,m.cz,2.6,3.4);continue}
   if(b.part&&m.cx>195&&m.cx<213&&m.cz>1322&&m.cz<1342)continue;
+  /* Будинок торгівлі (Суздальські Ряди, 9; фото knin.ua від користувача): жовтий корпус зі стрічковими вікнами, вивіска «БУДИНОК ТОРГІВЛІ» над першим поверхом */
+  if(!b.part&&b.n==='Будинок Торгівлі'){houseKit(b,{gf:4.4,wall:'#d4a548',trim:'#e1c27e',base:'#5d5a55',bay:2.5,win:'rect',fh:3.2,shop:true});facadeSign(b,'БУДИНОК ТОРГІВЛІ',4.7,'#ffffff','#1b1d20',.9);continue}
+  /* McDonald's біля Центрального ринку (Суздальські Ряди, 9; фото kh.vgorode.ua): одноповерховий бежевий обʼєм, високий темно-зелений фриз по периметру з білим написом */
+  if(!b.part&&Math.hypot(m.cx+441,m.cz-1163)<4&&b.k==='retail'){mcdKiosk(b);continue}
   /* дрібна споруда без висоти/поверховості в OSM (усталені 9,9 м) — не 3-поверховий будинок: біля метро — вентиляційний кіоск (гранітна тумба з жалюзі), інакше — низька гладка споруда без вигаданих вікон */
   if(!b.part&&!b.n&&!b.ad&&Math.abs(b.h-9.9)<.01&&b.k!=='kiosk'&&PAREA(b.p)<40){const vent=D.pts.some(q=>q.t==='metro'&&Math.hypot(q.x-m.cx,q.z-m.cz)<120);smallBox(b,vent);continue}/* майдан Конституції, 13: частини OSM 1341057431–35 (башточки 18–24 м) — за словами власника, таких веж на площі немає */
   if(!KITP)kitPre();if(b.part&&!/Банк «Північний»|Виконавчий комітет/.test(b.pn||'')&&inKit(m.cx,m.cz))continue;
@@ -2074,6 +2080,11 @@ let AVE=null;function avePlaza(b){if(!AVE){const st=canvasTex(256,256,(g,w,h)=>{
   for(const[t,r]of[[st,1/8],[se,1/8],[gl,1/6],[sh,1/8]]){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(r,r*(t===sh?2:1))}sh.repeat.set(1/8,1/5.2);
   const rf=mat(0x4f5459);AVE={b:EXB,st:[rf,new THREE.MeshLambertMaterial({map:st,emissive:0xffffff,emissiveMap:se,emissiveIntensity:.05})],gl:[rf,LIN(new THREE.MeshStandardMaterial({map:gl,metalness:.35,roughness:.18,envMapIntensity:1.2}))],sh:[rf,new THREE.MeshLambertMaterial({map:sh,emissive:0xffffff,emissiveMap:sh,emissiveIntensity:.08})]};SIGNS.push(AVE.st[1],AVE.sh[1])}
  EXB=AVE.b;const m0=b.m||0,H=b.h,S=24.9;if(m0<1)extrude(b.p,0,5.2,AVE.sh);const a=Math.max(m0,m0<1?5.2:m0);if(a<Math.min(H,S))extrude(b.p,a,Math.min(H,S),AVE.st);if(H>S+.2)extrude(b.p,Math.max(a,S),H,AVE.gl)}
+/* вивіска на найдовшому вуличному фасаді */function facadeSign(b,text,y,bg,fg,hgt){const p=b.p;let best=null,bl=0;for(let i=0;i<p.length;i++){const A=p[i],C=p[(i+1)%p.length],L=Math.hypot(C[0]-A[0],C[1]-A[1]);let nx=(C[1]-A[1])/L,nz=-(C[0]-A[0])/L;const mx=(A[0]+C[0])/2,mz=(A[1]+C[1])/2;if(pip(mx+nx*1.5,mz+nz*1.5,p)){nx=-nx;nz=-nz}const sc=L*(roadDist(mx+nx*6,mz+nz*6)<10?2:1);if(sc>bl){bl=sc;best=[mx,mz,nx,nz,L]}}if(!best)return;const[mx,mz,nx,nz,L]=best;const w=Math.min(L*.6,hgt*text.length*.62);sign(text,mx+nx*.35,y,mz+nz*.35,Math.atan2(nx,nz),bg,fg,w)}
+function mcdKiosk(b){const H=3.3;const wall=canvasTex(64,64,(g,w,h)=>{g.fillStyle='#d9cdb0';g.fillRect(0,0,w,h);for(let i=0;i<200;i++){g.fillStyle=`rgba(120,105,80,${Math.random()*.12})`;g.fillRect(Math.random()*w,Math.random()*h,2,2)}});wall.wrapS=wall.wrapT=THREE.RepeatWrapping;wall.repeat.set(1/3,1/3);
+ extrude(b.p,0,H,[roofM,new THREE.MeshLambertMaterial({map:wall})]);extrude(b.p,H-.2,H+1.2,[mat(0x2a3530),mat(0x2f3b35)]);
+ const p=b.p;for(let i=0;i<p.length;i++){const A=p[i],C=p[(i+1)%p.length],L=Math.hypot(C[0]-A[0],C[1]-A[1]);if(L<7)continue;let nx=(C[1]-A[1])/L,nz=-(C[0]-A[0])/L;const mx=(A[0]+C[0])/2,mz=(A[1]+C[1])/2;if(pip(mx+nx*1.5,mz+nz*1.5,p)){nx=-nx;nz=-nz}
+  sign("McDonald's",mx+nx*.08,H+.5,mz+nz*.08,Math.atan2(nx,nz),'#2f3b35','#ffffff',Math.min(L*.5,4.4))}}
 let SBX=null;function smallBox(b,vent){if(!SBX){const lv=canvasTex(128,128,(g,w,h)=>{g.fillStyle='#7f8387';g.fillRect(0,0,w,h);for(let i=0;i<700;i++){const v=110+Math.random()*40|0;g.fillStyle=`rgba(${v},${v+3},${v+6},.35)`;g.fillRect(Math.random()*w,Math.random()*h,2,2)}g.strokeStyle='rgba(60,62,66,.8)';g.lineWidth=2;g.strokeRect(1,1,w-2,h-2);g.fillStyle='#3a3d41';g.fillRect(16,40,96,52);g.fillStyle='#8c9094';for(let y=44;y<90;y+=7)g.fillRect(18,y,92,3)});lv.wrapS=lv.wrapT=THREE.RepeatWrapping;lv.repeat.set(1/2.4,1/2.8);
   const st=canvasTex(64,64,(g,w,h)=>{g.fillStyle='#cdc6b8';g.fillRect(0,0,w,h);for(let i=0;i<300;i++){g.fillStyle=`rgba(120,110,95,${Math.random()*.12})`;g.fillRect(Math.random()*w,Math.random()*h,2,2)}});st.wrapS=st.wrapT=THREE.RepeatWrapping;st.repeat.set(1/3,1/3);
   SBX={v:[mat(0x6d7175),new THREE.MeshLambertMaterial({map:lv})],s:[roofM,new THREE.MeshLambertMaterial({map:st})]}}

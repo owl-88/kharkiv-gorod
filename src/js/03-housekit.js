@@ -72,6 +72,8 @@ const HOUSEKIT={
  'Бурсацький узвіз, 6':{gf:4,wall:'#f0eadc',trim:'#fbf8f1',bay:3,win:'arch',pil:1,fh:3.4},
  'Бурсацький узвіз, 8':{gf:3.8,wall:'#e9d6b5',trim:'#f6efe0',bay:3,win:'hood',fh:3.4},
  'Сумська, 1':{h:25.8,gf:5.6,wall:'#ece6dc',base:'#7b675c',trim:'#f6f2ea',gwin:'arch',gw:2.6,bay:3.0,pil:1,win:'rect',fh:3.6},
+ // Різдвяна, 29 — Управління КП «Харківський метрополітен» (Street View 2015 від користувача): сірі бетонні стрічки, червоні простінки між вікнами, червоний торець
+ 'Різдвяна, 29':{gf:4.2,wall:'#8f8d87',trim:'#a3342d',base:'#7d2b26',bay:3.0,pil:1,win:'rect',fh:3.3,shop:false},
  'Сумська, 2':{h:17.5,gf:4.6,wall:'#a6bfc0',/* сіро-блакитно-зелена — за фото Commons і фото 2018+ */trim:'#f1f4f4',gwin:'arch',bay:3.0,pil:1,bands:1,top:['ped','hood','arch'],balc:[1],fh:4},
  'Сумська, 3':{h:9,gf:4.2,wall:'#c97c6f',trim:'#f0e3b8',gwin:'rect',bay:2.8,pil:1,win:'arch',fh:4.2},
  'Сумська, 4':{h:14,gf:4.4,wall:'#d8a775',trim:'#f0e6d1',bay:3.1,pil:1,bands:1,win:'ped',fh:3.4},

@@ -64,6 +64,10 @@ function build(){console.time('build');initH();initLake();HX=D.hx-4;HZ=D.hz-4;if
   if(b.hp)continue;// контур разложен на 3D-части OSM — рисуем только части
   if(D.lake&&!b.part&&((Math.abs(m.cx-104)<5&&Math.abs(m.cz-208)<5)||(Math.abs(m.cx-212.5)<5&&Math.abs(m.cz-194)<5))){rotunda(m.cx,m.cz,2.6,3.4);continue}
   if(b.part&&m.cx>195&&m.cx<213&&m.cz>1322&&m.cz<1342)continue;
+  /* Будинок торгівлі (Суздальські Ряди, 9; фото knin.ua від користувача): жовтий корпус зі стрічковими вікнами, вивіска «БУДИНОК ТОРГІВЛІ» над першим поверхом */
+  if(!b.part&&b.n==='Будинок Торгівлі'){houseKit(b,{gf:4.4,wall:'#d4a548',trim:'#e1c27e',base:'#5d5a55',bay:2.5,win:'rect',fh:3.2,shop:true});facadeSign(b,'БУДИНОК ТОРГІВЛІ',4.7,'#ffffff','#1b1d20',.9);continue}
+  /* McDonald's біля Центрального ринку (Суздальські Ряди, 9; фото kh.vgorode.ua): одноповерховий бежевий обʼєм, високий темно-зелений фриз по периметру з білим написом */
+  if(!b.part&&Math.hypot(m.cx+441,m.cz-1163)<4&&b.k==='retail'){mcdKiosk(b);continue}
   /* дрібна споруда без висоти/поверховості в OSM (усталені 9,9 м) — не 3-поверховий будинок: біля метро — вентиляційний кіоск (гранітна тумба з жалюзі), інакше — низька гладка споруда без вигаданих вікон */
   if(!b.part&&!b.n&&!b.ad&&Math.abs(b.h-9.9)<.01&&b.k!=='kiosk'&&PAREA(b.p)<40){const vent=D.pts.some(q=>q.t==='metro'&&Math.hypot(q.x-m.cx,q.z-m.cz)<120);smallBox(b,vent);continue}/* майдан Конституції, 13: частини OSM 1341057431–35 (башточки 18–24 м) — за словами власника, таких веж на площі немає */
   if(!KITP)kitPre();if(b.part&&!/Банк «Північний»|Виконавчий комітет/.test(b.pn||'')&&inKit(m.cx,m.cz))continue;
