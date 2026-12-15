@@ -8,7 +8,14 @@ function build(){console.time('build');initH();initLake();HX=D.hx-4;HZ=D.hz-4;if
  const gm=new THREE.MeshLambertMaterial({map:grassT});grassT.repeat.set(1,1);
  if(A.park)flat(A.park,.01,new THREE.MeshLambertMaterial({map:snowT}),6);
  if(A.grass)flat(A.grass,.04,gm,8);if(A.flower)flat(A.flower,.046,mat(0xe2e0dc),8);if(A.wood)flat(A.wood,.036,gm,8);
- if(A.plaza)flat(A.plaza,.015,new THREE.MeshLambertMaterial({map:plazaT}),12);if(A.parking)flat(A.parking,.035,mat(0x6c7176),10);if(A.pitch)flat(A.pitch,.03,mat(0x8fa39a),10);
+ if(A.plaza)flat(A.plaza,.015,new THREE.MeshLambertMaterial({map:plazaT}),12);if(A.parking){/* парковки з OSM — асфальт (не темна плита); на Бурсацькому узвозі (підтвердив користувач) — біла розмітка місць 2,5×5 м перпендикулярно довшій стороні */
+  const at=canvasTex(128,128,(g,w,h)=>{g.fillStyle='#4f5357';g.fillRect(0,0,w,h);for(let i=0;i<2600;i++){const v=60+Math.random()*50|0;g.fillStyle=`rgba(${v},${v+2},${v+4},.5)`;g.fillRect(Math.random()*w,Math.random()*h,1.5,1.5)}});at.wrapS=at.wrapT=THREE.RepeatWrapping;
+  flat(A.parking,.035,new THREE.MeshLambertMaterial({map:at}),4);
+  const inP=(p,x,z)=>{let c=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[i],b=p[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])c=!c}return c};const L=[];
+  for(const p of A.parking){const cx=p.reduce((s,q)=>s+q[0],0)/p.length,cz=p.reduce((s,q)=>s+q[1],0)/p.length;if(!(cx>40&&cx<130&&cz>1080&&cz<1330))continue;
+   let bi=0,bl=0;for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l>bl){bl=l;bi=i}}const a=p[bi],b=p[(bi+1)%p.length],tx=(b[0]-a[0])/bl,tz=(b[1]-a[1])/bl;let nx=-tz,nz=tx;if(!inP(p,(a[0]+b[0])/2+nx*1,(a[1]+b[1])/2+nz*1)){nx=-nx;nz=-nz}
+   for(let d=0;d<=bl+.01;d+=2.5){const x0=a[0]+tx*d+nx*.3,z0=a[1]+tz*d+nz*.3,x1=x0+nx*4.7,z1=z0+nz*4.7;if(inP(p,x1,z1)||inP(p,(x0+x1)/2,(z0+z1)/2))L.push([[x0,z0],[x1,z1]])}}
+  if(L.length)ribbon(L.map(q=>[q,.12]),.045,mat(0xe9ecee),9,false)}if(A.pitch)flat(A.pitch,.03,mat(0x8fa39a),10);
  if(D.lake){const lp=D.lake.p;A.water=(A.water||[]).filter(p=>!(p.length>20&&Math.abs(p.reduce((s,q)=>s+q[0],0)/p.length-lp.reduce((s,q)=>s+q[0],0)/lp.length)<3))}
  {const nk=D.areas.find(a=>a.t==='water'&&Math.hypot(a.p.reduce((s2,q)=>s2+q[0],0)/a.p.length-355,a.p.reduce((s2,q)=>s2+q[1],0)/a.p.length-1363)<3);if(nk){A.water=(A.water||[]).filter(p=>p!==nk.p);D.areas=D.areas.filter(a=>a!==nk)}const dry=D.areas.filter(a=>a.t==='water'&&/Сух/.test(a.n||''));A.water=(A.water||[]).filter(p=>!dry.some(a=>a.p===p));for(const a of dry)dryFountain(a)}
  if(A.water&&WINTER){// зимой фонтанные чаши в Харькове слиты: гранитное дно с тонким снегом и гранитный бортик ~45 см; лёд — только на крупных водоёмах
@@ -29,8 +36,8 @@ function build(){console.time('build');initH();initLake();HX=D.hx-4;HZ=D.hz-4;if
  /* проїжджа частина не підходить до фасаду ближче 3 м (тротуар лишається завжди): у OSM смуг може бути більше, ніж уміщається між будинками, або вісь зміщена */
  const BH=new Map();for(const bb of D.b){if(bb.part)continue;let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const q of bb.p){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);z0=Math.min(z0,q[1]);z1=Math.max(z1,q[1])}for(let i=Math.floor(x0/20);i<=Math.floor(x1/20);i++)for(let j=Math.floor(z0/20);j<=Math.floor(z1/20);j++){const k=i+','+j;(BH.get(k)||BH.set(k,[]).get(k)).push(bb.p)}}
  const inB=(x,z)=>{const L=BH.get(Math.floor(x/20)+','+Math.floor(z/20));if(!L)return false;for(const p of L){let c=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[i],b=p[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])c=!c}if(c)return true}return false};
- function fitW(r,w){const cl=[];for(let q=1;q<r.p.length;q++){const a=r.p[q-1],b=r.p[q],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<1)continue;const tx=(b[0]-a[0])/L,tz=(b[1]-a[1])/L;for(let t=.5;t<L;t+=6){const x=a[0]+tx*t,z=a[1]+tz*t;for(const s of[1,-1]){let d=1;for(;d<w/2+3.5;d+=.5)if(inB(x-tz*s*d,z+tx*s*d))break;cl.push(d)}}}
-  if(!cl.length)return w;cl.sort((u,v)=>u-v);const c=cl[Math.floor(cl.length*.1)];return c-3<w/2?Math.max(6,2*(c-3)):w}
+ function fitW(r,w){const cl=[],cr=[];for(let q=1;q<r.p.length;q++){const a=r.p[q-1],b=r.p[q],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<1)continue;const tx=(b[0]-a[0])/L,tz=(b[1]-a[1])/L;for(let t=.5;t<L;t+=6){const x=a[0]+tx*t,z=a[1]+tz*t;for(const s of[1,-1]){let d=1;for(;d<w/2+3.5;d+=.5)if(inB(x-tz*s*d,z+tx*s*d))break;(s>0?cl:cr).push(d)}}}
+  /* звужуємо лише якщо будинки тісно з ОБОХ боків (з одного боку парк/огорожа — дорога там справжньої ширини) */if(!cl.length||!cr.length)return w;cl.sort((u,v)=>u-v);cr.sort((u,v)=>u-v);const a=cl[Math.floor(cl.length*.1)],b=cr[Math.floor(cr.length*.1)];return(a-3<w/2&&b-3<w/2)?Math.max(6,2*(Math.min(a,b)-3)):w}
  const rlj=[];const rl=[],rls=[],sw=[];for(const r of D.roads){let w=r.l?Math.max(6,r.l*3.4):W[r.t]||7;if(r.t==='service')w=4.5;if(r.t!=='service'&&r.l)w=fitW(r,w);r.w=w;{const RK={service:0,living_street:0,unclassified:1,residential:1,tertiary_link:2,tertiary:2,secondary_link:3,secondary:3,primary_link:4,primary:4};const yo=(RK[r.t]??1)*.007+(rl.length%3)*.0023;if(r.s==='sett')rls.push([r.p,w,yo]);else for(const[pp,mk]of splitAtJ(r))(mk?rl:rlj).push([pp,w,yo])}if(r.t!=='service')sw.push([r.p,w+7])}
  {// деревья, фонари и лавочки из OSM, попавшие на проезжую часть, — переносим на тротуар
   const SG=new Map(),C=25;for(const r of D.roads)for(let i=1;i<r.p.length;i++){const a=r.p[i-1],b=r.p[i];const x1=Math.floor(Math.min(a[0],b[0])/C)-1,x2=Math.floor(Math.max(a[0],b[0])/C)+1,z1=Math.floor(Math.min(a[1],b[1])/C)-1,z2=Math.floor(Math.max(a[1],b[1])/C)+1;for(let x=x1;x<=x2;x++)for(let z=z1;z<=z2;z++){const k=gk(x,z);if(!SG.has(k))SG.set(k,[]);SG.get(k).push([a,b,r.w])}}
@@ -56,7 +63,9 @@ function build(){console.time('build');initH();initLake();HX=D.hx-4;HZ=D.hz-4;if
   if(style==='opera'){opera(b,m.cx,m.cz);continue}
   if(b.hp)continue;// контур разложен на 3D-части OSM — рисуем только части
   if(D.lake&&!b.part&&((Math.abs(m.cx-104)<5&&Math.abs(m.cz-208)<5)||(Math.abs(m.cx-212.5)<5&&Math.abs(m.cz-194)<5))){rotunda(m.cx,m.cz,2.6,3.4);continue}
-  if(b.part&&m.cx>195&&m.cx<213&&m.cz>1322&&m.cz<1342)continue;/* майдан Конституції, 13: частини OSM 1341057431–35 (башточки 18–24 м) — за словами власника, таких веж на площі немає */
+  if(b.part&&m.cx>195&&m.cx<213&&m.cz>1322&&m.cz<1342)continue;
+  /* дрібна споруда без висоти/поверховості в OSM (усталені 9,9 м) — не 3-поверховий будинок: біля метро — вентиляційний кіоск (гранітна тумба з жалюзі), інакше — низька гладка споруда без вигаданих вікон */
+  if(!b.part&&!b.n&&!b.ad&&Math.abs(b.h-9.9)<.01&&b.k!=='kiosk'&&PAREA(b.p)<40){const vent=D.pts.some(q=>q.t==='metro'&&Math.hypot(q.x-m.cx,q.z-m.cz)<120);smallBox(b,vent);continue}/* майдан Конституції, 13: частини OSM 1341057431–35 (башточки 18–24 м) — за словами власника, таких веж на площі немає */
   if(!KITP)kitPre();if(b.part&&!/Банк «Північний»|Виконавчий комітет/.test(b.pn||'')&&inKit(m.cx,m.cz))continue;
   if(b.part&&PAREA(b.p)<25&&!/Банк «Північний»/.test(b.pn||'')){const cm=mat(new THREE.Color(base).getHex());extrude(b.p,m0,b.h,[cm,cm]);continue}// пилястры, карнизы, башенки — гладкие, без окон
   if(b.part&&/Банк «Північний»/.test(b.pn||'')&&PAREA(b.p)<500)continue;// детальная OSM-модель (стены-кольца, окна-блоки) заменена фото-фасадом
@@ -189,7 +198,7 @@ function build(){console.time('build');initH();initLake();HX=D.hx-4;HZ=D.hz-4;if
  for(const p of D.pts)if(p.t==='metro'&&Math.hypot(p.x-355,p.z-1362.5)>20&&!(p.n==='Держпром'&&Math.hypot(p.x-156.6,p.z+279.9)<3))metroEntrance(p);derzhPortal();// на площі перед «Нікольським» входу в метро немає (точка OSM помилкова)
  // остановки
  for(const p of D.pts)if(p.t==='stop')busStop(p);
- ROADG=graph(D.roads.filter(r=>r.t!=='service'&&!r.arch));PATHG=graph(D.paths.filter(p=>['footway','pedestrian','path'].includes(p.t)&&!(MEDIAN.length&&p.p.filter(q=>inMedian(q[0],q[1])).length>p.p.length*.5)));// пішоходи не ходять уздовж середини майдану Конституції
+ ROADG=graph(D.roads.filter(r=>r.t!=='service'&&!r.arch));PATHG=graph(safePaths(D.paths.filter(p=>['footway','pedestrian','path'].includes(p.t)&&!(MEDIAN.length&&p.p.filter(q=>inMedian(q[0],q[1])).length>p.p.length*.5))));// пішоходи не ходять уздовж середини майдану Конституції
  streetLife();today();
 }
 // ================= ДЗЕРКАЛЬНИЙ СТРУМІНЬ =================

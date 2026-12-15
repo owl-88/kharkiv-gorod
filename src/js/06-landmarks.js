@@ -109,6 +109,10 @@ let AVE=null;function avePlaza(b){if(!AVE){const st=canvasTex(256,256,(g,w,h)=>{
   for(const[t,r]of[[st,1/8],[se,1/8],[gl,1/6],[sh,1/8]]){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(r,r*(t===sh?2:1))}sh.repeat.set(1/8,1/5.2);
   const rf=mat(0x4f5459);AVE={b:EXB,st:[rf,new THREE.MeshLambertMaterial({map:st,emissive:0xffffff,emissiveMap:se,emissiveIntensity:.05})],gl:[rf,LIN(new THREE.MeshStandardMaterial({map:gl,metalness:.35,roughness:.18,envMapIntensity:1.2}))],sh:[rf,new THREE.MeshLambertMaterial({map:sh,emissive:0xffffff,emissiveMap:sh,emissiveIntensity:.08})]};SIGNS.push(AVE.st[1],AVE.sh[1])}
  EXB=AVE.b;const m0=b.m||0,H=b.h,S=24.9;if(m0<1)extrude(b.p,0,5.2,AVE.sh);const a=Math.max(m0,m0<1?5.2:m0);if(a<Math.min(H,S))extrude(b.p,a,Math.min(H,S),AVE.st);if(H>S+.2)extrude(b.p,Math.max(a,S),H,AVE.gl)}
+let SBX=null;function smallBox(b,vent){if(!SBX){const lv=canvasTex(128,128,(g,w,h)=>{g.fillStyle='#7f8387';g.fillRect(0,0,w,h);for(let i=0;i<700;i++){const v=110+Math.random()*40|0;g.fillStyle=`rgba(${v},${v+3},${v+6},.35)`;g.fillRect(Math.random()*w,Math.random()*h,2,2)}g.strokeStyle='rgba(60,62,66,.8)';g.lineWidth=2;g.strokeRect(1,1,w-2,h-2);g.fillStyle='#3a3d41';g.fillRect(16,40,96,52);g.fillStyle='#8c9094';for(let y=44;y<90;y+=7)g.fillRect(18,y,92,3)});lv.wrapS=lv.wrapT=THREE.RepeatWrapping;lv.repeat.set(1/2.4,1/2.8);
+  const st=canvasTex(64,64,(g,w,h)=>{g.fillStyle='#cdc6b8';g.fillRect(0,0,w,h);for(let i=0;i<300;i++){g.fillStyle=`rgba(120,110,95,${Math.random()*.12})`;g.fillRect(Math.random()*w,Math.random()*h,2,2)}});st.wrapS=st.wrapT=THREE.RepeatWrapping;st.repeat.set(1/3,1/3);
+  SBX={v:[mat(0x6d7175),new THREE.MeshLambertMaterial({map:lv})],s:[roofM,new THREE.MeshLambertMaterial({map:st})]}}
+ extrude(b.p,0,vent?2.8:3.0,vent?SBX.v:SBX.s)}
 function museumCube(b,cx,cz){const p=b.p,H=b.h||14;const gt=canvasTex(256,256,(g,w,h)=>{const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#7fb3c4');gr.addColorStop(.5,'#3f7f98');gr.addColorStop(1,'#2a5a70');g.fillStyle=gr;g.fillRect(0,0,w,h);g.strokeStyle='rgba(235,245,248,.85)';g.lineWidth=3;for(let x=0;x<=w;x+=32){g.beginPath();g.moveTo(x,0);g.lineTo(x,h);g.stroke()}g.lineWidth=2;for(let y=0;y<=h;y+=64){g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke()}for(let i=0;i<14;i++){g.fillStyle=`rgba(255,255,255,${.05+Math.random()*.08})`;g.fillRect(Math.random()*w,0,10+Math.random()*30,h)}});gt.wrapS=gt.wrapT=THREE.RepeatWrapping;gt.repeat.set(1/6,1/6);
  const GM=new THREE.MeshPhongMaterial({map:gt,shininess:90,specular:0xbfd8e0}),WH=mat(0xf4f4f2);extrude(p,0,H-1.1,[WH,GM]);extrude(scaleP(p,cx,cz,1.012),H-1.1,H,[WH,WH]);
  for(const q of p)mesh(BOX,WH,q[0],(EXB||0)+(H)/2,q[1],.35,H,.35);
@@ -747,7 +751,7 @@ function today(){
  const bags=[];const bagAt=(x,z,a,len,rows)=>{const ax=Math.cos(a),az=-Math.sin(a);const n=Math.round(len/.62);for(let r=0;r<rows;r++)for(let i=0;i<n-r%2;i++){const o=(i-(n-1)/2+(r%2)*.5)*.62;bags.push([x+ax*o,z+az*o,.13+r*.25,a+(rr()-.5)*.15])}};
  DOORL.filter(()=>rr()<.07).forEach(d=>{const ax=d.nz,az=-d.nx;bagAt(d.x+d.nx*.5+ax*3.4,d.z+d.nz*.5+az*3.4,d.a,2.6,5)});
  Z.filter(q=>q.metro).forEach((z,i)=>{if(i%2===0)bagAt(z.x-3,z.z-2,Math.PI/2,2.4,4)});
- inst(BOX,mat(0xb9a77f),bags,(q,o)=>{o.rotation.y=q[3];o.position.set(q[0],q[2],q[1]);o.scale.set(.6,.25,.4)});
+ bags.length=0;/* мішки з піском прибрано з усієї мапи (вказівка користувача 15.12) */inst(BOX,mat(0xb9a77f),bags,(q,o)=>{o.rotation.y=q[3];o.position.set(q[0],q[2],q[1]);o.scale.set(.6,.25,.4)});
  const SL=[['ХАРКІВ — МІСТО НЕЗЛАМНИХ','#0057b7','#ffd700'],['ХАРКІВ ТРИМАЄТЬСЯ','#ffd700','#0057b7'],['РАЗОМ ДО ПЕРЕМОГИ','#0057b7','#fff'],['ТРИВОГА? ЙДИ В УКРИТТЯ','#c62828','#fff'],['ДОНАТЬ НА ЗСУ','#2e3b1f','#ffd700'],['ХАРКІВ — ЦЕ УКРАЇНА','#ffd700','#0057b7']];
  let k=0;for(const r of D.roads){if(k>=SL.length)break;if(!['primary','secondary'].includes(r.t)||r.p.length<2)continue;const a=r.p[0],b=r.p[1];const L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<40)continue;const ux=(b[0]-a[0])/L,uz=(b[1]-a[1])/L;const x=a[0]+ux*L/2-uz*(r.w/2+5),z=a[1]+uz*L/2+ux*(r.w/2+5);if(blocked(x,z,3.5))continue;
   const ang=Math.atan2(ux,uz)+Math.PI/2;[-2.2,2.2].forEach(o=>mesh(CYL8,mat(0x3a4048),x+Math.cos(ang)*0+Math.sin(ang+Math.PI/2)*o,2.4,z+Math.cos(ang+Math.PI/2)*o,.14,4.8,.14));mesh(BOX,mat(0x2a2e33),x,5.6,z,.3,2.3,6.4).rotation.y=ang+Math.PI/2;const[t,bg,fg]=SL[k++];for(const sd of[-.18,.18])sign(t,x+Math.sin(ang)*sd,5.6,z+Math.cos(ang)*sd,ang,bg,fg,6.2,true)}
@@ -780,6 +784,12 @@ const SIGNOCC={};function placeVenues(){const COL={cafe:['#5a3a26','#fff'],resta
   const acts=/Буфет/.test(p.n||'')?[['Квадратна піца',-45,{fo:25}],['Піца і томатний сік',-70,{fo:28,en:5}],['Окрошка в склянці',-55,{fo:15}]]:p.a==='post_office'&&/Нова пошта|Укрпошта|Meest/.test(p.n)?[['Взять посылку (миссия)',0,{mission:1}]]:/coworking/i.test(p.n)?[['Фриланс 3 ч (+1100₴)',1100,{t:180,en:-15}],['Кофе',-80,{en:15}]]:(SHOPCAT[p.a]||[])[1]||ACT[p.a]||[['Осмотреться',0,{t:5}]];
   if(acts)Z.push({name:p.n,x:sx+nx*1.6,z:sz+nz*1.6,acts,a:p.a,oh:p.oh,ad:p.ad})}}
 // граф дорог
+/* пішоходи не виходять на проїжджу частину: ділянки доріжок, що лежать на дорозі без переходу (вузол crossing з OSM ≤6 м), вирізаються — доріжка розпадається на шматки */
+function safePaths(list){const CR=new Map();for(const q of D.pts)if(q.t==='cross'){const k=Math.floor(q.x/10)+','+Math.floor(q.z/10);(CR.get(k)||CR.set(k,[]).get(k)).push(q)}
+ const nearX=(x,z)=>{const i=Math.floor(x/10),j=Math.floor(z/10);for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const L=CR.get((i+a)+','+(j+b));if(L)for(const q of L)if(Math.hypot(q.x-x,q.z-z)<6)return true}return false};
+ const out=[];for(const w of list){if(!w.r||w.p.length<2){out.push(w);continue}let cur=null;for(let i=1;i<w.p.length;i++){const a=w.p[i-1],b=w.p[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.ceil(L/2));let bad=false;
+   for(let k=0;k<=n&&!bad;k++){const x=a[0]+(b[0]-a[0])*k/n,z=a[1]+(b[1]-a[1])*k/n;if(roadDist(x,z)<-.4&&!nearX(x,z))bad=true}
+   if(bad){if(cur&&cur.p.length>1)out.push(cur);cur=null;continue}if(!cur)cur={...w,p:[a],r:[w.r[i-1]]};cur.p.push(b);cur.r.push(w.r[i])}if(cur&&cur.p.length>1)out.push(cur)}return out}
 function graph(list){const node=new Map();list.forEach((w,wi)=>{if(!w.r)return;w.r.forEach((id,i)=>{if(!node.has(id))node.set(id,[]);node.get(id).push([wi,i])})});return{list,node}}
 
 // ================= ЛЮДИ =================

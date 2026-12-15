@@ -43,6 +43,7 @@ function fences(list){if(!list||!list.length)return;const MP=D.pts.filter(q=>q.t
    const gap=new Array(dense.length).fill(false);
    for(let i=1;i<dense.length;i++){const a=dense[i-1],c=dense[i];const mx=(a[0]+c[0])/2,mz=(a[1]+c[1])/2;if(roadDist(mx,mz)<.4){gap[i]=gap[i-1]=true;continue}
     const k0=Math.floor(mx/40),k1=Math.floor(mz/40);for(let ii=-1;ii<=1;ii++)for(let jj=-1;jj<=1;jj++){const L=PG.get(gk(k0+ii,k1+jj));if(L)for(const[p1,p2]of L)if(cross(a,c,p1,p2)!=null){gap[i]=gap[i-1]=true;if(i>1)gap[i-2]=true;if(i+1<dense.length)gap[i+1]=true}}}
+   {let FL=0;for(let i=1;i<f.p.length;i++)FL+=Math.hypot(f.p[i][0]-f.p[i-1][0],f.p[i][1]-f.p[i-1][1]);if(FL<40){gap.fill(false);for(let i=1;i<dense.length;i++){const a=dense[i-1],c=dense[i];if(roadDist((a[0]+c[0])/2,(a[1]+c[1])/2)<.4)gap[i]=gap[i-1]=true}}}/* коротка огорожа (до 40 м, біля переходів) — суцільна, без «хвірток» */
    for(let i=0;i<dense.length;i++){if(gap[i]){flush();continue}cur.push(dense[i])}flush()}
   list=out;window.__fenN=list.filter(f=>f.k==='f').length}// стенки подземных переходов из OSM заменены моделью входа в метро
  const barT=canvasTex(256,64,(g,w,h)=>{g.clearRect(0,0,w,h);g.fillStyle='#fff';g.fillRect(0,3,w,4);g.fillRect(0,h-9,w,4);for(let x=6;x<w;x+=16)g.fillRect(x,3,3,h-6);g.fillRect(0,0,7,h)},true);
