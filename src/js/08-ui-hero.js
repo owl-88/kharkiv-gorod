@@ -292,7 +292,7 @@ function engT(P,rpm){const x=rpm/P.rpmT;return P.T*Math.max(.35,1-.45*(x-1)*(x-1
 function carPhys(c,fwd,str,dt){const P=CPAR[c.kind]||CPAR.vaz,G=P.bus?GEARS_BUS:GEARS,L=P.a+P.b,g=G9;
  if(c.vx==null){c.vx=c.sp||0;c.vy=0;c.r=0;c.gear=1;c.ax=0;c.ay=0}
  const surf=GRIP*(roadDist(c.g.position.x,c.g.position.z)<0?1:.85);// на тротуарі/снігу зчеплення гірше
- c.steer=c.steer||0;/* плавне кермо: на швидкості менший кут, поворот керма повільніший, повернення до центру — швидше */const dmax=(P.bus?.6:.62)/(1+c.vx*c.vx/170),want=-str*dmax;const toC=Math.abs(want)<Math.abs(c.steer)||want*c.steer<0;const sr=(toC?3.4:1.9)/(1+Math.abs(c.vx)/25);c.steer+=Math.max(-sr*dt,Math.min(sr*dt,want-c.steer));
+ c.steer=c.steer||0;/* плавне кермо: на швидкості менший кут, поворот керма повільніший, повернення до центру — швидше */const dmax=Math.min((P.bus?.6:.62)/(1+c.vx*c.vx/170),/* кут не більший, ніж тримають шини (бічне ≈ μ·g) — повний руль на швидкості не зриває в занос */Math.atan(1.05*surf*g*L/Math.max(1,c.vx*c.vx))),want=-str*dmax;const toC=Math.abs(want)<Math.abs(c.steer)||want*c.steer<0;const sr=(toC?3.4:1.9)/(1+Math.abs(c.vx)/25);c.steer+=Math.max(-sr*dt,Math.min(sr*dt,want-c.steer));
  /* педалі не «цифрові»: газ і гальмо натискаються плавно (~0,4 с) */c.pin=c.pin||0;{const r2=Math.abs(fwd)>Math.abs(c.pin)&&fwd*c.pin>=0?2.6:5;c.pin+=Math.max(-r2*dt,Math.min(r2*dt,fwd-c.pin));fwd=c.pin}
  const n=Math.max(1,Math.ceil(dt/.006)),h=dt/n,hb=!!K.Space;
  for(let it=0;it<n;it++){let vx=c.vx,vy=c.vy,r=c.r;const av=Math.abs(vx),d=c.steer;
@@ -318,7 +318,7 @@ function carPhys(c,fwd,str,dt){const P=CPAR[c.kind]||CPAR.vaz,G=P.bus?GEARS_BUS:
   {const fx=Math.sin(c.g.rotation.y),fz=Math.cos(c.g.rotation.y),hl=L/2;Fx-=P.m*g*(TH(c.g.position.x+fx*hl,c.g.position.z+fz*hl)-TH(c.g.position.x-fx*hl,c.g.position.z-fz*hl))/L}// ухил
   const ax=Fx/P.m+vy*r,ay=Fy/P.m-vx*r,rd=(P.a*(Fyf*cd+Fxf*sd)-P.b*Fyr)/P.Iz;
   vx+=ax*h;vy+=ay*h;r+=rd*h;
-  /* система стабілізації (ESP): без ручника не дає машину крутити сильніше, ніж задає кермо, і гасить бічне ковзання */if(!hb&&av>2){const rk=vx/L*Math.tan(d);const ex=r-rk;if(Math.abs(r)>Math.abs(rk)||r*rk<0)r-=ex*Math.min(1,3.2*h);vy*=1-Math.min(1,1.1*h)}
+  /* система стабілізації (ESP): без ручника не дає машину крутити сильніше, ніж задає кермо, і гасить бічне ковзання */if(!hb&&av>2){const rk=vx/L*Math.tan(d);const ex=r-rk;r-=ex*Math.min(1,(Math.abs(r)>Math.abs(rk)||r*rk<0?5:2)*h);vy*=1-Math.min(1,3*h)}
   if(av<2.2){const k=Math.max(0,1-av/2.2);const rk=vx/L*Math.tan(d);r=r*(1-k)+rk*k;vy*=1-k*.9}// на малій швидкості — кінематика (без чисельних «тремтінь»)
   if(!thr&&brk&&Math.abs(vx)<.35){vx=0;vy*=.5;r*=.5}if(!thr&&!brk&&Math.abs(vx)<.15&&Math.abs(vy)<.15){vx=0;vy=0;r=0}
   c.vx=vx;c.vy=vy;c.r=r;c.ax=c.ax*.9+(Fx/P.m)*.1;c.ay=c.ay*.9+(Fy/P.m)*.1;c.g.rotation.y+=r*h}
@@ -326,9 +326,18 @@ function carPhys(c,fwd,str,dt){const P=CPAR[c.kind]||CPAR.vaz,G=P.bus?GEARS_BUS:
  // крен і «клювок» кузова
  c.roll=(c.roll||0)+(Math.max(-.07,Math.min(.07,c.ay*.011))-(c.roll||0))*Math.min(1,dt*6);c.pitchD=(c.pitchD||0)+(Math.max(-.05,Math.min(.05,-c.ax*.006))-(c.pitchD||0))*Math.min(1,dt*6);
  if(c===inCar){const el=$('spd');if(el){el.style.display='block';el.textContent=Math.round(Math.abs(c.vx)*3.6)+' км/ч · '+(c.vx<-.3?'R':c.gear)+(c.slip?' · занос':'')}}}
-function moveCar(c,dt){if(c===inCar&&c.drv&&c.drv.visible)c.drv.visible=false;const th=c.g.rotation.y,vy=c===inCar?(c.vy||0):0;const nx=c.g.position.x+(Math.sin(th)*c.sp+Math.cos(th)*vy)*dt,nz=c.g.position.z+(Math.cos(th)*c.sp-Math.sin(th)*vy)*dt;
- if(blocked(nx,nz,c.W/2+.3)){if(c===inCar&&Math.abs(c.sp)>6)sub('Бах!');c.sp*=-.3;if(c.vx!=null){c.vx=c.sp;c.vy*=.3;c.r*=.4}return false}
- for(const o of CARS)if(o!==c&&o.g.visible&&Math.abs(o.g.position.x-nx)<9&&Math.abs(o.g.position.z-nz)<9&&Math.hypot(o.g.position.x-nx,o.g.position.z-nz)<(c.L+o.L)/2*.6){if(c===inCar&&Math.abs(c.sp)>8){sub('Бах! ДТП.');o.sp=0}c.sp*=-.3;if(c.vx!=null){c.vx=c.sp;c.vy*=.3;c.r*=.4}return false}
+/* зіткнення без «м'ячика»: швидкість у бік перешкоди гаситься (майже без відскоку), уздовж — машина ковзає з тертям; удар у машину — передаємо їй поштовх */
+function obsNormal(o,x,z,fx,fz){if(o&&o.p){let bd=1e9,nx=0,nz=0;for(let i=0,j=o.p.length-1;i<o.p.length;j=i++){const[d,px,pz]=segD(x,z,o.p[j][0],o.p[j][1],o.p[i][0],o.p[i][1]);if(d<bd){bd=d;nx=x-px;nz=z-pz}}const L=Math.hypot(nx,nz);if(L>1e-3){/* центр усередині полігону — нормаль назовні */const inside=pip(x,z,o.p);return inside?[-nx/L,-nz/L]:[nx/L,nz/L]}}const L=Math.hypot(fx,fz)||1;return[-fx/L,-fz/L]}
+function carHit(c,n,dt,hard){const th=c.g.rotation.y,fx=Math.sin(th),fz=Math.cos(th),rx=Math.cos(th),rz=-Math.sin(th);const vy=c===inCar?(c.vy||0):0;let vx_=fx*c.sp+rx*vy,vz_=fz*c.sp+rz*vy;const vn=vx_*n[0]+vz_*n[1];
+ if(vn<0){const e=.08;vx_-=(1+e)*vn*n[0];vz_-=(1+e)*vn*n[1];/* тертя об перешкоду: чим лобовіше, тим сильніше гальмує */const tl=Math.hypot(vx_,vz_),k=Math.max(0,1-(-vn)*.06-(hard?.15:.03));vx_*=k;vz_*=k}
+ const imp=Math.max(0,-vn);c.sp=vx_*fx+vz_*fz;if(c===inCar){c.vy=vx_*rx+vz_*rz;c.r=(c.r||0)*.5}if(c.vx!=null)c.vx=c.sp;
+ /* легкий виштовх із перешкоди, щоб не залипати */c.g.position.x+=n[0]*.04;c.g.position.z+=n[1]*.04;
+ if(c===inCar&&imp>2.5){CAMSH=Math.min(.6,imp*.03);if(imp>6)sub('Бах!')}return imp}
+let CAMSH=0;
+function moveCar(c,dt){if(c===inCar&&c.drv&&c.drv.visible)c.drv.visible=false;const th=c.g.rotation.y,vy=c===inCar?(c.vy||0):0;const fx=Math.sin(th)*c.sp+Math.cos(th)*vy,fz=Math.cos(th)*c.sp-Math.sin(th)*vy;const nx=c.g.position.x+fx*dt,nz=c.g.position.z+fz*dt;
+ const ob=blocked(nx,nz,c.W/2+.3);if(ob){if(c!==inCar&&c.ai){c.sp*=-.3;return false}const n=obsNormal(ob,c.g.position.x,c.g.position.z,fx,fz);carHit(c,n,dt,true);/* ковзаємо вздовж, якщо є куди */const th2=c.g.rotation.y,vy2=c.vy||0;const sx=c.g.position.x+(Math.sin(th2)*c.sp+Math.cos(th2)*vy2)*dt,sz=c.g.position.z+(Math.cos(th2)*c.sp-Math.sin(th2)*vy2)*dt;if(!blocked(sx,sz,c.W/2+.3)){c.g.position.x=sx;c.g.position.z=sz}return false}
+ for(const o of CARS)if(o!==c&&o.g.visible&&Math.abs(o.g.position.x-nx)<9&&Math.abs(o.g.position.z-nz)<9&&Math.hypot(o.g.position.x-nx,o.g.position.z-nz)<(c.L+o.L)/2*.6){if(c!==inCar&&c.ai){c.sp*=-.3;return false}
+  const dx=c.g.position.x-o.g.position.x,dz=c.g.position.z-o.g.position.z,L=Math.hypot(dx,dz)||1,n=[dx/L,dz/L];const imp=carHit(c,n,dt,false);if(imp>8)sub('Бах! ДТП.');/* поштовх іншій машині */if(!o.cop){o.sp=Math.max(0,(o.sp||0)*.4);const bx=-n[0]*Math.min(.6,imp*.05),bz=-n[1]*Math.min(.6,imp*.05);if(!blocked(o.g.position.x+bx,o.g.position.z+bz,(o.W||1.8)/2+.2)){o.g.position.x+=bx;o.g.position.z+=bz}}return false}
  c.g.position.x=nx;c.g.position.z=nz;if(Math.abs(c.sp)>6)for(const p of PEDS)if(!p.down&&Math.abs(p.g.position.x-nx)<3&&Math.abs(p.g.position.z-nz)<3&&Math.hypot(p.g.position.x-nx,p.g.position.z-nz)<2){p.down=5;if(c===inCar)addWanted(1)}return true}
 
 // ================= КАРТА =================
