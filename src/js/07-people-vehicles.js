@@ -197,13 +197,23 @@ function tramTick(c,dt){const R2=c.rail;const fx=Math.sin(c.g.rotation.y),fz=Mat
  let i=1;while(i<R2.cum.length-1&&R2.cum[i]<R2.s)i++;const a=R2.r[i-1],b=R2.r[i],t=(R2.s-R2.cum[i-1])/((R2.cum[i]-R2.cum[i-1])||1);c.g.position.set(a[0]+(b[0]-a[0])*t,0,a[1]+(b[1]-a[1])*t);const ang=Math.atan2(b[0]-a[0],b[1]-a[1])+(R2.d<0?Math.PI:0);let da=ang-c.g.rotation.y;da=Math.atan2(Math.sin(da),Math.cos(da));c.g.rotation.y+=da*.2;
  if(c.sp>3&&!inCar&&Math.hypot(c.g.position.x-P.position.x,c.g.position.z-P.position.z)<2.2){P.userData.knock=2.2;sub('Трамвай! Осторожно.')}}
 // пешеходы по дорожкам
-function spawnPeds(n){const G=PATHG;const ok=G.list.map((w,i)=>[w,i]).filter(([w])=>w.p.length>1);for(let k=0;k<n;k++){const[w,wi]=ok[Math.floor(rr()*ok.length)];const i=Math.floor(rr()*(w.p.length-1));const g=randPerson();const p={g,w:wi,i,d:1,s:rr()*3,sp:1.1+rr()*.6,down:0,off:(rr()-.5)*1.2};PEDS.push(p);pedPlace(p)}}
+function spawnPeds(n){const G=PATHG;const ok=G.list.map((w,i)=>[w,i]).filter(([w])=>w.p.length>1);for(let k=0;k<n;k++){const[w,wi]=ok[Math.floor(rr()*ok.length)];const i=Math.floor(rr()*(w.p.length-1));const g=randPerson();const p={g,w:wi,i,d:1,s:rr()*3,sp:1.1+rr()*.6,down:0,off:(rr()-.5)*2*(pedHalfW(w)-.3)};PEDS.push(p);pedPlace(p)}}
 // пеший патруль: тёмно-синяя форма, кепка, светлая полоса «ПОЛІЦІЯ» на спине
 function copPerson(){const g=person({coat:0x1d2b45,pants:0x1a2236,hat:0x1d2b45,hair:rp(HAIR),skin:rp(SKIN),f:rr()<.3,scarf:0x1d2b45,k:.98+rr()*.08});const st=new THREE.Mesh(BOX,mat(0xdfe6ee));st.scale.set(.3,.05,.01);st.position.set(0,1.25,-.15);g.add(st);return g}
 function spawnCops(n){const G=PATHG;const ok=G.list.map((w,i)=>[w,i]).filter(([w])=>w.p.length>1&&w.p.some(q=>!RP||roadDist(q[0],q[1])<12));for(let k=0;k<n&&ok.length;k++){const[w,wi]=ok[Math.floor(rr()*ok.length)];const i=Math.floor(rr()*(w.p.length-1));const p={g:copPerson(),w:wi,i,d:1,s:rr()*3,sp:1.05,down:0,off:(rr()-.5)*.8,cop:true};PEDS.push(p);pedPlace(p)}}
 // видит ли кто-то из полиции игрока (пеший патруль, патрульная или преследующая машина)
 function copSees(R){R=R||50;const t=inCar?inCar.g.position:P.position;for(const p of PEDS)if(p.cop&&!(p.down>0)&&Math.hypot(p.g.position.x-t.x,p.g.position.z-t.z)<R)return true;for(const c of CARS)if((c.patrol||(c.cop&&c.g.visible))&&Math.hypot(c.g.position.x-t.x,c.g.position.z-t.z)<R)return true;return false}
 function pedPlace(p){const w=PATHG.list[p.w],a=w.p[p.i],b=w.p[p.i+p.d];if(!b){p.d=-p.d;return}const dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz)||1;p.L=L;p.g.position.set(a[0]+dx/L*p.s-dz/L*p.off,0,a[1]+dz/L*p.s+dx/L*p.off);const ang=Math.atan2(dx,dz);let da=ang-p.g.rotation.y;da=Math.atan2(Math.sin(da),Math.cos(da));p.g.rotation.y+=da*.2}
+
+/* пішоходи не йдуть «шеренгою» впритул: поперечний зсув у межах ширини доріжки + розштовхування (радіус ~0.85 м) між сусідами */
+const pedHalfW=w=>w.t==='pedestrian'?3:(w.r&&String(w.r[0]).startsWith('sw'))?1.2:.7;
+function pedSeparate(dt){const H=pedSeparate.H||(pedSeparate.H=new Map());H.clear();const R=.85;
+ for(const p of PEDS){if(!p.g.visible||p.free||p.chase||p.down>0)continue;const k=Math.floor(p.g.position.x/R)*73856+Math.floor(p.g.position.z/R);let b=H.get(k);if(!b)H.set(k,b=[]);b.push(p)}
+ for(const p of PEDS){if(!p.g.visible||p.free||p.chase||p.down>0)continue;const cx=Math.floor(p.g.position.x/R),cz=Math.floor(p.g.position.z/R);
+  for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const b=H.get((cx+i)*73856+cz+j);if(!b)continue;for(const q of b){if(q===p)continue;const dx=p.g.position.x-q.g.position.x,dz=p.g.position.z-q.g.position.z,d=Math.hypot(dx,dz);if(d>=R||d<1e-4)continue;
+   const w=PATHG.list[p.w],a=w.p[p.i],c=w.p[p.i+p.d];if(!a||!c)continue;const ux=c[0]-a[0],uz=c[1]-a[1],L=Math.hypot(ux,uz)||1;const nx=-uz/L,nz=ux/L;/* бічна вісь, як у pedPlace */
+   const side=(dx*nx+dz*nz)>=0?1:-1,push=(R-d)*1.5*dt*4;const hw=pedHalfW(w)-.3;p.off=Math.max(-hw,Math.min(hw,(p.off||0)+side*push));
+   /* той, хто позаду в тому ж напрямку, трохи пригальмовує */if(q.w===p.w&&q.d===p.d&&(dx*ux+dz*uz)<0)p.s=Math.max(0,p.s-push*.8)}}}}
 function pedTick(p,dt){if(p.chase)return;if(p.down>0){p.down-=dt;p.g.rotation.x=-1.4;return}p.g.rotation.x=0;const spd=p.sp*(ALERT.on?1.9:1);p.s+=spd*dt;if(p.s>=p.L){p.s=0;const w=PATHG.list[p.w];const ni=p.i+p.d;const opts=[];for(const[wi,i]of PATHG.node.get(w.r[ni])||[]){const ww=PATHG.list[wi];if(i<ww.p.length-1)opts.push([wi,i,1]);if(i>0)opts.push([wi,i,-1])}
   const f=opts.filter(o=>!(o[0]===p.w&&o[2]===-p.d));const pick=f.length?f[Math.floor(Math.random()*f.length)]:[p.w,ni,-p.d];p.w=pick[0];p.i=pick[1];p.d=pick[2];if(p.i+p.d<0||p.i+p.d>=PATHG.list[p.w].p.length){p.d=-p.d}}pedPlace(p);animWalk(p.g,spd,dt)}
 const SIG=[],KXD=[];

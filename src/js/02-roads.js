@@ -1,12 +1,12 @@
 
-function ribbon(lines,y,mat2,vScale,discs){const pos=[],uv=[],idx=[];let n=0;
+function ribbon(lines,y,mat2,vScale,discs,maxL){const pos=[],uv=[],idx=[];let n=0;
  for(const[pts0,w,yo]of lines){/* дробимо на відрізки ≤4 м — стрічка лягає на рельєф, без горбів і пробоїн */const pts=[pts0[0]];for(let i=1;i<pts0.length;i++){const p=pts0[i-1],q=pts0[i],L=Math.hypot(q[0]-p[0],q[1]-p[1]),k=Math.ceil(L/4);for(let j=1;j<=k;j++)pts.push([p[0]+(q[0]-p[0])*j/k,p[1]+(q[1]-p[1])*j/k])}const yy=y+(yo||0);let dist=0;const base=n;for(let i=0;i<pts.length;i++){const[x,z]=pts[i];const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)];let tx=b[0]-a[0],tz=b[1]-a[1];const L=Math.hypot(tx,tz)||1;tx/=L;tz/=L;
    let k=1;if(i>0&&i<pts.length-1){const ux=x-a[0],uz=z-a[1],ul=Math.hypot(ux,uz)||1;const c=(ux/ul)*tx+(uz/ul)*tz;k=Math.min(2.2,1/Math.max(.3,Math.sqrt((1+c)/2)))}
    const nx=-tz*w/2*k,nz=tx*w/2*k;if(i>0)dist+=Math.hypot(x-pts[i-1][0],z-pts[i-1][1]);pos.push(x+nx,yy,z+nz,x-nx,yy,z-nz);uv.push(0,dist/vScale,1,dist/vScale);
    if(i>0)idx.push(n-2,n,n-1,n-1,n,n+1);n+=2}
   if(discs)for(const[x,z]of[pts[0],pts[pts.length-1]]){const c=n;pos.push(x,yy-.002,z);uv.push(.25,.25);n++;for(let s=0;s<=10;s++){const a=s/10*Math.PI*2;pos.push(x+Math.cos(a)*w/2,yy-.002,z+Math.sin(a)*w/2);uv.push(.25,.25);if(s)idx.push(c,n,n-1);n++}}}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('normal',new THREE.Float32BufferAttribute(new Float32Array(pos.length).map((v,i)=>i%3===1?1:0),3));g.setIndex(idx);
- let m0=null;for(const gg of drapeGeo(g,6)){const m=new THREE.Mesh(gg,mat2);m.receiveShadow=true;m.userData.dr=1;scene.add(m);m0=m0||m}return m0}
+ let m0=null;for(const gg of drapeGeo(g,maxL||6)){const m=new THREE.Mesh(gg,mat2);m.receiveShadow=true;m.userData.dr=1;scene.add(m);m0=m0||m}return m0}
 // перекрёстки: пятно асфальта без разметки (разметка обрывается перед перекрёстком) и скруглённые углы бордюра R≈5 м
 function junctions(roads,y){const arms=new Map();
  const dirFrom=(pts,i,step)=>{let j=i,acc=0,px=pts[i][0],pz=pts[i][1];while(true){const k=j+step;if(k<0||k>=pts.length)break;acc+=Math.hypot(pts[k][0]-pts[j][0],pts[k][1]-pts[j][1]);j=k;if(acc>=6)break}if(j===i)return null;const dx=pts[j][0]-px,dz=pts[j][1]-pz,L=Math.hypot(dx,dz)||1;return{ux:dx/L,uz:dz/L,len:acc}};

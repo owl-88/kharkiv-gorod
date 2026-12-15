@@ -110,7 +110,7 @@ function medianFill(){const M=new THREE.MeshLambertMaterial({map:asphT,side:THRE
    const gap=bd-a.w/2-b.w/2;if(gap>.3&&gap<11){const m=[(x+bx)/2,(z+bz)/2];const w=Math.round(bd+(a.w+b.w)/2),wg=Math.round(gap+1);
     if(cur&&cur.w===w)cur.p.push(m);else{const last=cur&&cur.p[cur.p.length-1];if(cur&&cur.p.length>1)out.push([cur.p,cur.w,.008]);cur={w,p:last?[last,m]:[m]}}
     if(cg&&cg.w===wg)cg.p.push(m);else{const last=cg&&cg.p[cg.p.length-1];if(cg&&cg.p.length>1)gapL.push([cg.p,cg.w,0]);cg={w:wg,p:last?[last,m]:[m]}}}else flush()}}
-  flush();if(out.length){ribbon(out,.07,M,9,false);MEDIAN.push(...gapL)}}}
+  flush();if(out.length){ribbon(out,.09,M,9,false,4);MEDIAN.push(...gapL)}}}
 /* суцільний асфальт на місці «острівців» між лініями доріг, де в OSM нічого немає (D.fill — з tools/fill.py) */
-function fillIslands(){const F=D.fill;if(!F||!F.length||!HG)return;const P=[],U=[],h=1.02;for(const[x,z]of F){const c=[[x-h,z-h],[x+h,z-h],[x+h,z+h],[x-h,z-h],[x+h,z+h],[x-h,z+h]];for(const[px,pz]of c){P.push(px,TH(px,pz)+.066,pz);U.push(.26+((px*.37+pz*.11)%1+1)%1*.08,(px+pz)/9)/* лише чистий асфальт текстури, без розмітки */}}
+function fillIslands(){const F=D.fill;if(!F||!F.length||!HG)return;const P=[],U=[],h=1.02;for(const[x,z]of F){const c=[[x-h,z-h],[x+h,z-h],[x+h,z+h],[x-h,z-h],[x+h,z+h],[x-h,z+h]];for(const[px,pz]of c){P.push(px,TH(px,pz)+.086,pz);U.push(.26+((px*.37+pz*.11)%1+1)%1*.08,(px+pz)/9)/* лише чистий асфальт текстури, без розмітки */}}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.computeVertexNormals();const m=new THREE.Mesh(g,M_road);m.receiveShadow=true;m.userData.dr=1;scene.add(m)}
