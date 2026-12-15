@@ -1186,6 +1186,9 @@ function medianFill(){const M=new THREE.MeshLambertMaterial({map:asphT,side:THRE
     if(cur&&cur.w===w)cur.p.push(m);else{const last=cur&&cur.p[cur.p.length-1];if(cur&&cur.p.length>1)out.push([cur.p,cur.w,.008]);cur={w,p:last?[last,m]:[m]}}
     if(cg&&cg.w===wg)cg.p.push(m);else{const last=cg&&cg.p[cg.p.length-1];if(cg&&cg.p.length>1)gapL.push([cg.p,cg.w,0]);cg={w:wg,p:last?[last,m]:[m]}}}else flush()}}
   flush();if(out.length){ribbon(out,.07,M,9,false);MEDIAN.push(...gapL)}}}
+/* суцільний асфальт на місці «острівців» між лініями доріг, де в OSM нічого немає (D.fill — з tools/fill.py) */
+function fillIslands(){const F=D.fill;if(!F||!F.length||!HG)return;const P=[],U=[],h=1.02;for(const[x,z]of F){const c=[[x-h,z-h],[x+h,z-h],[x+h,z+h],[x-h,z-h],[x+h,z+h],[x-h,z+h]];for(const[px,pz]of c){P.push(px,TH(px,pz)+.066,pz);U.push(.26+((px*.37+pz*.11)%1+1)%1*.08,(px+pz)/9)/* лише чистий асфальт текстури, без розмітки */}}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.computeVertexNormals();const m=new THREE.Mesh(g,M_road);m.receiveShadow=true;m.userData.dr=1;scene.add(m)}
 function ribbon(lines,y,mat2,vScale,discs){const pos=[],uv=[],idx=[];let n=0;
  for(const[pts0,w,yo]of lines){/* дробимо на відрізки ≤4 м — стрічка лягає на рельєф, без горбів і пробоїн */const pts=[pts0[0]];for(let i=1;i<pts0.length;i++){const p=pts0[i-1],q=pts0[i],L=Math.hypot(q[0]-p[0],q[1]-p[1]),k=Math.ceil(L/4);for(let j=1;j<=k;j++)pts.push([p[0]+(q[0]-p[0])*j/k,p[1]+(q[1]-p[1])*j/k])}const yy=y+(yo||0);let dist=0;const base=n;for(let i=0;i<pts.length;i++){const[x,z]=pts[i];const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)];let tx=b[0]-a[0],tz=b[1]-a[1];const L=Math.hypot(tx,tz)||1;tx/=L;tz/=L;
    let k=1;if(i>0&&i<pts.length-1){const ux=x-a[0],uz=z-a[1],ul=Math.hypot(ux,uz)||1;const c=(ux/ul)*tx+(uz/ul)*tz;k=Math.min(2.2,1/Math.max(.3,Math.sqrt((1+c)/2)))}
@@ -1322,6 +1325,7 @@ function towerKit(b,from,to){const p=b.p;extrude(p,from,to,[mat(0xefece4),new TH
 // параметри будинків (за фото, що раніше були наклеєні; тепер — лише зразок)
 
 // контури будинків, зібраних конструктором фасадів: частини будівель (building:part) усередині них не малюємо — інакше два фасади накладаються і мерехтять
+/* автоперевірка (?check): записуємо базу кожного будинку для tools/test/check.py */const CHK=/[?&]check/.test(location.search)?(window.__CHK=[]):null;
 let KITP=null;function kitPre(){KITP=[];for(const b of D.b){if(b.ad&&/^Римарська, /.test(b.ad)&&!HOUSEKIT[b.ad]&&!b.part&&b.h>=6.5&&b.h<30){const PAL=['#e4dccd','#d9c39a','#e8d7b4','#cdb9a0','#e2c98e','#d7d3c8','#e9cfc0','#c9cfc4'];const hh=[...b.ad].reduce((s2,c)=>s2*31+c.charCodeAt(0)>>>0,7);
    HOUSEKIT[b.ad]={gf:b.h>12?4.4:3.8,wall:PAL[hh%PAL.length],trim:'#f5f0e6',bay:2.9+(hh>>3)%3*.2,pil:(hh>>5)%2,win:['rect','hood','arch','ped'][(hh>>7)%4],bands:(hh>>9)%2,fh:3.4}}}
  for(const b of D.b)if(!b.part&&b.ad&&(HOUSEKIT[b.ad]||HOUSEPH[b.ad]))KITP.push(b)}
@@ -1545,7 +1549,7 @@ function build(){console.time('build');initH();initLake();HX=D.hx-4;HZ=D.hz-4;if
    for(const p of D.pts){if(p.t!=='bin'&&p.t!=='lamp')continue;let best=null;for(const sg of SP.get(gk(Math.floor(p.x/C),Math.floor(p.z/C)))||[]){const[d,px,pz]=segD(p.x,p.z,sg[0][0],sg[0][1],sg[1][0],sg[1][1]);const pen=sg[2]/2-d;if(pen>-.25&&(!best||pen>best.pen))best={pen,px,pz,sg}}
     if(!best)continue;let nx=p.x-best.px,nz=p.z-best.pz,L=Math.hypot(nx,nz);if(L<.05){const a=best.sg[0],b=best.sg[1];nx=-(b[1]-a[1]);nz=b[0]-a[0];L=Math.hypot(nx,nz)||1}const k=(best.sg[2]/2+(p.t==='bin'?.45:.6))/L;p.x=best.px+nx*k;p.z=best.pz+nz*k}}
   D.pts=D.pts.filter(p=>{if(!['tree','lamp','bench','bin','signal'].includes(p.t))return true;for(let it=0;it<4;it++){const h=worst(p.x,p.z);if(!h)return true;let nx=p.x-h.px,nz=p.z-h.pz,L=Math.hypot(nx,nz);if(L<.05){const a=h.sg[0],b=h.sg[1];nx=-(b[1]-a[1]);nz=b[0]-a[0];L=Math.hypot(nx,nz)||1}const k=(h.sg[2]/2+(p.t==='tree'?1.3:p.t==='signal'?.7:.9))/L;p.x=h.px+nx*k;p.z=h.pz+nz*k}return p.t==='signal'||!worst(p.x,p.z)})}
- ribbon(sw,.045,M_walk,4,true);ribbon(rl,.07,M_road,9,true);if(rlj.length)ribbon(rlj,.07,M_roadNM,9,true);if(rls.length){ribbon(rls,.07,M_settR,6,true);ribbon(rls,.074,M_settMark,9,false)}medianFill();sqWall();if(A.sett)flat(A.sett,.064,M_sett,8);if(A.square)flat(A.square,.012,M_sett,8);
+ ribbon(sw,.045,M_walk,4,true);ribbon(rl,.07,M_road,9,true);fillIslands();if(rlj.length)ribbon(rlj,.07,M_roadNM,9,true);if(rls.length){ribbon(rls,.07,M_settR,6,true);ribbon(rls,.074,M_settMark,9,false)}medianFill();sqWall();if(A.sett)flat(A.sett,.064,M_sett,8);if(A.square)flat(A.square,.012,M_sett,8);
  const pl=[];for(const p of D.paths){const w=p.t==='pedestrian'?7:p.t==='steps'?3:p.t==='path'?1.8:2.6;pl.push([p.p,w])}ribbon(pl,.055,M_walk,4,true);
  // трамвайные рельсы
  const rails=[];for(const r of D.rails)for(const off of[-.72,.72])rails.push([r.map((p,i)=>{const a=r[Math.max(0,i-1)],b=r[Math.min(r.length-1,i+1)];const dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz)||1;return[p[0]-dz/L*off,p[1]+dx/L*off]}),.12]);ribbon(rails,.085,pbrMat(0x8a9096,{metalness:.8,roughness:.34,side:THREE.DoubleSide}),10);
@@ -1557,7 +1561,7 @@ function build(){console.time('build');initH();initLake();HX=D.hx-4;HZ=D.hz-4;if
   const m0=b.m||0;const o=m0<2.5?addPoly(b.p,b.h,b.n):null;META.push({b,cx,cz,inG,style,base,m0,o,osb:!inG&&style!=='modern'&&rr()<.2})}
  placeVenues();
  RP=buildRoadPts();const ROOF={pos:[],col:[]},DOORS=[],tmpc=new THREE.Color(),snowC=new THREE.Color(0xe6ebf0);
- for(const m of META){const{b,style,base,m0,inG,o}=m;let low=m0,gen=0;EXB=null;if(HG){const hmn=THmin(b.p);EXB=baseH(b.p);if(!m0&&EXB-hmn>3.5){extrude(b.p,hmn-EXB-.3,-3.5,[roofM,PLINTH])}}
+ for(const m of META){const{b,style,base,m0,inG,o}=m;let low=m0,gen=0;EXB=null;if(HG){const hmn=THmin(b.p);EXB=baseH(b.p);if(CHK)CHK.push([b.ad||b.n||'',EXB,b.p,b.part?1:0,m0,b.h]);if(!m0&&EXB-hmn>3.5){extrude(b.p,hmn-EXB-.3,-3.5,[roofM,PLINTH])}}
   if(style==='opera'){opera(b,m.cx,m.cz);continue}
   if(b.hp)continue;// контур разложен на 3D-части OSM — рисуем только части
   if(D.lake&&!b.part&&((Math.abs(m.cx-104)<5&&Math.abs(m.cz-208)<5)||(Math.abs(m.cx-212.5)<5&&Math.abs(m.cz-194)<5))){rotunda(m.cx,m.cz,2.6,3.4);continue}
