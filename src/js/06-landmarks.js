@@ -723,6 +723,10 @@ function streetLife(){
  // тротуар на 15 см выше проезжей части + гранитный бордюр с вертикальной гранью (у перекрёстков — разрыв, бордюр не режет дорогу)
  ribbon(walks,.215,M_walk,4,true);curb3D(curbs);
  if(false)inst(SPH,mat(0xdfe5ea),piles,(q,o)=>{o.position.set(q[0],0,q[1]);o.rotation.y=q[3];o.scale.set(q[2]*1.5,q[2]*.5,q[2]*.9)});
+ /* майданчик продажу вживаних авто — смуга OSM parking уздовж Пискунівської біля Бурсацького мосту (за словами користувача): машини в ряд; решта асфальту на південь від дороги — парковка */
+ {const sl=D.areas.find(a=>a.t==='parking'&&Math.abs(a.p[0][0]+265.9)<.6&&Math.abs(a.p[0][1]-1098.1)<.6);if(sl){const A=[-266.5,1100.1],B=[-310.2,1101.35],L=Math.hypot(B[0]-A[0],B[1]-A[1]),ux=(B[0]-A[0])/L,uz=(B[1]-A[1])/L;for(let t=4;t<L-2;t+=5.4)parked.push([A[0]+ux*t,A[1]+uz*t,Math.atan2(ux,uz)+(rr()<.5?0:Math.PI)])}
+  const pk=D.areas.find(a=>a.t==='parking'&&a.p.length===9&&Math.abs(a.p[0][0]+433.7)<.6&&Math.abs(a.p[0][1]-1125.8)<.6);if(pk){const inP=(x,z)=>pip(x,z,pk.p);
+   for(let z=1116;z<1158;z+=5.6)for(let x=-431;x<-305;x+=2.7){const ok=[[-1.3,-2.6],[1.3,-2.6],[1.3,2.6],[-1.3,2.6],[0,0]].every(([a,b])=>inP(x+a,z+b)&&roadDist(x+a,z+b)>.8);if(!ok||rr()<.35||blocked(x,z,1.4))continue;parked.push([x,z,rr()<.5?0:Math.PI])}}}
  // припаркованные машины в снегу
  parked.forEach(q=>{const[cc,nm,k]=rp(CARCOL);q.push(cc,nm,k);const M=MODELS[k];const ca=Math.cos(q[2]),sa=Math.sin(q[2]);const c=[[-M.W/2,-M.L/2],[M.W/2,-M.L/2],[M.W/2,M.L/2],[-M.W/2,M.L/2]].map(([a,b])=>[q[0]+a*ca+b*sa,q[1]-a*sa+b*ca]);q.o=addPoly(c,1.5,'car');PARKED.push(q)});
  PK={};const tc=new THREE.Color();for(const k of['vaz','lanos','tavria','sedan']){const L=parked.filter(q=>q[5]===k);if(!L.length)continue;L.forEach((q,i)=>q.ii=i);const M=MODELS[k],G=carGeo(k);const P={};
@@ -799,6 +803,11 @@ const SIGNOCC={};function placeVenues(){const COL={cafe:['#5a3a26','#fff'],resta
   if(acts)Z.push({name:p.n,x:sx+nx*1.6,z:sz+nz*1.6,acts,a:p.a,oh:p.oh,ad:p.ad})}}
 // граф дорог
 /* пішоходи не виходять на проїжджу частину: ділянки доріжок, що лежать на дорозі без переходу (вузол crossing з OSM ≤6 м), вирізаються — доріжка розпадається на шматки */
+/* тротуари вздовж вулиць як маршрути пішоходів (у OSM тротуари здебільшого не окремими лініями): осі тротуарів обабіч доріг, без 7 м біля перехресть */
+function sidewalkWays(){const out=[];let k=0;for(const r of D.roads){if(r.t==='service'||!r.w||r.p.length<2||!['primary','secondary','tertiary','residential','unclassified','living_street','trunk'].includes(r.t))continue;
+ for(const side of[-1,1]){const ln=offsetLine(r.p,side*(r.w/2+1.9));let L=0;const cum=[0];for(let i=1;i<ln.length;i++){L+=Math.hypot(ln[i][0]-ln[i-1][0],ln[i][1]-ln[i-1][1]);cum.push(L)}if(L<20)continue;
+  const pts=[];const at=t=>{let i=1;while(i<cum.length-1&&cum[i]<t)i++;const f=(t-cum[i-1])/((cum[i]-cum[i-1])||1);return[ln[i-1][0]+(ln[i][0]-ln[i-1][0])*f,ln[i-1][1]+(ln[i][1]-ln[i-1][1])*f]};
+  for(let t=7;t<=L-7;t+=6)pts.push(at(t));if(pts.length<2)continue;if(pts.some(([x,z])=>roadDist(x,z)<.6||(RV&&pip(x,z,RV.p))))continue;k++;out.push({p:pts,t:'footway',r:pts.map((q,i)=>'sw'+k+'_'+i)})}}return out}
 function safePaths(list){const CR=new Map();for(const q of D.pts)if(q.t==='cross'){const k=Math.floor(q.x/10)+','+Math.floor(q.z/10);(CR.get(k)||CR.set(k,[]).get(k)).push(q)}
  const nearX=(x,z)=>{const i=Math.floor(x/10),j=Math.floor(z/10);for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const L=CR.get((i+a)+','+(j+b));if(L)for(const q of L)if(Math.hypot(q.x-x,q.z-z)<6)return true}return false};
  const out=[];for(const w of list){if(!w.r||w.p.length<2){out.push(w);continue}let cur=null;for(let i=1;i<w.p.length;i++){const a=w.p[i-1],b=w.p[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.ceil(L/2));let bad=false;

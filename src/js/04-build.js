@@ -203,7 +203,7 @@ if(!b.part&&b.n==='Будинок Торгівлі'){houseKit(b,{gf:4.4,wall:'#d
  for(const p of D.pts)if(p.t==='metro'&&Math.hypot(p.x-355,p.z-1362.5)>20&&!(p.n==='Держпром'&&Math.hypot(p.x-156.6,p.z+279.9)<3))metroEntrance(p);derzhPortal();// на площі перед «Нікольським» входу в метро немає (точка OSM помилкова)
  // остановки
  for(const p of D.pts)if(p.t==='stop')busStop(p);
- ROADG=graph(D.roads.filter(r=>r.t!=='service'&&!r.arch));PATHG=graph(safePaths(D.paths.filter(p=>['footway','pedestrian','path'].includes(p.t)&&!(MEDIAN.length&&p.p.filter(q=>inMedian(q[0],q[1])).length>p.p.length*.5))));// пішоходи не ходять уздовж середини майдану Конституції
+ ROADG=graph(D.roads.filter(r=>r.t!=='service'&&!r.arch));PATHG=graph(safePaths(D.paths.filter(p=>['footway','pedestrian','path'].includes(p.t)&&!(MEDIAN.length&&p.p.filter(q=>inMedian(q[0],q[1])).length>p.p.length*.5)).concat(sidewalkWays())));// пішоходи не ходять уздовж середини майдану Конституції
  streetLife();today();
 }
 // ================= ДЗЕРКАЛЬНИЙ СТРУМІНЬ =================

@@ -33,7 +33,7 @@ let splitAtJ=r=>[[r.p,1]];
 const FENCE_OK={};
 // ділянки, де огорожу видно на фото: Бурсацький узвіз (чорна кована огорожа вздовж бульвару, фото 2020, Serhii Bobok)
 const FENCE_ZONES=[[-112,1084,40,1121]];const inFZ=f=>FENCE_ZONES.some(([x1,z1,x2,z2])=>f.p.every(q=>q[0]>x1&&q[0]<x2&&q[1]>z1&&q[1]<z2));
-function fences(list){if(!list||!list.length)return;const MP=D.pts.filter(q=>q.t==='metro');const inZoo=f=>D.zoo&&f.p.every(q=>pip(q[0],q[1],D.zoo.p));list=list.filter(f=>!f.p.some(q=>MP.some(m=>Math.hypot(m.x-q[0],m.z-q[1])<9))&&!f.p.some(q=>Math.hypot(q[0]-355,q[1]-1362.5)<17));// стінку OSM навколо площі «Нікольського» замінено амфітеатром
+function fences(list){if(!list.some(f=>f.sale)){const sl=D.areas.find(a=>a.t==='parking'&&Math.abs(a.p[0][0]+265.9)<.6&&Math.abs(a.p[0][1]-1098.1)<.6);if(sl)list.push({p:[[-265.8,1102.1],[-310.7,1103.4],[-310.8,1099.3],[-279.5,1098.5],[-265.9,1098.1]],k:'f',h:1.5,pit:true,mh:1.5,sale:1})}/* сітка 1,5 м навколо майданчика продажу авто (схід — в'їзд) */if(!list||!list.length)return;const MP=D.pts.filter(q=>q.t==='metro');const inZoo=f=>D.zoo&&f.p.every(q=>pip(q[0],q[1],D.zoo.p));list=list.filter(f=>!f.p.some(q=>MP.some(m=>Math.hypot(m.x-q[0],m.z-q[1])<9))&&!f.p.some(q=>Math.hypot(q[0]-355,q[1]-1362.5)<17));// стінку OSM навколо площі «Нікольського» замінено амфітеатром
  // огорожі OSM (barrier=fence) — реальні положення з карти; ріжемо їх там, де вони перетинали б проїжджу частину, і робимо хвіртки-проходи 3 м там, де через лінію йде тротуар/доріжка/сходи
  {const PS=[],PG=new Map();for(const r of D.paths){if(!/footway|path|steps|pedestrian/.test(r.t))continue;for(let i=1;i<r.p.length;i++){const a=r.p[i-1],c=r.p[i];const k=gk(Math.floor((a[0]+c[0])/40),Math.floor((a[1]+c[1])/40));(PG.get(k)||PG.set(k,[]).get(k)).push([a,c])}}
   const cross=(a,b,c,d)=>{const d1=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]),d2=(b[0]-a[0])*(d[1]-a[1])-(b[1]-a[1])*(d[0]-a[0]),d3=(d[0]-c[0])*(a[1]-c[1])-(d[1]-c[1])*(a[0]-c[0]),d4=(d[0]-c[0])*(b[1]-c[1])-(d[1]-c[1])*(b[0]-c[0]);if(d1*d2>=0||d3*d4>=0)return null;const t=d3/(d3-d4);return t};
@@ -53,7 +53,7 @@ function fences(list){if(!list||!list.length)return;const MP=D.pts.filter(q=>q.t
  /* огорожа вздовж спортмайданчика (pitch з OSM) — сітка ~3 м (Клочківська, за словами користувача) */const PIT=D.areas.filter(a=>a.t==='pitch');const nearPitch=f=>PIT.some(a=>{let c=0;for(const q of f.p){let dm=1e9;for(let i=0;i<a.p.length;i++){const A=a.p[i],B=a.p[(i+1)%a.p.length];dm=Math.min(dm,segD(q[0],q[1],A[0],A[1],B[0],B[1])[0])}if(dm<35)c++}return c>=Math.max(2,f.p.length*.6)});
  for(const f of list){const p=f.p;for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<.05)continue;
    const o=addPoly([a,b],f.h,null);o.tree=1;
-   if(f.k==='f'){if(f.pit===undefined)f.pit=nearPitch(f);if(f.pit){FM.push([a,b,3,L/3]);continue}const u=L/2.4;F.push([a,b,f.h,u])}else SB[f.k].push([a,b,f.k==='g'?.75:f.h])}}
+   if(f.k==='f'){if(f.pit===undefined)f.pit=nearPitch(f);if(f.pit){FM.push([a,b,f.mh||3,L/3]);continue}const u=L/2.4;F.push([a,b,f.h,u])}else SB[f.k].push([a,b,f.k==='g'?.75:f.h])}}
  // заборы: вертикальная плоскость с текстурой прутьев
  if(F.length){const pos=[],uv=[];for(const[a,b,h,u]of F){pos.push(a[0],0,a[1],b[0],0,b[1],b[0],h,b[1],a[0],0,a[1],b[0],h,b[1],a[0],h,a[1]);uv.push(0,0,u,0,u,1,0,0,u,1,0,1)}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.computeVertexNormals();

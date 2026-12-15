@@ -1234,7 +1234,7 @@ let splitAtJ=r=>[[r.p,1]];
 const FENCE_OK={};
 // ділянки, де огорожу видно на фото: Бурсацький узвіз (чорна кована огорожа вздовж бульвару, фото 2020, Serhii Bobok)
 const FENCE_ZONES=[[-112,1084,40,1121]];const inFZ=f=>FENCE_ZONES.some(([x1,z1,x2,z2])=>f.p.every(q=>q[0]>x1&&q[0]<x2&&q[1]>z1&&q[1]<z2));
-function fences(list){if(!list||!list.length)return;const MP=D.pts.filter(q=>q.t==='metro');const inZoo=f=>D.zoo&&f.p.every(q=>pip(q[0],q[1],D.zoo.p));list=list.filter(f=>!f.p.some(q=>MP.some(m=>Math.hypot(m.x-q[0],m.z-q[1])<9))&&!f.p.some(q=>Math.hypot(q[0]-355,q[1]-1362.5)<17));// стінку OSM навколо площі «Нікольського» замінено амфітеатром
+function fences(list){if(!list.some(f=>f.sale)){const sl=D.areas.find(a=>a.t==='parking'&&Math.abs(a.p[0][0]+265.9)<.6&&Math.abs(a.p[0][1]-1098.1)<.6);if(sl)list.push({p:[[-265.8,1102.1],[-310.7,1103.4],[-310.8,1099.3],[-279.5,1098.5],[-265.9,1098.1]],k:'f',h:1.5,pit:true,mh:1.5,sale:1})}/* сітка 1,5 м навколо майданчика продажу авто (схід — в'їзд) */if(!list||!list.length)return;const MP=D.pts.filter(q=>q.t==='metro');const inZoo=f=>D.zoo&&f.p.every(q=>pip(q[0],q[1],D.zoo.p));list=list.filter(f=>!f.p.some(q=>MP.some(m=>Math.hypot(m.x-q[0],m.z-q[1])<9))&&!f.p.some(q=>Math.hypot(q[0]-355,q[1]-1362.5)<17));// стінку OSM навколо площі «Нікольського» замінено амфітеатром
  // огорожі OSM (barrier=fence) — реальні положення з карти; ріжемо їх там, де вони перетинали б проїжджу частину, і робимо хвіртки-проходи 3 м там, де через лінію йде тротуар/доріжка/сходи
  {const PS=[],PG=new Map();for(const r of D.paths){if(!/footway|path|steps|pedestrian/.test(r.t))continue;for(let i=1;i<r.p.length;i++){const a=r.p[i-1],c=r.p[i];const k=gk(Math.floor((a[0]+c[0])/40),Math.floor((a[1]+c[1])/40));(PG.get(k)||PG.set(k,[]).get(k)).push([a,c])}}
   const cross=(a,b,c,d)=>{const d1=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]),d2=(b[0]-a[0])*(d[1]-a[1])-(b[1]-a[1])*(d[0]-a[0]),d3=(d[0]-c[0])*(a[1]-c[1])-(d[1]-c[1])*(a[0]-c[0]),d4=(d[0]-c[0])*(b[1]-c[1])-(d[1]-c[1])*(b[0]-c[0]);if(d1*d2>=0||d3*d4>=0)return null;const t=d3/(d3-d4);return t};
@@ -1254,7 +1254,7 @@ function fences(list){if(!list||!list.length)return;const MP=D.pts.filter(q=>q.t
  /* огорожа вздовж спортмайданчика (pitch з OSM) — сітка ~3 м (Клочківська, за словами користувача) */const PIT=D.areas.filter(a=>a.t==='pitch');const nearPitch=f=>PIT.some(a=>{let c=0;for(const q of f.p){let dm=1e9;for(let i=0;i<a.p.length;i++){const A=a.p[i],B=a.p[(i+1)%a.p.length];dm=Math.min(dm,segD(q[0],q[1],A[0],A[1],B[0],B[1])[0])}if(dm<35)c++}return c>=Math.max(2,f.p.length*.6)});
  for(const f of list){const p=f.p;for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<.05)continue;
    const o=addPoly([a,b],f.h,null);o.tree=1;
-   if(f.k==='f'){if(f.pit===undefined)f.pit=nearPitch(f);if(f.pit){FM.push([a,b,3,L/3]);continue}const u=L/2.4;F.push([a,b,f.h,u])}else SB[f.k].push([a,b,f.k==='g'?.75:f.h])}}
+   if(f.k==='f'){if(f.pit===undefined)f.pit=nearPitch(f);if(f.pit){FM.push([a,b,f.mh||3,L/3]);continue}const u=L/2.4;F.push([a,b,f.h,u])}else SB[f.k].push([a,b,f.k==='g'?.75:f.h])}}
  // заборы: вертикальная плоскость с текстурой прутьев
  if(F.length){const pos=[],uv=[];for(const[a,b,h,u]of F){pos.push(a[0],0,a[1],b[0],0,b[1],b[0],h,b[1],a[0],0,a[1],b[0],h,b[1],a[0],h,a[1]);uv.push(0,0,u,0,u,1,0,0,u,1,0,1)}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.computeVertexNormals();
@@ -1800,7 +1800,7 @@ if(!b.part&&b.n==='Будинок Торгівлі'){houseKit(b,{gf:4.4,wall:'#d
  for(const p of D.pts)if(p.t==='metro'&&Math.hypot(p.x-355,p.z-1362.5)>20&&!(p.n==='Держпром'&&Math.hypot(p.x-156.6,p.z+279.9)<3))metroEntrance(p);derzhPortal();// на площі перед «Нікольським» входу в метро немає (точка OSM помилкова)
  // остановки
  for(const p of D.pts)if(p.t==='stop')busStop(p);
- ROADG=graph(D.roads.filter(r=>r.t!=='service'&&!r.arch));PATHG=graph(safePaths(D.paths.filter(p=>['footway','pedestrian','path'].includes(p.t)&&!(MEDIAN.length&&p.p.filter(q=>inMedian(q[0],q[1])).length>p.p.length*.5))));// пішоходи не ходять уздовж середини майдану Конституції
+ ROADG=graph(D.roads.filter(r=>r.t!=='service'&&!r.arch));PATHG=graph(safePaths(D.paths.filter(p=>['footway','pedestrian','path'].includes(p.t)&&!(MEDIAN.length&&p.p.filter(q=>inMedian(q[0],q[1])).length>p.p.length*.5)).concat(sidewalkWays())));// пішоходи не ходять уздовж середини майдану Конституції
  streetLife();today();
 }
 // ================= ДЗЕРКАЛЬНИЙ СТРУМІНЬ =================
@@ -2758,6 +2758,10 @@ function streetLife(){
  // тротуар на 15 см выше проезжей части + гранитный бордюр с вертикальной гранью (у перекрёстков — разрыв, бордюр не режет дорогу)
  ribbon(walks,.215,M_walk,4,true);curb3D(curbs);
  if(false)inst(SPH,mat(0xdfe5ea),piles,(q,o)=>{o.position.set(q[0],0,q[1]);o.rotation.y=q[3];o.scale.set(q[2]*1.5,q[2]*.5,q[2]*.9)});
+ /* майданчик продажу вживаних авто — смуга OSM parking уздовж Пискунівської біля Бурсацького мосту (за словами користувача): машини в ряд; решта асфальту на південь від дороги — парковка */
+ {const sl=D.areas.find(a=>a.t==='parking'&&Math.abs(a.p[0][0]+265.9)<.6&&Math.abs(a.p[0][1]-1098.1)<.6);if(sl){const A=[-266.5,1100.1],B=[-310.2,1101.35],L=Math.hypot(B[0]-A[0],B[1]-A[1]),ux=(B[0]-A[0])/L,uz=(B[1]-A[1])/L;for(let t=4;t<L-2;t+=5.4)parked.push([A[0]+ux*t,A[1]+uz*t,Math.atan2(ux,uz)+(rr()<.5?0:Math.PI)])}
+  const pk=D.areas.find(a=>a.t==='parking'&&a.p.length===9&&Math.abs(a.p[0][0]+433.7)<.6&&Math.abs(a.p[0][1]-1125.8)<.6);if(pk){const inP=(x,z)=>pip(x,z,pk.p);
+   for(let z=1116;z<1158;z+=5.6)for(let x=-431;x<-305;x+=2.7){const ok=[[-1.3,-2.6],[1.3,-2.6],[1.3,2.6],[-1.3,2.6],[0,0]].every(([a,b])=>inP(x+a,z+b)&&roadDist(x+a,z+b)>.8);if(!ok||rr()<.35||blocked(x,z,1.4))continue;parked.push([x,z,rr()<.5?0:Math.PI])}}}
  // припаркованные машины в снегу
  parked.forEach(q=>{const[cc,nm,k]=rp(CARCOL);q.push(cc,nm,k);const M=MODELS[k];const ca=Math.cos(q[2]),sa=Math.sin(q[2]);const c=[[-M.W/2,-M.L/2],[M.W/2,-M.L/2],[M.W/2,M.L/2],[-M.W/2,M.L/2]].map(([a,b])=>[q[0]+a*ca+b*sa,q[1]-a*sa+b*ca]);q.o=addPoly(c,1.5,'car');PARKED.push(q)});
  PK={};const tc=new THREE.Color();for(const k of['vaz','lanos','tavria','sedan']){const L=parked.filter(q=>q[5]===k);if(!L.length)continue;L.forEach((q,i)=>q.ii=i);const M=MODELS[k],G=carGeo(k);const P={};
@@ -2834,6 +2838,11 @@ const SIGNOCC={};function placeVenues(){const COL={cafe:['#5a3a26','#fff'],resta
   if(acts)Z.push({name:p.n,x:sx+nx*1.6,z:sz+nz*1.6,acts,a:p.a,oh:p.oh,ad:p.ad})}}
 // граф дорог
 /* пішоходи не виходять на проїжджу частину: ділянки доріжок, що лежать на дорозі без переходу (вузол crossing з OSM ≤6 м), вирізаються — доріжка розпадається на шматки */
+/* тротуари вздовж вулиць як маршрути пішоходів (у OSM тротуари здебільшого не окремими лініями): осі тротуарів обабіч доріг, без 7 м біля перехресть */
+function sidewalkWays(){const out=[];let k=0;for(const r of D.roads){if(r.t==='service'||!r.w||r.p.length<2||!['primary','secondary','tertiary','residential','unclassified','living_street','trunk'].includes(r.t))continue;
+ for(const side of[-1,1]){const ln=offsetLine(r.p,side*(r.w/2+1.9));let L=0;const cum=[0];for(let i=1;i<ln.length;i++){L+=Math.hypot(ln[i][0]-ln[i-1][0],ln[i][1]-ln[i-1][1]);cum.push(L)}if(L<20)continue;
+  const pts=[];const at=t=>{let i=1;while(i<cum.length-1&&cum[i]<t)i++;const f=(t-cum[i-1])/((cum[i]-cum[i-1])||1);return[ln[i-1][0]+(ln[i][0]-ln[i-1][0])*f,ln[i-1][1]+(ln[i][1]-ln[i-1][1])*f]};
+  for(let t=7;t<=L-7;t+=6)pts.push(at(t));if(pts.length<2)continue;if(pts.some(([x,z])=>roadDist(x,z)<.6||(RV&&pip(x,z,RV.p))))continue;k++;out.push({p:pts,t:'footway',r:pts.map((q,i)=>'sw'+k+'_'+i)})}}return out}
 function safePaths(list){const CR=new Map();for(const q of D.pts)if(q.t==='cross'){const k=Math.floor(q.x/10)+','+Math.floor(q.z/10);(CR.get(k)||CR.set(k,[]).get(k)).push(q)}
  const nearX=(x,z)=>{const i=Math.floor(x/10),j=Math.floor(z/10);for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const L=CR.get((i+a)+','+(j+b));if(L)for(const q of L)if(Math.hypot(q.x-x,q.z-z)<6)return true}return false};
  const out=[];for(const w of list){if(!w.r||w.p.length<2){out.push(w);continue}let cur=null;for(let i=1;i<w.p.length;i++){const a=w.p[i-1],b=w.p[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.ceil(L/2));let bad=false;
@@ -2988,6 +2997,16 @@ function nextSeg(c){const G=ROADG,w=G.list[c.w];const ni=c.i+c.d;const id=w.r[ni
  if(!pick){if(!w.o){c.d=-c.d;c.i=ni;c.s=0;return}c.i=0;c.d=1;c.s=0;return}c.w=pick[0];c.i=pick[1];c.d=pick[2];c.s=0}
 // автобуси на перонах Автостанції №2: стоять у «кишенях» (service-доріжки OSM), передом до навісів
 function as2Buses(){const bays=D.roads.filter(r=>r.t==='service'&&r.p.length===2&&r.p.every(([x,z])=>x>-352&&x<-315&&z>1180&&z<1226));let k=0;for(const r of bays.sort((a,b)=>a.p[0][0]-b.p[0][0])){if(k++%2)continue;let[A,B]=r.p;if(A[1]>B[1])[A,B]=[B,A];const L=Math.hypot(B[0]-A[0],B[1]-A[1]),ux=(B[0]-A[0])/L,uz=(B[1]-A[1])/L;const x=B[0]-ux*7.5,z=B[1]-uz*7.5;const c=car(x,z,Math.atan2(ux,uz),0xeeeeea,'bus12','Міжміський автобус');c.ai=false;c.parkedBus=1}}
+// ===== місто-мільйонник: люди й машини тримаються біля гравця. Хто відійшов далеко (пішохід > 220 м, машина > 380 м) — тихо переноситься на тротуар/дорогу за 50–300 м, бажано за спиною камери =====
+let LSEG=null,LT=0;window.__life=()=>({P:lifeSegs().P.length,R:lifeSegs().R.length});
+function lifeSegs(){if(LSEG)return LSEG;const P=[],R=[];PATHG.list.forEach((w,wi)=>{for(let i=0;i+1<w.p.length;i++){const a=w.p[i],b=w.p[i+1];if(Math.hypot(b[0]-a[0],b[1]-a[1])>.8)P.push([wi,i,(a[0]+b[0])/2,(a[1]+b[1])/2])}});
+ ROADG.list.forEach((w,wi)=>{if(!SPD[w.t]||w.t==='service')return;for(let i=0;i+1<w.p.length;i++){const a=w.p[i],b=w.p[i+1];if(Math.hypot(b[0]-a[0],b[1]-a[1])>10)R.push([wi,i,(a[0]+b[0])/2,(a[1]+b[1])/2])}});return LSEG={P,R}}
+function lifePick(L,x,z,r0,r1,fx,fz){const C=L.cand;if(!C||C.x!==x||C.z!==z){L.cand={x,z,a:L.filter(s=>{const d=Math.hypot(s[2]-x,s[3]-z);return d>=r0&&d<=r1})}}const A=L.cand.a;if(!A.length)return null;for(let k=0;k<12;k++){const s=A[Math.floor(rr()*A.length)];const dx=s[2]-x,dz=s[3]-z;if((dx*fx+dz*fz)/Math.hypot(dx,dz)<.2)return s}return A[Math.floor(rr()*A.length)]}
+function lifeTick(dt){LT+=dt;if(LT<1||!running)return;LT=0;const S2=lifeSegs();const tp=inCar?inCar.g.position:P.position;const v=new THREE.Vector3();cam.getWorldDirection(v);const fl=Math.hypot(v.x,v.z)||1,fx=v.x/fl,fz=v.z/fl;
+ let n=0;for(const p of PEDS){if(n>=10)break;if(p.free||p.crowd||p.cop||p.down||p.w==null)continue;if(Math.hypot(p.g.position.x-tp.x,p.g.position.z-tp.z)<220)continue;const s=lifePick(S2.P,tp.x,tp.z,50,180,fx,fz);if(!s)break;p.w=s[0];p.i=s[1];p.d=1;p.s=rr()*2;pedPlace(p);n++}
+ n=0;for(const c of CARS){if(n>=4)break;if(!c.ai||c.route||c.cop||c.patrol||c.taxi||c.parkedBus||c===inCar||c.kind==='tram'||c.kind==='police')continue;if(Math.hypot(c.g.position.x-tp.x,c.g.position.z-tp.z)<380)continue;
+  const s=lifePick(S2.R,tp.x,tp.z,110,300,fx,fz);if(!s)break;const w=ROADG.list[s[0]];if(CARS.some(o=>Math.hypot(o.g.position.x-s[2],o.g.position.z-s[3])<14))continue;
+  const d=w.o?1:(rr()<.5?1:-1);const ii=d>0?s[1]:s[1]+1;if(ii+d<0||ii+d>=w.p.length)continue;c.w=s[0];c.i=ii;c.d=d;c.s=Math.hypot(w.p[ii+d][0]-w.p[ii][0],w.p[ii+d][1]-w.p[ii][1])*.3;c.sp=Math.min(c.sp||0,6);c.cruise=(SPD[w.t]||8);placeOn(c);n++}}
 function spawnTraffic(N,pol){N=N||60;const G=ROADG;const ok=G.list.map((w,i)=>[w,i]).filter(([w])=>w.p.length>1&&SPD[w.t]);let n=0;
  for(let k=0;k<300&&n<N&&ok.length;k++){const[w,wi]=ok[Math.floor(rr()*ok.length)];const i=Math.floor(rr()*(w.p.length-1));const d=w.o?1:(rr()<.5?1:-1);const ii=d>0?i:i+1;if(ii+d<0||ii+d>=w.p.length)continue;
   {const a=w.p[ii],b=w.p[ii+d];const sx=a[0]+(b[0]-a[0])*.2,sz=a[1]+(b[1]-a[1])*.2;if(CARS.some(o=>Math.hypot(o.g.position.x-sx,o.g.position.z-sz)<12)||Math.hypot(b[0]-a[0],b[1]-a[1])<8)continue}const q=rr();let c;if(pol){c=car(0,0,0,0xffffff,'police');c.patrol=true;if(c.siren)c.siren.forEach(m=>m.visible=false)}else if(q<.16&&D.routes&&D.routes.length){/* громадський транспорт — лише реальні маршрути OSM, зелений, як на фото */const RT=D.routes[Math.floor(rr()*D.routes.length)];const RW=G.list.map((x,i)=>[x,i]).filter(([x])=>RT.w.includes(x.id)&&x.p.length>1);if(!RW.length)continue;const[w2,wi2]=RW[Math.floor(rr()*RW.length)];const i2=Math.floor(rr()*(w2.p.length-1));{const a2=w2.p[i2];if(CARS.some(o=>Math.hypot(o.g.position.x-a2[0],o.g.position.z-a2[1])<16))continue}c=car(0,0,0,RT.k==='troll'?0x63c04f:RT.k==='bus12'?0x3fa535:0x4cb33a,RT.k==='marsh'?'bus':RT.k,RT);c.ai=true;c.w=wi2;c.i=i2;c.d=1;c.s=0;c.cruise=(SPD[w2.t]||8)*.8;placeOn(c);n++;continue}else{const[cc,nm,kk]=rp(CARCOL);c=car(0,0,0,cc,kk,nm)}c.ai=true;c.w=wi;c.i=ii;c.d=d;c.s=Math.hypot(w.p[ii+d][0]-w.p[ii][0],w.p[ii+d][1]-w.p[ii][1])*.2;c.cruise=(SPD[w.t]||8)*(c.kind==='bus'?.85:1);placeOn(c);n++}}
@@ -3322,7 +3341,7 @@ function busted(){big('ЗАДЕРЖАН','#4a8cff');const fine=Math.min(S.money,
 // ===== физика машины (по реальным величинам) =====
 // разгон легковой ~0–100 км/ч за 12 с, автобус ~25 с; тормоза и повороты ограничены сцеплением (зимой — мокро/слякоть, μ≈0,5);
 // поворот — «велосипедная» модель (колёсная база, угол руля до 35°), боковое ускорение не выше μ·g; накат: качение + воздух; уклон дороги из рельефа
-const GRIP=WINTER?.5:.85,G9=9.81;
+const GRIP=WINTER?.58:.85,G9=9.81;
 // ===== фізика авто: динамічна «велосипедна» модель з шинами (крива Пейсейки), колом тертя, перерозподілом ваги, двигуном з кривою моменту і 5-ст. коробкою,
 // приводом (ВАЗ — задній, Lanos/Таврія/інші — передній), ABS, ручником (блокує задні колеса — занос), аеро- та опором кочення, ухилом; зимою — слизько
 const CPAR={vaz:{m:1030,a:1.2,b:1.22,h:.55,Iz:1450,rw:.29,T:116,rpmT:3400,fd:4.1,drv:'r',CdA:.75},lanos:{m:1090,a:1.05,b:1.47,h:.55,Iz:1550,rw:.29,T:130,rpmT:3400,fd:3.94,drv:'f',CdA:.68},
@@ -3333,7 +3352,8 @@ function engT(P,rpm){const x=rpm/P.rpmT;return P.T*Math.max(.35,1-.45*(x-1)*(x-1
 function carPhys(c,fwd,str,dt){const P=CPAR[c.kind]||CPAR.vaz,G=P.bus?GEARS_BUS:GEARS,L=P.a+P.b,g=G9;
  if(c.vx==null){c.vx=c.sp||0;c.vy=0;c.r=0;c.gear=1;c.ax=0;c.ay=0}
  const surf=GRIP*(roadDist(c.g.position.x,c.g.position.z)<0?1:.85);// на тротуарі/снігу зчеплення гірше
- c.steer=c.steer||0;const dmax=(P.bus?.6:.62)/(1+c.vx*c.vx/320),want=-str*dmax;c.steer+=Math.max(-2.6*dt,Math.min(2.6*dt,want-c.steer));
+ c.steer=c.steer||0;/* плавне кермо: на швидкості менший кут, поворот керма повільніший, повернення до центру — швидше */const dmax=(P.bus?.6:.62)/(1+c.vx*c.vx/170),want=-str*dmax;const toC=Math.abs(want)<Math.abs(c.steer)||want*c.steer<0;const sr=(toC?3.4:1.9)/(1+Math.abs(c.vx)/25);c.steer+=Math.max(-sr*dt,Math.min(sr*dt,want-c.steer));
+ /* педалі не «цифрові»: газ і гальмо натискаються плавно (~0,4 с) */c.pin=c.pin||0;{const r2=Math.abs(fwd)>Math.abs(c.pin)&&fwd*c.pin>=0?2.6:5;c.pin+=Math.max(-r2*dt,Math.min(r2*dt,fwd-c.pin));fwd=c.pin}
  const n=Math.max(1,Math.ceil(dt/.006)),h=dt/n,hb=!!K.Space;
  for(let it=0;it<n;it++){let vx=c.vx,vy=c.vy,r=c.r;const av=Math.abs(vx),d=c.steer;
   // керування: газ / гальмо / задній хід
@@ -3358,6 +3378,7 @@ function carPhys(c,fwd,str,dt){const P=CPAR[c.kind]||CPAR.vaz,G=P.bus?GEARS_BUS:
   {const fx=Math.sin(c.g.rotation.y),fz=Math.cos(c.g.rotation.y),hl=L/2;Fx-=P.m*g*(TH(c.g.position.x+fx*hl,c.g.position.z+fz*hl)-TH(c.g.position.x-fx*hl,c.g.position.z-fz*hl))/L}// ухил
   const ax=Fx/P.m+vy*r,ay=Fy/P.m-vx*r,rd=(P.a*(Fyf*cd+Fxf*sd)-P.b*Fyr)/P.Iz;
   vx+=ax*h;vy+=ay*h;r+=rd*h;
+  /* система стабілізації (ESP): без ручника не дає машину крутити сильніше, ніж задає кермо, і гасить бічне ковзання */if(!hb&&av>2){const rk=vx/L*Math.tan(d);const ex=r-rk;if(Math.abs(r)>Math.abs(rk)||r*rk<0)r-=ex*Math.min(1,3.2*h);vy*=1-Math.min(1,1.1*h)}
   if(av<2.2){const k=Math.max(0,1-av/2.2);const rk=vx/L*Math.tan(d);r=r*(1-k)+rk*k;vy*=1-k*.9}// на малій швидкості — кінематика (без чисельних «тремтінь»)
   if(!thr&&brk&&Math.abs(vx)<.35){vx=0;vy*=.5;r*=.5}if(!thr&&!brk&&Math.abs(vx)<.15&&Math.abs(vy)<.15){vx=0;vy=0;r=0}
   c.vx=vx;c.vy=vy;c.r=r;c.ax=c.ax*.9+(Fx/P.m)*.1;c.ay=c.ay*.9+(Fy/P.m)*.1;c.g.rotation.y+=r*h}
@@ -3501,7 +3522,7 @@ function step(dt,now){
  if(!inCar){let gy=TH(P.position.x,P.position.z)+groundH(P.position.x,P.position.z);if(NIK.poly&&NIK.lv&&pip(P.position.x,P.position.z,NIK.poly))gy=NIK.LY[NIK.lv+3];else if(NIK.lv&&NIK.poly&&!pip(P.position.x,P.position.z,NIK.poly))NIK.lv=0;P.position.y=Math.abs(gy-P.position.y)>3?gy:P.position.y+(gy-P.position.y)*Math.min(1,dt*14)}
  if(HG){for(const c of CARS){const g=c.g;if(!g.visible&&!c.ai)continue;const y=g.rotation.y,fx=Math.sin(y),fz=Math.cos(y),h=(c.L||4)/2;const hf=TH(g.position.x+fx*h,g.position.z+fz*h),hb=TH(g.position.x-fx*h,g.position.z-fz*h);g.position.y=(hf+hb)/2;g.rotation.order='YXZ';g.rotation.x=-Math.atan2(hf-hb,h*2)+(c.pitchD||0);g.rotation.z=c.roll||0}
   for(const p of PEDS)if(p.g.visible)p.g.position.y=TH(p.g.position.x,p.g.position.z);if(!inCar&&P.visible===false){} }
- alertTick();kwTick(dt);taxiTick(dt);tdTick(dt);crowdTick(dt);FLAGS.forEach((f,i)=>f.rotation.z=Math.sin(now/600+i)*.08);
+ alertTick();kwTick(dt);taxiTick(dt);tdTick(dt);lifeTick(dt);crowdTick(dt);FLAGS.forEach((f,i)=>f.rotation.z=Math.sin(now/600+i)*.08);
  policeTick(dt);missionTick(dt);if(S.wp&&!S.wp.td&&Math.hypot(S.wp.x-tp.x,S.wp.z-tp.z)<10){big('НА МЕСТЕ','#c13cff');setWp(null)}
  const dist=(inCar?(inCar.L>6?18:11):6)*(cam.aspect<1?1.25:1);let cx=tp.x+Math.sin(camYaw)*Math.cos(camPitch)*dist,cz=tp.z+Math.cos(camYaw)*Math.cos(camPitch)*dist,cy=tp.y+1.7+Math.sin(camPitch)*dist;
  for(let k=1;k<=8;k++){const f=k/8;const o=blocked(tp.x+(cx-tp.x)*f,tp.z+(cz-tp.z)*f,.2);if(o&&o!==true&&!o.tree&&(o.base||0)+o.h>cy-1){const ff=Math.max(.45,(k-1)/8+.02);cx=tp.x+(cx-tp.x)*ff;cz=tp.z+(cz-tp.z)*ff;cy=tp.y+1.7+(cy-tp.y-1.7)*ff+(1-ff)*2.6;/* біля стіни камера не впирається в потилицю — трохи піднімається */break}}

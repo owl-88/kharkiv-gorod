@@ -277,7 +277,7 @@ function busted(){big('ЗАДЕРЖАН','#4a8cff');const fine=Math.min(S.money,
 // ===== физика машины (по реальным величинам) =====
 // разгон легковой ~0–100 км/ч за 12 с, автобус ~25 с; тормоза и повороты ограничены сцеплением (зимой — мокро/слякоть, μ≈0,5);
 // поворот — «велосипедная» модель (колёсная база, угол руля до 35°), боковое ускорение не выше μ·g; накат: качение + воздух; уклон дороги из рельефа
-const GRIP=WINTER?.5:.85,G9=9.81;
+const GRIP=WINTER?.58:.85,G9=9.81;
 // ===== фізика авто: динамічна «велосипедна» модель з шинами (крива Пейсейки), колом тертя, перерозподілом ваги, двигуном з кривою моменту і 5-ст. коробкою,
 // приводом (ВАЗ — задній, Lanos/Таврія/інші — передній), ABS, ручником (блокує задні колеса — занос), аеро- та опором кочення, ухилом; зимою — слизько
 const CPAR={vaz:{m:1030,a:1.2,b:1.22,h:.55,Iz:1450,rw:.29,T:116,rpmT:3400,fd:4.1,drv:'r',CdA:.75},lanos:{m:1090,a:1.05,b:1.47,h:.55,Iz:1550,rw:.29,T:130,rpmT:3400,fd:3.94,drv:'f',CdA:.68},
@@ -288,7 +288,8 @@ function engT(P,rpm){const x=rpm/P.rpmT;return P.T*Math.max(.35,1-.45*(x-1)*(x-1
 function carPhys(c,fwd,str,dt){const P=CPAR[c.kind]||CPAR.vaz,G=P.bus?GEARS_BUS:GEARS,L=P.a+P.b,g=G9;
  if(c.vx==null){c.vx=c.sp||0;c.vy=0;c.r=0;c.gear=1;c.ax=0;c.ay=0}
  const surf=GRIP*(roadDist(c.g.position.x,c.g.position.z)<0?1:.85);// на тротуарі/снігу зчеплення гірше
- c.steer=c.steer||0;const dmax=(P.bus?.6:.62)/(1+c.vx*c.vx/320),want=-str*dmax;c.steer+=Math.max(-2.6*dt,Math.min(2.6*dt,want-c.steer));
+ c.steer=c.steer||0;/* плавне кермо: на швидкості менший кут, поворот керма повільніший, повернення до центру — швидше */const dmax=(P.bus?.6:.62)/(1+c.vx*c.vx/170),want=-str*dmax;const toC=Math.abs(want)<Math.abs(c.steer)||want*c.steer<0;const sr=(toC?3.4:1.9)/(1+Math.abs(c.vx)/25);c.steer+=Math.max(-sr*dt,Math.min(sr*dt,want-c.steer));
+ /* педалі не «цифрові»: газ і гальмо натискаються плавно (~0,4 с) */c.pin=c.pin||0;{const r2=Math.abs(fwd)>Math.abs(c.pin)&&fwd*c.pin>=0?2.6:5;c.pin+=Math.max(-r2*dt,Math.min(r2*dt,fwd-c.pin));fwd=c.pin}
  const n=Math.max(1,Math.ceil(dt/.006)),h=dt/n,hb=!!K.Space;
  for(let it=0;it<n;it++){let vx=c.vx,vy=c.vy,r=c.r;const av=Math.abs(vx),d=c.steer;
   // керування: газ / гальмо / задній хід
@@ -313,6 +314,7 @@ function carPhys(c,fwd,str,dt){const P=CPAR[c.kind]||CPAR.vaz,G=P.bus?GEARS_BUS:
   {const fx=Math.sin(c.g.rotation.y),fz=Math.cos(c.g.rotation.y),hl=L/2;Fx-=P.m*g*(TH(c.g.position.x+fx*hl,c.g.position.z+fz*hl)-TH(c.g.position.x-fx*hl,c.g.position.z-fz*hl))/L}// ухил
   const ax=Fx/P.m+vy*r,ay=Fy/P.m-vx*r,rd=(P.a*(Fyf*cd+Fxf*sd)-P.b*Fyr)/P.Iz;
   vx+=ax*h;vy+=ay*h;r+=rd*h;
+  /* система стабілізації (ESP): без ручника не дає машину крутити сильніше, ніж задає кермо, і гасить бічне ковзання */if(!hb&&av>2){const rk=vx/L*Math.tan(d);const ex=r-rk;if(Math.abs(r)>Math.abs(rk)||r*rk<0)r-=ex*Math.min(1,3.2*h);vy*=1-Math.min(1,1.1*h)}
   if(av<2.2){const k=Math.max(0,1-av/2.2);const rk=vx/L*Math.tan(d);r=r*(1-k)+rk*k;vy*=1-k*.9}// на малій швидкості — кінематика (без чисельних «тремтінь»)
   if(!thr&&brk&&Math.abs(vx)<.35){vx=0;vy*=.5;r*=.5}if(!thr&&!brk&&Math.abs(vx)<.15&&Math.abs(vy)<.15){vx=0;vy=0;r=0}
   c.vx=vx;c.vy=vy;c.r=r;c.ax=c.ax*.9+(Fx/P.m)*.1;c.ay=c.ay*.9+(Fy/P.m)*.1;c.g.rotation.y+=r*h}
