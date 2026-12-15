@@ -93,7 +93,7 @@ function pip(x,z,p){let c=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const
 function segD(x,z,ax,az,bx,bz){const dx=bx-ax,dz=bz-az;const t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1)));const px=ax+dx*t,pz=az+dz*t;return[Math.hypot(x-px,z-pz),px,pz]}
 const ARCHS=[];function inArch(x,z){for(const a of ARCHS){if(x<a.x1||x>a.x2||z<a.z1||z>a.z2)continue;const[d]=segD(x,z,a.a[0],a.a[1],a.b[0],a.b[1]);if(d<a.w/2)return true}return false}
 function blocked(x,z,r){if(x<BX1||x>BX2||z<BZ1||z>BZ2)return true;if(ARCHS.length&&inArch(x,z))return false;const c=GRID.get(gk(Math.floor(x/CS),Math.floor(z/CS)));if(!c)return false;
- for(const o of c){if(o.dead)continue;if(x<o.x1-r||x>o.x2+r||z<o.z1-r||z>o.z2+r)continue;if(pip(x,z,o.p))return o;for(let i=0,j=o.p.length-1;i<o.p.length;j=i++)if(segD(x,z,o.p[j][0],o.p[j][1],o.p[i][0],o.p[i][1])[0]<r)return o}return null}
+ for(const o of c){if(o.dead||o.pass&&o.pass(x,z))continue;if(x<o.x1-r||x>o.x2+r||z<o.z1-r||z>o.z2+r)continue;if(pip(x,z,o.p))return o;for(let i=0,j=o.p.length-1;i<o.p.length;j=i++)if(segD(x,z,o.p[j][0],o.p[j][1],o.p[i][0],o.p[i][1])[0]<r)return o}return null}
 let HX=500,HZ=600,BX1=-500,BX2=500,BZ1=-600,BZ2=600;
 
 // ---------- полилинии (дороги) ----------

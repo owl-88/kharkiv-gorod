@@ -1,5 +1,5 @@
 
-function build(){console.time('build');initH();initLake();HX=D.hx-4;HZ=D.hz-4;if(D.bx){BX1=D.bx[0]+4;BX2=D.bx[1]-4;BZ1=D.bz[0]+4;BZ2=D.bz[1]-4}else{BX1=-HX;BX2=HX;BZ1=-HZ;BZ2=HZ}buildTerrain();buildLake();
+function build(){console.time('build');initH();initLake();HX=D.hx-4;HZ=D.hz-4;if(D.bx){BX1=D.bx[0]+4;BX2=D.bx[1]-4;BZ1=D.bz[0]+4;BZ2=D.bz[1]-4}else{BX1=-HX;BX2=HX;BZ1=-HZ;BZ2=HZ}initRiver();buildTerrain();buildLake();buildRiver();
  const gm0=new THREE.MeshLambertMaterial({map:snowT,polygonOffset:true,polygonOffsetFactor:2,polygonOffsetUnits:4});snowT.repeat.set(400,400);
  const ground=new THREE.Mesh(new THREE.PlaneGeometry(4000,4000),gm0);window.GROUND=ground;if(HG)ground.position.y=HG.a.reduce((m,v)=>Math.min(m,v),1e9)-1;ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;ground.userData.dr=1;scene.add(ground);
 
@@ -18,7 +18,7 @@ function build(){console.time('build');initH();initLake();HX=D.hx-4;HZ=D.hz-4;if
   if(L.length)ribbon(L.map(q=>[q,.12]),.045,mat(0xe9ecee),9,false)}if(A.pitch)flat(A.pitch,.03,mat(0x8fa39a),10);
  if(D.lake){const lp=D.lake.p;A.water=(A.water||[]).filter(p=>!(p.length>20&&Math.abs(p.reduce((s,q)=>s+q[0],0)/p.length-lp.reduce((s,q)=>s+q[0],0)/lp.length)<3))}
  {const nk=D.areas.find(a=>a.t==='water'&&Math.hypot(a.p.reduce((s2,q)=>s2+q[0],0)/a.p.length-355,a.p.reduce((s2,q)=>s2+q[1],0)/a.p.length-1363)<3);if(nk){A.water=(A.water||[]).filter(p=>p!==nk.p);D.areas=D.areas.filter(a=>a!==nk)}const dry=D.areas.filter(a=>a.t==='water'&&/Сух/.test(a.n||''));A.water=(A.water||[]).filter(p=>!dry.some(a=>a.p===p));for(const a of dry)dryFountain(a)}
- if(A.water&&WINTER){// зимой фонтанные чаши в Харькове слиты: гранитное дно с тонким снегом и гранитный бортик ~45 см; лёд — только на крупных водоёмах
+ if(RV&&A.water)A.water=A.water.filter(p=>p!==RV.a.p);if(A.water&&WINTER){// зимой фонтанные чаши в Харькове слиты: гранитное дно с тонким снегом и гранитный бортик ~45 см; лёд — только на крупных водоёмах
   const PA=p=>Math.abs(p.reduce((s,q,i)=>{const n=p[(i+1)%p.length];return s+q[0]*n[1]-n[0]*q[1]},0))/2;const small=A.water.filter(p=>PA(p)<2500);A.water=A.water.filter(p=>PA(p)>=2500);
   const botT=canvasTex(256,256,(g,w,h)=>{const r=mulberry(21);g.fillStyle='#7c8084';g.fillRect(0,0,w,h);for(let y=0;y<h;y+=32)for(let x=-(y/32%2)*32;x<w;x+=64){g.fillStyle=`hsl(210,3%,${44+r()*8}%)`;g.fillRect(x+1,y+1,62,30)}for(let k=0;k<1200;k++){g.fillStyle=`rgba(235,240,245,${.15+r()*.3})`;g.fillRect(r()*w,r()*h,1+r()*2,1+r()*2)}g.fillStyle='rgba(235,240,245,.35)';g.fillRect(0,0,w,6);g.fillRect(0,0,6,h)});
   if(small.length){flat(small,.02,new THREE.MeshLambertMaterial({map:botT}),4);const rim=mat(0x9a9da1);
