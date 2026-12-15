@@ -149,6 +149,38 @@ function lifeTick(dt){LT+=dt;if(LT<1||!running)return;LT=0;const S2=lifeSegs();c
  n=0;for(const c of CARS){if(n>=4)break;if(!c.ai||c.route||c.cop||c.patrol||c.taxi||c.parkedBus||c===inCar||c.kind==='tram'||c.kind==='police')continue;if(Math.hypot(c.g.position.x-tp.x,c.g.position.z-tp.z)<380)continue;
   const s=lifePick(S2.R,tp.x,tp.z,110,300,fx,fz);if(!s)break;const w=ROADG.list[s[0]];if(CARS.some(o=>Math.hypot(o.g.position.x-s[2],o.g.position.z-s[3])<14))continue;
   const d=w.o?1:(rr()<.5?1:-1);const ii=d>0?s[1]:s[1]+1;if(ii+d<0||ii+d>=w.p.length)continue;c.w=s[0];c.i=ii;c.d=d;c.s=Math.hypot(w.p[ii+d][0]-w.p[ii][0],w.p[ii+d][1]-w.p[ii][1])*.3;c.sp=Math.min(c.sp||0,6);c.cruise=(SPD[w.t]||8);placeOn(c);n++}}
+// ===== звук міста (синтез у браузері, без файлів): гул вулиці залежно від машин поруч, вітер, мотор своєї машини за обертами, вереск шин, удари, кроки по снігу, дзвінок трамвая; вимкнути — у паузі =====
+let SND=null;window.__snd=()=>SND?{st:AC.state,tr:+SND.trG.gain.value.toFixed(3),e:+SND.eG.gain.value.toFixed(3),f:+SND.e1.frequency.value.toFixed(0)}:(AC?AC.state:'noAC');function sndOn(){try{return localStorage.getItem('kh-snd')!=='0'}catch(e){return true}}
+function noiseBuf(kind){const n=AC.sampleRate*2,b=AC.createBuffer(1,n,AC.sampleRate),d=b.getChannelData(0);let l=0;for(let i=0;i<n;i++){const w=Math.random()*2-1;if(kind==='brown'){l=(l+.02*w)/1.02;d[i]=l*3.5}else d[i]=w}return b}
+function sndInit(){if(SND||!AC)return;const M=AC.createGain();M.gain.value=sndOn()?1:0;M.connect(AC.destination);const src=(buf)=>{const s=AC.createBufferSource();s.buffer=buf;s.loop=true;s.start();return s};const BR=noiseBuf('brown'),WH=noiseBuf('white');
+ const lp=(f,q)=>{const x=AC.createBiquadFilter();x.type='lowpass';x.frequency.value=f;if(q)x.Q.value=q;return x},bp=(f,q)=>{const x=AC.createBiquadFilter();x.type='bandpass';x.frequency.value=f;x.Q.value=q||1;return x},gn=v=>{const g=AC.createGain();g.gain.value=v;return g};
+ // гул вулиці
+ const tr=src(BR),trF=lp(420),trG=gn(0);tr.connect(trF);trF.connect(trG);trG.connect(M);
+ // вітер (зима) — смуговий шум з повільним «диханням»
+ const wi=src(WH),wiF=bp(500,.7),wiG=gn(0);wi.connect(wiF);wiF.connect(wiG);wiG.connect(M);
+ // мотор: дві пилки + шум впуску
+ const e1=AC.createOscillator(),e2=AC.createOscillator();e1.type='sawtooth';e2.type='square';e1.start();e2.start();const eF=lp(600,2),eG=gn(0);e1.connect(eF);const e2g=gn(.4);e2.connect(e2g);e2g.connect(eF);eF.connect(eG);eG.connect(M);
+ // шини
+ const sq=src(WH),sqF=bp(1300,6),sqG=gn(0);sq.connect(sqF);sqF.connect(sqG);sqG.connect(M);
+ SND={M,trG,trF,wiG,wiF,e1,e2,eF,eG,sqG,WH,lp,bp,gn,step:0,lp0:null,ps:0,tram:0,t:0}}
+function sndSet(on){try{localStorage.setItem('kh-snd',on?'1':'0')}catch(e){}if(SND)SND.M.gain.setTargetAtTime(on?1:0,AC.currentTime,.1)}
+function blip(buf,f,q,dur,vol,type){const s=AC.createBufferSource();s.buffer=buf;const x=AC.createBiquadFilter();x.type=type||'bandpass';x.frequency.value=f;x.Q.value=q;const g=AC.createGain();const t=AC.currentTime;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0005,t+dur);s.connect(x);x.connect(g);g.connect(SND.M);s.start(t,Math.random()*1.5);s.stop(t+dur+.05)}
+function ding(){const t=AC.currentTime;for(const[f,dt]of[[1318,0],[1046,.22]]){const o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0,t+dt);g.gain.linearRampToValueAtTime(.09,t+dt+.01);g.gain.exponentialRampToValueAtTime(.0005,t+dt+1.1);o.connect(g);g.connect(SND.M);o.start(t+dt);o.stop(t+dt+1.2)}}
+function sndTick(dt){if(!AC||AC.state!=='running')return;if(!SND)sndInit();if(!SND)return;const S2=SND,t=AC.currentTime;const tp=inCar?inCar.g.position:P.position;
+ // гул: машини в 150 м (ближчі — гучніше), трохи — від великої вулиці поруч
+ let tv=0,tram=null;for(const c of CARS){if(c===inCar||!c.g.visible)continue;const d=Math.hypot(c.g.position.x-tp.x,c.g.position.z-tp.z);if(d<150)tv+=Math.abs(c.sp||0)/(10+d)*(BIGK[c.kind]?2:1);if(c.kind==='tram'&&d<70&&Math.abs(c.sp||0)>1)tram=c}
+ const rd=Math.max(0,roadDist(tp.x,tp.z));const base=.012+.02/(1+rd/15);S2.trG.gain.setTargetAtTime(Math.min(.16,base+tv*.05),t,.4);S2.trF.frequency.setTargetAtTime(300+Math.min(500,tv*300),t,.5);
+ // вітер
+ S2.t+=dt;S2.wiG.gain.setTargetAtTime(WINTER?.006+.006*(.5+.5*Math.sin(S2.t*.31)*Math.sin(S2.t*.17)):.002,t,.8);S2.wiF.frequency.setTargetAtTime(380+220*Math.sin(S2.t*.23),t,.8);
+ // мотор своєї машини
+ if(inCar&&!inCar.taxi){const c=inCar,rpm=c.rpm||900,big=!!BIGK[c.kind];const f=rpm/60*(big?1.5:2);S2.e1.frequency.setTargetAtTime(f,t,.05);S2.e2.frequency.setTargetAtTime(f*.5,t,.05);S2.eF.frequency.setTargetAtTime(250+(c.pin>0?c.pin:0)*900+rpm/8,t,.08);S2.eG.gain.setTargetAtTime(.035+.05*Math.max(0,c.pin||0),t,.08);
+  const slip=Math.abs(c.vy||0);S2.sqG.gain.setTargetAtTime(slip>2.2&&Math.abs(c.vx||0)>4?Math.min(.05,(slip-2.2)*.02):0,t,.05);
+  const sp=Math.abs(c.vx||0);if(S2.ps-sp>5)blip(S2.WH,120,.8,.45,.5,'lowpass');S2.ps=sp}
+ else{S2.eG.gain.setTargetAtTime(inCar?.015:0,t,.2);S2.sqG.gain.setTargetAtTime(0,t,.05);S2.ps=0}
+ // кроки по снігу
+ if(!inCar){const p=P.position;if(S2.lp0){const v=Math.hypot(p.x-S2.lp0[0],p.z-S2.lp0[1])/Math.max(dt,1e-3);if(v>.6&&v<12){S2.step-=dt*v;if(S2.step<=0){S2.step=v>4?1.6:.75;blip(S2.WH,WINTER?2600:900,WINTER?.9:1.2,WINTER?.14:.08,WINTER?.05:.035,'bandpass')}}}S2.lp0=[p.x,p.z]}else S2.lp0=null;
+ // трамвай: дзвінок, коли рушає поруч
+ S2.tram-=dt;if(tram&&S2.tram<=0&&Math.random()<dt*.15){ding();S2.tram=25}}
 function spawnTraffic(N,pol){N=N||60;const G=ROADG;const ok=G.list.map((w,i)=>[w,i]).filter(([w])=>w.p.length>1&&SPD[w.t]);let n=0;
  for(let k=0;k<300&&n<N&&ok.length;k++){const[w,wi]=ok[Math.floor(rr()*ok.length)];const i=Math.floor(rr()*(w.p.length-1));const d=w.o?1:(rr()<.5?1:-1);const ii=d>0?i:i+1;if(ii+d<0||ii+d>=w.p.length)continue;
   {const a=w.p[ii],b=w.p[ii+d];const sx=a[0]+(b[0]-a[0])*.2,sz=a[1]+(b[1]-a[1])*.2;if(CARS.some(o=>Math.hypot(o.g.position.x-sx,o.g.position.z-sz)<12)||Math.hypot(b[0]-a[0],b[1]-a[1])<8)continue}const q=rr();let c;if(pol){c=car(0,0,0,0xffffff,'police');c.patrol=true;if(c.siren)c.siren.forEach(m=>m.visible=false)}else if(q<.16&&D.routes&&D.routes.length){/* громадський транспорт — лише реальні маршрути OSM, зелений, як на фото */const RT=D.routes[Math.floor(rr()*D.routes.length)];const RW=G.list.map((x,i)=>[x,i]).filter(([x])=>RT.w.includes(x.id)&&x.p.length>1);if(!RW.length)continue;const[w2,wi2]=RW[Math.floor(rr()*RW.length)];const i2=Math.floor(rr()*(w2.p.length-1));{const a2=w2.p[i2];if(CARS.some(o=>Math.hypot(o.g.position.x-a2[0],o.g.position.z-a2[1])<16))continue}c=car(0,0,0,RT.k==='troll'?0x63c04f:RT.k==='bus12'?0x3fa535:0x4cb33a,RT.k==='marsh'?'bus':RT.k,RT);c.ai=true;c.w=wi2;c.i=i2;c.d=1;c.s=0;c.cruise=(SPD[w2.t]||8)*.8;placeOn(c);n++;continue}else{const[cc,nm,kk]=rp(CARCOL);c=car(0,0,0,cc,kk,nm)}c.ai=true;c.w=wi;c.i=ii;c.d=d;c.s=Math.hypot(w.p[ii+d][0]-w.p[ii][0],w.p[ii+d][1]-w.p[ii][1])*.2;c.cruise=(SPD[w.t]||8)*(c.kind==='bus'?.85:1);placeOn(c);n++}}
