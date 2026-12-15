@@ -19,7 +19,7 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify({money:S.money,fo:S.
 function loadSave(){try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return null}}
 const K={};let drag=null;const cv=$('c');
 addEventListener('keydown',e=>{if(e.target&&/INPUT|TEXTAREA/.test(e.target.tagName))return;/* пишемо імʼя — не керуємо персонажем */if(e.code==='KeyM'&&running&&!$('menu').classList.contains('on')){mapOpen()?closeMap():openMap();return}if(mapOpen()){if(e.code==='Escape')closeMap();return}if($('menu').classList.contains('on'))return;K[e.code]=1;if(e.code==='KeyF')toggleCar();if(e.code==='KeyT')callTaxi();if(e.code==='KeyE')interact();if(e.code==='Escape')pause()});addEventListener('keyup',e=>K[e.code]=0);/* клавіша «залипла»: вікно втратило фокус — скидаємо всі натискання */const kReset=()=>{for(const k in K)K[k]=0};addEventListener('blur',kReset);document.addEventListener('visibilitychange',kReset);
-cv.addEventListener('mousedown',e=>{if(e.button===0&&!inCar&&document.pointerLockElement===cv)punch();drag=[e.clientX,e.clientY,0]});addEventListener('mouseup',()=>{if(drag&&!drag[2]&&!inCar&&document.pointerLockElement!==cv&&running)punch();drag=null});
+cv.addEventListener('mousedown',e=>{if(e.button===0&&!inCar&&document.pointerLockElement===cv)punch();drag=[e.clientX,e.clientY,0]});let lastTouch=0;addEventListener('touchend',()=>{lastTouch=performance.now()},{passive:true});addEventListener('mouseup',()=>{/* на телефоні дотик породжує емульований клік — це не удар (для удару є кнопка) */if(drag&&!drag[2]&&!inCar&&document.pointerLockElement!==cv&&running&&performance.now()-lastTouch>800)punch();drag=null});
 addEventListener('mousemove',e=>{if(document.pointerLockElement===cv){camYaw-=e.movementX*.0028;camPitch=Math.max(.04,Math.min(1.2,camPitch+e.movementY*.0028))}else if(drag){const dx=e.clientX-drag[0],dy=e.clientY-drag[1];if(Math.abs(dx)+Math.abs(dy)>3)drag[2]=1;camYaw-=dx*.005;camPitch=Math.max(.04,Math.min(1.2,camPitch+dy*.004));drag[0]=e.clientX;drag[1]=e.clientY}});
 cv.addEventListener('dblclick',()=>{try{cv.requestPointerLock()}catch(e){}});
 const joy={x:0,y:0,id:null};const J=$('joy'),Ji=J.querySelector('i');
@@ -66,7 +66,7 @@ function interact(){if(!running)return;if(!inCar&&P.userData.sit){standUp();retu
  if(z.door){openMenu('ПОДЪЕЗД','<b>'+esc(z.name)+'</b><br>Металлическая дверь с домофоном и кодовым замком. Без ключа внутрь не попасть.',[['Позвонить в домофон',()=>{sub(INTERCOM[Math.floor(Math.random()*INTERCOM.length)])}],['Уйти',null]]);return}
  const cat=SHOPCAT[z.a];const wd=gameWeekday(),op=ohOpen(z.oh,wd,Math.floor(S.t%1440));const closed=op===false;
  const info=(cat?cat[0]+'. ':'')+(z.ad?esc(z.ad)+'. ':'')+(z.oh?'Часы работы: '+esc(OHRU(z.oh))+(op===null?'':closed?' — <b>сейчас закрыто</b>.':' — открыто.'):'Часы работы неизвестны.')+(cat?'<br><small>Цены примерные.</small>':'');
- openMenu(z.name.toUpperCase(),closed?info:(info+'<br>Что берём?'),(closed?[]:z.acts).map(([n,pr,f])=>[n,()=>{if(f.fn){f.fn();return}if(f.mission){startMission(z);return}if(pr<0&&S.money<-pr){sub('Не хватает денег.');return}if(f.t&&S.en<20){sub('Слишком устали.');return}if(f.item)invAdd(f.item);if(f.cash){sub('Сняли 1000₴ наличными — карта и так работает везде.');skip(5);return}
+ openMenu(esc(z.name.toUpperCase()),closed?info:(info+'<br>Что берём?'),(closed?[]:z.acts).map(([n,pr,f])=>[n,()=>{if(f.fn){f.fn();return}if(f.mission){startMission(z);return}if(pr<0&&S.money<-pr){sub('Не хватает денег.');return}if(f.t&&S.en<20){sub('Слишком устали.');return}if(f.item)invAdd(f.item);if(f.cash){sub('Сняли 1000₴ наличными — карта и так работает везде.');skip(5);return}
   S.money+=pr;S.fo=Math.min(100,Math.max(0,S.fo+(f.fo||0)));S.en=Math.min(100,Math.max(0,S.en+(f.en||0)));if(f.t)skip(f.t);sub(n+' — '+z.name+(pr?` (${pr>0?'+':''}${pr}₴)`:''));if((f.fo||0)>=30)gain('food','Наелись по-харьковски');if(f.t)gain('work','Первая работа');save()},pr<0&&S.money<-pr,pr?(pr>0?'+':'')+pr+'₴':'']).concat([['Уйти',null]]))}
 // ===== магазины и сервисы из OpenStreetMap: ассортимент по типу (цены примерные, Харьков, 2026) =====
 const SHOPCAT={
@@ -153,7 +153,7 @@ function roadRoute(x0,z0,x1,z1){const XY=nodeXY(),A=nearNode(x0,z0),B=nearNode(x
 // точка у бордюра ближайшей дороги со стороны цели (такси встаёт к краю, а не посреди проезжей части)
 function nearRoadPt(x,z){let best=null,bd=1e9,bw=7;for(const w of ROADG.list)for(let i=1;i<w.p.length;i++){const[d,px,pz]=segD(x,z,w.p[i-1][0],w.p[i-1][1],w.p[i][0],w.p[i][1]);if(d<bd){bd=d;best=[px,pz];bw=w.w||7}}if(!best)return null;const k=Math.min(Math.max(0,bw/2-1.1),bd)/(bd||1);return[best[0]+(x-best[0])*k,best[1]+(z-best[1])*k]}
 function taxiFare(m){return Math.round((65+15*m/1000)/5)*5}
-function callTaxi(){if(running&&inCar&&!inCar.taxi){shiftMenu();return}if(!running||inCar)return;if(TAXI){sub(TAXI.phase==='pickup'?'Такси уже едет к вам.':'Вы уже в такси.');return}
+function callTaxi(){if(APT.on){sub('Сначала выйдите из квартиры.');return}if(running&&inCar&&!inCar.taxi){shiftMenu();return}if(!running||inCar)return;if(TAXI){sub(TAXI.phase==='pickup'?'Такси уже едет к вам.':'Вы уже в такси.');return}
  const dests=[];if(S.wp)dests.push({n:S.wp.n||'Метка GPS',x:S.wp.x,z:S.wp.z});for(const[n,x,z]of LM)if(!dests.some(q=>q.n===n||q.n.startsWith(n)||n.startsWith(q.n)))dests.push({n,x,z});
  const tp=P.position;openMenu('ТАКСИ','Куда едем? Цена примерная: подача 65 ₴ + 15 ₴ за км по маршруту.',dests.slice(0,14).map(d=>{const r=roadRoute(tp.x,tp.z,d.x,d.z);const fare=r?taxiFare(r.len):0;return[d.n,()=>orderTaxi(d,r,fare),!r||S.money<fare||Math.hypot(d.x-tp.x,d.z-tp.z)<80,r?(Math.round(r.len/100)/10)+' км · '+fare+' ₴':'нет проезда']}).concat([['Отмена',null]]))}
 function orderTaxi(d,route,fare){const tp=P.position;// машина свободного водителя в 250–500 м
@@ -197,6 +197,7 @@ function tdTick(dt){const T=TD;if(!T)return;const c=T.c;if(inCar!==c){endShift(T
  if(T.ph==='ride'){T.rt+=dt;if(S.wanted>0){sub('Пассажир испугался полиции и выскочил из машины. Оценка 1★, без оплаты.');tdRate(1);tdClear();T.ph='idle';T.next=20;return}if(Math.hypot(g.x-T.d.rx,g.z-T.d.rz)<10&&sp<1.2)tdFinish()}}
 function tdInfo(){const T=TD;if(!T)return'';return' · Такси ★'+tdAvg().toFixed(1)+(T.ph==='ride'?` · везём: ${T.d.n}, ${T.fare} ₴`:T.ph==='pick'?` · клиент: ${T.o.n} (${Math.ceil(T.tl)} с)`:' · ждём заказ')+` · смена ${T.earn} ₴`}
 function taxiTick(dt){const T=TAXI;if(!T)return;const c=T.c,g=c.g;if(T.phase==='wait'){const d=Math.hypot(g.position.x-P.position.x,g.position.z-P.position.z);T.wt=(T.wt||0)+dt;if(T.wt>240){sub('Такси уехало, не дождавшись.');endTaxi()}return}
+ if(T.phase==='pickup'){T.pt=(T.pt||0)+dt;if(T.pt>180){sub('Такси застряло в пробке — заказ отменён, деньги не списаны.');endTaxi();return}}
  const tgt=T.pts[Math.min(T.k,T.pts.length-1)];let dx=tgt[0]-g.position.x,dz=tgt[1]-g.position.z,dd=Math.hypot(dx,dz);
  while(dd<4&&T.k<T.pts.length-1){T.k++;const q=T.pts[T.k];dx=q[0]-g.position.x;dz=q[1]-g.position.z;dd=Math.hypot(dx,dz)}
  const left=T.k>=T.pts.length-1?dd:dd+30;// у конца маршрута тормозим
@@ -269,12 +270,14 @@ function policeTick(dt){const tgt=inCar?inCar.g.position:P.position;let close=fa
  // патрульная машина, заметившая игрока, включает мигалки и преследует
  let np=0;for(const c of CARS){if(!c.patrol)continue;np++;if(S.wanted>0&&Math.hypot(c.g.position.x-tgt.x,c.g.position.z-tgt.z)<80){c.patrol=false;c.ai=false;c.cop=true}}
  if(!S.wanted&&np<3&&Math.random()<dt*.05)spawnTraffic(1,true);
+ if(S.wanted===0){/* погоня скінчилась — поліцейські машини прибираємо (патруль підвезе spawnTraffic), щоб не накопичувались */for(let i=CARS.length-1;i>=0;i--){const c=CARS[i];if(c.cop&&c!==inCar){scene.remove(c.g);CARS.splice(i,1)}}}
+ /* «вільні» пішоходи (водій угнаного авто, пасажири таксиста) — через 45 с, коли гравець відійшов, зникають */for(let i=PEDS.length-1;i>=0;i--){const p=PEDS[i];if(!p.free)continue;p.ft=(p.ft||0)+dt;if(p.ft>45&&Math.hypot(p.g.position.x-tgt.x,p.g.position.z-tgt.z)>40){scene.remove(p.g);PEDS.splice(i,1)}}
  for(const c of CARS){if(!c.cop)continue;c.siren[0].visible=!!blink;c.siren[1].visible=!blink;if(S.wanted===0){c.g.visible=false;continue}c.g.visible=true;
   const dx=tgt.x-c.g.position.x,dz=tgt.z-c.g.position.z,d=Math.hypot(dx,dz);let want=Math.atan2(dx,dz);if(c.stuck>0){c.stuck-=dt;want+=c.side*1.2}
   let da=want-c.g.rotation.y;da=Math.atan2(Math.sin(da),Math.cos(da));c.g.rotation.y+=Math.max(-2.2*dt,Math.min(2.2*dt,da));c.sp=d>7?Math.min(22,c.sp+16*dt):Math.max(0,c.sp-30*dt);if(!moveCar(c,dt)){c.stuck=1.2;c.side=Math.random()<.5?-1:1;c.sp=-4}
   if(d<60)close=true;if(d<5&&(!inCar||Math.abs(inCar.sp)<3)){busted();return}}
  if(S.wanted>0){S.wantT+=close?0:dt;if(S.wantT>25){S.wanted--;S.wantT=0;if(S.wanted===0)sub('Полиция потеряла след.')}}}
-function busted(){big('ЗАДЕРЖАН','#4a8cff');const fine=Math.min(S.money,300*S.wanted);S.money-=fine;sub(`Штраф ${fine}₴.`);S.wanted=0;if(inCar){inCar.sp=0;inCar=null;P.visible=true}save()}
+function busted(){big('ЗАДЕРЖАН','#4a8cff');const fine=Math.min(S.money,300*S.wanted);S.money-=fine;sub(`Штраф ${fine}₴.`);S.wanted=0;if(TAXI&&(inCar===TAXI.c||TAXI.phase!=='ride')){try{endTaxi()}catch(e){}}if(inCar){const c=inCar;c.sp=0;c.vx=0;inCar=null;P.visible=true;P.position.set(c.g.position.x+Math.cos(c.g.rotation.y)*2,c.g.position.y,c.g.position.z-Math.sin(c.g.rotation.y)*2)}save()}
 // ===== физика машины (по реальным величинам) =====
 // разгон легковой ~0–100 км/ч за 12 с, автобус ~25 с; тормоза и повороты ограничены сцеплением (зимой — мокро/слякоть, μ≈0,5);
 // поворот — «велосипедная» модель (колёсная база, угол руля до 35°), боковое ускорение не выше μ·g; накат: качение + воздух; уклон дороги из рельефа
@@ -330,7 +333,7 @@ function moveCar(c,dt){if(c===inCar&&c.drv&&c.drv.visible)c.drv.visible=false;co
 
 // ================= КАРТА =================
 const mini=$('mini').getContext('2d');let BMP=null;
-function bakeMap(){const s=2.2,X0=BX1-10,Z0=BZ1-10,WW=BX2-BX1+20,HH=BZ2-BZ1+20;const c=document.createElement('canvas');c.width=Math.ceil(WW*s);c.height=Math.ceil(HH*s);const g=c.getContext('2d');g.scale(s,s);g.translate(-X0,-Z0);g.fillStyle='#e4e7ea';g.fillRect(X0,Z0,WW,HH);
+function bakeMap(){const X0=BX1-10,Z0=BZ1-10,WW=BX2-BX1+20,HH=BZ2-BZ1+20;/* iOS Safari: полотно не більше ~16,7 Мпікс — інакше порожнє або виняток */const s=Math.min(2.2,Math.sqrt((MOB?9e6:15e6)/(WW*HH)));const c=document.createElement('canvas');c.width=Math.ceil(WW*s);c.height=Math.ceil(HH*s);const g=c.getContext('2d');g.scale(s,s);g.translate(-X0,-Z0);g.fillStyle='#e4e7ea';g.fillRect(X0,Z0,WW,HH);
  const path=p=>{g.beginPath();p.forEach(([x,z],i)=>i?g.lineTo(x,z):g.moveTo(x,z))};const poly=(p,f)=>{path(p);g.closePath();g.fillStyle=f;g.fill()};
  for(const a of D.areas){const col={park:'#c3dcb6',grass:'#b8d6a8',wood:'#9fc893',plaza:'#d3d6da',square:'#cfd2d6',sett:'#c9ccd1',water:'#8fc4e4',parking:'#c9cdd1',pitch:'#acd0a6',flower:'#d6c6e0',monument:'#a9a9a9'}[a.t];if(col)poly(a.p,col)}
  g.lineCap='round';g.lineJoin='round';for(const p of D.paths){g.strokeStyle='#f6f3ea';g.lineWidth=p.t==='pedestrian'?6:2.4;path(p.p);g.stroke()}

@@ -837,7 +837,8 @@ function today(){
 const FLAGS=[];
 // воздушная тревога
 const ALERT={on:false,end:0,next:0};let AC=null,SIREN=null;
-function ensureAudio(){try{if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){}}
+function ensureAudio(){try{if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();if(AC.state!=='running'&&!document.hidden)AC.resume()}catch(e){}}
+document.addEventListener('visibilitychange',()=>{try{if(!AC)return;if(document.hidden)AC.suspend();else AC.resume()}catch(e){}});
 ['keydown','mousedown','touchstart'].forEach(ev=>addEventListener(ev,ensureAudio,{passive:true}));
 function sirenOn(){if(!AC||SIREN)return;const o=AC.createOscillator(),l=AC.createOscillator(),lg=AC.createGain(),f=AC.createBiquadFilter(),g=AC.createGain();o.type='sawtooth';o.frequency.value=700;l.frequency.value=.09;lg.gain.value=300;l.connect(lg);lg.connect(o.frequency);f.type='lowpass';f.frequency.value=1400;g.gain.value=0;g.gain.linearRampToValueAtTime(.05,AC.currentTime+2);o.connect(f);f.connect(g);g.connect(AC.destination);o.start();l.start();SIREN={o,l,g}}
 function sirenOff(){if(!SIREN)return;const s=SIREN;SIREN=null;try{s.g.gain.linearRampToValueAtTime(0,AC.currentTime+1.5);setTimeout(()=>{s.o.stop();s.l.stop()},1700)}catch(e){}}
