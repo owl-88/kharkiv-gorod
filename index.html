@@ -1508,9 +1508,9 @@ function buildLake(){if(!LK)return;const W=WINTER;
   HZ_.push({x:cx,z:cz,ca:Math.cos(-ang),sa:Math.sin(-ang),f:(u,v)=>Math.abs(u)<1.5&&Math.abs(v)<L/2?y-TH(cx+u*Math.cos(ang)+v*Math.sin(ang),cz-u*Math.sin(ang)+v*Math.cos(ang)):0})}
  // бетонные вазоны с деревьями на ступенях (по фото: по 4 с каждой стороны)
  const pp=LK.p;const onBand=(x,side)=>{let best=null,bd=1e9;for(let i=0;i<pp.length;i++){const A=pp[i],B=pp[(i+1)%pp.length];if(Math.abs(B[0]-A[0])<5)continue;if(!(x>=Math.min(A[0],B[0])&&x<=Math.max(A[0],B[0])))continue;const t=(x-A[0])/(B[0]-A[0]),z=A[1]+(B[1]-A[1])*t;if(side<0?z<bd:z>-bd){bd=side<0?z:-z;best=[x,z]}}return best};
- const bowl=mat(0x9c9a94),bark=mat(0x4a3a2c);
+ const bowl=mat(0x9c9a94),bark=mat(0x4a3a2c);/* висоти абсолютні — не піднімати вдруге (вазони висіли в повітрі) */const meshD=(...a)=>{const o=mesh(...a);o.userData.dr=1;return o};
  for(const side of[-1,1])for(const x of[97,140,186,224]){const e=onBand(x,side);if(!e)continue;const q=lakePool(x);const z=e[1]+side*(LK.rim+sd*2.5);const y=q.rim+3*sh;
-  mesh(CYL,bowl,x,y+.38,z,1.15,.76,1.15);mesh(CYL,mat(0x5b4636),x,y+.77,z,1.0,.04,1.0);mesh(CYL8,bark,x,y+1.6,z,.09,1.7,.09);for(let k=0;k<4;k++){const br=mesh(CYL8,bark,x+Math.cos(k*1.6)*.35,y+2.5,z+Math.sin(k*1.6)*.35,.04,1.1,.04);br.rotation.z=Math.cos(k*1.6)*.6;br.rotation.x=Math.sin(k*1.6)*.6}}}
+  meshD(CYL,bowl,x,y+.38,z,1.15,.76,1.15);meshD(CYL,mat(0x5b4636),x,y+.77,z,1.0,.04,1.0);meshD(CYL8,bark,x,y+1.6,z,.09,1.7,.09);for(let k=0;k<4;k++){const br=meshD(CYL8,bark,x+Math.cos(k*1.6)*.35,y+2.5,z+Math.sin(k*1.6)*.35,.04,1.1,.04);br.rotation.z=Math.cos(k*1.6)*.6;br.rotation.x=Math.sin(k*1.6)*.6}}}
 // белая ротонда (беседка) — на месте павильонов-навесов у каскада
 function rotunda(cx,cz,R,H){const y0=EXB||0,G=new THREE.Group();G.position.set(cx,y0,cz);G.userData.dr=1;scene.add(G);const wh=mat(0xf1efe8),rf=mat(0x6c7a74);
  mesh(CYL,mat(0xc9c7c0),0,.25,0,R+.4,.5,R+.4,G);for(let i=0;i<8;i++){const a=i*Math.PI/4;mesh(CYL8,wh,Math.cos(a)*R,.5+H/2,Math.sin(a)*R,.18,H,.18,G)}
