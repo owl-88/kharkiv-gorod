@@ -67,8 +67,8 @@ function step(dt,now){
  if(!inCar){let gy=TH(P.position.x,P.position.z)+groundH(P.position.x,P.position.z);if(NIK.poly&&NIK.lv&&pip(P.position.x,P.position.z,NIK.poly))gy=NIK.LY[NIK.lv+3];else if(NIK.lv&&NIK.poly&&!pip(P.position.x,P.position.z,NIK.poly))NIK.lv=0;P.position.y=Math.abs(gy-P.position.y)>3?gy:P.position.y+(gy-P.position.y)*Math.min(1,dt*14)}
  if(HG){for(const c of CARS){const g=c.g;if(!g.visible&&!c.ai)continue;const y=g.rotation.y,fx=Math.sin(y),fz=Math.cos(y),h=(c.L||4)/2;const hf=TH(g.position.x+fx*h,g.position.z+fz*h),hb=TH(g.position.x-fx*h,g.position.z-fz*h);g.position.y=(hf+hb)/2;g.rotation.order='YXZ';g.rotation.x=-Math.atan2(hf-hb,h*2)+(c.pitchD||0);g.rotation.z=c.roll||0}
   for(const p of PEDS)if(p.g.visible)p.g.position.y=TH(p.g.position.x,p.g.position.z);if(!inCar&&P.visible===false){} }
- alertTick();kwTick(dt);taxiTick(dt);crowdTick(dt);FLAGS.forEach((f,i)=>f.rotation.z=Math.sin(now/600+i)*.08);
- policeTick(dt);missionTick(dt);if(S.wp&&Math.hypot(S.wp.x-tp.x,S.wp.z-tp.z)<10){big('НА МЕСТЕ','#c13cff');setWp(null)}
+ alertTick();kwTick(dt);taxiTick(dt);tdTick(dt);crowdTick(dt);FLAGS.forEach((f,i)=>f.rotation.z=Math.sin(now/600+i)*.08);
+ policeTick(dt);missionTick(dt);if(S.wp&&!S.wp.td&&Math.hypot(S.wp.x-tp.x,S.wp.z-tp.z)<10){big('НА МЕСТЕ','#c13cff');setWp(null)}
  const dist=(inCar?(inCar.L>6?18:11):6)*(cam.aspect<1?1.25:1);let cx=tp.x+Math.sin(camYaw)*Math.cos(camPitch)*dist,cz=tp.z+Math.cos(camYaw)*Math.cos(camPitch)*dist,cy=tp.y+1.7+Math.sin(camPitch)*dist;
  for(let k=1;k<=8;k++){const f=k/8;const o=blocked(tp.x+(cx-tp.x)*f,tp.z+(cz-tp.z)*f,.2);if(o&&o!==true&&!o.tree&&(o.base||0)+o.h>cy-1){const ff=Math.max(.45,(k-1)/8+.02);cx=tp.x+(cx-tp.x)*ff;cz=tp.z+(cz-tp.z)*ff;cy=tp.y+1.7+(cy-tp.y-1.7)*ff+(1-ff)*2.6;/* біля стіни камера не впирається в потилицю — трохи піднімається */break}}
  cam.position.set(cx,Math.max(TH(cx,cz)+.6,cy),cz);cam.lookAt(tp.x,tp.y+1.6,tp.z);sky.position.copy(cam.position);sun.position.set(tp.x+SUNDIR.x*300,tp.y+SUNDIR.y*300,tp.z+SUNDIR.z*300);sun.target.position.set(tp.x,0,tp.z);
@@ -77,7 +77,7 @@ function step(dt,now){
  if(!zt&&!inCar&&!P.userData.sit&&BENCHES.length&&nearBench(1.6))zt='<b>Лавочка</b><br>E — сесть';if(!zt&&TAXI&&!inCar&&TAXI.phase==='wait'&&Math.hypot(TAXI.c.g.position.x-P.position.x,TAXI.c.g.position.z-P.position.z)<7)zt='<b>Ваше такси</b><br>E — сесть';$('zone').style.display=zt?'block':'none';if(zt)$('zone').innerHTML=zt;
  if((streetT+=dt)>.5){streetT=0;curStreet=streetAt(tp.x,tp.z)}
  const hh=Math.floor(S.t/60),mm=Math.floor(S.t%60);$('clk').textContent=`${DAYNUM+S.day-1} ${MONTHS[MONTH-1]} · ${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')}`;$('money').textContent='₴'+Math.floor(S.money);$('stars').innerHTML='<b>'+'★'.repeat(S.wanted)+'</b>'+'★'.repeat(5-S.wanted);$('bfo').style.width=S.fo+'%';$('ben').style.width=S.en+'%';
- $('where').textContent=(inCar?inCar.name+' · ':'')+(curStreet||'Харьков')+(S.mission?` · Доставка: ${S.mission.n} (${Math.ceil(S.mission.t)} с)`:'')+(S.wp?` · GPS: ${S.wp.n} — ${Math.round(Math.hypot(S.wp.x-tp.x,S.wp.z-tp.z))} м`:'');
+ $('where').textContent=(inCar?inCar.name+' · ':'')+(curStreet||'Харьков')+(S.mission?` · Доставка: ${S.mission.n} (${Math.ceil(S.mission.t)} с)`:'')+(S.wp?` · GPS: ${S.wp.n} — ${Math.round(Math.hypot(S.wp.x-tp.x,S.wp.z-tp.z))} м`:'')+tdInfo();
  if(subT>0){subT-=dt;if(subT<=0)$('sub').style.opacity=0}if(msgT>0){msgT-=dt;if(msgT<=0)$('msg').style.display='none'}if((saveT+=dt)>10){saveT=0;save()}drawMini(tp)}
 
 // ================= СТАРТ =================
@@ -176,7 +176,7 @@ function kwQuestMenu(){kwSyncIn();const a=KWst.activeQuest;const list=KWC.getAva
   .concat(all.map(q=>[q.title,()=>{kwSyncIn();KWC.acceptQuest(q.id);kwSyncOut();kwGps()},!!a||!list.includes(q)||!kwQuestOk(q),list.includes(q)?kwQuestNote(q):'нужна репутация '+q.minRep+'★'])).concat([['Журнал событий',kwJournal],['Назад',null]]))}
 function kwJournal(){openMenu('ЖУРНАЛ',JLOG.length?JLOG.slice(-14).reverse().map(j=>`<small>${esc(j.d)}</small> ${esc(j.t)}`).join('<br>'):'Пока пусто.',[['Закрыть',null]])}
 function begin(sv,spot){
- if(sv){Object.assign(S,{alerts:sv.alerts!==false,money:sv.money,fo:sv.fo,en:sv.en,t:sv.t,day:sv.day,ach:sv.ach||{},delivered:sv.delivered||0,wanted:0,rep:sv.rep!=null?sv.rep:5,kwq:sv.kwq||null,inv:sv.inv||{}});P.position.set(sv.x,0,sv.z)}
+ if(sv){Object.assign(S,{alerts:sv.alerts!==false,money:sv.money,fo:sv.fo,en:sv.en,t:sv.t,day:sv.day,ach:sv.ach||{},delivered:sv.delivered||0,wanted:0,rep:sv.rep!=null?sv.rep:5,kwq:sv.kwq||null,inv:sv.inv||{},taxi:sv.taxi||null});P.position.set(sv.x,0,sv.z)}
  else{Object.assign(S,{money:2000,fo:70,en:90,t:540,day:1,ach:{},delivered:0,wanted:0,rep:5,kwq:null,inv:{}});try{localStorage.removeItem(KEY+'-jlog')}catch(e){}
   if(spot==='nik'&&NIK.door){const d=NIK.door;const[px,pz]=freeSpot(355+Math.sin(d[2])*4,1362.5+Math.cos(d[2])*4);P.position.set(px,0,pz);camYaw=Math.atan2(px-d[0],pz-d[1]);P.rotation.y=camYaw+Math.PI}
   else if(spot==='opera'){const o=(D.lm||[]).find(b=>/ХНАТОБ/.test(b.n))||{x:240,z:468};const[px,pz,a]=freeSpot(o.x+100,o.z+10);P.position.set(px,0,pz);camYaw=Math.atan2(px-o.x,pz-o.z);P.rotation.y=camYaw+Math.PI}
