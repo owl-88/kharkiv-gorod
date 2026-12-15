@@ -807,7 +807,10 @@ const SIGNOCC={};function placeVenues(){const COL={cafe:['#5a3a26','#fff'],resta
 function sidewalkWays(){const out=[];let k=0;for(const r of D.roads){if(r.t==='service'||!r.w||r.p.length<2||!['primary','secondary','tertiary','residential','unclassified','living_street','trunk'].includes(r.t))continue;
  for(const side of[-1,1]){const ln=offsetLine(r.p,side*(r.w/2+1.9));let L=0;const cum=[0];for(let i=1;i<ln.length;i++){L+=Math.hypot(ln[i][0]-ln[i-1][0],ln[i][1]-ln[i-1][1]);cum.push(L)}if(L<20)continue;
   const pts=[];const at=t=>{let i=1;while(i<cum.length-1&&cum[i]<t)i++;const f=(t-cum[i-1])/((cum[i]-cum[i-1])||1);return[ln[i-1][0]+(ln[i][0]-ln[i-1][0])*f,ln[i-1][1]+(ln[i][1]-ln[i-1][1])*f]};
-  for(let t=7;t<=L-7;t+=6)pts.push(at(t));if(pts.length<2)continue;if(pts.some(([x,z])=>roadDist(x,z)<.6||(RV&&pip(x,z,RV.p))))continue;k++;out.push({p:pts,t:'footway',r:pts.map((q,i)=>'sw'+k+'_'+i)})}}return out}
+  /* точка тротуару годиться, лише якщо сама не на проїжджій частині і за 3 м назовні немає іншої проїжджої частини (між половинами дороги — розділювальна смуга, не тротуар) */
+  const runs=[];let cur=[];for(let t=7;t<=L-7;t+=6){const q=at(t);let bd=1e9,nx=0,nz=0;for(let i=1;i<r.p.length;i++){const[d,px,pz]=segD(q[0],q[1],r.p[i-1][0],r.p[i-1][1],r.p[i][0],r.p[i][1]);if(d<bd){bd=d;nx=(q[0]-px)/(d||1);nz=(q[1]-pz)/(d||1)}}
+   const good=roadDist(q[0],q[1])>=1&&roadDist(q[0]+nx*3,q[1]+nz*3)>=0&&!(RV&&pip(q[0],q[1],RV.p))&&!(MEDIAN.length&&inMedian(q[0],q[1]));if(good)cur.push(q);else{if(cur.length>=3)runs.push(cur);cur=[]}}if(cur.length>=3)runs.push(cur);
+  for(const pts of runs){k++;out.push({p:pts,t:'footway',r:pts.map((q,i)=>'sw'+k+'_'+i)})}}}return out}
 function safePaths(list){const CR=new Map();for(const q of D.pts)if(q.t==='cross'){const k=Math.floor(q.x/10)+','+Math.floor(q.z/10);(CR.get(k)||CR.set(k,[]).get(k)).push(q)}
  const nearX=(x,z)=>{const i=Math.floor(x/10),j=Math.floor(z/10);for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const L=CR.get((i+a)+','+(j+b));if(L)for(const q of L)if(Math.hypot(q.x-x,q.z-z)<6)return true}return false};
  const out=[];for(const w of list){if(!w.r||w.p.length<2){out.push(w);continue}let cur=null;for(let i=1;i<w.p.length;i++){const a=w.p[i-1],b=w.p[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.ceil(L/2));let bad=false;
