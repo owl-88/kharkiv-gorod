@@ -3044,8 +3044,8 @@ const BIGK={bus:1,tram:1,bus12:1,troll:1};const CGEO={};function carGeo(kind){if
    for(const sd of[-1,1]){const s1=new THREE.BoxGeometry(.48,.12,.5);s1.translate(sd*cw*.24,fl+.32,zF);col(s1,SC);const s2=new THREE.BoxGeometry(.48,.62,.1);s2.translate(sd*cw*.24,fl+.66,zF-.27);col(s2,SC)}
    if(zR-.4>x0){const r1=new THREE.BoxGeometry(cw-.15,.12,.5);r1.translate(0,fl+.32,zR);col(r1,SC);const r2=new THREE.BoxGeometry(cw-.15,.58,.1);r2.translate(0,fl+.64,zR-.27);col(r2,SC)}
    const da=new THREE.BoxGeometry(cw-.08,.2,.4);da.translate(0,belt-.06,Math.min(x1-.35,zF+.75));col(da,0x202326);
-   const dx=cw*.24,t=new THREE.BoxGeometry(.4,.5,.24);t.translate(dx,fl+.62,zF-.08);col(t,[0x2b3440,0x3d3d3d,0x4a3a2c,0x23395a,0x6b2a2a][Math.floor(Math.random()*5)]);
-   const hd=new THREE.SphereGeometry(.11,8,6);hd.scale(1,1.15,1.05);hd.translate(dx,fl+1.0,zF-.08);col(hd,0xd9a988);const hr=new THREE.SphereGeometry(.115,8,5,0,Math.PI*2,0,1.4);hr.translate(dx,fl+1.03,zF-.1);col(hr,0x2a211b);
+   /* водій не вище за дах: у низьких седанах опускаємо його (маківка ≥ 7 см під дахом) */const dd=Math.max(0,(fl+1.0+.14)-(wtop-.07));const dx=cw*.24,t=new THREE.BoxGeometry(.4,.5-Math.min(.2,dd*.5),.24);t.translate(dx,fl+.62-Math.min(.2,dd*.5)/2,zF-.08);col(t,[0x2b3440,0x3d3d3d,0x4a3a2c,0x23395a,0x6b2a2a][Math.floor(Math.random()*5)]);
+   const hd=new THREE.SphereGeometry(.11,8,6);hd.scale(1,1.15,1.05);hd.translate(dx,fl+1.0-dd,zF-.08);col(hd,0xd9a988);const hr=new THREE.SphereGeometry(.115,8,5,0,Math.PI*2,0,1.4);hr.translate(dx,fl+1.03-dd,zF-.1);col(hr,0x2a211b);
    const wh=new THREE.TorusGeometry(.17,.022,5,12);wh.rotateX(-1.0);wh.translate(dx,fl+.78,zF+.42);col(wh,0x111111);
    const cg=new THREE.BufferGeometry();cg.setAttribute('position',new THREE.Float32BufferAttribute(P,3));cg.setAttribute('color',new THREE.Float32BufferAttribute(C,3));cg.computeVertexNormals();cab=cg}
   else{const up=extrudeR(clipY(M.body,belt-.01,false),cw,.045,2);up.computeVertexNormals();body=mergeGroups([lo,up])}}
