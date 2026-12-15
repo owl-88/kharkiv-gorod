@@ -118,19 +118,25 @@ function aptBuild(){if(APT.built)return;APT.built=true;const AX=APT.AX,AZ=APT.AZ
  const herT=tx(256,256,(g,w,h)=>{g.fillStyle='#8a6a4a';g.fillRect(0,0,w,h);for(let y=-64;y<h+64;y+=32)for(let x=0;x<w;x+=64){const v=150+Math.random()*40|0;g.fillStyle=`rgb(${v},${v-35},${v-75})`;g.save();g.translate(x,y);g.rotate(Math.PI/4);g.fillRect(0,0,44,14);g.restore();g.save();g.translate(x+32,y+16);g.rotate(-Math.PI/4);g.fillRect(0,0,44,14);g.restore()}});
  const stoneT=tx(128,128,(g,w,h)=>{g.fillStyle='#8d8f91';g.fillRect(0,0,w,h);for(let k=0;k<900;k++){const v=120+Math.random()*50|0;g.fillStyle=`rgba(${v},${v},${v+3},.5)`;g.fillRect(Math.random()*w,Math.random()*h,2,2)}g.fillStyle='rgba(60,60,60,.6)';g.fillRect(0,0,w,2);g.fillRect(0,0,2,h);g.fillRect(0,h/2,w,2)});
  const marT=tx(128,128,(g,w,h)=>{g.fillStyle='#f1efec';g.fillRect(0,0,w,h);g.strokeStyle='rgba(140,140,150,.35)';for(let k=0;k<10;k++){g.beginPath();let x=Math.random()*w,y=Math.random()*h;g.moveTo(x,y);for(let s=0;s<5;s++){x+=(Math.random()-.5)*60;y+=(Math.random()-.5)*60;g.lineTo(x,y)}g.stroke()}});
+ const tileT=(c0,c1,vein)=>tx(256,256,(g,w,h)=>{g.fillStyle=c0;g.fillRect(0,0,w,h);if(vein){g.strokeStyle=c1;g.lineWidth=2;for(let k=0;k<7;k++){g.beginPath();let x=Math.random()*w,y=Math.random()*h;g.moveTo(x,y);for(let s=0;s<6;s++){x+=(Math.random()-.3)*70;y+=(Math.random()-.5)*40;g.lineTo(x,y)}g.stroke()}}else for(let k=0;k<1500;k++){g.fillStyle=`rgba(${Math.random()<.5?'255,255,255':'0,0,0'},.05)`;g.fillRect(Math.random()*w,Math.random()*h,3,3)}g.fillStyle='rgba(90,90,92,.55)';g.fillRect(0,0,w,2);g.fillRect(0,0,2,h);g.fillRect(0,h/2,w,2)});
+ /* санвузол за фото власника: світла плитка «під мармур» 30×60, темно-сіра «під бетон» за умивальником, підлога — великі сірі плити, піддон душу — мозаїка */
+ const BT_L=tileT('#cfd0d0','rgba(160,160,162,.5)',1),BT_D=tileT('#7b7c7c'),BT_F=tileT('#8e8f90'),BT_M=tx(128,128,(g,w,h)=>{for(let y=0;y<h;y+=8)for(let x=0;x<w;x+=8){const v=120+Math.random()*50|0;g.fillStyle=`rgb(${v},${v},${v+2})`;g.fillRect(x,y,7,7)}});
  wallT.repeat.set(6,4);const WALL=L({map:wallT}),WH=L({color:0xf6f6f3}),CEIL=L({color:0xfbfbfa,emissive:0x202020}),OAK=L({map:oakT}),HER=L({map:herT}),STN=L({map:stoneT}),MAR=L({map:marT}),DG=L({color:0x4a4d50}),BR=L({color:0x6b4a32}),GLS=new THREE.MeshPhongMaterial({color:0xbfdcef,transparent:true,opacity:.35,shininess:90,side:THREE.DoubleSide}),CHR=new THREE.MeshPhongMaterial({color:0xdfe3e6,shininess:120,specular:0xffffff});
  const box=(m,x,y,z,sx,sy,sz)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),m);o.position.set(x,y,z);G.add(o);return o};
  const plane=(m,x,y,z,sx,sy,ry,rx)=>{const o=new THREE.Mesh(new THREE.PlaneGeometry(sx,sy),m);o.position.set(x,y,z);o.rotation.y=ry||0;if(rx)o.rotation.x=rx;G.add(o);return o};
  const W=(x0,z0,x1,z1,m,th)=>{th=th||.12;const sx=Math.abs(x1-x0)||th,sz=Math.abs(z1-z0)||th;box(m||WALL,(x0+x1)/2,H/2,(z0+z1)/2,sx,H,sz);APT.SEG.push([x0,z0,x1,z1,th])};APT.OW=6.6;APT.OD=5.4;
  // підлоги / стеля
  const fl=(m,x0,z0,x1,z1,rep)=>{const o=plane(m,(x0+x1)/2,.01,(z0+z1)/2,x1-x0,z1-z0,0,-Math.PI/2);if(m.map){const t=m.map;t.repeat.set((x1-x0)/(rep||2),(z1-z0)/(rep||2))}};
- fl(OAK,0,0,3.4,5.4,2.4);fl(HER,3.4,0,6.6,2.8,1.6);fl(HER,3.4,2.8,5.0,5.4,1.6);fl(L({map:stoneT}),5.0,2.8,6.6,5.4,.8);plane(CEIL,3.3,H,2.7,6.6,5.4,0,Math.PI/2);
+ fl(OAK,0,0,3.4,5.4,2.4);fl(HER,3.4,0,6.6,2.8,1.6);fl(HER,3.4,2.8,5.0,5.4,1.6);fl(L({map:BT_F}),5.0,2.8,6.6,5.4,1.2);plane(CEIL,3.3,H,2.7,6.6,5.4,0,Math.PI/2);
  // стіни (зовнішні й перегородки з дверними прорізами)
  W(0,0,.9,0);W(2.5,0,4.3,0);W(5.5,0,6.6,0);W(0,5.4,3.8,5.4);W(4.7,5.4,6.6,5.4);W(0,0,0,5.4);W(6.6,0,6.6,5.4);
- W(3.4,0,3.4,3.35);W(3.4,4.25,3.4,5.4);W(3.4,2.8,3.65,2.8);W(4.45,2.8,6.6,2.8);W(5.0,2.8,5.0,3.6,STN);W(5.0,4.35,5.0,5.4,STN);
+ W(3.4,0,3.4,3.35);W(3.4,4.25,3.4,5.4);W(3.4,2.8,3.65,2.8);W(4.45,2.8,6.6,2.8);W(5.0,2.8,5.0,3.6);W(5.0,4.35,5.0,5.4);
  // перемички над прорізами
  for(const[x,z,sx,sz]of[[.9+.8,0,1.6,.2],[4.9,0,1.2,.2],[4.25,5.4,.9,.2],[3.4,3.8,.12,.9],[4.05,2.8,.8,.12],[5.0,3.97,.12,.75]])box(WALL,x,H-.25,z,sx,.5,sz);
- // санвузол — сіра плитка зсередини
+ // санвузол — плитка зсередини: ліва стіна (з умивальником) — темна до 1.6 м, вище світла; решта — світла
+ {const tl=(m,x,y,z,sx,sy,sz,rx,ry)=>{const o=box(L({map:m.map.clone()}),x,y,z,sx,sy,sz);o.material.map.needsUpdate=true;o.material.map.repeat.set(rx,ry);return o};
+  tl({map:BT_D},5.45,.8,2.87,.9,1.6,.01,1.5,2.7);tl({map:BT_L},5.45,1.6+(H-1.6)/2,2.87,.9,H-1.6,.01,1.5,(H-1.6)/.6);tl({map:BT_D},6.2,H/2,2.87,.8,H,.01,1.3,H/.6);
+  tl({map:BT_L},5.8,H/2,5.33,1.6,H,.01,2.7,H/.6);tl({map:BT_L},6.53,H/2,4.1,.01,H,2.6,4.3,H/.6);tl({map:BT_L},5.07,H/2,3.2,.01,H,.8,1.3,H/.6);tl({map:BT_L},5.07,H/2,4.9,.01,H,1.0,1.7,H/.6)}
  for(const[x,z,sx,sz]of[[5.8,2.86,1.6,.01],[5.8,5.34,1.6,.01],[6.54,4.1,.01,2.6],[5.06,4.1,.01,2.6]])box(STN,x,H/2,z,sx,H,sz);
  // карниз-багет у кімнаті
  for(const[x,z,sx,sz]of[[1.7,.08,3.4,.06],[1.7,5.32,3.4,.06],[.08,2.7,.06,5.4],[3.32,2.7,.06,5.4]])box(WH,x,H-.06,z,sx,.12,sz);
@@ -148,19 +154,27 @@ function aptBuild(){if(APT.built)return;APT.built=true;const AX=APT.AX,AZ=APT.AZ
  box(WH,6.3,1.0,2.85-.3,.6,2.0,.01);/* холодильник вбудований */
  {const t=new THREE.Mesh(new THREE.CylinderGeometry(.45,.45,.03,24),MAR);t.position.set(4.5,.74,1.4);G.add(t);const l=new THREE.Mesh(new THREE.CylinderGeometry(.06,.25,.72,12),WH);l.position.set(4.5,.36,1.4);G.add(l);for(const[x,z]of[[4.5,.75],[4.5,2.05]]){box(WH,x,.45,z,.42,.04,.42);box(WH,x,.75,z+(z<1.4?-.19:.19),.42,.55,.04);for(const dx of[-.18,.18])for(const dz of[-.18,.18])box(CHR,x+dx,.22,z+dz,.02,.45,.02)}const lamp=new THREE.Mesh(new THREE.SphereGeometry(.18,16,12),CHR);lamp.position.set(4.5,H-.7,1.4);G.add(lamp);box(CHR,4.5,H-.35,1.4,.01,.7,.01)}
  plane(GLS,4.9,1.5,0,1.2,1.4);box(L({color:0xd9d4c8}),4.9,2.15,.08,1.25,.12,.1);box(L({color:0xeeeeee}),4.9,.45,.1,.8,.5,.08);
- // ---- санвузол суміщений: душова кабіна, бойлер, темно-сіра тумба з умивальником, дзеркало з підсвіткою, рушникосушка, унітаз
- box(GLS,6.1,1.0,4.9,.9,2.0,.9);box(CHR,6.3,2.05,5.1,.25,.02,.25);{const b=new THREE.Mesh(new THREE.CylinderGeometry(.22,.22,.8,16),WH);b.position.set(6.3,H-.6,3.2);G.add(b)}
- box(L({color:0x4b4e52}),5.35,.4,3.25,.5,.8,.6);box(WH,5.35,.83,3.25,.48,.06,.5);plane(new THREE.MeshPhongMaterial({color:0xd6e2ea,shininess:120,emissive:0x111111}),5.07,1.55,3.25,.6,.75,Math.PI/2);box(L({color:0xfff6e0}),5.08,1.95,3.25,.02,.03,.62);
- box(CHR,6.52,1.2,4.1,.04,.8,.5);box(WH,5.4,.22,4.7,.38,.42,.55);box(WH,5.18,.55,4.7,.12,.3,.45);
+ // ---- санвузол суміщений (за фото): ліворуч від входу — темна тумба з білим умивальником і дзеркало з LED-смугою; у дальньому лівому куті — душова кабіна в алюмінієвій рамі з розсувними дверима, піддон-мозаїка; на дальній стіні — вертикальний білий бойлер; праворуч — унітаз і ревізійний люк інсталяції; біля дверей — хромована рушникосушка; стеля глянцева біла з квадратними точковими світильниками
+ {const DK=L({color:0x3f4144}),ALU=new THREE.MeshPhongMaterial({color:0xb9bdc1,shininess:70}),SAN=new THREE.MeshPhongMaterial({color:0xf7f7f5,shininess:90});
+  box(DK,5.5,.45,3.1,.8,.8,.46);box(DK,5.5,.06,3.1,.76,.1,.42);for(const y of[.25,.62])box(L({color:0x2c2e30}),5.5,y,3.335,.76,.01,.01);box(SAN,5.5,.9,3.12,.82,.1,.5);box(L({color:0xe9e9e7}),5.5,.95,3.15,.5,.02,.3);box(CHR,5.5,1.05,2.95,.04,.18,.04);box(CHR,5.5,1.13,3.02,.03,.03,.14);
+  box(new THREE.MeshPhongMaterial({color:0xc9d3d8,shininess:130,specular:0xffffff}),5.5,1.75,2.885,.82,.75,.01);box(new THREE.MeshBasicMaterial({color:0xf4fbff}),5.5,1.98,2.89,.62,.06,.012);box(WH,5.93,1.25,2.89,.08,.16,.012);/* розетки */
+  /* душова кабіна 0.85×0.9: рама, скло, розсувні двері, тропічний душ */const sx0=5.75,sz1=3.72;box(L({map:BT_M}),6.17,.08,3.26,.84,.16,.9);box(ALU,sx0,H/2-.05,3.26,.04,H-.25,.9).visible=false;
+  for(const[x,z,a,b]of[[sx0,3.26,.03,.9],[6.17,sz1,.84,.03]]){box(GLS,x,1.1,z,a,1.9,b);box(ALU,x,2.07,z,a+.02,.05,b+.02)}for(const[x,z]of[[sx0,2.83],[sx0,sz1],[6.58,sz1],[6.1,sz1],[6.3,sz1]])box(ALU,x,1.1,z,.04,1.95,.04);
+  box(CHR,6.5,1.4,3.1,.02,1.3,.02);box(CHR,6.38,2.05,3.1,.24,.015,.015);{const sh=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,.02,16),CHR);sh.position.set(6.27,2.03,3.1);G.add(sh)}box(CHR,6.5,1.0,3.1,.08,.06,.12);
+  /* бойлер вертикальний */{const b=new THREE.Mesh(new THREE.CylinderGeometry(.2,.2,1.25,20),SAN);b.position.set(6.32,1.75,4.05);G.add(b);for(const y of[1.125,2.375]){const c=new THREE.Mesh(new THREE.SphereGeometry(.2,20,8,0,6.29,0,Math.PI/2),SAN);c.position.set(6.32,y,4.05);if(y<2)c.rotation.x=Math.PI;c.scale.y=.25;G.add(c)}box(L({color:0x777a7d}),6.45,.6,4.3,.02,1.0,.02)}
+  /* унітаз біля правої стіни, люк інсталяції над ним */box(SAN,6.1,.2,5.08,.36,.4,.45);{const s=new THREE.Mesh(new THREE.CylinderGeometry(.19,.17,.08,20),SAN);s.position.set(6.1,.42,4.95);s.scale.z=1.25;G.add(s);box(SAN,6.1,.7,5.27,.38,.55,.12)}box(SAN,6.1,1.05,5.32,.3,.22,.01);
+  /* рушникосушка біля дверей */for(const y of[.9,1.1,1.3])box(CHR,5.35,y,5.3,.5,.025,.025);for(const x of[5.1,5.6])box(CHR,x,1.1,5.3,.025,.45,.025);
+  /* стеля глянцева, точкові світильники */for(const[x,z]of[[5.35,3.3],[6.1,4.5]]){box(new THREE.MeshBasicMaterial({color:0xfff8ea}),x,H-.01,z,.11,.01,.11);box(L({color:0xd8d8d8}),x,H-.005,z,.15,.008,.15)}
+  APT.SEG.push([sx0,2.8,sx0,sz1,.06],[sx0,sz1,6.6,sz1,.06],[5.1,3.34,5.9,3.34,.04],[5.9,4.85,6.4,4.85,.05])}
  // ---- передпокій: шафа-купе з дзеркальними дверима, вхідні двері сірий дуб
  box(new THREE.MeshPhongMaterial({color:0xcfdbe3,shininess:110}),3.75,H/2,4.85,.6,H,1.0);box(L({color:0x7a756e}),4.25,1.0,5.4,.9,2.05,.08);box(CHR,4.6,1.0,5.33,.12,.03,.05);
  // світло: тепле загальне + точкові
- const am=new THREE.PointLight(0xfff1dc,.9,9);am.position.set(1.7,H-.4,2.7);G.add(am);const am2=new THREE.PointLight(0xffffff,.7,6);am2.position.set(4.8,H-.3,1.4);G.add(am2);const am3=new THREE.PointLight(0xffffff,.5,4);am3.position.set(4.6,H-.3,4.1);G.add(am3);
+ const am=new THREE.PointLight(0xfff1dc,.9,9);am.position.set(1.7,H-.4,2.7);G.add(am);const am2=new THREE.PointLight(0xffffff,.7,6);am2.position.set(4.8,H-.3,1.4);G.add(am2);const am3=new THREE.PointLight(0xffffff,.5,4);am3.position.set(4.6,H-.3,4.1);G.add(am3);const am4=new THREE.PointLight(0xfff6ea,.7,4);am4.position.set(5.8,H-.3,4.0);G.add(am4);
  // інтерактив: диван — сон; холодильник — їжа; шафа — одяг; двері — вийти
  const zz=(name,x,z,acts)=>Z.push({apt:1,name,x:AX+x,z:AZ+z,acts});
  zz('Диван-ліжко',1.2,3.6,[['Поспати до ранку',0,{fn:aptSleep}],['Подрімати 2 години',0,{fn:()=>{skip(120);S.en=Math.min(100,S.en+25);sub('Подремали. Силы +25.');save()}}]]);
  zz('Холодильник',5.6,2.3,[['Поесть дома',0,{fn:()=>{S.fo=Math.min(100,S.fo+45);skip(20);sub('Поели дома. Сытость +45.');save()}}],['Попить чаю',0,{fn:()=>{S.en=Math.min(100,S.en+5);skip(10);sub('Чай с печеньем.');save()}}]]);
- zz('Шкаф',1.1,4.4,[['Переодеться',0,{fn:()=>heroMenu(()=>{closeMenu()})}]]);
+ zz('Душ',5.9,4.0,[['Принять душ',0,{fn:()=>{skip(15);S.en=Math.min(100,S.en+10);sub('Приняли душ. Бодрость +10.');save()}}]]);zz('Шкаф',1.1,4.4,[['Переодеться',0,{fn:()=>heroMenu(()=>{closeMenu()})}]]);
  zz('Входная дверь',4.25,4.9,[['Выйти на улицу',0,{fn:exitApt}],['Сохранить игру',0,{fn:()=>{save();sub('Сохранено.')}}]])}
 function aptSleep(){const m=S.t%1440;const toMorning=((7*60-m)+1440)%1440||1440;skip(Math.min(toMorning,12*60));S.en=100;sub('Выспались. Силы 100%.');save()}
 function enterApt(){if(!S.home)return;if(inCar){sub('Сначала выйдите из машины.');return}aptBuild();APT.ret=[P.position.x,P.position.z];APT.on=true;P.position.set(APT.AX+4.2,APT.y,APT.AZ+4.7);P.rotation.y=Math.PI;camYaw=0;
