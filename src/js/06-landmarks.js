@@ -375,11 +375,11 @@ function kkzUkraina(b){const p=b.p;let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const[x
  for(let zz=-W+.75;zz<W;zz+=1.5){const t=zz/W,h=HA*(1-t*t);mesh(BOX,MUL,xa+.12,h/2,zc+zz,.16,h,.12,g)}
  for(let j=0;j<N;j++){const t1=j/N*2-1,t2=(j+1)/N*2-1;const za=t1*W,zb=t2*W,ya=HA*(1-t1*t1),yb=HA*(1-t2*t2);const L=Math.hypot(zb-za,yb-ya);const r=mesh(BOX,WH,xa+.25,(ya+yb)/2,zc+(za+zb)/2,.7,.7,L+.1,g);r.rotation.x=-Math.atan2(yb-ya,zb-za)}
  // козирок з написом, опори, мозаїки, двері
- mesh(BOX,WH,xa+3,5.1,zc,7,1.3,2*W+8,g);for(let zz=-W-2;zz<=W+2;zz+=6)mesh(CYL8,mat(0x2b2d30),xa+6,2.2,zc+zz,.25,4.4,.25,g);
- {const t=canvasTex(1024,128,(q,w,h)=>{q.clearRect(0,0,w,h);q.font='bold 96px Arial';q.textAlign='center';q.textBaseline='middle';q.fillStyle='#e7e9ec';q.fillText('У К Р А Ї Н А',w/2,h/2+4)},true);const m=mesh(PLANE,new THREE.MeshBasicMaterial({map:t,transparent:true}),xa+6.52,5.1,zc,16,2,1,g,true);m.rotation.y=Math.PI/2}
- const mz=canvasTex(512,256,(q,w,h)=>{q.fillStyle='#e9e4d6';q.fillRect(0,0,w,h);const cx=w*.5,cy=h*1.05;for(let k=0;k<22;k++){const a1=Math.PI*(1+k/22),a2=Math.PI*(1+(k+1)/22);q.fillStyle=k%2?'#d9822b':'#2f6fa8';q.beginPath();q.moveTo(cx,cy);q.arc(cx,cy,h*1.0,a1,a2);q.closePath();q.fill()}q.fillStyle='#f3c43b';q.beginPath();q.arc(cx,cy,h*.32,Math.PI,0);q.fill()});
- for(const sgn of[-1,1]){const m=mesh(PLANE,new THREE.MeshLambertMaterial({map:mz}),xa+.2,2.2,zc+sgn*(W-5),8,3.6,1,g,true);m.rotation.y=Math.PI/2}
- mesh(PLANE,GLS,xa+.15,2.2,zc,10,3.6,1,g,true).rotation.y=Math.PI/2;
+ /* уточнено за фото користувача 15.12 (moniacs): мідно-теракотовий фриз з літерами, 4 масивні сірі пілони, мозаїчне панно по центру, скляні входи обабіч */mesh(BOX,mat(0xa0613c),xa+3,5.1,zc,7,1.3,2*W+8,g);for(const f of[-.62,-.2,.2,.62])mesh(BOX,mat(0x6f7174),xa+5.6,2.2,zc+f*W,1.1,4.4,1.1,g);
+ {const t=canvasTex(1024,128,(q,w,h)=>{q.clearRect(0,0,w,h);q.font='bold 96px Arial';q.textAlign='center';q.textBaseline='middle';q.fillStyle='#f4ead8';q.fillText('У К Р А Ї Н А',w/2,h/2+4)},true);const m=mesh(PLANE,new THREE.MeshBasicMaterial({map:t,transparent:true}),xa+6.52,5.1,zc,16,2,1,g,true);m.rotation.y=Math.PI/2}
+ const mz=canvasTex(512,256,(q,w,h)=>{q.fillStyle='#e9e4d6';q.fillRect(0,0,w,h);const cx=w*.5,cy=h*1.05;for(let k=0;k<22;k++){const a1=Math.PI*(1+k/22),a2=Math.PI*(1+(k+1)/22);q.fillStyle=k%2?'#c9a676':'#8a6a4a';q.beginPath();q.moveTo(cx,cy);q.arc(cx,cy,h*1.0,a1,a2);q.closePath();q.fill()}q.fillStyle='#e8c27a';q.beginPath();q.arc(cx,cy,h*.32,Math.PI,0);q.fill()});
+ {const m=mesh(PLANE,new THREE.MeshLambertMaterial({map:mz}),xa+5.0,2.2,zc,1,3.8,W*.38,g,true);m.rotation.y=Math.PI/2;m.scale.set(W*.38,3.8,1)}
+ for(const sgn of[-1,1])mesh(PLANE,GLS,xa+.15,2.2,zc+sgn*W*.41,W*.4,3.6,1,g,true).rotation.y=Math.PI/2;
  for(let k=0;k<3;k++)mesh(BOX,mat(0x9a9a96),xa+7+k*.9,.15+k*.15-.45,zc,1.2,.3+k*.3,2*W+6-k*2,g);
  Z.push({name:'ККЗ «Україна»',x:xa+8,z:zc,a:'theatre',oh:'Mo-Su 10:00-20:00',acts:[['Квиток на концерт',-350,{t:150,en:10}]]});LM.push(['ККЗ «Україна»',(x0+x1)/2,zc,'#bfc3c6'])}
 // ===== ТРЦ «Нікольський» (2021, Григорія Сковороди, 2-А, біля майдану Конституції): за описами — вентильований фасад зі склом і декором в дусі історичного центру,
