@@ -752,6 +752,9 @@ function buildRoadPts(){const G=new Map();for(const r of D.roads.concat(D.paths)
 /* найважливіша вулиця поруч (ранг): 5 — головна, 0 — доріжка */function roadRankNear(x,z,md){let best=-1;const i0=Math.floor(x/20),j0=Math.floor(z/20);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const c=RP.get(gk(i0+i,j0+j));if(c)for(const q of c)if(q[3]>best&&Math.hypot(q[0]-x,q[1]-z)<md+q[2]/2)best=q[3]}return best}
 /* точка з OSM трохи заходить на проїжджу частину (неточна ширина дороги) — зсуваємо на тротуар, 0,4 м від краю */
 function offRoad(p){let d=roadDist(p.x,p.z);if(d>=.3)return p;let x=p.x,z=p.z;for(let it=0;it<8&&d<.3;it++){const e=.5,gx=roadDist(x+e,z)-roadDist(x-e,z),gz=roadDist(x,z+e)-roadDist(x,z-e),L=Math.hypot(gx,gz)||1;const s=Math.min(3,.4-d);x+=gx/L*s;z+=gz/L*s;d=roadDist(x,z)}return d>=.2&&!blocked(x,z,.3)?Object.assign({},p,{x,z}):p}
+/* висота тротуару: плитка лежить на 21,5 см над рельєфом — люди стоять на ній, а не по щиколотку в ній */
+const WALKG=new Map(),WCS=10;function walkIndex(lines){for(const[p,w]of lines)for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i];const x1=Math.floor((Math.min(a[0],b[0])-w)/WCS),x2=Math.floor((Math.max(a[0],b[0])+w)/WCS),z1=Math.floor((Math.min(a[1],b[1])-w)/WCS),z2=Math.floor((Math.max(a[1],b[1])+w)/WCS);for(let x=x1;x<=x2;x++)for(let z=z1;z<=z2;z++){const k=gk(x,z);let c=WALKG.get(k);if(!c)WALKG.set(k,c=[]);c.push([a[0],a[1],b[0],b[1],w/2])}}}
+window.__walkH=(x,z)=>walkH(x,z);function walkH(x,z){const c=WALKG.get(gk(Math.floor(x/WCS),Math.floor(z/WCS)));if(!c)return 0;for(const q of c)if(segD(x,z,q[0],q[1],q[2],q[3])[0]<q[4])return .215;return 0}
 function roadDist(x,z){let bd=1e9;const i0=Math.floor(x/20),j0=Math.floor(z/20);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const c=RP.get(gk(i0+i,j0+j));if(c)for(const[px,pz,w]of c){const d=Math.hypot(px-x,pz-z)-w/2;if(d<bd)bd=d}}return bd}
 function offsetLine(p,off){return p.map((q,i)=>{const a=p[Math.max(0,i-1)],b=p[Math.min(p.length-1,i+1)];const dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz)||1;return[q[0]-dz/L*off,q[1]+dx/L*off]})}
 function hipRoof(p,h,rh,cx,cz,R,col){const t=p.map(q=>[cx+(q[0]-cx)*.42,cz+(q[1]-cz)*.42]);const P_=(x,y,z)=>{R.pos.push(x,y,z);R.col.push(lv(col.r),lv(col.g),lv(col.b))};
@@ -780,7 +783,7 @@ function streetLife(){
      if(pk&&parked.length<280&&rr()<.6&&!nearJ(x,z,13)&&!nearC(x,z,8)){const px=x+rx*(w/2+.3),pz=z+rz*(w/2+.3);if(!blocked(px,pz,1.2)&&!parked.some(q=>Math.abs(q[0]-px)<4.6&&Math.abs(q[1]-pz)<4.6)){parked.push([px,pz,Math.atan2(ux,uz)+(rr()<.5?0:Math.PI)]);continue}}
      if(piles.length<1300&&rr()<.55&&!nearC(x,z,4)&&!nearJ(x,z,7)){const px=x+rx*(w/2+.75),pz=z+rz*(w/2+.75);if(!blocked(px,pz,.5)&&carEdge(px,pz)>.35)piles.push([px,pz,.5+rr()*1.1,rr()*3])}}}}}
  // тротуар на 15 см выше проезжей части + гранитный бордюр с вертикальной гранью (у перекрёстков — разрыв, бордюр не режет дорогу)
- ribbon(walks,.215,M_walk,4,true);curb3D(curbs);
+ ribbon(walks,.215,M_walk,4,true);curb3D(curbs);walkIndex(walks);
  if(false)inst(SPH,mat(0xdfe5ea),piles,(q,o)=>{o.position.set(q[0],0,q[1]);o.rotation.y=q[3];o.scale.set(q[2]*1.5,q[2]*.5,q[2]*.9)});
  /* майданчик продажу вживаних авто — смуга OSM parking уздовж Пискунівської біля Бурсацького мосту (за словами користувача): машини в ряд; решта асфальту на південь від дороги — парковка */
  {const sl=D.areas.find(a=>a.t==='parking'&&Math.abs(a.p[0][0]+265.9)<.6&&Math.abs(a.p[0][1]-1098.1)<.6);if(sl){const A=[-266.5,1100.1],B=[-310.2,1101.35],L=Math.hypot(B[0]-A[0],B[1]-A[1]),ux=(B[0]-A[0])/L,uz=(B[1]-A[1])/L;for(let t=4;t<L-2;t+=5.4)parked.push([A[0]+ux*t,A[1]+uz*t,Math.atan2(ux,uz)+(rr()<.5?0:Math.PI)])}
