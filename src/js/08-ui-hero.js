@@ -33,9 +33,10 @@ const tEnd=e=>{if(tdrag)for(const t of e.changedTouches)if(t.identifier===tdrag[
 J.addEventListener('touchcancel',()=>{joy.x=joy.y=0;joy.id=null;Ji.style.transform=''});
 const tap=(id,fn)=>{const b=$(id);let tt=0;b.addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();tt=performance.now();fn()},{passive:false});b.addEventListener('click',()=>{if(performance.now()-tt>600)fn()})};
 tap('tbE',()=>interact());tap('tbF',()=>toggleCar());tap('tbP',()=>punch());tap('tbT',()=>callTaxi());tap('tbM',()=>{if(running&&!$('menu').classList.contains('on'))pause()});
+for(const[id,key]of[['tbG','PedG'],['tbB','PedB']]){const h=$(id);const on=v=>{K[key]=v;h.classList.toggle('on',!!v)};h.addEventListener('touchstart',e=>{e.preventDefault();on(1)},{passive:false});h.addEventListener('touchend',e=>{e.preventDefault();on(0)},{passive:false});h.addEventListener('touchcancel',()=>on(0));h.addEventListener('mousedown',()=>on(1));h.addEventListener('mouseup',()=>on(0))}
 {const h=$('tbH');const on=v=>{K.Space=v;h.classList.toggle('on',!!v)};h.addEventListener('touchstart',e=>{e.preventDefault();on(1)},{passive:false});h.addEventListener('touchend',e=>{e.preventDefault();on(0)},{passive:false});h.addEventListener('touchcancel',()=>on(0));h.addEventListener('mousedown',()=>on(1));h.addEventListener('mouseup',()=>on(0))}
 /* у машині — ручник замість таксі, без кулака */
-let tbMode=null;function tbSync(){const m=inCar?'car':'foot';if(m===tbMode||!matchMedia('(pointer:coarse)').matches)return;tbMode=m;$('tbH').style.display=inCar?'block':'none';$('tbT').style.display=inCar?'none':'block';$('tbP').style.display=inCar?'none':'block';if(!inCar){K.Space=0;$('tbH').classList.remove('on')}}
+let tbMode=null;function tbSync(){const m=inCar?'car':'foot';if(m===tbMode||!matchMedia('(pointer:coarse)').matches)return;tbMode=m;$('tbH').style.display=inCar?'block':'none';$('tbG').style.display=inCar?'block':'none';$('tbB').style.display=inCar?'block':'none';if(!inCar){K.PedG=K.PedB=0}$('tbT').style.display=inCar?'none':'block';$('tbP').style.display=inCar?'none':'block';if(!inCar){K.Space=0;$('tbH').classList.remove('on')}}
 
 let subT=0;function sub(t){$('sub').textContent=t;$('sub').style.opacity=1;subT=4.5}
 let msgT=0;function big(t,c){const m=$('msg');m.textContent=t;m.style.color=c||'#f2b705';m.style.display='block';msgT=2.5}

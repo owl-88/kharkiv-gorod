@@ -50,7 +50,7 @@ function step(dt,now){
  S.t+=dt*TIME_SCALE;if(S.t>=1440){S.t-=1440;S.day++}S.fo=Math.max(0,S.fo-dt*.03);S.en=Math.max(0,S.en-dt*.015);
  applyLighting();updateEnv();
  sigTick(now/1000);
- let fwd=(K.KeyW||K.ArrowUp?1:0)-(K.KeyS||K.ArrowDown?1:0)-joy.y,str=(K.KeyD||K.ArrowRight?1:0)-(K.KeyA||K.ArrowLeft?1:0)+joy.x;
+ let fwd=Math.max(-1,Math.min(1,(K.KeyW||K.ArrowUp||K.PedG?1:0)-(K.KeyS||K.ArrowDown||K.PedB?1:0)-(inCar&&(K.PedG||K.PedB)?0:joy.y))),str=(K.KeyD||K.ArrowRight?1:0)-(K.KeyA||K.ArrowLeft?1:0)+joy.x;
  if(inCar){const c=inCar;if(!c.taxi){carPhys(c,fwd,str,dt);moveCar(c,dt)}P.position.copy(c.g.position);
   let da=(c.g.rotation.y+Math.PI)-camYaw;da=Math.atan2(Math.sin(da),Math.cos(da));if(!drag&&!document.pointerLockElement)camYaw+=da*Math.min(1,dt*2.2)}
  else{{const el=$('spd');if(el&&el.style.display!=='none')el.style.display='none'}const run=K.ShiftLeft||K.ShiftRight||Math.hypot(joy.x,joy.y)>.9;const u=P.userData;u.v=u.v||0;let pv=0;if(u.sit){if(Math.hypot(fwd,str)>.1)standUp();else{fwd=str=0;sitPose(true);S.en=Math.min(100,S.en+dt*.35)}}if(P.userData.knock>0){P.userData.knock-=dt;P.rotation.x=-1.35;fwd=str=0}else P.rotation.x=0;
