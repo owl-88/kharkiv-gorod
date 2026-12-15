@@ -7,7 +7,7 @@
   for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<3)continue;
    const nx=(b[1]-a[1])/L,nz=-(b[0]-a[0])/L;for(const t of[.25,.5,.75]){const mx=a[0]+(b[0]-a[0])*t,mz=a[1]+(b[1]-a[1])*t;
     for(const s of[1,-1]){const x=mx+nx*s*.8,z=mz+nz*s*.8;if(blocked(x,z,.1))continue;const g=TH(x,z),gap=base-g;
-     if(gap>8.3)out.floating.push([ad,+gap.toFixed(2),+x.toFixed(1),+z.toFixed(1)]);/* extrude опускає низ до землі лише до 8 м */
+     if(gap>14.3)out.floating.push([ad,+gap.toFixed(2),+x.toFixed(1),+z.toFixed(1)]);/* extrude опускає низ до землі до 14 м */
      if(-gap>1.2&&roadDist(x,z)<4)out.buried.push([ad,+(-gap).toFixed(2),+x.toFixed(1),+z.toFixed(1)])}}}}
  // 2. Дороги: кривизна висоти вздовж (ями/горби) і поперечний перепад
  for(const r of D.roads){const w=r.w||7,P=r.p;const S=[];for(let i=0;i<P.length-1;i++){const a=P[i],b=P[i+1],L=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.ceil(L/3));for(let k=0;k<n;k++){const t=k/n;S.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,(b[0]-a[0])/L,(b[1]-a[1])/L])}}
@@ -15,7 +15,7 @@
    const[x,z,dx,dz]=S[i],l=TH(x-dz*w/2,z+dx*w/2),rr=TH(x+dz*w/2,z-dx*w/2);if(Math.abs(l-rr)>Math.max(.6,w*.08))out.bumps.push([r.n||'?','поперечний перепад',+Math.abs(l-rr).toFixed(2),+x.toFixed(1),+z.toFixed(1)])}}
  // 3. Обʼєкти з OSM на проїжджій частині
  const OBJ={bench:'лавка',waste_basket:'урна',street_lamp:'ліхтар',kiosk:'кіоск',bus_stop:'зупинка',vending_machine:'автомат'};
- for(const q of D.pts){const k=OBJ[q.t]||OBJ[String(q.a||'').split(':').pop()];if(!k)continue;if(roadDist(q.x,q.z)<-.3)out.onroad.push([k,q.n||'',+q.x.toFixed(1),+q.z.toFixed(1),+roadDist(q.x,q.z).toFixed(2)])}
+ for(const q of D.pts){const k=OBJ[q.t]||OBJ[String(q.a||'').split(':').pop()];if(!k)continue;const p2=((k==='лавка'||k==='кіоск')&&window.offRoad)?offRoad(q):q;if((k==='кіоск'&&roadDist(p2.x,p2.z)<0)||(k==='лавка'&&roadDist(p2.x,p2.z)<=-.3))continue;/* такий кіоск гра не ставить */if(roadDist(p2.x,p2.z)<-.3)out.onroad.push([k,q.n||'',+p2.x.toFixed(1),+p2.z.toFixed(1),+roadDist(p2.x,p2.z).toFixed(2)])}
  for(const[x,z,k]of(window.__kx||[]))if(roadDist(x,z)<0)out.onroad.push(['кіоск '+k,'',x,z]);
  // 4. Острівці: невеликі ділянки не-дороги, з усіх боків оточені дорогою, без будинків і без тегу OSM (traffic_island/area)
  const C=2,B=D.bounds||null;let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const r of D.roads)for(const q of r.p){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);z0=Math.min(z0,q[1]);z1=Math.max(z1,q[1])}
@@ -29,5 +29,6 @@
    /* справжній острівець — якщо в OSM там є щось: газон, сквер, дерево, ліхтар, лавка, пам'ятник */let osm='';for(const a of D.areas){if(a.t==='parking')continue;for(const q of a.p)if(cell(q[0],q[1])){osm=a.t;break}if(osm)break}
    if(!osm)for(const q of D.pts)if(cell(q.x,q.z)){osm=q.t||q.a;break}
    out.islands.push([+(n*C*C).toFixed(0),+x.toFixed(1),+z.toFixed(1),osm,osm?null:cells.map(c=>[+(x0+(c%NX)*C+C/2).toFixed(1),+(z0+((c/NX)|0)*C+C/2).toFixed(1)])])}}
- out.summary={floating:out.floating.length,buried:out.buried.length,bumps:out.bumps.length,onroad:out.onroad.length,islands:out.islands.length};
+ const FS=new Set((D.fill||[]).map(q=>q[0]+','+q[1]));out.islandsOpen=out.islands.filter(i=>!i[3]&&!(i[4]||[]).every(q=>FS.has(q[0]+','+q[1])));
+ out.summary={islands_unfilled:out.islandsOpen.length,floating:out.floating.length,buried:out.buried.length,bumps:out.bumps.length,onroad:out.onroad.length,islands:out.islands.length};
  return JSON.stringify(out)})()
