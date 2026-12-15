@@ -2,10 +2,10 @@
 {
 const $=id=>document.getElementById(id);
 if(!window.THREE){$('box').innerHTML='<h2>Ошибка</h2><p>Не загрузился 3D-движок. Проверь интернет и обнови страницу.</p>';throw 0}
-let LITE=false;try{LITE=localStorage.getItem('kh-lite')==='1'||/[?&]lite/.test(location.search)}catch(e){}
+let LITE=false;try{if(localStorage.getItem('kh-lite')==='1'&&localStorage.getItem('kh-lite-v')!=='2')localStorage.setItem('kh-lite','0');/* раніше авто-якість вмикала спрощений режим через перезапуск — тепер якість міняється на льоту, спрощений рушій лише після збою відеокарти */LITE=localStorage.getItem('kh-lite')==='1'||/[?&]lite/.test(location.search)}catch(e){}
 /* телефон/планшет: iOS вивантажує вкладку при нестачі пам'яті — легший профіль (менші текстури вивісок, без рельєфу текстур, менше трафіку) */
 const MOB=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-const goLite=why=>{let was=false;try{was=localStorage.getItem('kh-lite')==='1';localStorage.setItem('kh-lite','1')}catch(e){}if(!was&&!window.__liteReload){window.__liteReload=1;console.warn('lite mode:',why);setTimeout(()=>location.reload(),300)}};
+const goLite=why=>{let was=false;try{was=localStorage.getItem('kh-lite')==='1';localStorage.setItem('kh-lite','1');localStorage.setItem('kh-lite-v','2')}catch(e){}if(!was&&!window.__liteReload){window.__liteReload=1;console.warn('lite mode:',why);setTimeout(()=>location.reload(),300)}};
 {const ce=console.error.bind(console);console.error=(...a)=>{ce(...a);if(/WebGLProgram: shader error|CONTEXT_LOST/.test(String(a[0])))goLite('shader')}}
 let R=null;for(const o of(LITE?[]:[{antialias:true}]).concat([{antialias:false,powerPreference:'low-power'},{antialias:false,powerPreference:'low-power',failIfMajorPerformanceCaveat:false,precision:'mediump',depth:true,stencil:false}])){try{R=new(LITE&&THREE.WebGL1Renderer?THREE.WebGL1Renderer:THREE.WebGLRenderer)(Object.assign({canvas:$('c')},o));break}catch(e){LITE=true;console.warn('WebGL',o,e)}}
 if(!R){$('box').innerHTML='<h2>Нет 3D-графики</h2><p>Этот браузер или просмотрщик не дал игре WebGL, без него 3D не работает.</p><p>Что помогает:<br>• открыть файл в Chrome, Firefox, Edge или Safari, а не во встроенном просмотре файлов (на телефоне — «Открыть в браузере»);<br>• в настройках браузера включить аппаратное ускорение;<br>• закрыть лишние вкладки с 3D и обновить страницу;<br>• проверить на <a href="https://get.webgl.org" style="color:#f2b705">get.webgl.org</a>.</p>';throw 0}

@@ -266,7 +266,7 @@ function bookMarket2(B){const p=B.p;/* вісь ринку — довга віс
  {const e0=edgeV(tm)||0;const We=(t,v)=>W(t,v+e0);const[ex,ez]=We(tm,0),yb=TH(...We(tm,-1.5)),yt=TH(...We(tm,6));const n=Math.max(1,Math.round(Math.max(0,yt-yb)/.16));for(let k=0;k<n;k++){const v=-1+k*(6/n);const[x,z]=We(tm,v);put(new THREE.Mesh(new THREE.BoxGeometry(6.6,(k+1)*(yt-yb)/n,6/n+.02),mat(0x9a9c9e)),x,yb+(k+1)*(yt-yb)/n/2,z,ang)}
   {const[x,z]=We(tm,2);for(const o of[-.6,.6]){put(new THREE.Mesh(new THREE.BoxGeometry(.05,.05,6.4),GR),...[x+ux*o,yb+(yt-yb)/2+1,z+uz*o],ang).rotation.x=-Math.atan2(yt-yb,6)}}
   const fr=(w,h,d,m,v)=>{const[x,z]=We(tm,v);for(const s of[-1,1])put(new THREE.Mesh(new THREE.BoxGeometry(d,h,d),m),x+ux*s*(w/2),yb+h/2,z+uz*s*(w/2),ang);put(new THREE.Mesh(new THREE.BoxGeometry(w+d,d,d),m),x,yb+h-d/2,z,ang)};
-  fr(12,6.6,.9,WHI,1.2);fr(8.2,8.0,1.0,BOR,.2);
+  fr(12,6.6,.9,WHI,1.2);fr(10.5,6.05,.28,mat(0x5f6368),.72);fr(8.2,8.0,1.0,BOR,.2);/* сіра кайма білої рамки (фото) */
   const sg=canvasTex(512,64,(g,w,h)=>{g.fillStyle='#f4f2ee';g.fillRect(0,0,w,h);g.fillStyle='#c4161c';g.font='bold 44px Arial';g.textAlign='center';g.textBaseline='middle';g.fillText('КНИЖКОВИЙ РИНОК',w/2,h/2+2)});
   put(new THREE.Mesh(new THREE.PlaneGeometry(6.4,.8),new THREE.MeshLambertMaterial({map:sg,emissive:0x221111,side:THREE.DoubleSide})),We(tm,-.6)[0],yb+6.6,We(tm,-.6)[1],ang+Math.PI)}
  // внутрішні проходи з арочними навісами і ряди кіосків
