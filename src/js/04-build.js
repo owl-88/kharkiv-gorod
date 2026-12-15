@@ -65,7 +65,8 @@ function build(){console.time('build');initH();initLake();HX=D.hx-4;HZ=D.hz-4;if
   if(D.lake&&!b.part&&((Math.abs(m.cx-104)<5&&Math.abs(m.cz-208)<5)||(Math.abs(m.cx-212.5)<5&&Math.abs(m.cz-194)<5))){rotunda(m.cx,m.cz,2.6,3.4);continue}
   if(b.part&&m.cx>195&&m.cx<213&&m.cz>1322&&m.cz<1342)continue;
   /* Будинок торгівлі (Суздальські Ряди, 9; фото knin.ua від користувача): жовтий корпус зі стрічковими вікнами, вивіска «БУДИНОК ТОРГІВЛІ» над першим поверхом */
-  if(!b.part&&b.n==='Будинок Торгівлі'){houseKit(b,{gf:4.4,wall:'#d4a548',trim:'#e1c27e',base:'#5d5a55',bay:2.5,win:'rect',fh:3.2,shop:true});facadeSign(b,'БУДИНОК ТОРГІВЛІ',4.7,'#ffffff','#1b1d20',.9);continue}
+  if(!b.part&&b.n==='Автовокзал'&&b.ad==='Гостиний Двір, 12'){houseKit(b,{gf:3.6,wall:'#e8b08c',trim:'#f4e9dc',bay:3.0,win:'arch',fh:3.1,shop:false,gw:2.0});roofLetters(b,'АВТОСТАНЦІЯ 2','#d0161e',1.5);continue}
+if(!b.part&&b.n==='Будинок Торгівлі'){houseKit(b,{gf:4.4,wall:'#d4a548',trim:'#e1c27e',base:'#5d5a55',bay:2.5,win:'rect',fh:3.2,shop:true});facadeSign(b,'БУДИНОК ТОРГІВЛІ',4.7,'#ffffff','#1b1d20',.9);continue}
   /* McDonald's біля Центрального ринку (Суздальські Ряди, 9; фото kh.vgorode.ua): одноповерховий бежевий обʼєм, високий темно-зелений фриз по периметру з білим написом */
   if(!b.part&&Math.hypot(m.cx+441,m.cz-1163)<4&&b.k==='retail'){mcdKiosk(b);continue}
   /* дрібна споруда без висоти/поверховості в OSM (усталені 9,9 м) — не 3-поверховий будинок: біля метро — вентиляційний кіоск (гранітна тумба з жалюзі), інакше — низька гладка споруда без вигаданих вікон */
