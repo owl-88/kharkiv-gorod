@@ -1,0 +1,55 @@
+
+function freeStatic(){if(/[?&]nofree/.test(location.search))return;const dyn=new Set(),dg=new Set(),dt=new Set();const mark=o=>o&&o.traverse(q=>{dyn.add(q);if(q.geometry)dg.add(q.geometry);const ms=Array.isArray(q.material)?q.material:[q.material];for(const m of ms)if(m)for(const k of['map','normalMap','emissiveMap','alphaMap'])if(m[k])dt.add(m[k])});
+ for(const c of CARS)mark(c.g);for(const p of PEDS)mark(p.g);mark(P);mark(sky);mark(snow);for(const c of(window.COPS||[]))mark(c.g);
+ scene.traverse(q=>{const ms=Array.isArray(q.material)?q.material:[q.material];if(q.geometry&&(!q.isMesh||ms.some(m=>m&&m.wireframe)))dg.add(q.geometry)});/* каркасні й лінійні об'єкти читають масиви під час рендеру */
+ const drop=function(){this.array=null};const seenG=new Set(),seenT=new Set();let nG=0,nT=0;
+ scene.traverse(o=>{if(!o.isMesh||dyn.has(o))return;const g=o.geometry;if(g&&!dg.has(g)&&!seenG.has(g)&&!o.isSkinnedMesh){seenG.add(g);if(!g.boundingSphere)g.computeBoundingSphere();if(!g.boundingBox)g.computeBoundingBox();for(const k in g.attributes){const at=g.attributes[k];if(at.isInterleavedBufferAttribute)continue;at.onUpload(drop)}if(g.index)g.index.onUpload(drop);nG++}
+  const ms=Array.isArray(o.material)?o.material:[o.material];for(const m of ms)if(m)for(const k of['map','normalMap','emissiveMap','alphaMap']){const t=m[k];if(!t||dt.has(t)||seenT.has(t)||!t.isCanvasTexture)continue;seenT.add(t);t.onUpdate=function(){const im=this.image;if(im&&im.width)this.image={width:im.width,height:im.height}};nT++}});
+ /* один кадр без відсікання — усе статичне вивантажується на GPU, і копії в JS звільняються одразу, а не під час гри */if(MOB||LITE){/* телефон: вивантаження на GPU порціями по 2000 об'єктів за кадр — без пікового стрибка пам'яті */const L2=[];scene.traverse(o=>{if(o.isMesh&&o.frustumCulled&&o.visible)L2.push(o)});window.__UPQ=L2}
+ if(!MOB&&!LITE)try{const fc=[];scene.traverse(o=>{if(o.isMesh&&o.frustumCulled&&o.visible){fc.push(o);o.frustumCulled=false}});R.render(scene,cam);for(const o of fc)o.frustumCulled=true}catch(e){console.warn(e)}/* на телефоні без пікового кадру — копії звільняються поступово, коли об'єкти потрапляють у кадр */
+ window.__freed=[nG,nT]}
+/* об'ємні деталі звичайних класичних будинків (замість пласких коробок): двоступінчастий карниз, міжповерховий поясок над першим поверхом, цоколь; одна спільна геометрія з вершинними кольорами */
+const ORN={pos:[],col:[]};function ornRing(p,y0,h,low,base){let ar=0;for(let i=0;i<p.length;i++){const q=p[i],n=p[(i+1)%p.length];ar+=q[0]*n[1]-n[0]*q[1]}const sg=ar>0?-1:1;const N=p.length;
+ const off=(d)=>p.map((q,i)=>{const a=p[(i-1+N)%N],c=p[(i+1)%N];let n1x=-(q[1]-a[1]),n1z=q[0]-a[0],n2x=-(c[1]-q[1]),n2z=c[0]-q[0];const l1=Math.hypot(n1x,n1z)||1,l2=Math.hypot(n2x,n2z)||1;n1x/=l1;n1z/=l1;n2x/=l2;n2z/=l2;let mx=n1x+n2x,mz=n1z+n2z;const ml=Math.hypot(mx,mz)||1;mx/=ml;mz/=ml;const k=Math.min(2.5,1/Math.max(.4,mx*n1x+mz*n1z));return[q[0]+sg*mx*d*k,q[1]+sg*mz*d*k]});
+ const C=new THREE.Color(base),T=C.clone().lerp(new THREE.Color(0xf4f0e6),.55),D2=C.clone().multiplyScalar(.78);
+ const ring=(d,ya,yb,col)=>{const o=off(d),P=ORN.pos,K=ORN.col;const push=(v,c)=>{P.push(v[0],v[1],v[2]);K.push(c.r,c.g,c.b)};
+  for(let i=0;i<N;i++){const j=(i+1)%N,a=p[i],b=p[j],oa=o[i],ob=o[j];
+   const tri=(u,v,w)=>{push(u,col);push(v,col);push(w,col)};
+   const A=[oa[0],ya,oa[1]],B=[ob[0],ya,ob[1]],A2=[oa[0],yb,oa[1]],B2=[ob[0],yb,ob[1]],I=[a[0],yb,a[1]],J=[b[0],yb,b[1]],Ib=[a[0],ya,a[1]],Jb=[b[0],ya,b[1]];
+   tri(A,B,B2);tri(A,B2,A2);tri(I,A2,B2);tri(I,B2,J);tri(Ib,Jb,B);tri(Ib,B,A)}};
+ const Y=y0+h;ring(.32,Y-.42,Y-.12,T);ring(.18,Y-.62,Y-.42,T);/* карниз */
+ if(low>=3&&low<h-3)ring(.1,y0+low-.08,y0+low+.14,T);/* поясок над першим поверхом */
+ ring(.07,y0-.3,y0+.55,D2)/* цоколь */}
+function ornFlush(){window.__ornT=ORN.pos.length/9;if(!ORN.pos.length)return;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(ORN.pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(ORN.col,3));g.computeVertexNormals();const m=new THREE.Mesh(g,ROOFMAT);m.castShadow=m.receiveShadow=true;m.userData.dr=1;scene.add(m);ORN.pos=[];ORN.col=[]}
+/* ===== квадрати міста: звичайні будинки будуються лише поблизу гравця (≈200 м квадрати), далекі — прибираються з пам'яті ===== */
+const ROOFMAT=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});const STREAMB=!/[?&]nostream/.test(location.search),TILE=200,TLQ=new Map();let TL_R=MOB||LITE?330:600;
+function tileAdd(x,z,fn){const k=Math.floor(x/TILE)+','+Math.floor(z/TILE);let t=TLQ.get(k);if(!t){t={k,cx:(Math.floor(x/TILE)+.5)*TILE,cz:(Math.floor(z/TILE)+.5)*TILE,fns:[],objs:null};TLQ.set(k,t)}t.fns.push(fn)}
+function tileBuild(t){const n0=scene.children.length;const RX={pos:[],col:[]};const sv=EXB;for(const f of t.fns)f(RX);EXB=sv;
+ if(RX.pos.length){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(RX.pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(RX.col,3));g.computeVertexNormals();const mm=new THREE.Mesh(g,ROOFMAT);mm.castShadow=mm.receiveShadow=true;mm.userData.dr=1;scene.add(mm)}
+ ornFlush();t.objs=scene.children.slice(n0);for(const o of t.objs)o.userData.tile=t.k;if(t.lm)t.lm.visible=false}
+function tileDrop(t){if(!t.objs)return;for(const o of t.objs){scene.remove(o);o.traverse(q=>{if(q.geometry&&q.geometry!==BOX)q.geometry.dispose()})}t.objs=null;if(t.lm)t.lm.visible=true}
+/* дальній план: прості обʼєми типових будинків квартала, поки квартал не завантажено детально — далекі будинки видно, памʼяті мало */
+const LODMAT=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
+function tileLod(x,z,p,y,m0,h,c){const k=Math.floor(x/TILE)+','+Math.floor(z/TILE);let t=TLQ.get(k);if(!t){t={k,cx:(Math.floor(x/TILE)+.5)*TILE,cz:(Math.floor(z/TILE)+.5)*TILE,fns:[],objs:null};TLQ.set(k,t)}(t.ld||(t.ld=[])).push([p,(y||0)+(m0||0),(y||0)+h,c])}
+function lodBuildAll(){const top=new THREE.Color(WINTER?0xdfe4e8:0x7d8288),wc=new THREE.Color();for(const t of TLQ.values()){if(!t.ld)continue;const P=[],N=[],C=[];
+ for(const[p0,y0,y1,c]of t.ld){let p=p0;let ar=0;for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length];ar+=a[0]*b[1]-b[0]*a[1]}if(ar<0)p=p.slice().reverse();wc.set(c||'#c8c0b0');const lo=y0-1.2;
+  for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length];let nx=b[1]-a[1],nz=-(b[0]-a[0]);const L=Math.hypot(nx,nz)||1;nx/=L;nz/=L;
+   const v=[[a[0],lo,a[1]],[b[0],lo,b[1]],[b[0],y1,b[1]],[a[0],lo,a[1]],[b[0],y1,b[1]],[a[0],y1,a[1]]];for(const q of v){P.push(...q);N.push(-nx,0,-nz);const k=q[1]===lo?.62:.92;C.push(wc.r*k,wc.g*k,wc.b*k)}}
+  const tri=THREE.ShapeUtils.triangulateShape(p.map(q=>new THREE.Vector2(q[0],q[1])),[]);for(const f of tri)for(const j of f){P.push(p[j][0],y1,p[j][1]);N.push(0,1,0);C.push(top.r,top.g,top.b)}}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));g.setAttribute('color',new THREE.Float32BufferAttribute(C,3));
+ const m=new THREE.Mesh(g,LODMAT);m.userData.dr=1;m.receiveShadow=!MOB;scene.add(m);t.lm=m;m.visible=!t.objs;delete t.ld}}
+function tileTick(force){if(!STREAMB||!TLQ.size)return;const px=window.__fc?window.__fc[0]:(P?P.position.x:cam.position.x),pz=window.__fc?window.__fc[2]:(P?P.position.z:cam.position.z);let best=null,bd=1e9,n=0;
+ for(const t of TLQ.values()){const d=Math.hypot(t.cx-px,t.cz-pz);if(t.objs&&d>TL_R+TILE*.9)tileDrop(t);else if(!t.objs&&d<TL_R&&d<bd){bd=d;best=t}}
+ if(best){tileBuild(best);if(force)tileTick(true)}}
+function liftScene(){if(!HG)return;const dyn=new Set();for(const c of CARS)dyn.add(c.g);for(const p of PEDS)dyn.add(p.g);dyn.add(P);dyn.add(sky);dyn.add(snow);const M4=new THREE.Matrix4(),V=new THREE.Vector3();
+ // посадка на склон: крупный предмет — по нижней точке пятна опоры (край не висит), мелкий — с заглублением 5 см; плоские (зебры, люки) — ровно по рельефу
+ const BX=new THREE.Box3();const liftObj=o=>{BX.setFromObject(o);if(BX.isEmpty()){o.position.y+=TH(o.position.x,o.position.z);return}const sx=BX.max.x-BX.min.x,sz=BX.max.z-BX.min.z,sy=BX.max.y-BX.min.y;
+  if(sy<.3){o.position.y+=TH(o.position.x,o.position.z);return}
+  if(Math.max(sx,sz)>1.2){const cx=(BX.min.x+BX.max.x)/2,cz=(BX.min.z+BX.max.z)/2;const h=Math.min(TH(BX.min.x,BX.min.z),TH(BX.max.x,BX.min.z),TH(BX.min.x,BX.max.z),TH(BX.max.x,BX.max.z),TH(cx,cz));o.position.y+=h-.03}
+  else o.position.y+=TH(o.position.x,o.position.z)-.05};
+ for(const o of scene.children.slice()){if(dyn.has(o)||o.isLight||o.userData.dr)continue;
+  if(o.isInstancedMesh){const gb=o.geometry.boundingBox||(o.geometry.computeBoundingBox(),o.geometry.boundingBox);const gh=gb.max.y-gb.min.y;for(let i=0;i<o.count;i++){o.getMatrixAt(i,M4);V.setFromMatrixPosition(M4);const e=M4.elements,syy=Math.hypot(e[4],e[5],e[6]);M4.elements[13]+=TH(V.x,V.z)-(gh*syy>.3?.06:0);o.setMatrixAt(i,M4)}o.instanceMatrix.needsUpdate=true;continue}
+  if(o.isGroup&&o.position.x===0&&o.position.z===0){for(const c of o.children)liftObj(c);continue}
+  if(o.isMesh||o.isGroup||o.isSprite||o.isPoints)liftObj(o)}
+ for(const p of POLYS)p.base=p.base!=null?p.base:baseH(p.p)}
+function scaleP(p,cx,cz,k){return p.map(q=>[cx+(q[0]-cx)*k,cz+(q[1]-cz)*k])}

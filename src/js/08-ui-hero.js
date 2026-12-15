@@ -1,0 +1,355 @@
+
+function heroMenu(done){if(document.pointerLockElement)document.exitPointerLock();for(const k in K)K[k]=0;$('menu').classList.add('on');
+ const sw=(k,list)=>`<div class="hsw">${list.map((c,i)=>`<i data-k="${k}" data-v="${i}" class="${HERO[k]===i?'on':''}" style="background:#${c.toString(16).padStart(6,'0')}"></i>`).join('')}</div>`;
+ const ch=(k)=>`<div class="hch">${HOPT[k].map(([v,t])=>`<b data-k="${k}" data-v="${v}" class="${String(HERO[k])===String(v)?'on':''}">${t}</b>`).join('')}</div>`;
+ const row=(t,h)=>`<div class="hrow"><span>${t}</span>${h}</div>`;const f=HERO.sex==='f',sum=SEASON==='summer';
+ $('box').innerHTML=`<h2>ПЕРСОНАЖ</h2><div class="hwrap"><canvas id="hcv" width="196" height="280"></canvas><div class="hcol">
+  <input id="hnm" maxlength="20" placeholder="Имя" value="${esc(HERO.name)}">`+row('Пол',ch('sex'))+row('Возраст',ch('age'))+row('Кожа',sw('skin',HC.skin))+row('Волосы',sw('hair',HC.hair))+row('Причёска',ch('hairS'))+(f?'':row('Борода',ch('beard')))+`</div></div>`
+  +row('Головной убор',ch('hatT'))+(HERO.hatT!=='none'?sw('hatC',HC.hat):'')+row('Шарф',ch('scarfOn'))+(HERO.scarfOn?sw('scarfC',HC.scarf):'')+row('Верхняя одежда',ch('coatT'))+sw('coatC',HC.coat)+row('Брюки',sw('pants',HC.pants))+row('Обувь',sw('shoe',HC.shoe))
+  +`<p class="hnote">${sum?'Сейчас лето: вместо верхней одежды — футболка того же цвета, без шапки и шарфа.':WINTER?'Сейчас зима: шапка, шарф и перчатки — как выберете.':'Межсезонье: вязаная шапка только зимой, пуховик заменяется курткой.'}</p>
+  <div class="hbt"><button id="hrnd">Случайно</button><button id="hok">Готово</button></div>`;
+ const nm=$('hnm');nm.oninput=()=>{HERO.name=nm.value.replace(/[<>]/g,'').slice(0,20)};
+ $('box').querySelectorAll('[data-k]').forEach(e=>e.onclick=()=>{const k=e.dataset.k;let v=e.dataset.v;HERO[k]=(e.tagName==='I'||k==='scarfOn')?+v:v;heroMenu(done)});
+ $('hrnd').onclick=()=>{heroRand();heroMenu(done)};$('hok').onclick=()=>{if(!HERO.name.trim())HERO.name=HNAMES[HERO.sex][0];clearInterval(HPV&&HPV.iv);applyHero();done()};
+ heroPrev();clearInterval(HPV.iv);let dr=null;const c=$('hcv');c.onpointerdown=e=>{dr=e.clientX;c.setPointerCapture(e.pointerId)};c.onpointermove=e=>{if(dr!=null){HPV.a+=(e.clientX-dr)*.02;dr=e.clientX;heroDraw()}};c.onpointerup=()=>dr=null;
+ HPV.iv=setInterval(()=>{if(!$('hcv')){clearInterval(HPV.iv);return}if(dr==null){HPV.a+=.03;heroDraw()}},60)}
+const S={alerts:true,money:2000,fo:70,en:90,t:8*60,day:1,wanted:0,wantT:0,ach:{},mission:null,delivered:0,wp:null};
+let inCar=null,camYaw=Math.PI,camPitch=.3,running=false;const KEY='kharkiv-city-v3';
+function save(){try{localStorage.setItem(KEY,JSON.stringify({money:S.money,fo:S.fo,en:S.en,t:S.t,day:S.day,ach:S.ach,alerts:S.alerts,delivered:S.delivered,rep:S.rep,kwq:S.kwq,inv:S.inv||{},hero:HERO,x:P.position.x,z:P.position.z}))}catch(e){}}
+function loadSave(){try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return null}}
+const K={};let drag=null;const cv=$('c');
+addEventListener('keydown',e=>{if(e.code==='KeyM'&&running&&!$('menu').classList.contains('on')){mapOpen()?closeMap():openMap();return}if(mapOpen()){if(e.code==='Escape')closeMap();return}if($('menu').classList.contains('on'))return;K[e.code]=1;if(e.code==='KeyF')toggleCar();if(e.code==='KeyT')callTaxi();if(e.code==='KeyE')interact();if(e.code==='Escape')pause()});addEventListener('keyup',e=>K[e.code]=0);
+cv.addEventListener('mousedown',e=>{if(e.button===0&&!inCar&&document.pointerLockElement===cv)punch();drag=[e.clientX,e.clientY,0]});addEventListener('mouseup',()=>{if(drag&&!drag[2]&&!inCar&&document.pointerLockElement!==cv&&running)punch();drag=null});
+addEventListener('mousemove',e=>{if(document.pointerLockElement===cv){camYaw-=e.movementX*.0028;camPitch=Math.max(.04,Math.min(1.2,camPitch+e.movementY*.0028))}else if(drag){const dx=e.clientX-drag[0],dy=e.clientY-drag[1];if(Math.abs(dx)+Math.abs(dy)>3)drag[2]=1;camYaw-=dx*.005;camPitch=Math.max(.04,Math.min(1.2,camPitch+dy*.004));drag[0]=e.clientX;drag[1]=e.clientY}});
+cv.addEventListener('dblclick',()=>{try{cv.requestPointerLock()}catch(e){}});
+const joy={x:0,y:0,id:null};const J=$('joy'),Ji=J.querySelector('i');
+J.addEventListener('touchstart',e=>{joy.id=e.changedTouches[0].identifier;e.preventDefault()},{passive:false});
+J.addEventListener('touchmove',e=>{for(const t of e.changedTouches)if(t.identifier===joy.id){const r=J.getBoundingClientRect();let dx=(t.clientX-r.left-65)/50,dy=(t.clientY-r.top-65)/50;const m=Math.hypot(dx,dy);if(m>1){dx/=m;dy/=m}joy.x=dx;joy.y=dy;Ji.style.transform=`translate(${dx*40}px,${dy*40}px)`}e.preventDefault()},{passive:false});
+J.addEventListener('touchend',()=>{joy.x=joy.y=0;Ji.style.transform=''});
+/* сенсорне керування: камеру крутить окремий палець (за ідентифікатором), кнопки спрацьовують одразу при дотику, навіть коли інший палець тримає джойстик */
+let tdrag=null;cv.addEventListener('touchstart',e=>{if(tdrag)return;const t=e.changedTouches[0];tdrag=[t.clientX,t.clientY,t.identifier]},{passive:true});
+cv.addEventListener('touchmove',e=>{if(!tdrag)return;for(const t of e.changedTouches)if(t.identifier===tdrag[2]){camYaw-=(t.clientX-tdrag[0])*.006;camPitch=Math.max(.04,Math.min(1.2,camPitch+(t.clientY-tdrag[1])*.004));tdrag[0]=t.clientX;tdrag[1]=t.clientY}e.preventDefault()},{passive:false});
+const tEnd=e=>{if(tdrag)for(const t of e.changedTouches)if(t.identifier===tdrag[2])tdrag=null};cv.addEventListener('touchend',tEnd);cv.addEventListener('touchcancel',tEnd);
+J.addEventListener('touchcancel',()=>{joy.x=joy.y=0;joy.id=null;Ji.style.transform=''});
+const tap=(id,fn)=>{const b=$(id);let tt=0;b.addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();tt=performance.now();fn()},{passive:false});b.addEventListener('click',()=>{if(performance.now()-tt>600)fn()})};
+tap('tbE',()=>interact());tap('tbF',()=>toggleCar());tap('tbP',()=>punch());tap('tbT',()=>callTaxi());tap('tbM',()=>{if(running&&!$('menu').classList.contains('on'))pause()});
+{const h=$('tbH');const on=v=>{K.Space=v;h.classList.toggle('on',!!v)};h.addEventListener('touchstart',e=>{e.preventDefault();on(1)},{passive:false});h.addEventListener('touchend',e=>{e.preventDefault();on(0)},{passive:false});h.addEventListener('touchcancel',()=>on(0));h.addEventListener('mousedown',()=>on(1));h.addEventListener('mouseup',()=>on(0))}
+/* у машині — ручник замість таксі, без кулака */
+let tbMode=null;function tbSync(){const m=inCar?'car':'foot';if(m===tbMode||!matchMedia('(pointer:coarse)').matches)return;tbMode=m;$('tbH').style.display=inCar?'block':'none';$('tbT').style.display=inCar?'none':'block';$('tbP').style.display=inCar?'none':'block';if(!inCar){K.Space=0;$('tbH').classList.remove('on')}}
+
+let subT=0;function sub(t){$('sub').textContent=t;$('sub').style.opacity=1;subT=4.5}
+let msgT=0;function big(t,c){const m=$('msg');m.textContent=t;m.style.color=c||'#f2b705';m.style.display='block';msgT=2.5}
+function addWanted(n){if(!S.wanted&&!copSees()){return false}S.wanted=Math.min(5,S.wanted+n);S.wantT=0;if(S.wanted>0)ensurePolice();return true}
+function gain(k,t){if(!S.ach[k]){S.ach[k]=1;big('ДОСТИЖЕНИЕ','#7CFC5A');sub(t)}}
+function nearest(list,maxD,get){let best=null,bd=maxD;for(const o of list){const p=get(o);const d=Math.hypot(p.x-P.position.x,p.z-P.position.z);if(d<bd){bd=d;best=o}}return best}
+function openMenu(t,p,items){if(document.pointerLockElement)document.exitPointerLock();for(const k in K)K[k]=0;$('box').innerHTML=`<h2>${t}</h2><p>${p}</p>`+items.map((it,i)=>`<button data-i="${i}" ${it[2]?'disabled':''}>${esc(it[0])}${it[3]?`<small>${esc(it[3])}</small>`:''}</button>`).join('');
+ $('box').querySelectorAll('button').forEach(b=>b.onclick=()=>{const f=items[+b.dataset.i][1];closeMenu();if(f)f()});$('menu').classList.add('on')}
+function closeMenu(){$('menu').classList.remove('on')}
+function pause(){let eco=false;try{eco=localStorage.getItem('kh-eco')==='1'}catch(e){}openMenu('ПАУЗА','Деньги, время и место сохраняются автоматически.',[['Продолжить',null],['Экономный режим для телефона: '+(eco?'вкл':'выкл'),()=>{try{localStorage.setItem('kh-eco',eco?'0':'1')}catch(e){}sub('Меньше людей и машин — после перезагрузки страницы.')}],['Воздушные тревоги: '+(S.alerts?'вкл':'выкл'),()=>{S.alerts=!S.alerts;save();alertTick();sub('Тревоги '+(S.alerts?'включены':'выключены'))},0,'сирена и укрытие в метро'],['Качество: '+({auto:'авто',high:'высокое',mid:'среднее',low:'низкое'})[QUAL.lv],()=>{const o=['auto','high','mid','low'];const n=o[(o.indexOf(QUAL.lv)+1)%4];setQual(n,true)},0,'авто — подбирает по скорости компьютера'],['Задания Харькова',kwQuestMenu,0,'репутация, гривны, метки GPS'],['Журнал событий',kwJournal],['Вызвать такси',callTaxi,0,'клавиша T'],['Источники и авторы',creditsMenu,0,'фото, карта, рельеф — кто и на каких условиях'],['Сумка',bagMenu,0,'покупки из магазинов'],['Внешность персонажа',()=>heroMenu(()=>{save();closeMenu()}),0,'одежда, причёска, борода'],['Начать заново',()=>heroMenu(()=>{try{localStorage.removeItem(KEY)}catch(e){}startMenu()}),0,'новый персонаж и место старта']])}
+function skip(min){S.t+=min;while(S.t>=1440){S.t-=1440;S.day++}}
+function toggleCar(){if(!running)return;if(inCar&&inCar.taxi){const c=inCar;inCar=null;P.visible=true;P.position.set(c.g.position.x+Math.cos(c.g.rotation.y)*2.4,0,c.g.position.z-Math.sin(c.g.rotation.y)*2.4);sub('Вышли из такси раньше. Деньги не возвращаются.');endTaxi();return}if(!inCar&&TAXI&&TAXI.phase==='wait'&&nearest([TAXI.c],5,c=>c.g.position)){boardTaxi();return}
+ if(inCar){const c=inCar;inCar=null;c.ai=false;c.sp=0;c.vx=null;c.roll=0;c.pitchD=0;P.visible=true;let ex=c.g.position.x+Math.cos(c.g.rotation.y)*2.4,ez=c.g.position.z-Math.sin(c.g.rotation.y)*2.4;if(blocked(ex,ez,.4)){ex=c.g.position.x-Math.cos(c.g.rotation.y)*2.4;ez=c.g.position.z+Math.sin(c.g.rotation.y)*2.4}P.position.set(ex,0,ez);return}
+ let c=nearest(CARS,5,c=>c.g.position);if(!c){const q=nearest(PARKED,3.6,q=>({x:q[0],z:q[1]}));if(!q)return;const i=PARKED.indexOf(q);q.o.dead=1;hideParked(q);PARKED[i]=[1e9,1e9];c=car(q[0],q[1],q[2],q[3],q[5],q[4]);sub(`Вскрыли припаркованный ${q[4]}. Сигнализация!`+(addWanted(1)?' Полиция рядом — розыск!':''));c.ai=false;c.vx=null;inCar=c;P.visible=false;gain('car','Первая поездка по Харькову');return}if(c.kind==='police'){sub('В полицейскую машину лучше не лезть.');return}if(c.kind==='tram'){sub('Трамвай не угонишь — он на рельсах.');return}
+ if(c.ai){const w1=addWanted(1);sub(`Угнали: ${c.name}! Водитель вылетел на асфальт. `+(w1?'Полиция видела — розыск растёт.':'Полиции рядом не было.'));const d=randPerson();d.position.set(c.g.position.x+2.5,0,c.g.position.z);PEDS.push({g:d,free:1,down:3,sp:1.4,t:0})}else sub(`Сели в ${c.name}. F — выйти, Пробел — тормоз.`);
+ c.ai=false;c.vx=null;inCar=c;P.visible=false;gain('car','Первая поездка по Харькову')}
+function punch(){if(inCar||!running)return;const u=P.userData;u.arms[1][0].rotation.x=-1.7;setTimeout(()=>u.arms[1][0].rotation.x=0,200);if(SAX&&!SAX.down&&Math.hypot(SAX.x-P.position.x,SAX.z-P.position.z)<2.7){toppleSax();return}const p=nearest(PEDS,2.2,q=>q.g.position);if(p&&!p.down){p.down=4;if(p.cop){S.wanted=Math.min(5,S.wanted+2);S.wantT=0;ensurePolice();sub('Напали на полицейского! Розыск.')}else sub(addWanted(1)?'Драка на глазах у полиции — розыск!':'Драка на улице. Полиции рядом не было.')}}
+// ===== сесть на лавочку: E рядом со скамейкой; сидя силы восстанавливаются; любое движение — встать =====
+const BENCHES=[];window.BENCHES=BENCHES;
+function nearBench(r){let b=null,bd=r||1.6;for(const q of BENCHES){const d=Math.hypot(q[0]-P.position.x,q[1]-P.position.z);if(d<bd){bd=d;b=q}}return b}
+function sitDown(q){const u=P.userData;u.sit=q;u.v=0;P.position.x=q[0]-Math.sin(q[2])*.12;P.position.z=q[1]-Math.cos(q[2])*.12;P.rotation.y=q[2];sitPose(true);sub('Сидите на лавочке, силы восстанавливаются. Двигайтесь, чтобы встать.')}
+function sitPose(on){const u=P.userData;if(!u.legs)return;if(on){u.legs[0][0].rotation.x=u.legs[1][0].rotation.x=-1.5;u.legs[0][1].rotation.x=u.legs[1][1].rotation.x=1.5;u.arms[0][0].rotation.x=u.arms[1][0].rotation.x=-.35;u.arms[0][1].rotation.x=u.arms[1][1].rotation.x=-.5;u.hips.position.y=.5}else{u.legs.forEach(l=>{l[0].rotation.x=l[1].rotation.x=0});u.hips.position.y=.93}}
+function standUp(){const u=P.userData,q=u.sit;u.sit=null;sitPose(false);P.position.x+=Math.sin(q[2])*.7;P.position.z+=Math.cos(q[2])*.7}
+function interact(){if(!running)return;if(!inCar&&P.userData.sit){standUp();return}if(!inCar){const bq=nearBench(1.6);if(bq&&!nearest(Z,3.2,q=>q)){sitDown(bq);return}}if(inCar&&inCar.taxi){skipTaxi();return}if(inCar)return;if(boardTaxi())return;const z=nearest(Z,3.2,q=>q);if(!z){if(kwNearLm)kwLandmarkMenu(kwNearLm);return}
+ if(z.metro&&ALERT.on){openMenu('УКРИТТЯ','Станция метро «'+z.metro+'» работает как укрытие. Переждать тревогу?',[['Спуститься и переждать',()=>{const m=Math.max(1,ALERT.end-absT());skip(m);alertTick();gain('shelter','Переждали тревогу в метро — как настоящий харьковчанин');sub('Отбой. Выходим в город.')}],['Остаться наверху',null]]);return}
+ if(z.metro){const others=Z.filter(q=>q.metro&&q.metro!==z.metro);openMenu('МЕТРО «'+z.metro.toUpperCase()+'»','Жетон 8 ₴. Из центра — на соседнюю станцию.',others.filter((q,i,a)=>a.findIndex(w=>w.metro===q.metro)===i).map(q=>['Станция «'+q.metro+'»',()=>{if(S.money<8){sub('Нет денег на жетон.');return}S.money-=8;skip(6);P.position.set(q.x,0,q.z);sub('Вышли из метро «'+q.metro+'».');gain('metro','Прокатились на метро')}]).concat([['Остаться наверху',null]]));return}
+ if(z.door){openMenu('ПОДЪЕЗД','<b>'+esc(z.name)+'</b><br>Металлическая дверь с домофоном и кодовым замком. Без ключа внутрь не попасть.',[['Позвонить в домофон',()=>{sub(INTERCOM[Math.floor(Math.random()*INTERCOM.length)])}],['Уйти',null]]);return}
+ const cat=SHOPCAT[z.a];const wd=gameWeekday(),op=ohOpen(z.oh,wd,Math.floor(S.t%1440));const closed=op===false;
+ const info=(cat?cat[0]+'. ':'')+(z.ad?esc(z.ad)+'. ':'')+(z.oh?'Часы работы: '+esc(OHRU(z.oh))+(op===null?'':closed?' — <b>сейчас закрыто</b>.':' — открыто.'):'Часы работы неизвестны.')+(cat?'<br><small>Цены примерные.</small>':'');
+ openMenu(z.name.toUpperCase(),closed?info:(info+'<br>Что берём?'),(closed?[]:z.acts).map(([n,pr,f])=>[n,()=>{if(f.fn){f.fn();return}if(f.mission){startMission(z);return}if(pr<0&&S.money<-pr){sub('Не хватает денег.');return}if(f.t&&S.en<20){sub('Слишком устали.');return}if(f.item)invAdd(f.item);if(f.cash){sub('Сняли 1000₴ наличными — карта и так работает везде.');skip(5);return}
+  S.money+=pr;S.fo=Math.min(100,Math.max(0,S.fo+(f.fo||0)));S.en=Math.min(100,Math.max(0,S.en+(f.en||0)));if(f.t)skip(f.t);sub(n+' — '+z.name+(pr?` (${pr>0?'+':''}${pr}₴)`:''));if((f.fo||0)>=30)gain('food','Наелись по-харьковски');if(f.t)gain('work','Первая работа');save()},pr<0&&S.money<-pr,pr?(pr>0?'+':'')+pr+'₴':'']).concat([['Уйти',null]]))}
+// ===== магазины и сервисы из OpenStreetMap: ассортимент по типу (цены примерные, Харьков, 2026) =====
+const SHOPCAT={
+ 'shop:clothes':['Одежда',[['Шапка',-450,{item:'Шапка'}],['Шарф',-380,{item:'Шарф'}],['Перчатки',-320,{item:'Перчатки'}],['Зимняя куртка',-3200,{item:'Зимняя куртка'}]]],
+ 'shop:shoes':['Обувь',[['Зимние ботинки',-2600,{item:'Зимние ботинки'}],['Стельки с подогревом',-450,{item:'Стельки'}]]],
+ 'shop:electronics':['Электроника',[['Павербанк 20 000 мА·ч',-1100,{item:'Павербанк',en:5}],['Наушники',-800,{item:'Наушники'}],['Фонарик',-250,{item:'Фонарик'}]]],
+ 'shop:mobile_phone':['Телефоны',[['Пополнить мобильный (100₴)',-100,{item:'Пополнение'}],['Чехол',-300,{item:'Чехол'}],['Павербанк',-950,{item:'Павербанк'}]]],
+ 'shop:mobile_phone_accessories':['Аксессуары',[['Кабель',-180,{item:'Кабель'}],['Павербанк',-950,{item:'Павербанк'}]]],
+ 'shop:computer':['Компьютеры',[['Флешка 64 ГБ',-320,{item:'Флешка'}],['Мышь',-450,{item:'Мышь'}]]],
+ 'shop:books':['Книги',[['Книга о Харькове',-380,{item:'Книга о Харькове'}],['Карта центра',-120,{item:'Карта'}],['Открытки с видами',-90,{item:'Открытки'}]]],
+ 'shop:stationery':['Канцтовары',[['Блокнот',-90,{item:'Блокнот'}],['Ручки',-40,{item:'Ручки'}]]],
+ 'shop:florist':['Цветы',[['Букет',-550,{item:'Букет'}],['Роза',-90,{item:'Роза'}]]],
+ 'shop:jewelry':['Ювелирный',[['Серебряные серьги',-1500,{item:'Серьги'}]]],
+ 'shop:gift':['Подарки',[['Магнит «Харків»',-80,{item:'Магнит'}],['Кружка с Госпромом',-250,{item:'Кружка'}]]],
+ 'shop:cosmetics':['Косметика',[['Крем для рук',-160,{item:'Крем'}],['Гигиеническая помада',-90,{item:'Помада'}]]],
+ 'shop:chemist':['Бытовая химия',[['Мыло',-45,{item:'Мыло'}],['Влажные салфетки',-55,{item:'Салфетки'}]]],
+ 'shop:perfumery':['Парфюмерия',[['Духи',-1800,{item:'Духи'}]]],
+ 'shop:beauty':['Салон красоты',[['Маникюр',-500,{t:60,en:5}]]],
+ 'shop:hairdresser':['Парикмахерская',[['Стрижка',-400,{t:40,en:5}]]],
+ 'shop:massage':['Массаж',[['Массаж спины',-600,{t:45,en:25}]]],
+ 'shop:copyshop':['Копицентр',[['Распечатать документы',-30,{t:5}],['Ксерокопия паспорта',-10,{t:3}]]],
+ 'shop:optician':['Оптика',[['Проверить зрение',-300,{t:20}],['Салфетки для очков',-60,{item:'Салфетки для очков'}]]],
+ 'shop:travel_agency':['Турагентство',[['Узнать про поездки',0,{t:15}]]],
+ 'shop:tattoo':['Тату-салон',[['Посмотреть эскизы',0,{t:10}]]],
+ 'shop:convenience':['Продукты',[['Батон и кефир',-75,{fo:22}],['Шоколадка',-55,{fo:10,en:3}],['Вода 0,5 л',-25,{en:3}],['Набор на ужин',-260,{fo:45}]]],
+ 'shop:supermarket':['Супермаркет',[['Готовая еда',-180,{fo:40}],['Фрукты',-120,{fo:18}],['Продукты на неделю',-1400,{fo:60,item:'Пакет продуктов'}]]],
+ 'shop:bakery':['Пекарня',[['Пирожок',-45,{fo:18}],['Круассан',-70,{fo:20}],['Хлеб',-40,{fo:12}]]],
+ 'shop:pastry':['Кондитерская',[['Пирожное',-95,{fo:15,en:3}],['Торт',-650,{item:'Торт'}]]],
+ 'shop:confectionery':['Сладости',[['Конфеты на вес',-120,{fo:10}],['Коробка конфет',-350,{item:'Конфеты'}]]],
+ 'shop:beverages':['Напитки',[['Чай с собой',-40,{en:5}],['Сок',-55,{en:4}]]],
+ 'shop:tea':['Чай и кофе',[['Пачка чая',-180,{item:'Чай'}],['Кофе в зёрнах',-420,{item:'Кофе в зёрнах'}]]],
+ 'shop:butcher':['Мясо',[['Колбаса',-220,{fo:30}]]],
+ 'shop:seafood':['Рыба',[['Копчёная скумбрия',-190,{fo:28}]]],
+ 'shop:wine':['Вино',[['Бутылка вина',-350,{item:'Вино'}]]],
+ 'shop:alcohol':['Алкоголь',[['Бутылка вина',-320,{item:'Вино'}]]],
+ 'shop:pet':['Зоотовары',[['Корм для кота',-160,{item:'Корм для кота'}]]],
+ 'shop:toys':['Игрушки',[['Мягкая игрушка',-400,{item:'Игрушка'}]]],
+ 'shop:video_games':['Видеоигры',[['Геймпад',-1300,{item:'Геймпад'}]]],
+ 'shop:sports':['Спорттовары',[['Термос',-650,{item:'Термос',en:3}]]],
+ 'shop:bicycle':['Велосипеды',[['Велофонарь',-350,{item:'Велофонарь'}]]],
+ 'shop:hardware':['Хозтовары',[['Скотч',-60,{item:'Скотч'}],['Батарейки',-120,{item:'Батарейки'}],['Свечи',-90,{item:'Свечи'}]]],
+ 'shop:medical_supply':['Медтехника',[['Термометр',-180,{item:'Термометр'}]]],
+ 'shop:second_hand':['Секонд-хенд',[['Свитер',-250,{item:'Свитер'}]]],
+ 'shop:shoe_repair':['Ремонт обуви',[['Набойки',-200,{t:20}]]],
+ 'shop:tailor':['Ателье',[['Подшить брюки',-250,{t:30}]]],
+ 'shop:car_parts':['Автозапчасти',[['Антифриз',-280,{item:'Антифриз'}]]],
+ 'shop:car_repair':['Автосервис',[['Шиномонтаж',-600,{t:40}]]],
+ 'shop:fishing':['Рыбалка',[['Мормышки',-80,{item:'Мормышки'}]]],
+ 'shop:interior_decoration':['Интерьер',[['Свеча в банке',-220,{item:'Свеча'}]]],
+ 'shop:furniture':['Мебель',[['Посмотреть диваны',0,{t:10}]]],
+ 'shop:craft':['Хендмейд',[['Вязаные варежки',-350,{item:'Варежки'}]]],
+ 'shop:hifi':['Аудиотехника',[['Колонка',-1600,{item:'Колонка'}]]],
+ 'shop:tobacco':['Табак',[['Зажигалка',-35,{item:'Зажигалка'}]]],
+ 'shop:e-cigarette':['Вейпшоп',[['Посмотреть витрину',0,{t:3}]]],
+ 'shop:doors':['Двери',[['Посмотреть образцы',0,{t:5}]]],
+ bank:['Банк',[['Снять наличные (1000₴)',0,{t:5,cash:1}],['Обменять валюту',0,{t:10}]]],
+ pharmacy:['Аптека',[['Витамины',-120,{en:12}],['Таблетки от простуды',-160,{item:'Таблетки'}],['Пластырь',-35,{item:'Пластырь'}]]],
+};
+// часы работы из OSM (opening_hours): «24/7», «Mo-Fr 09:00-18:00; Sa 10:00-16:00», «08:00-21:00». Неизвестный формат — считаем открытым.
+const OHD=['Mo','Tu','We','Th','Fr','Sa','Su'];
+function ohOpen(oh,wd,min){if(!oh)return null;oh=oh.trim();if(oh==='24/7')return true;let res=null,anyD=false;
+ for(let r of oh.split(';')){r=r.trim();if(!r||/PH|SH/.test(r.split(' ')[0]))continue;let days=null,tm=r;const m=r.match(/^([A-Za-z,\-\s]+?)\s+(.*)$/);if(m&&/^[A-Z][a-z]/.test(m[1])){days=new Set();for(const g of m[1].split(',')){const [a,b]=g.trim().split('-');const i=OHD.indexOf(a),j=b?OHD.indexOf(b):i;if(i<0||j<0)return null;for(let k=i;;k=(k+1)%7){days.add(k);if(k===j)break}}tm=m[2].trim();anyD=true}else if(/^[A-Z][a-z]/.test(r))return null;
+  const yd=(wd+6)%7;const prev=days?days.has(yd):true;if(days&&!days.has(wd)&&!prev)continue;
+  if(/^off|closed$/i.test(tm)){if(!days||days.has(wd))res=false;continue}if(tm==='24/7'||tm==='00:00-24:00'){if(!days||days.has(wd))res=true;continue}
+  let open=false,seen=false;for(const span of tm.split(',')){const q=span.trim().match(/^(\d\d?):(\d\d)-(\d\d?):(\d\d)$/);if(!q)return null;seen=true;const a=+q[1]*60+ +q[2],b=+q[3]*60+ +q[4];
+   if(b>a){if((!days||days.has(wd))&&min>=a&&min<b)open=true}else{if((!days||days.has(wd))&&min>=a)open=true;if((!days||prev)&&min<b)open=true}}
+  if(seen&&(!days||days.has(wd)||open))res=open}
+ return res===null&&anyD?false:res}
+function gameWeekday(){return(new Date(new Date().getFullYear(),MONTH-1,DAYNUM+S.day-1).getDay()+6)%7}
+const OHRU=oh=>oh.replace(/Mo/g,'Пн').replace(/Tu/g,'Вт').replace(/We/g,'Ср').replace(/Th/g,'Чт').replace(/Fr/g,'Пт').replace(/Sa/g,'Сб').replace(/Su/g,'Вс').replace(/off/g,'выходной').replace('24/7','круглосуточно');
+function invAdd(n){S.inv=S.inv||{};S.inv[n]=(S.inv[n]||0)+1}
+function bagMenu(){const e=Object.entries(S.inv||{});openMenu('СУМКА',e.length?e.map(([n,c])=>esc(n)+(c>1?' ×'+c:'')).join('<br>'):'Пока пусто. Покупки из магазинов попадают сюда.',[['Закрыть',null]])}
+// подъезды жилых домов: кодовый замок, внутрь не попасть
+const INTERCOM=['Домофон пищит… никто не отвечает.','«Кто там?» — «Доставка!» — «Ничего не заказывали». Щелчок.','Кодовый замок. Код вы не знаете.','Из домофона: «Не открою, ходят тут всякие».','Дверь закрыта на магнитный замок. Нужна таблетка-ключ.'];
+// ===== такси: подача по реальным улицам (маршрут по графу дорог OSM с учётом односторонних), поездка до метки GPS или выбранного места =====
+// тариф — оценка по эконом-тарифам приложений такси в Харькове: подача ~65 ₴ + ~15 ₴/км
+let TAXI=null,NXY=null;window.__taxi=()=>TAXI;
+function nodeXY(){if(NXY)return NXY;NXY=new Map();for(const w of ROADG.list)if(w.r)w.r.forEach((id,i)=>NXY.set(id,w.p[i]));return NXY}
+function nearNode(x,z){let best=null,bd=1e9;for(const[id,p]of nodeXY()){const d=(p[0]-x)**2+(p[1]-z)**2;if(d<bd){bd=d;best=id}}return best}
+function roadRoute(x0,z0,x1,z1){const XY=nodeXY(),A=nearNode(x0,z0),B=nearNode(x1,z1);if(!A||!B)return null;const T=XY.get(B);const g=new Map([[A,0]]),prev=new Map(),open=new Set([A]),f=new Map([[A,0]]);
+ let it=0;while(open.size&&it++<40000){let cur=null,cf=1e18;for(const n of open){const v=f.get(n);if(v<cf){cf=v;cur=n}}if(cur===B)break;open.delete(cur);const cp=XY.get(cur);
+  for(const[wi,i]of ROADG.node.get(cur)||[]){const w=ROADG.list[wi];for(const st of w.o?[1]:[1,-1]){const j=i+st;if(j<0||j>=w.r.length)continue;const nb=w.r[j],np=w.p[j];const ng=g.get(cur)+Math.hypot(np[0]-cp[0],np[1]-cp[1]);if(ng<(g.has(nb)?g.get(nb):1e18)){g.set(nb,ng);prev.set(nb,cur);f.set(nb,ng+Math.hypot(np[0]-T[0],np[1]-T[1]));open.add(nb)}}}}
+ if(!prev.has(B)&&A!==B)return null;const ids=[B];while(ids[0]!==A)ids.unshift(prev.get(ids[0]));const pts=ids.map(id=>XY.get(id));return{pts,len:g.get(B)||0}}
+// точка у бордюра ближайшей дороги со стороны цели (такси встаёт к краю, а не посреди проезжей части)
+function nearRoadPt(x,z){let best=null,bd=1e9,bw=7;for(const w of ROADG.list)for(let i=1;i<w.p.length;i++){const[d,px,pz]=segD(x,z,w.p[i-1][0],w.p[i-1][1],w.p[i][0],w.p[i][1]);if(d<bd){bd=d;best=[px,pz];bw=w.w||7}}if(!best)return null;const k=Math.min(Math.max(0,bw/2-1.1),bd)/(bd||1);return[best[0]+(x-best[0])*k,best[1]+(z-best[1])*k]}
+function taxiFare(m){return Math.round((65+15*m/1000)/5)*5}
+function callTaxi(){if(!running||inCar)return;if(TAXI){sub(TAXI.phase==='pickup'?'Такси уже едет к вам.':'Вы уже в такси.');return}
+ const dests=[];if(S.wp)dests.push({n:S.wp.n||'Метка GPS',x:S.wp.x,z:S.wp.z});for(const[n,x,z]of LM)if(!dests.some(q=>q.n===n||q.n.startsWith(n)||n.startsWith(q.n)))dests.push({n,x,z});
+ const tp=P.position;openMenu('ТАКСИ','Куда едем? Цена примерная: подача 65 ₴ + 15 ₴ за км по маршруту.',dests.slice(0,14).map(d=>{const r=roadRoute(tp.x,tp.z,d.x,d.z);const fare=r?taxiFare(r.len):0;return[d.n,()=>orderTaxi(d,r,fare),!r||S.money<fare||Math.hypot(d.x-tp.x,d.z-tp.z)<80,r?(Math.round(r.len/100)/10)+' км · '+fare+' ₴':'нет проезда']}).concat([['Отмена',null]]))}
+function orderTaxi(d,route,fare){const tp=P.position;// машина свободного водителя в 250–500 м
+ const XY=[...nodeXY().values()].filter(p=>{const q=Math.hypot(p[0]-tp.x,p[1]-tp.z);return q>250&&q<500});const st=XY.length?XY[Math.floor(Math.random()*XY.length)]:[tp.x+300,tp.z];
+ const pick=roadRoute(st[0],st[1],tp.x,tp.z);if(!pick){sub('Свободных машин рядом нет.');return}{const e=nearRoadPt(tp.x,tp.z);if(e)pick.pts.push(e)}
+ const[cc,nm,kk]=rp(CARCOL.filter(q=>q[2]!=='tavria'));const c=car(pick.pts[0][0],pick.pts[0][1],0,cc,kk,nm+' · такси');c.ai=false;c.taxi=1;
+ const sign=mesh(BOX,new THREE.MeshLambertMaterial({color:0xf2c200,emissive:0xf2c200,emissiveIntensity:.35}),0,1.62,-.1,.62,.2,.26,c.g);
+ TAXI={c,phase:'pickup',pts:pick.pts,k:1,d,route,fare};c.g.visible=true;const eta=Math.max(1,Math.round(pick.len/9*TIME_SCALE));big('ТАКСИ','#f2c200');sub(`Водитель на ${nm}, приедет минут через ${eta}. Ждите у дороги, машина видна на миникарте.`);jlog('Вызвали такси до «'+d.n+'» ('+fare+' ₴).')}
+function taxiTick(dt){const T=TAXI;if(!T)return;const c=T.c,g=c.g;if(T.phase==='wait'){const d=Math.hypot(g.position.x-P.position.x,g.position.z-P.position.z);T.wt=(T.wt||0)+dt;if(T.wt>240){sub('Такси уехало, не дождавшись.');endTaxi()}return}
+ const tgt=T.pts[Math.min(T.k,T.pts.length-1)];let dx=tgt[0]-g.position.x,dz=tgt[1]-g.position.z,dd=Math.hypot(dx,dz);
+ while(dd<4&&T.k<T.pts.length-1){T.k++;const q=T.pts[T.k];dx=q[0]-g.position.x;dz=q[1]-g.position.z;dd=Math.hypot(dx,dz)}
+ const left=T.k>=T.pts.length-1?dd:dd+30;// у конца маршрута тормозим
+ const want=Math.atan2(dx,dz);let da=want-g.rotation.y;da=Math.atan2(Math.sin(da),Math.cos(da));
+ let vt=Math.abs(da)>.6?5:12.5;vt=Math.min(vt,Math.sqrt(2*2.5*Math.max(0,left-3)));
+ for(const o of CARS){if(o===c||!o.g.visible)continue;const ox=o.g.position.x-g.position.x,oz=o.g.position.z-g.position.z,od=Math.hypot(ox,oz);if(od<9&&(ox*Math.sin(g.rotation.y)+oz*Math.cos(g.rotation.y))>od*.8)vt=0}
+ c.sp+=Math.max(-5*dt,Math.min(2.6*dt,vt-c.sp));g.rotation.y+=Math.max(-1.3*dt,Math.min(1.3*dt,da))*Math.min(1,c.sp/3+.2);
+ g.position.x+=Math.sin(g.rotation.y)*c.sp*dt;g.position.z+=Math.cos(g.rotation.y)*c.sp*dt;if(inCar===c)P.position.copy(g.position);
+ if(T.k>=T.pts.length-1&&dd<3.5&&c.sp<.6){if(T.phase==='pickup'){T.phase='wait';c.sp=0;sub('Такси подъехало. E — сесть.')}else if(T.phase==='ride')arriveTaxi()}}
+function boardTaxi(){const T=TAXI;if(!T||T.phase!=='wait')return false;if(Math.hypot(T.c.g.position.x-P.position.x,T.c.g.position.z-P.position.z)>7)return false;
+ if(S.money<T.fare){sub('Не хватает денег на поездку.');return true}const r=roadRoute(T.c.g.position.x,T.c.g.position.z,T.d.x,T.d.z);if(!r){sub('Водитель не знает, как туда проехать.');return true}
+ {const e=nearRoadPt(T.d.x,T.d.z);if(e)r.pts.push(e)}S.money-=T.fare;T.phase='ride';T.pts=r.pts;T.k=1;T.len=r.len;inCar=T.c;P.visible=false;sub(`Едем до «${T.d.n}», ${Math.round(r.len/100)/10} км, ${T.fare} ₴. E — перемотать поездку, F — выйти.`);gain('taxi','Прокатились на харьковском такси');return true}
+function skipTaxi(){const T=TAXI;if(!T||T.phase!=='ride')return;const rest=T.pts.slice(T.k);let L=0;for(let i=1;i<rest.length;i++)L+=Math.hypot(rest[i][0]-rest[i-1][0],rest[i][1]-rest[i-1][1]);skip(Math.max(1,Math.round(L/9*TIME_SCALE)));const e=T.pts[T.pts.length-1];T.c.g.position.set(e[0],0,e[1]);arriveTaxi()}
+function arriveTaxi(){const c=TAXI.c,d=TAXI.d;inCar=null;P.visible=true;const rx=Math.cos(c.g.rotation.y),rz=-Math.sin(c.g.rotation.y);const sd=((d.x-c.g.position.x)*rx+(d.z-c.g.position.z)*rz)>=0?1:-1;let ex=c.g.position.x+rx*sd*2.6,ez=c.g.position.z+rz*sd*2.6;if(blocked(ex,ez,.4)){ex=c.g.position.x-rx*sd*2.6;ez=c.g.position.z-rz*sd*2.6}P.position.set(ex,0,ez);big('ПРИЕХАЛИ','#7CFC5A');sub('Приехали: '+TAXI.d.n+'. Хорошего дня!');endTaxi();save()}
+function endTaxi(){const c=TAXI.c;TAXI=null;c.taxi=0;c.ai=false;c.g.visible=false;const i=CARS.indexOf(c);if(i>=0)CARS.splice(i,1);scene.remove(c.g)}
+// ===== Источники и авторы (меню «Источники и авторы»): все фото и данные, которые использованы в игре =====
+const CREDITS={photos:[
+ ['Вулиця Григорія Сковороди, будинки 3, 14, 31, 41, 53, 54, 57, 62 (2020–2026)','категорії «N Hryhoriia Skovorody Street, Kharkiv»','автори Wikimedia Commons (див. сторінки файлів)','CC BY / CC BY-SA','https://commons.wikimedia.org/wiki/Category:Hryhoriia_Skovorody_Street,_Kharkiv'],
+ ['Ресторан у саду Шевченка, 2022–2023','«Сад Шевченка. Зима. Вхід до ресторану», «Ресторан у саду»','Andreeva Aliona01','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/Category:Cafe_in_Shevchenko_Garden'],
+ ['Кафе «Кристал», сад Шевченка, 2021','«Сад Шевченка. Зима 2021. Кафе Кристал»','Andreeva Aliona01','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/Category:Crystal,_Shevchenko_Garden'],
+ ['ККЗ «Україна», сад Шевченка, 2021','«Concert Hall Ukraine Kharkiv 2021» (серія)','Serhii Bobok','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/Category:Ukraina_concert_hall,_Kharkiv'],
+ ['Знак метро у входов','«Kharkiv Metro logo.svg»','КП «Харківський метрополітен» (векторизация — участник Wikimedia Commons)','Public domain','https://commons.wikimedia.org/wiki/File:Kharkiv_Metro_logo.svg'],
+ ['Госпром — фасад','«Василь Білоус Держпром 02.jpg»','Василь Білоус','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Василь_Білоус_Держпром_02.jpg'],
+ ['Сталинские фасады, ОДА','«Харківський національний університет 2»','Star61','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Харківський_національний_університет_2.jpg'],
+ ['Фасады модерна','«Житловий будинок (вул. Сумська, 88, Харків) 07»','Тітаренко Михайло','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Житловий_будинок_(вул._Сумська,_88,_Харків)_07.jpg'],
+ ['Гостиница «Харків»','«Готель «Інтернаціонал».JPG»','Tala tamila','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Готель_«Інтернаціонал».JPG'],
+ ['Оперный театр — облицовка','«Kharkiv National Academic Opera and Ballet Theatre 2020 - 03»','Serhii Bobok','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Kharkiv_National_Academic_Opera_and_Ballet_Theatre_2020_-_03.jpg'],
+ ['Сумская, 3 (дом Федецкого), 2020','«Будинок Федецького по вул. Сумська, 3.jpg»','Tala tamila','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Будинок_Федецького_по_вул._Сумська,_3.jpg'],
+ ['Сумская, 4 (дом купца Лисикова), 2020','«Будинок купця Лисикова, потім приватна нервова клініка проф. Геймановича (вул. Сумська, 4).jpg»','Михайло Тітаренко Олександрович','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Будинок_купця_Лисикова,_потім_приватна_нервова_клініка_проф._Геймановича_(вул._Сумська,_4).jpg'],
+ ['Сумская, 5, 2018','«Вул. Сумська, 5 2018.jpg»','Tala tamila','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Вул._Сумська,_5_2018.jpg'],
+ ['Сумская, 7/9, 2021','«Будинок по вулиці Сумська 7.jpg»','Tala tamila','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Будинок_по_вулиці_Сумська_7.jpg'],
+ ['Сумская, 17 (дом «Саламандры»), 2020','«Будинок по вул. Сумська, 1722.jpg»','Tala tamila','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Будинок_по_вул._Сумська,_1722.jpg'],
+ ['Сумская, 19, 2020','«Будинок вул. Сумська, 19.jpg»','Tala tamila','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Будинок_вул._Сумська,_19.jpg'],
+ ['Сумская, 23, 2018','«Сумська 23 у 2018.jpg»','Tala tamila','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Сумська_23_у_2018.jpg'],
+ ['Сумская, 41 / просп. Незалежності, 17, 2020','«Пр. Незалежності 17.jpg»','Овчинников Владимир Владимирович','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Пр._Незалежності_17.jpg'],
+ ['Сумская, 57, 2021','«Sumskaya 57 01.jpg»','Dmitry Glazunov','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Sumskaya_57_01.jpg'],
+ ['Сумская, 88, 2021','«Житловий будинок (вул. Сумська, 88, Харків) 03.jpg»','Тітаренко Михайло','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Житловий_будинок_(вул._Сумська,_88,_Харків)_03.jpg'],
+ ['Сковороды (Пушкинская), 7 — дом и лечебница д-ра Арье, 2021','«Будинок і приватна лікарня д-ра Ар\'є 03.jpg»','Михайло Тітаренко Олександрович','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Будинок_і_приватна_лікарня_д-ра_Ар%27є_03.jpg'],
+ ['Сковороды (Пушкинская), 40, 2021','«63-101-2328 Пушкінська, 40.jpg»','Константинъ','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:63-101-2328_Пушкінська,_40.jpg'],
+ ['Исторический музей (новый корпус) — по фото 2020–2023','«Будівля історичного музею у Харкові» и др., категория «M. F. Sumtsov Kharkiv Historical Museum»','авторы Wikimedia Commons','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/Category:M._F._Sumtsov_Kharkiv_Historical_Museum'],
+ ['Монумент Независимости, майдан Конституции — по фото 2018–2021','категория «Monument of Independence (Kharkiv)»','авторы Wikimedia Commons','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/Category:Monument_of_Independence_(Kharkiv)'],
+ ['Башня горсовета, 2020','«Konstytutsii Square, 7 (Kharkiv) 2020 - 01.jpg»','Serhii Bobok','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Konstytutsii_Square,_7_(Kharkiv)_2020_-_01.jpg'],
+ ['ТРЦ «Нікольський» (лише як зразок для 3D-моделі, фото не використані в грі), 2023–2025','фото з Google Maps','hysteria; ТРЦ NIKOLSKY; DemoXD hehe','© автори, використано лише як референс','https://maps.google.com'],
+ ['«Стекляшка» у метро «Университет», 2020','«Стекляшка, Харьков.jpg» и др.','Наталья Шамина','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:%D0%A1%D1%82%D0%B5%D0%BA%D0%BB%D1%8F%D1%88%D0%BA%D0%B0,_%D0%A5%D0%B0%D1%80%D1%8C%D0%BA%D0%BE%D0%B2.jpg'],
+ ['Горсовет (майдан Конституции, 7), 2021','«Ploshad Konstitucii 07 03.jpg»','Dmitry Glazunov','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Ploshad_Konstitucii_07_03.jpg'],
+ ['Сумская, 2, 2019','«Харків, Сумська 2 DSCN4454.jpg»','Качуровська','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Харків,_Сумська_2_DSCN4454.jpg'],
+ ['Сумская, 1 (дом с «Градусником»), 2019','«Банк «Північний» (Харків).jpg»','Motik20071','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/File:Банк_«Північний»_(Харків).jpg']],
+ data:[
+ ['Карта: дома, дороги, магазины, заборы, часы работы','© участники OpenStreetMap','ODbL 1.0','https://www.openstreetmap.org/copyright'],
+ ['Рельеф','Copernicus DEM GLO-30, © DLR e.V. 2010–2014 и © Airbus Defence and Space GmbH 2014–2018, предоставлено в рамках программы Copernicus (ЕС/ЕКА)','Copernicus DEM licence','https://spacedata.copernicus.eu/collections/copernicus-digital-elevation-model'],
+ ['Факты о местах (описания, даты)','Википедия (статьи о Держпроме, соборах, площадях)','CC BY-SA 4.0','https://uk.wikipedia.org/'],
+ ['Цены в магазинах и такси','оценка по средним ценам в Харькове, не официальные данные','—','']]};
+function creditsMenu(){const P=CREDITS.photos.map(([w,f,a,l,u])=>`<b>${esc(w)}</b><br><small>${esc(f)} — ${esc(a)}, ${esc(l)}, Wikimedia Commons<br><a href="${u}" target="_blank" rel="noopener">${esc(u.replace('https://',''))}</a></small>`).join('<br>');
+ const Dt=CREDITS.data.map(([w,a,l,u])=>`<b>${esc(w)}</b><br><small>${esc(a)}${l&&l!=='—'?', '+esc(l):''}${u?`<br><a href="${u}" target="_blank" rel="noopener">${esc(u.replace('https://',''))}</a>`:''}</small>`).join('<br>');
+ openMenu('ИСТОЧНИКИ И АВТОРЫ','<div style="max-height:52vh;overflow:auto;text-align:left">Фото фасадов выпрямлены, обрезаны и перекрашены для игры; изменённые версии распространяются на тех же условиях (CC BY-SA 4.0).<br><br><u>Фото</u><br>'+P+'<br><br><u>Данные</u><br>'+Dt+'</div>',[['Закрыть',null]])}
+// миссии доставки — по настоящим адресам
+let beam=null;
+function startMission(from){if(S.mission){sub('Посылка уже у вас. Везите по жёлтой метке.');return}const pool=LM.map(([n,x,z])=>({n,x,z})).concat(Z.filter(q=>!q.metro&&!q.door&&q.name!==from.name).map(q=>({n:q.name,x:q.x,z:q.z})));
+ const d=pool[Math.floor(Math.random()*pool.length)];const dist=Math.hypot(d.x-P.position.x,d.z-P.position.z);if(dist<60)return startMission(from);
+ S.mission={n:d.n,x:d.x,z:d.z,pay:Math.round(120+dist*1.3),t:Math.round(60+dist*1.35/3.2)};// маршрут по улицам ~1,35× прямой; быстрый шаг/лёгкий бег ~3,2 м/сbeam=mesh(CYL,new THREE.MeshBasicMaterial({color:0xf2b705,transparent:true,opacity:.4,depthWrite:false}),d.x,30,d.z,2.5,60,2.5,null,true);
+ big('ДОСТАВКА');sub(`Посылка из «${from.name}»: ${d.n}. Оплата ${S.mission.pay}₴, время ${S.mission.t} с.`)}
+function missionTick(dt){const m=S.mission;if(!m)return;m.t-=dt;const tp=inCar?inCar.g.position:P.position;
+ if(Math.hypot(m.x-tp.x,m.z-tp.z)<8){S.money+=m.pay;S.delivered++;big('ДОСТАВЛЕНО','#7CFC5A');sub(`+${m.pay}₴. Доставок: ${S.delivered}`);gain('np','Курьер в центре Харькова');end();save()}else if(m.t<=0){big('ОПОЗДАЛИ','#ff5050');sub('Посылку вернули на склад.');end()}
+ function end(){scene.remove(beam);beam=null;S.mission=null}}
+// полиция
+function ensurePolice(){const n=CARS.filter(c=>c.cop).length;for(let i=n;i<Math.min(4,S.wanted);i++){const tp=inCar?inCar.g.position:P.position;let best=null,bd=1e9;for(const w of ROADG.list)for(const p of w.p){const d=Math.hypot(p[0]-tp.x,p[1]-tp.z);if(d>90&&d<bd){bd=d;best=p}}if(!best)return;const c=car(best[0],best[1],0,0xffffff,'police');c.cop=true}}
+function policeTick(dt){const tgt=inCar?inCar.g.position:P.position;let close=false;const blink=Math.floor(performance.now()/180)%2;
+ // пеший патруль: при розыске бежит к игроку, если тот в пределах видимости
+ for(const p of PEDS){if(!p.cop)continue;if(S.wanted>0&&!(p.down>0)){const dx=tgt.x-p.g.position.x,dz=tgt.z-p.g.position.z,d=Math.hypot(dx,dz)||1;p.chase=d<(p.chase?80:45);if(p.chase){close=true;const v=4.6*dt;let moved=false;for(const a of[0,.7,-.7,1.4,-1.4]){const ang=Math.atan2(dx,dz)+a,nx=p.g.position.x+Math.sin(ang)*v,nz=p.g.position.z+Math.cos(ang)*v;if(!blocked(nx,nz,.3)){p.g.position.x=nx;p.g.position.z=nz;p.g.rotation.y=ang;moved=true;break}}p.g.rotation.x=0;animWalk(p.g,moved?4.6:0,dt);if(d<1.4&&!inCar){busted();return}}}else p.chase=false}
+ // патрульная машина, заметившая игрока, включает мигалки и преследует
+ let np=0;for(const c of CARS){if(!c.patrol)continue;np++;if(S.wanted>0&&Math.hypot(c.g.position.x-tgt.x,c.g.position.z-tgt.z)<80){c.patrol=false;c.ai=false;c.cop=true}}
+ if(!S.wanted&&np<3&&Math.random()<dt*.05)spawnTraffic(1,true);
+ for(const c of CARS){if(!c.cop)continue;c.siren[0].visible=!!blink;c.siren[1].visible=!blink;if(S.wanted===0){c.g.visible=false;continue}c.g.visible=true;
+  const dx=tgt.x-c.g.position.x,dz=tgt.z-c.g.position.z,d=Math.hypot(dx,dz);let want=Math.atan2(dx,dz);if(c.stuck>0){c.stuck-=dt;want+=c.side*1.2}
+  let da=want-c.g.rotation.y;da=Math.atan2(Math.sin(da),Math.cos(da));c.g.rotation.y+=Math.max(-2.2*dt,Math.min(2.2*dt,da));c.sp=d>7?Math.min(22,c.sp+16*dt):Math.max(0,c.sp-30*dt);if(!moveCar(c,dt)){c.stuck=1.2;c.side=Math.random()<.5?-1:1;c.sp=-4}
+  if(d<60)close=true;if(d<5&&(!inCar||Math.abs(inCar.sp)<3)){busted();return}}
+ if(S.wanted>0){S.wantT+=close?0:dt;if(S.wantT>25){S.wanted--;S.wantT=0;if(S.wanted===0)sub('Полиция потеряла след.')}}}
+function busted(){big('ЗАДЕРЖАН','#4a8cff');const fine=Math.min(S.money,300*S.wanted);S.money-=fine;sub(`Штраф ${fine}₴.`);S.wanted=0;if(inCar){inCar.sp=0;inCar=null;P.visible=true}save()}
+// ===== физика машины (по реальным величинам) =====
+// разгон легковой ~0–100 км/ч за 12 с, автобус ~25 с; тормоза и повороты ограничены сцеплением (зимой — мокро/слякоть, μ≈0,5);
+// поворот — «велосипедная» модель (колёсная база, угол руля до 35°), боковое ускорение не выше μ·g; накат: качение + воздух; уклон дороги из рельефа
+const GRIP=WINTER?.5:.85,G9=9.81;
+// ===== фізика авто: динамічна «велосипедна» модель з шинами (крива Пейсейки), колом тертя, перерозподілом ваги, двигуном з кривою моменту і 5-ст. коробкою,
+// приводом (ВАЗ — задній, Lanos/Таврія/інші — передній), ABS, ручником (блокує задні колеса — занос), аеро- та опором кочення, ухилом; зимою — слизько
+const CPAR={vaz:{m:1030,a:1.2,b:1.22,h:.55,Iz:1450,rw:.29,T:116,rpmT:3400,fd:4.1,drv:'r',CdA:.75},lanos:{m:1090,a:1.05,b:1.47,h:.55,Iz:1550,rw:.29,T:130,rpmT:3400,fd:3.94,drv:'f',CdA:.68},
+ tavria:{m:790,a:.98,b:1.34,h:.52,Iz:1050,rw:.27,T:94,rpmT:3500,fd:3.87,drv:'f',CdA:.66},sedan:{m:1400,a:1.25,b:1.45,h:.55,Iz:2300,rw:.31,T:190,rpmT:4000,fd:3.7,drv:'f',CdA:.65},
+ police:{m:1450,a:1.25,b:1.45,h:.55,Iz:2400,rw:.31,T:240,rpmT:4200,fd:3.6,drv:'r',CdA:.68},bus:{m:11000,a:2.6,b:3.2,h:1.1,Iz:60000,rw:.5,T:1050,rpmT:1600,fd:5.2,drv:'r',CdA:6.5,bus:1},bus12:{m:16500,a:3.35,b:2.85,h:1.15,Iz:150000,rw:.5,T:1150,rpmT:1600,fd:5.6,drv:'r',CdA:7.2,bus:1},troll:{m:17000,a:3.35,b:2.85,h:1.15,Iz:155000,rw:.5,T:1500,rpmT:1600,fd:5.6,drv:'r',CdA:7.2,bus:1}};
+const GEARS=[3.67,2.1,1.36,1.0,.82],GEARS_BUS=[6.0,3.4,2.0,1.36,1.0];
+function engT(P,rpm){const x=rpm/P.rpmT;return P.T*Math.max(.35,1-.45*(x-1)*(x-1))*(rpm>6400?0:1)}
+function carPhys(c,fwd,str,dt){const P=CPAR[c.kind]||CPAR.vaz,G=P.bus?GEARS_BUS:GEARS,L=P.a+P.b,g=G9;
+ if(c.vx==null){c.vx=c.sp||0;c.vy=0;c.r=0;c.gear=1;c.ax=0;c.ay=0}
+ const surf=GRIP*(roadDist(c.g.position.x,c.g.position.z)<0?1:.85);// на тротуарі/снігу зчеплення гірше
+ c.steer=c.steer||0;const dmax=(P.bus?.6:.62)/(1+c.vx*c.vx/320),want=-str*dmax;c.steer+=Math.max(-2.6*dt,Math.min(2.6*dt,want-c.steer));
+ const n=Math.max(1,Math.ceil(dt/.006)),h=dt/n,hb=!!K.Space;
+ for(let it=0;it<n;it++){let vx=c.vx,vy=c.vy,r=c.r;const av=Math.abs(vx),d=c.steer;
+  // керування: газ / гальмо / задній хід
+  let thr=0,brk=0,rev=false;if(fwd>0){if(vx<-.4)brk=fwd;else thr=fwd}else if(fwd<0){if(vx>.4)brk=-fwd;else{thr=-fwd;rev=true}}
+  // двигун і коробка (автомат: вгору ~5200 об/хв, вниз ~1900)
+  const gr=rev?3.5:G[c.gear-1];let rpm=Math.max(800,av/P.rw*gr*P.fd*9.549);
+  if(!rev){if(rpm>(P.bus?2300:5200)&&c.gear<5){c.gear++}else if(rpm<(P.bus?1000:1900)&&c.gear>1){c.gear--}}else c.gear=1;
+  rpm=Math.max(800,av/P.rw*(rev?3.5:G[c.gear-1])*P.fd*9.549);c.rpm=rpm;
+  let Fdrive=thr*engT(P,rpm)*(rev?3.5:G[c.gear-1])*P.fd*.86/P.rw*(rev?-1:1);if(rev&&vx<-6)Fdrive=0;
+  if(!thr&&av>1)Fdrive-=Math.sign(vx)*(P.bus?2500:220)*(rpm/3000);// гальмування двигуном
+  // вертикальні навантаження з перерозподілом ваги
+  const Fzf=Math.max(.2*P.m*g,P.m*g*P.b/L-P.m*c.ax*P.h/L),Fzr=Math.max(.2*P.m*g,P.m*g*P.a/L+P.m*c.ax*P.h/L);const mu=surf;
+  // гальма з ABS (не більше за зчеплення), 65/35
+  const Fb=brk*mu*P.m*g*.95,sv=Math.sign(vx)||0;let Fxf=-sv*Fb*.65,Fxr=-sv*Fb*.35;if(P.drv==='f')Fxf+=Fdrive;else Fxr+=Fdrive;
+  let rearMu=mu;if(hb&&av>.5){Fxr=-sv*mu*Fzr*.85;rearMu=mu*.42}
+  // кути відведення та бічні сили (спрощена формула Пейсейки)
+  let Fyf=0,Fyr=0;if(av>.6){const af=Math.atan2(vy+P.a*r,av)-d*sv,ar=Math.atan2(vy-P.b*r,av);const pj=(al,Fz,m2)=>-m2*Fz*Math.sin(1.45*Math.atan(9*al-.95*(9*al-Math.atan(9*al))));Fyf=pj(af,Fzf,mu);Fyr=pj(ar,Fzr,rearMu)}
+  // коло тертя на кожній осі
+  const cf=Math.hypot(Fxf,Fyf)/(mu*Fzf),cr=Math.hypot(Fxr,Fyr)/(rearMu*Fzr+1e-6);if(cf>1){Fxf/=cf;Fyf/=cf}if(cr>1){Fxr/=cr;Fyr/=cr}
+  const cd=Math.cos(d),sd=Math.sin(d);let Fx=Fxr+Fxf*cd-Fyf*sd,Fy=Fyr+Fyf*cd+Fxf*sd;
+  Fx-=.5*1.2*P.CdA*vx*av+(av>.05?sv*.015*P.m*g:0);
+  {const fx=Math.sin(c.g.rotation.y),fz=Math.cos(c.g.rotation.y),hl=L/2;Fx-=P.m*g*(TH(c.g.position.x+fx*hl,c.g.position.z+fz*hl)-TH(c.g.position.x-fx*hl,c.g.position.z-fz*hl))/L}// ухил
+  const ax=Fx/P.m+vy*r,ay=Fy/P.m-vx*r,rd=(P.a*(Fyf*cd+Fxf*sd)-P.b*Fyr)/P.Iz;
+  vx+=ax*h;vy+=ay*h;r+=rd*h;
+  if(av<2.2){const k=Math.max(0,1-av/2.2);const rk=vx/L*Math.tan(d);r=r*(1-k)+rk*k;vy*=1-k*.9}// на малій швидкості — кінематика (без чисельних «тремтінь»)
+  if(!thr&&brk&&Math.abs(vx)<.35){vx=0;vy*=.5;r*=.5}if(!thr&&!brk&&Math.abs(vx)<.15&&Math.abs(vy)<.15){vx=0;vy=0;r=0}
+  c.vx=vx;c.vy=vy;c.r=r;c.ax=c.ax*.9+(Fx/P.m)*.1;c.ay=c.ay*.9+(Fy/P.m)*.1;c.g.rotation.y+=r*h}
+ c.sp=c.vx;c.slip=Math.abs(c.vy)>1.2&&Math.abs(c.vx)>4;
+ // крен і «клювок» кузова
+ c.roll=(c.roll||0)+(Math.max(-.07,Math.min(.07,c.ay*.011))-(c.roll||0))*Math.min(1,dt*6);c.pitchD=(c.pitchD||0)+(Math.max(-.05,Math.min(.05,-c.ax*.006))-(c.pitchD||0))*Math.min(1,dt*6);
+ if(c===inCar){const el=$('spd');if(el){el.style.display='block';el.textContent=Math.round(Math.abs(c.vx)*3.6)+' км/ч · '+(c.vx<-.3?'R':c.gear)+(c.slip?' · занос':'')}}}
+function moveCar(c,dt){if(c===inCar&&c.drv&&c.drv.visible)c.drv.visible=false;const th=c.g.rotation.y,vy=c===inCar?(c.vy||0):0;const nx=c.g.position.x+(Math.sin(th)*c.sp+Math.cos(th)*vy)*dt,nz=c.g.position.z+(Math.cos(th)*c.sp-Math.sin(th)*vy)*dt;
+ if(blocked(nx,nz,c.W/2+.3)){if(c===inCar&&Math.abs(c.sp)>6)sub('Бах!');c.sp*=-.3;if(c.vx!=null){c.vx=c.sp;c.vy*=.3;c.r*=.4}return false}
+ for(const o of CARS)if(o!==c&&o.g.visible&&Math.abs(o.g.position.x-nx)<9&&Math.abs(o.g.position.z-nz)<9&&Math.hypot(o.g.position.x-nx,o.g.position.z-nz)<(c.L+o.L)/2*.6){if(c===inCar&&Math.abs(c.sp)>8){sub('Бах! ДТП.');o.sp=0}c.sp*=-.3;if(c.vx!=null){c.vx=c.sp;c.vy*=.3;c.r*=.4}return false}
+ c.g.position.x=nx;c.g.position.z=nz;if(Math.abs(c.sp)>6)for(const p of PEDS)if(!p.down&&Math.abs(p.g.position.x-nx)<3&&Math.abs(p.g.position.z-nz)<3&&Math.hypot(p.g.position.x-nx,p.g.position.z-nz)<2){p.down=5;if(c===inCar)addWanted(1)}return true}
+
+// ================= КАРТА =================
+const mini=$('mini').getContext('2d');let BMP=null;
+function bakeMap(){const s=2.2,X0=BX1-10,Z0=BZ1-10,WW=BX2-BX1+20,HH=BZ2-BZ1+20;const c=document.createElement('canvas');c.width=Math.ceil(WW*s);c.height=Math.ceil(HH*s);const g=c.getContext('2d');g.scale(s,s);g.translate(-X0,-Z0);g.fillStyle='#e4e7ea';g.fillRect(X0,Z0,WW,HH);
+ const path=p=>{g.beginPath();p.forEach(([x,z],i)=>i?g.lineTo(x,z):g.moveTo(x,z))};const poly=(p,f)=>{path(p);g.closePath();g.fillStyle=f;g.fill()};
+ for(const a of D.areas){const col={park:'#c3dcb6',grass:'#b8d6a8',wood:'#9fc893',plaza:'#d3d6da',square:'#cfd2d6',sett:'#c9ccd1',water:'#8fc4e4',parking:'#c9cdd1',pitch:'#acd0a6',flower:'#d6c6e0',monument:'#a9a9a9'}[a.t];if(col)poly(a.p,col)}
+ g.lineCap='round';g.lineJoin='round';for(const p of D.paths){g.strokeStyle='#f6f3ea';g.lineWidth=p.t==='pedestrian'?6:2.4;path(p.p);g.stroke()}
+ const RW=r=>Math.max(6,r.w*1.15);for(const r of D.roads){g.strokeStyle='#9aa1a8';g.lineWidth=RW(r)+2.5;path(r.p);g.stroke()}
+ for(const r of D.roads){g.strokeStyle=r.t==='primary'||r.t==='secondary'?'#fff3c4':'#ffffff';g.lineWidth=RW(r);path(r.p);g.stroke()}
+ for(const r of D.rails){g.strokeStyle='rgba(90,90,100,.6)';g.lineWidth=1.2;g.setLineDash([3,3]);path(r);g.stroke();g.setLineDash([])}
+ for(const o of POLYS){if(o.tree||o.name==='car'||o.name==='stop'||o.name==='fountain')continue;poly(o.p,'#bfae94')}g.strokeStyle='#8f7c63';g.lineWidth=.7;for(const o of POLYS){if(o.tree||o.name==='car'||o.name==='stop'||o.name==='fountain')continue;path(o.p);g.closePath();g.stroke()}
+ BMP={c,s,X0,Z0,WW,HH}}
+function drawMini(tp){const g=mini,s=1.35,c=190;g.save();g.clearRect(0,0,380,380);g.beginPath();g.arc(c,c,c,0,7);g.clip();g.fillStyle='#e8ecef';g.fillRect(0,0,380,380);
+ g.translate(c,c);g.rotate(camYaw+Math.PI);g.scale(s,s);g.translate(-tp.x,-tp.z);if(BMP)g.drawImage(BMP.c,BMP.X0,BMP.Z0,BMP.WW,BMP.HH);
+ Z.forEach(q=>{if(q.metro){g.fillStyle='#d3262e';g.fillRect(q.x-4,q.z-4,8,8)}});if(KWst){for(const sh of KW.SHELTERS){if(!sh.inMap)continue;const p=kwXZ(sh.lat,sh.lng);g.fillStyle='#1f6fd1';g.beginPath();g.arc(p.x,p.z,7,0,7);g.fill();g.strokeStyle='#fff';g.lineWidth=2;g.stroke()}for(const l of KW.LANDMARKS){if(!l.inMap)continue;const p=kwXZ(l.lat,l.lng);g.save();g.translate(p.x,p.z);g.rotate(Math.PI/4);g.fillStyle='#f29a05';g.fillRect(-5,-5,10,10);g.restore()}}
+ if(S.mission){g.fillStyle='#f2b705';g.beginPath();g.arc(S.mission.x,S.mission.z,9,0,7);g.fill()}if(S.wp){g.fillStyle='#c13cff';g.beginPath();g.arc(S.wp.x,S.wp.z,9,0,7);g.fill()}
+ CARS.forEach(k=>{if(k.cop&&S.wanted){g.fillStyle='#2a6cff';g.fillRect(k.g.position.x-4,k.g.position.z-4,8,8)}});if(TAXI&&!inCar){const q=TAXI.c.g.position;g.fillStyle='#f2c200';g.strokeStyle='#222';g.lineWidth=1.5;g.fillRect(q.x-5,q.z-3.5,10,7);g.strokeRect(q.x-5,q.z-3.5,10,7)}g.restore();
+ [[S.mission,'#f2b705'],[S.wp,'#c13cff']].forEach(([t,cl])=>{if(!t)return;const dx=t.x-tp.x,dz=t.z-tp.z;if(Math.hypot(dx,dz)*s<c-14)return;const a=Math.atan2(dz,dx)+camYaw+Math.PI;g.save();g.translate(c+Math.cos(a)*(c-16),c+Math.sin(a)*(c-16));g.rotate(a);g.fillStyle=cl;g.beginPath();g.moveTo(12,0);g.lineTo(-8,-9);g.lineTo(-8,9);g.fill();g.restore()});
+ {const ry=inCar?inCar.g.rotation.y:P.rotation.y,th=camYaw+Math.PI,dx=Math.sin(ry),dz=Math.cos(ry),sx=Math.cos(th)*dx-Math.sin(th)*dz,sy=Math.sin(th)*dx+Math.cos(th)*dz;g.save();g.translate(c,c);g.rotate(Math.atan2(sx,-sy));// стрелка — куда смотрит персонаж/машина
+ g.fillStyle='#d3262e';g.strokeStyle='#fff';g.lineWidth=3;g.beginPath();g.moveTo(0,-16);g.lineTo(-10,11);g.lineTo(0,6);g.lineTo(10,11);g.closePath();g.stroke();g.fill();g.restore()}{const a=camYaw+Math.PI;const nx=c+Math.sin(-a)*(c-22)*-1,ny=c-Math.cos(a)*(c-22);g.save();g.translate(c,c);g.rotate(a);g.translate(0,-(c-22));g.rotate(-a);g.fillStyle='#111';g.beginPath();g.arc(0,0,15,0,7);g.fill();g.fillStyle='#fff';g.font='900 18px Arial';g.textAlign='center';g.textBaseline='middle';g.fillText('N',0,1);g.restore()}}
+const BMc=$('bigmap');let bmT=null;const mapOpen=()=>$('mapov').style.display==='flex';
+function openMap(){if(document.pointerLockElement)document.exitPointerLock();for(const k in K)K[k]=0;$('mapov').style.display='flex';{const tp=inCar?inCar.g.position:P.position;BV.z=2.5;BV.px=tp.x-(BMP.X0+BMP.WW/2);BV.pz=tp.z-(BMP.Z0+BMP.HH/2)}drawBig()}
+function closeMap(){$('mapov').style.display='none'}
+let BV={z:1,px:0,pz:0};
+function drawBig(){const r=BMc.getBoundingClientRect(),dpr=Math.min(2,devicePixelRatio||1);const k0=Math.min(r.width/BMP.WW,r.height/BMP.HH)*.98;const k=k0*BV.z;const cxw=BMP.X0+BMP.WW/2+BV.px,czw=BMP.Z0+BMP.HH/2+BV.pz;bmT={k,ox:r.width/2-cxw*k,oz:r.height/2-czw*k};BMc.width=r.width*dpr;BMc.height=r.height*dpr;const g=BMc.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);
+ g.fillStyle='#0b121b';g.fillRect(0,0,r.width,r.height);g.save();g.translate(bmT.ox,bmT.oz);g.scale(k,k);g.drawImage(BMP.c,BMP.X0,BMP.Z0,BMP.WW,BMP.HH);g.restore();const P2=(x,z)=>[bmT.ox+x*k,bmT.oz+z*k];
+ const boxes=[];const free=(x,y,w,h)=>{if(x<0||y<0||x+w>r.width||y+h>r.height)return false;for(const b of boxes)if(x<b[0]+b[2]&&x+w>b[0]&&y<b[1]+b[3]&&y+h>b[1])return false;boxes.push([x,y,w,h]);return true};
+ // ориентиры и метро — главное
+ g.textAlign='left';g.textBaseline='middle';const fs=Math.max(11,Math.min(15,11*Math.sqrt(BV.z)));
+ LM.forEach(([n,x,z,cl])=>{const[a,b]=P2(x,z);g.font=`700 ${fs}px system-ui`;const w=g.measureText(n).width;g.fillStyle=cl;g.beginPath();g.arc(a,b,6,0,7);g.fill();g.strokeStyle='#111';g.lineWidth=2;g.stroke();if(!free(a+9,b-fs/2-2,w+4,fs+4))return;g.lineWidth=4;g.strokeStyle='rgba(255,255,255,.95)';g.strokeText(n,a+10,b);g.fillStyle='#111';g.fillText(n,a+10,b)});
+ Z.forEach(q=>{if(!q.metro)return;const[a,b]=P2(q.x,q.z);g.fillStyle='#fff';g.beginPath();g.arc(a,b,7.5,0,7);g.fill();g.fillStyle='#e30613';g.beginPath();g.moveTo(a-6,b+4);g.quadraticCurveTo(a-4,b-9,a-2,b-6);g.lineTo(a,b-1);g.lineTo(a+2,b-6);g.quadraticCurveTo(a+4,b-9,a+6,b+4);g.lineTo(a+3.5,b+4);g.quadraticCurveTo(a+2.5,b-2,a+1.5,b-1);g.lineTo(a,b+2);g.lineTo(a-1.5,b-1);g.quadraticCurveTo(a-2.5,b-2,a-3.5,b+4);g.closePath();g.fill();g.textAlign='left'});
+ if(KWst){g.textBaseline='middle';for(const sh of KW.SHELTERS){if(!sh.inMap)continue;const p=kwXZ(sh.lat,sh.lng);const[a,b]=P2(p.x,p.z);g.fillStyle='#1f6fd1';g.beginPath();g.arc(a,b,10,0,7);g.fill();g.strokeStyle='#fff';g.lineWidth=2.5;g.stroke();g.fillStyle='#fff';g.font='900 11px Arial';g.textAlign='center';g.fillText('У',a,b+1);g.textAlign='left';
+   const n=sh.name;g.font='700 12px system-ui';const w=g.measureText(n).width;if(free(a+13,b-8,w+4,16)){g.lineWidth=3.5;g.strokeStyle='#fff';g.strokeText(n,a+13,b);g.fillStyle='#1f4f9a';g.fillText(n,a+13,b)}}
+  for(const l of KW.LANDMARKS){if(!l.inMap)continue;const p=kwXZ(l.lat,l.lng);const[a,b]=P2(p.x,p.z);g.save();g.translate(a,b);g.rotate(Math.PI/4);g.fillStyle='#f29a05';g.fillRect(-7,-7,14,14);g.strokeStyle='#111';g.lineWidth=2;g.strokeRect(-7,-7,14,14);g.restore()}
+  const t=kwTarget();if(t){const p=kwXZ(t.lat,t.lng);const[a,b]=P2(p.x,p.z);g.strokeStyle='#f29a05';g.lineWidth=3;g.beginPath();g.arc(a,b,16,0,7);g.stroke()}}
+ // улицы: одна подпись на улицу, горизонтально у самого длинного куска, без наложений
+ const best=new Map(),tot=new Map();for(const rd of D.roads){if(!rd.n||rd.t==='service')continue;for(let i=1;i<rd.p.length;i++){const L=Math.hypot(rd.p[i][0]-rd.p[i-1][0],rd.p[i][1]-rd.p[i-1][1]);tot.set(rd.n,(tot.get(rd.n)||0)+L);const cur=best.get(rd.n);if(!cur||L>cur.L)best.set(rd.n,{L,a:rd.p[i-1],b:rd.p[i],t:rd.t})}}
+ const ord=[...best.entries()].sort((x,y)=>({primary:0,secondary:1,tertiary:2}[x[1].t]??3)-({primary:0,secondary:1,tertiary:2}[y[1].t]??3)||y[1].L-x[1].L);
+ for(const[n,o]of ord){const nm=n.replace('вулиця ','вул. ').replace(' вулиця',' вул.').replace('проспект ','пр. ').replace('провулок ','пров. ').replace(' провулок',' пров.').replace('майдан ','м. ');const[a,b]=P2((o.a[0]+o.b[0])/2,(o.a[1]+o.b[1])/2);if((tot.get(n)||0)*k<60)continue;g.font=`600 ${fs-1}px system-ui`;const w=g.measureText(nm).width;
+  let ang=Math.atan2(o.b[1]-o.a[1],o.b[0]-o.a[0]);if(ang>Math.PI/2)ang-=Math.PI;if(ang<-Math.PI/2)ang+=Math.PI;const hw=Math.abs(Math.cos(ang))*w+Math.abs(Math.sin(ang))*fs,hh=Math.abs(Math.sin(ang))*w+Math.abs(Math.cos(ang))*fs;if(!free(a-hw/2,b-hh/2,hw,hh))continue;
+  g.save();g.translate(a,b);g.rotate(ang);g.textAlign='center';g.lineWidth=3.5;g.strokeStyle='rgba(255,255,255,.95)';g.strokeText(nm,0,0);g.fillStyle='#2b3440';g.fillText(nm,0,0);g.restore()}
+ if(S.mission){const[a,b]=P2(S.mission.x,S.mission.z);g.fillStyle='#f2b705';g.beginPath();g.arc(a,b,9,0,7);g.fill()}if(S.wp){const[a,b]=P2(S.wp.x,S.wp.z);g.fillStyle='#c13cff';g.beginPath();g.arc(a,b,9,0,7);g.fill()}
+ const tp=inCar?inCar.g.position:P.position;const[a,b]=P2(tp.x,tp.z);g.save();g.translate(a,b);g.rotate(Math.PI-(inCar?inCar.g.rotation.y:P.rotation.y));g.fillStyle='#d3262e';g.strokeStyle='#fff';g.lineWidth=3;g.beginPath();g.moveTo(0,-14);g.lineTo(-10,11);g.lineTo(10,11);g.closePath();g.stroke();g.fill();g.restore()}
+// перетаскивание и масштаб большой карты (мышь, колесо, пальцы), тап — метка GPS
+{let drag=null,pinch=null,moved=false;const W2=(cx,cy)=>{const r=BMc.getBoundingClientRect();return[(cx-r.left-bmT.ox)/bmT.k,(cy-r.top-bmT.oz)/bmT.k]};
+ const zoomAt=(f,cx,cy)=>{const[wx,wz]=W2(cx,cy);BV.z=Math.max(1,Math.min(8,BV.z*f));drawBig();const[wx2,wz2]=W2(cx,cy);BV.px+=wx-wx2;BV.pz+=wz-wz2;drawBig()};
+ BMc.addEventListener('wheel',e=>{e.preventDefault();zoomAt(e.deltaY<0?1.2:1/1.2,e.clientX,e.clientY)},{passive:false});
+ BMc.addEventListener('touchstart',e=>{if(e.touches.length===2){const[a,b]=e.touches;pinch={d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)};drag=null}else{drag={x:e.touches[0].clientX,y:e.touches[0].clientY};moved=false}},{passive:true});
+ BMc.addEventListener('touchmove',e=>{e.preventDefault();if(pinch&&e.touches.length===2){const[a,b]=e.touches;const d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);zoomAt(d/pinch.d,(a.clientX+b.clientX)/2,(a.clientY+b.clientY)/2);pinch.d=d;moved=true}else if(drag){const t=e.touches[0];const dx=t.clientX-drag.x,dy=t.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4)moved=true;BV.px-=dx/bmT.k;BV.pz-=dy/bmT.k;drag={x:t.clientX,y:t.clientY};drawBig()}},{passive:false});
+ BMc.addEventListener('touchend',e=>{if(e.touches.length<2)pinch=null;if(!e.touches.length)drag=null});
+ BMc.addEventListener('mousedown',e=>{drag={x:e.clientX,y:e.clientY};moved=false});addEventListener('mousemove',e=>{if(!drag||!mapOpen()||e.buttons!==1)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4)moved=true;BV.px-=dx/bmT.k;BV.pz-=dy/bmT.k;drag={x:e.clientX,y:e.clientY};drawBig()});addEventListener('mouseup',()=>{drag=null});
+ window.__mapMoved=()=>moved}
+BMc.addEventListener('click',e=>{if(!bmT||window.__mapMoved())return;const r=BMc.getBoundingClientRect();const wx=(e.clientX-r.left-bmT.ox)/bmT.k,wz=(e.clientY-r.top-bmT.oz)/bmT.k;let best=null,bd=30;for(const c of LM.map(([n,x,z])=>({n,x,z})).concat(Z.map(q=>({n:q.name,x:q.x,z:q.z}))))if(Math.hypot(c.x-wx,c.z-wz)<bd){bd=Math.hypot(c.x-wx,c.z-wz);best=c}setWp(best||{n:streetAt(wx,wz)||'точка на карте',x:wx,z:wz});drawBig()});
+let wpBeam=null;function setWp(w){if(wpBeam){scene.remove(wpBeam);wpBeam=null}S.wp=w;if(w){wpBeam=mesh(CYL,new THREE.MeshBasicMaterial({color:0xc13cff,transparent:true,opacity:.35,depthWrite:false}),w.x,40,w.z,2,80,2,null,true);sub('Метка GPS: '+w.n)}}
+$('mini').addEventListener('click',()=>{if(running)openMap()});$('mapClose').onclick=closeMap;$('wpClear').onclick=()=>{setWp(null);drawBig()};addEventListener('resize',()=>{if(mapOpen())drawBig()});
+function streetAt(x,z){let best='',bd=14;for(const r of D.roads.concat(D.paths.filter(p=>p.n)))if(r.n)for(let i=1;i<r.p.length;i++){const[d]=segD(x,z,r.p[i-1][0],r.p[i-1][1],r.p[i][0],r.p[i][1]);if(d<bd){bd=d;best=r.n}}return best}
+
+// ================= ЦИКЛ =================
+const snowGeo=new THREE.BufferGeometry();const SN=2200,sa=new Float32Array(SN*3);for(let i=0;i<SN;i++){sa[i*3]=Math.random()*160-80;sa[i*3+1]=Math.random()*50;sa[i*3+2]=Math.random()*160-80}
+snowGeo.setAttribute('position',new THREE.BufferAttribute(sa,3));const snow=new THREE.Points(snowGeo,new THREE.PointsMaterial({color:0xffffff,size:.22,transparent:true,opacity:.85}));snow.visible=WINTER;snow.frustumCulled=false;scene.add(snow);
+let last=performance.now(),saveT=0,cullT=0,streetT=0,phase=0,curStreet='';
+const DAY=new THREE.Color(WINTER?0xd3dbe3:SEASON==='summer'?0xbcd4ea:0xc8d2dc),NIGHT=new THREE.Color(0x0c1422),DUSK=new THREE.Color(0x8a7a92),TOPD=new THREE.Color(WINTER?0x5f86b5:0x3f78c0),TOPN=new THREE.Color(0x03070f),tmpC=new THREE.Color();
+/* якість графіки: авто (за частотою кадрів), високе, середнє, низьке (= спрощений режим); вибір запам'ятовується */

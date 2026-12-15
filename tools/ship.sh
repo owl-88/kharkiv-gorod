@@ -1,7 +1,7 @@
 # сборка и выкладка: ship.sh "сообщение"
 set -e
 cd /home/claude/kharkiv-gorod
-cp /home/claude/proj/game/index.html src/index.html; cp /home/claude/proj/game/city.json src/city.json; cp /home/claude/proj/tools/osm2json.py /home/claude/proj/tools/routes.py tools/
+python3 tools/modules.py split /home/claude/proj/game/index.html src; rm -f src/index.html; cp /home/claude/proj/game/city.json src/city.json; cp /home/claude/tools/check.js /home/claude/tools/check.py /home/claude/tools/views.py tools/test/ 2>/dev/null||true; cp /home/claude/proj/tools/osm2json.py /home/claude/proj/tools/routes.py tools/
 python3 build.py; cp index.html /home/claude/Kharkiv-gorod.html
 git add -A
 git -c user.name="owl-88" -c user.email="owl-88@users.noreply.github.com" commit -q -m "$1

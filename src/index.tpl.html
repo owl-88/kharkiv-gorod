@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Харьков. Город</title>
+<meta name="claude:search" content="3D-игра в стиле ранних GTA по настоящей карте центра Харькова: площадь Свободы, Госпром, Сумская, сад Шевченко. Вид от третьего лица, машины, трамваи, полиция, доставка посылок, реальные кафе и магазины из OpenStreetMap.">
+<style>
+:root{--gold:#f2b705}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#0d1520;font:15px/1.4 system-ui,Segoe UI,sans-serif;color:#fff;user-select:none;-webkit-user-select:none}
+canvas#c{display:block;width:100vw;height:100vh;touch-action:none}
+.hud{position:fixed;left:14px;top:10px;font-weight:800;text-shadow:0 2px 0 #000,0 0 6px #000;pointer-events:none;z-index:2}
+.hud .clock{font:900 20px Impact,Arial Black,sans-serif}
+.hud .money{font:900 30px/1 Impact,Arial Black,sans-serif;color:#7CFC5A;letter-spacing:1px}
+.hud .stars{font-size:24px;color:#333;letter-spacing:2px}.hud .stars b{color:var(--gold)}
+.bars{display:flex;gap:6px;margin-top:4px}.bars div{width:90px;height:8px;background:#0008;border:1px solid #000}.bars i{display:block;height:100%}
+#where{font-size:14px;margin-top:4px;max-width:60vw}
+.rep{font-size:13px;color:#ffd35a;margin-top:2px}.qline{font-size:13px;color:#9fe0ff;margin-top:3px;max-width:62vw}
+.jlog{position:fixed;left:14px;bottom:calc(150px + env(safe-area-inset-bottom));max-width:min(62vw,420px);font:600 12px system-ui;color:#fff;text-shadow:0 1px 2px #000,0 0 4px #000;pointer-events:none;z-index:2}.jlog div{margin-top:3px;transition:opacity 1s}
+#mini{position:fixed;right:14px;top:10px;width:190px;height:190px;border-radius:50%;border:3px solid #000;box-shadow:0 0 0 2px #fff3;cursor:pointer;z-index:2}
+.zone{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:#000c;border:2px solid var(--gold);padding:8px 14px;border-radius:10px;font-weight:700;display:none;text-align:center;max-width:90vw;z-index:2}
+.msg{position:fixed;left:50%;top:22%;transform:translateX(-50%);font:900 clamp(30px,6vw,60px) Impact,Arial Black,sans-serif;color:var(--gold);text-shadow:0 3px 0 #000;display:none;text-align:center;pointer-events:none;z-index:2}
+.sub{position:fixed;left:50%;bottom:40px;transform:translateX(-50%);background:#000a;padding:6px 14px;border-radius:8px;max-width:92vw;text-align:center;pointer-events:none;opacity:0;transition:opacity .3s;z-index:2}
+.menu{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#0009;z-index:5}
+.menu.on{display:flex}
+.box{background:#101a26;border:2px solid #f2b70588;border-radius:14px;padding:18px;width:min(540px,94vw);max-height:90vh;overflow:auto}
+.box h2{margin:0 0 6px;font:900 28px Impact,Arial Black,sans-serif;color:var(--gold);letter-spacing:1px}
+.box p{margin:0 0 10px;color:#c6d1dc}
+.box button{display:block;width:100%;text-align:left;margin:6px 0;padding:11px 14px;border-radius:10px;border:1px solid #fff3;background:#1c2a3a;color:#fff;font:700 15px system-ui;cursor:pointer;min-height:46px}
+.box button:hover{background:#26394e}.box button small{display:block;font-weight:500;color:#9fb0c0}
+.box button:disabled{opacity:.45}
+.hwrap{display:flex;gap:12px;align-items:flex-start}#hcv{border-radius:10px;flex:none;width:150px;height:214px;touch-action:none;cursor:grab}.hcol{flex:1;min-width:0}#hnm{width:100%;box-sizing:border-box;padding:9px 11px;border-radius:9px;border:1px solid #fff4;background:#0b131c;color:#fff;font:700 16px system-ui;margin-bottom:6px}
+.hrow{margin:7px 0 3px;font:600 12px system-ui;color:#9fb0c0}.hrow>span{display:block;margin-bottom:3px}.hch{display:flex;flex-wrap:wrap;gap:5px}.hch b{padding:6px 10px;border-radius:8px;border:1px solid #fff3;background:#1c2a3a;color:#fff;font:600 13px system-ui;cursor:pointer}.hch b.on{background:#f2b705;color:#111;border-color:#f2b705}
+.hsw{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}.hsw i{width:26px;height:26px;border-radius:50%;border:2px solid #fff3;cursor:pointer}.hsw i.on{border-color:#f2b705;box-shadow:0 0 0 2px #f2b705}.hnote{font:500 12px system-ui;color:#9fb0c0}.hbt{display:flex;gap:8px}.hbt button{text-align:center}#hok{background:#f2b705;color:#111}
+.keys{font-size:13px;color:#9fb0c0}
+.bar0{height:8px;background:#1c2a3a;border-radius:8px;overflow:hidden;margin:10px 0}.bar0 i{display:block;height:100%;width:0;background:var(--gold);transition:width .2s}
+#mapov{position:fixed;inset:0;background:#0b121bf2;z-index:6;display:none;flex-direction:column}
+#mapov .top{display:flex;align-items:center;gap:10px;padding:10px 14px;flex-wrap:wrap}
+#mapov .top b{font:900 24px Impact,Arial Black,sans-serif;color:var(--gold)}
+#mapov button{background:#1c2a3a;color:#fff;border:1px solid #fff3;border-radius:10px;padding:10px 14px;font-weight:700;cursor:pointer}
+#bigmap{flex:1;width:100%;min-height:0;cursor:crosshair;touch-action:none}
+#joy{position:fixed;left:24px;bottom:24px;width:130px;height:130px;border-radius:50%;background:#fff2;border:2px solid #fff4;display:none;touch-action:none;z-index:3}
+#joy i{position:absolute;left:40px;top:40px;width:50px;height:50px;border-radius:50%;background:#fff6}
+.tb{position:fixed;right:20px;display:none;width:64px;height:64px;border-radius:50%;background:#000a;border:2px solid #fff6;color:#fff;font:900 16px system-ui;z-index:3}
+@media (pointer:coarse){#joy,.tb{display:block}#tbH{display:none}#mini{width:120px;height:120px}#joy{left:calc(24px + env(safe-area-inset-left));bottom:calc(24px + env(safe-area-inset-bottom))}.tb{right:calc(20px + env(safe-area-inset-right));-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:none}.tb.on{background:#f2b705;color:#111}html,body{overscroll-behavior:none;-webkit-touch-callout:none}}
+@media (pointer:coarse) and (orientation:portrait){.sub{bottom:calc(250px + env(safe-area-inset-bottom))}}
+@media (pointer:coarse) and (orientation:landscape){#mini{width:96px;height:96px}#tbM{top:calc(10px + env(safe-area-inset-top))!important;right:calc(122px + env(safe-area-inset-right))!important}
+ #tbF{bottom:calc(16px + env(safe-area-inset-bottom))!important}#tbE{bottom:calc(88px + env(safe-area-inset-bottom))!important}#tbP{bottom:calc(160px + env(safe-area-inset-bottom))!important}
+ #tbT,#tbH{bottom:calc(16px + env(safe-area-inset-bottom))!important;right:calc(94px + env(safe-area-inset-right))!important}
+ #joy{bottom:calc(16px + env(safe-area-inset-bottom))!important}.sub{bottom:16px;max-width:calc(100vw - 380px)}.jlog{bottom:calc(160px + env(safe-area-inset-bottom))}}
+@keyframes blink{50%{opacity:.55}}
+.attr{position:fixed;right:8px;bottom:4px;font-size:11px;color:#fff9;z-index:2}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hud"><div class="clock" id="clk">08:00</div><div class="money" id="money">₴2000</div><div class="stars" id="stars">★★★★★</div>
+<div class="bars"><div title="Сытость"><i id="bfo" style="background:#e9902a"></i></div><div title="Энергия"><i id="ben" style="background:#3b8bff"></i></div></div><div id="rep" class="rep"></div><div id="where"></div><div id="qline" class="qline"></div></div><div id="jlog" class="jlog"></div>
+<canvas id="mini" width="380" height="380" title="Карта (M)"></canvas>
+<div id="spd" style="position:fixed;left:50%;bottom:18px;transform:translateX(-50%);font:700 20px system-ui,sans-serif;color:#fff;text-shadow:0 2px 4px #000;pointer-events:none;display:none"></div>
+<div id="alertbar" style="position:fixed;left:50%;top:10px;transform:translateX(-50%);background:#c62828;color:#fff;font:900 18px Impact,Arial Black,sans-serif;letter-spacing:1px;padding:8px 18px;border-radius:8px;display:none;z-index:3;animation:blink 1.2s infinite">ПОВІТРЯНА ТРИВОГА · ЙДИ В УКРИТТЯ (М)</div>
+<div class="zone" id="zone"></div>
+<div class="msg" id="msg"></div>
+<div class="sub" id="sub"></div>
+<div id="joy"><i></i></div>
+<button class="tb" id="tbE" style="bottom:calc(150px + env(safe-area-inset-bottom))">E</button><button class="tb" id="tbF" style="bottom:calc(70px + env(safe-area-inset-bottom))">F</button><button class="tb" id="tbP" style="bottom:calc(230px + env(safe-area-inset-bottom))">✊</button><button class="tb" id="tbT" style="right:96px;bottom:calc(70px + env(safe-area-inset-bottom));font-size:26px" title="Такси (T)">🚕</button><button class="tb" id="tbH" style="right:96px;bottom:calc(70px + env(safe-area-inset-bottom));font-size:12px;width:76px;height:76px" title="Ручник (Space)">РУЧНИК</button><button class="tb tbs" id="tbM" style="top:calc(142px + env(safe-area-inset-top));right:14px;width:48px;height:48px;font-size:20px" title="Пауза (Esc)">⏸</button>
+<div id="mapov"><div class="top"><b>КАРТА ЦЕНТРА</b><span style="color:#9fb0c0;font-size:14px">Тап — метка GPS · тяни — двигать · два пальца или колесо — масштаб · M/Esc — закрыть</span><button id="wpClear" style="margin-left:auto">Убрать метку</button><button id="mapClose" style="background:#f2b705;color:#111;border:0">Закрыть</button></div><canvas id="bigmap"></canvas></div>
+<div class="menu on" id="menu"><div class="box" id="box"><h2>ХАРЬКОВ</h2><p id="ld">Загружаем карту центра…</p><div class="bar0"><i id="ldb"></i></div></div></div>
+<div class="attr">© OpenStreetMap · фото: В. Білоус, Star61, S. Bobok, М. Тітаренко (Wikimedia, CC BY-SA 4.0)</div>
+<script>/* kharkiv-world-pack.js (встроен; оригинал — lib/kharkiv-world-pack.js) */
+/**
+ * KHARKIV WORLD PACK (Single-file module for Claude integration)
+ * Содержит:
+ * 1. Координаты укрытий (метро) и ключевых точек центра Харькова
+ * 2. Шаблоны мини-квестов с привязкой к точкам, времени, гривнам и рейтингу
+ * 3. Расчет дистанции (гаверсинус), поиск ближайшего укрытия и проверка часов работы
+ * 4. Контроллер мира (квесты, воздушная тревога, трата/получение ₴ и ★, журнал событий)
+ */
+
+const SHELTERS = [
+  {
+    id: "metro_universytet",
+    name: "Ст. м. «Університет»",
+    type: "metro",
+    lat: 50.0053,
+    lng: 36.2292,
+    note: "Глубокий вестибюль и переходы под площадью Свободы.",
+  },
+  {
+    id: "metro_derzhprom",
+    name: "Ст. м. «Держпром»",
+    type: "metro",
+    lat: 50.0061,
+    lng: 36.2248,
+    note: "Переход на Алексеевскую линию, надежное укрытие.",
+  },
+  {
+    id: "metro_ist_muzei",
+    name: "Ст. м. «Історичний музей»",
+    type: "metro",
+    lat: 49.9923,
+    lng: 36.2312,
+    note: "Центральный пересадочный узел возле площади Конституции.",
+  },
+  {
+    id: "metro_beketova",
+    name: "Ст. м. «Архітектора Бекетова»",
+    type: "metro",
+    lat: 49.9998,
+    lng: 36.2442,
+    note: "Укрытие в районе ул. Дарвина и начала Пушкинской.",
+  },
+];
+
+const LANDMARKS = [
+  {
+    id: "derzhprom",
+    name: "Госпром",
+    lat: 50.0069,
+    lng: 36.2275,
+    openHours: [6, 22],
+    description: "Символ конструктивизма на площади Свободы. Место деловых встреч и поручений.",
+    actions: [
+      {
+        id: "meet_contact",
+        label: "Встретиться с информатором (15 мин)",
+        timeCost: 15,
+        moneyDelta: 0,
+        repDelta: 0.2,
+        logText: "Встреча у Госпрома прошла успешно (+0.2 ★).",
+      },
+    ],
+  },
+  {
+    id: "dzerkalnyi_strumin",
+    name: "Зеркальная струя",
+    lat: 49.9987,
+    lng: 36.2342,
+    openHours: [0, 24],
+    description: "Сквер Победы напротив ХАТОБа. Удобный ориентир в сердце Сумской.",
+    actions: [
+      {
+        id: "rest_bench",
+        label: "Перевести дух (10 мин)",
+        timeCost: 10,
+        moneyDelta: 0,
+        repDelta: 0,
+        logText: "Короткий отдых у Зеркальной струи (10 мин).",
+      },
+    ],
+  },
+  {
+    id: "shevchenko_garden",
+    name: "Сад им. Т. Г. Шевченко",
+    lat: 50.0012,
+    lng: 36.2315,
+    openHours: [6, 23],
+    description: "Центральные аллеи и выход к «Каскаду». Много прохожих днем.",
+    actions: [
+      {
+        id: "buy_coffee",
+        label: "Взять кофе (-₴65, 5 мин)",
+        timeCost: 5,
+        moneyDelta: -65,
+        repDelta: 0.05,
+        logText: "Кофе в Саду Шевченко (-₴65, +0.05 ★).",
+      },
+    ],
+  },
+  {
+    id: "constitution_sq",
+    name: "Площадь Конституции",
+    lat: 49.9918,
+    lng: 36.2325,
+    openHours: [7, 21],
+    description: "Деловой узел центра. Рядом спуск в метро и поток срочных заказов.",
+    actions: [
+      {
+        id: "check_district",
+        label: "Узнать обстановку в центре (5 мин)",
+        timeCost: 5,
+        moneyDelta: 0,
+        repDelta: 0.05,
+        logText: "Осмотрен узел на пл. Конституции (+0.05 ★).",
+      },
+    ],
+  },
+];
+
+const QUEST_TEMPLATES = [
+  {
+    id: "q_docs_derzhprom",
+    title: "Срочный пакет к Госпрому",
+    description: "Забрать конверт на пл. Конституции и передать у Госпрома.",
+    pickupId: "constitution_sq",
+    dropoffId: "derzhprom",
+    deadlineMinutes: 35,
+    rewardMoney: 350,
+    rewardRep: 0.3,
+    minRep: 1.0,
+  },
+  {
+    id: "q_photo_stream",
+    title: "Репортаж у Зеркальной струи",
+    description: "Добраться до Зеркальной струи и зафиксировать точку.",
+    pickupId: "dzerkalnyi_strumin",
+    dropoffId: "dzerkalnyi_strumin",
+    deadlineMinutes: 25,
+    rewardMoney: 220,
+    rewardRep: 0.2,
+    minRep: 1.0,
+  },
+  {
+    id: "q_coffee_beketova",
+    title: "Заказ от Сада Шевченко до «Бекетки»",
+    description: "Забрать заказ у Сада Шевченко и доставить к ст. м. «Архітектора Бекетова».",
+    pickupId: "shevchenko_garden",
+    dropoffId: "metro_beketova",
+    deadlineMinutes: 30,
+    rewardMoney: 280,
+    rewardRep: 0.25,
+    minRep: 1.5,
+  },
+];
+
+function getDistanceMeters(lat1, lng1, lat2, lng2) {
+  const R = 6371000;
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function estimateWalkMinutes(distanceMeters, brisk = false) {
+  const metersPerMin = brisk ? 110 : 75;
+  return Math.max(1, Math.ceil(distanceMeters / metersPerMin));
+}
+
+function isLandmarkOpen(landmark, minutesOfDay) {
+  const hour = Math.floor(minutesOfDay / 60);
+  const [openH, closeH] = landmark.openHours;
+  if (openH < closeH) return hour >= openH && hour < closeH;
+  return hour >= openH || hour < closeH;
+}
+
+function findNearestShelter(lat, lng) {
+  let nearest = null;
+  let minDist = Infinity;
+
+  for (const shelter of SHELTERS) {
+    const dist = getDistanceMeters(lat, lng, shelter.lat, shelter.lng);
+    if (dist < minDist) {
+      minDist = dist;
+      nearest = shelter;
+    }
+  }
+
+  const distanceMeters = Math.round(minDist);
+  return {
+    shelter: nearest,
+    distanceMeters,
+    etaWalkMinutes: estimateWalkMinutes(distanceMeters, false),
+    etaBriskMinutes: estimateWalkMinutes(distanceMeters, true),
+    isInShelter: distanceMeters <= 45,
+  };
+}
+
+class KharkivWorldController {
+  /**
+   * @param {Object} options
+   * @param {Object} options.state - { lat, lng, money, reputation, day, minutesOfDay, isAlert, activeQuest }
+   * @param {Function} [options.onLog] - (message: string) => void
+   * @param {Function} [options.onStateChange] - (state: Object) => void
+   * @param {Function} [options.advanceMinutes] - (deltaMinutes: number) => void
+   */
+  constructor({ state, onLog = console.log, onStateChange = () => {}, advanceMinutes = null }) {
+    this.state = state;
+    this.onLog = onLog;
+    this.onStateChange = onStateChange;
+    this.advanceMinutes =
+      advanceMinutes ||
+      ((delta) => {
+        const total = (this.state.minutesOfDay || 0) + delta;
+        if (total >= 1440) {
+          this.state.day = (this.state.day || 1) + Math.floor(total / 1440);
+        }
+        this.state.minutesOfDay = total % 1440;
+      });
+  }
+
+  getTotalMinutes() {
+    return (this.state.day || 1) * 1440 + (this.state.minutesOfDay || 0);
+  }
+
+  getAvailableQuests() {
+    const rep = this.state.reputation ?? 5;
+    return QUEST_TEMPLATES.filter((q) => rep >= (q.minRep ?? 0));
+  }
+
+  acceptQuest(questId) {
+    if (this.state.activeQuest) {
+      this.onLog("Уже есть активное задание.");
+      return false;
+    }
+    const tpl = QUEST_TEMPLATES.find((q) => q.id === questId);
+    if (!tpl) return false;
+
+    this.state.activeQuest = {
+      ...tpl,
+      stage: "pickup",
+      deadlineTotalMinutes: this.getTotalMinutes() + tpl.deadlineMinutes,
+    };
+    this.onLog(`Взято задание: «${tpl.title}» (${tpl.deadlineMinutes} мин).`);
+    this.onStateChange(this.state);
+    return true;
+  }
+
+  performLandmarkAction(landmarkId, actionId) {
+    const landmark = LANDMARKS.find((l) => l.id === landmarkId);
+    if (!landmark) return false;
+
+    if (!isLandmarkOpen(landmark, this.state.minutesOfDay || 0)) {
+      this.onLog(`Локация «${landmark.name}» сейчас закрыта.`);
+      return false;
+    }
+
+    const action = landmark.actions.find((a) => a.id === actionId);
+    if (!action) return false;
+
+    const nextMoney = (this.state.money || 0) + (action.moneyDelta || 0);
+    if (nextMoney < 0) {
+      this.onLog("Недостаточно средств (₴).");
+      return false;
+    }
+
+    this.state.money = nextMoney;
+    this.state.reputation = Math.max(
+      0,
+      Math.min(5, +((this.state.reputation || 5) + (action.repDelta || 0)).toFixed(2))
+    );
+
+    if (action.timeCost > 0) {
+      this.advanceMinutes(action.timeCost);
+    }
+
+    this.onLog(action.logText || `${landmark.name}: действие выполнено.`);
+    this.onStateChange(this.state);
+    return true;
+  }
+
+  moveTo(targetLat, targetLng, brisk = false) {
+    const dist = getDistanceMeters(this.state.lat, this.state.lng, targetLat, targetLng);
+    const spentMinutes = estimateWalkMinutes(dist, brisk || Boolean(this.state.isAlert));
+
+    this.state.lat = targetLat;
+    this.state.lng = targetLng;
+    this.advanceMinutes(spentMinutes);
+
+    this._checkQuestProgress();
+    this._checkAlertSafety(spentMinutes);
+    this.onStateChange(this.state);
+
+    return { distanceMeters: Math.round(dist), spentMinutes };
+  }
+
+  triggerAlert(durationMinutes = 25) {
+    this.state.isAlert = true;
+    this.state.alertEndTotalMinutes = this.getTotalMinutes() + durationMinutes;
+    const nearest = findNearestShelter(this.state.lat, this.state.lng);
+    this.onLog(
+      `ПОВІТРЯНА ТРИВОГА! Ближайшее укрытие: ${nearest.shelter.name} (${nearest.distanceMeters} м, ~${nearest.etaBriskMinutes} мин).`
+    );
+    this.onStateChange(this.state);
+  }
+
+  clearAlert() {
+    if (!this.state.isAlert) return;
+    this.state.isAlert = false;
+    this.state.alertEndTotalMinutes = null;
+    this.onLog("Отбой воздушной тревоги.");
+    this.onStateChange(this.state);
+  }
+
+  _checkQuestProgress() {
+    const quest = this.state.activeQuest;
+    if (!quest) return;
+
+    if (this.getTotalMinutes() > quest.deadlineTotalMinutes) {
+      this.state.reputation = Math.max(0, +((this.state.reputation || 5) - 0.4).toFixed(2));
+      this.onLog(`Время вышло! Задание «${quest.title}» провалено (-0.4 ★).`);
+      this.state.activeQuest = null;
+      return;
+    }
+
+    const allPoints = [...LANDMARKS, ...SHELTERS];
+    const targetId = quest.stage === "pickup" ? quest.pickupId : quest.dropoffId;
+    const target = allPoints.find((p) => p.id === targetId);
+    if (!target) return;
+
+    const dist = getDistanceMeters(this.state.lat, this.state.lng, target.lat, target.lng);
+    if (dist <= 50) {
+      if (quest.stage === "pickup" && quest.pickupId !== quest.dropoffId) {
+        quest.stage = "dropoff";
+        this.onLog(`Точка «${target.name}» пройдена. Следуйте к месту сдачи.`);
+      } else {
+        this.state.money = (this.state.money || 0) + quest.rewardMoney;
+        this.state.reputation = Math.min(5, +((this.state.reputation || 5) + quest.rewardRep).toFixed(2));
+        this.onLog(`Задание выполнено: +₴${quest.rewardMoney}, +${quest.rewardRep} ★.`);
+        this.state.activeQuest = null;
+      }
+    }
+  }
+
+  _checkAlertSafety(spentMinutes) {
+    if (!this.state.isAlert) return;
+
+    if (this.state.alertEndTotalMinutes && this.getTotalMinutes() >= this.state.alertEndTotalMinutes) {
+      this.clearAlert();
+      return;
+    }
+
+    const nearest = findNearestShelter(this.state.lat, this.state.lng);
+    if (!nearest.isInShelter && spentMinutes >= 3) {
+      this.state.reputation = Math.max(0, +((this.state.reputation || 5) - 0.15).toFixed(2));
+      this.onLog(`Риск во время тревоги вне укрытия (-0.15 ★). Ближайшее метро: ${nearest.shelter.name}.`);
+    }
+  }
+}
+
+const KharkivWorld = {
+  SHELTERS,
+  LANDMARKS,
+  QUEST_TEMPLATES,
+  getDistanceMeters,
+  estimateWalkMinutes,
+  isLandmarkOpen,
+  findNearestShelter,
+  KharkivWorldController,
+};
+
+if (typeof window !== "undefined") {
+  window.KharkivWorld = KharkivWorld;
+}
+</script>
+<script>/* kharkiv-world-ext.js (Гемини, проверено по OSM; оригинал — lib/kharkiv-world-ext.js) */
+/*
+ * ПРОВЕРКА (Claude, 11.12.2026) по OpenStreetMap (data/map3.osm) и источникам:
+ * - Совпали с OSM (≤30 м): опера, памятник Шевченко, сад, Дзеркальний струмінь, Покровский и Успенский соборы,
+ *   майдан Свободи, майдан Конституции, Держпром, Северный корпус (подтверждён, verified → true).
+ * - «Каскад»: точка Гемини была в 319 м от реального места → взята точка OSM.
+ * - «Будинок зі шпилем»: реальное здание (OSM way 1359081514) стоит на 49.9891 — южнее границы карты (49.9897).
+ *   Точка и два задания с ней в игре выключены (флаг inMap), пока карта не расширена на юг.
+ * - Исправлены описания: опера (здание 1991 г., труппа 1925 г.), колокольня (1821–1844),
+ *   Держпром (посилений захист ЮНЕСКО с 7.09.2023), убрано устаревшее «сквер Победы».
+ * - Дубли с kharkiv-world-pack (сад, Держпром, Дзеркальний струмінь, майдан Конституции)
+ *   в игре объединяются с точками пака: действия добавляются к уже существующим.
+ */
+/**
+ * lib/kharkiv-world-ext.js
+ * Расширение мира для проекта «Харьков. Город» (Three.js / OpenStreetMap).
+ * Границы карты: lat 49.9897..50.0090, lng 36.2220..36.2456.
+ * Цены в действиях (moneyDelta) — оценка по средним ценам в Харькове (оценка).
+ */
+
+window.KharkivWorldExt = {
+  LANDMARKS: [
+    {
+      id: "kharkiv_opera",
+      name: "Харківський національний академічний театр опери та балету імені Миколи Лисенка",
+      lat: 49.99917,
+      lng: 36.23222,
+      openHours: [0, 24],
+      hoursSource: null,
+      source: "https://uk.wikipedia.org/wiki/%D0%A5%D0%B0%D1%80%D0%BA%D1%96%D0%B2%D1%81%D1%8C%D0%BA%D0%B8%D0%B9_%D0%BD%D0%B0%D1%86%D1%96%D0%BE%D0%BD%D0%B0%D0%BB%D1%8C%D0%BD%D0%B8%D0%B9_%D1%82%D0%B5%D0%B0%D1%82%D1%80_%D0%BE%D0%BF%D0%B5%D1%80%D0%B8_%D1%82%D0%B0_%D0%B1%D0%B0%D0%BB%D0%B5%D1%82%D1%83_%D1%96%D0%BC%D0%B5%D0%BD%D1%96_%D0%9C%D0%B8%D0%BA%D0%BE%D0%BB%D0%B8_%D0%9B%D0%B8%D1%81%D0%B5%D0%BD%D0%BA%D0%B0",
+      verified: true,
+      category: "theatre",
+      description: "Оперный театр на Сумской, 25: труппа основана в 1925 году, нынешнее здание открыто в 1991-м. Напротив — «Дзеркальний струмінь», рядом сад Шевченко.",
+      actions: [
+        {
+          id: "opera_walk_foyer",
+          label: "Пройтись по площади у театра",
+          timeCost: 15,
+          moneyDelta: 0,
+          repDelta: 0.05,
+          logText: "Остановились у здания ХНАТОБа на Сумской."
+        },
+        {
+          id: "opera_coffee_snack",
+          label: "Взять кофе и перекус (оценка)",
+          timeCost: 20,
+          moneyDelta: -120,
+          repDelta: 0.02,
+          logText: "Перекусили и выпили кофе неподалёку от ХНАТОБа (оценка)."
+        }
+      ]
+    },
+    {
+      id: "shevchenko_monument",
+      name: "Пам'ятник Тарасові Шевченку",
+      lat: 50.00111,
+      lng: 36.23417,
+      openHours: [0, 24],
+      hoursSource: null,
+      source: "https://uk.wikipedia.org/wiki/%D0%9F%D0%B0%D0%BC%27%D1%8F%D1%82%D0%BD%D0%B8%D0%BA_%D0%A2%D0%B0%D1%80%D0%B0%D1%81%D0%BE%D0%B2%D1%96_%D0%A8%D0%B5%D0%B2%D1%87%D0%B5%D0%BD%D0%BA%D1%83_(%D0%A5%D0%B0%D1%80%D0%BA%D1%96%D0%B2)",
+      verified: true,
+      category: "monument",
+      description: "Монумент Тарасу Шевченко у входа в сад Шевченко со стороны улицы Сумской, открытый в 1935 году. Высота композиции превышает 16 метров.",
+      actions: [
+        {
+          id: "shevchenko_monument_note",
+          label: "Сделать заметку об архитектуре",
+          timeCost: 15,
+          moneyDelta: 0,
+          repDelta: 0.05,
+          logText: "Осмотрели монумент Шевченко у входа в парк с Сумской."
+        }
+      ]
+    },
+    {
+      id: "kaskad_shevchenko",
+      name: "Каскад у Саду імені Тараса Шевченка",
+      lat: 49.99978,
+      lng: 36.22801,
+      osm: "viewpoint «Каскад» (OpenStreetMap)",
+      openHours: [0, 24],
+      hoursSource: null,
+      source: "https://uk.wikipedia.org/wiki/%D0%A1%D0%B0%D0%B4_%D1%96%D0%BC%D0%B5%D0%BD%D1%96_%D0%A2%D0%B0%D1%80%D0%B0%D1%81%D0%B0_%D0%A8%D0%B5%D0%B2%D1%87%D0%B5%D0%BD%D0%BA%D0%B0_(%D0%A5%D0%B0%D1%80%D0%BA%D1%96%D0%B2)",
+      verified: true,
+      category: "park",
+      description: "Каскадный комплекс в саду имени Тараса Шевченка с перепадом высот между верхней и нижней террасами парка.",
+      actions: [
+        {
+          id: "kaskad_pause",
+          label: "Передохнуть у Каскада",
+          timeCost: 20,
+          moneyDelta: 0,
+          repDelta: 0.05,
+          logText: "Сделали паузу у Каскада в саду Шевченко."
+        }
+      ]
+    },
+    {
+      id: "shevchenko_garden_ext",
+      name: "Сад імені Тараса Шевченка",
+      lat: 50.00083,
+      lng: 36.22917,
+      openHours: [0, 24],
+      hoursSource: null,
+      source: "https://ru.wikipedia.org/wiki/%D0%93%D0%BE%D1%80%D0%BE%D0%B4%D1%81%D0%BA%D0%BE%D0%B9_%D1%81%D0%B0%D0%B4_%D0%B8%D0%BC%D0%B5%D0%BD%D0%B8_%D0%A8%D0%B5%D0%B2%D1%87%D0%B5%D0%BD%D0%BA%D0%BE_(%D0%A5%D0%B0%D1%80%D1%8C%D0%BA%D0%BE%D0%B2)",
+      verified: true,
+      category: "park",
+      description: "Один из старейших парков Харькова (основан в 1804 году) площадью около 27 га в центральной части города.",
+      actions: [
+        {
+          id: "garden_stroll",
+          label: "Пройтись по аллеям сада",
+          timeCost: 25,
+          moneyDelta: 0,
+          repDelta: 0.05,
+          logText: "Прошлись по аллеям сада Шевченко."
+        },
+        {
+          id: "garden_coffee",
+          label: "Выпить кофе на прогулке (оценка)",
+          timeCost: 15,
+          moneyDelta: -70,
+          repDelta: 0.02,
+          logText: "Взяли кофе во время прогулки по саду Шевченко (оценка)."
+        }
+      ]
+    },
+    {
+      id: "dzerkalnyi_strumin",
+      name: "Дзеркальний струмінь",
+      lat: 49.99869,
+      lng: 36.23458,
+      openHours: [0, 24],
+      hoursSource: null,
+      source: "https://uk.wikipedia.org/wiki/%D0%94%D0%B7%D0%B5%D1%80%D0%BA%D0%B0%D0%BB%D1%8C%D0%BD%D0%B8%D0%B9_%D1%81%D1%82%D1%80%D1%83%D0%BC%D1%96%D0%BD%D1%8C",
+      verified: true,
+      category: "monument",
+      description: "Беседка-фонтан в сквере на улице Сумской, построенная в 1947 году по проекту архитектора В. И. Коржа.",
+      actions: [
+        {
+          id: "dzerkalnyi_check",
+          label: "Осмотреть беседку-фонтан",
+          timeCost: 15,
+          moneyDelta: 0,
+          repDelta: 0.05,
+          logText: "Осмотрели «Дзеркальний струмінь» на Сумской."
+        }
+      ]
+    },
+    {
+      id: "pokrovskyi_cathedral",
+      name: "Собор Покрови Пресвятої Богородиці",
+      lat: 49.99169,
+      lng: 36.22885,
+      openHours: [0, 24],
+      hoursSource: null,
+      source: "https://uk.wikipedia.org/wiki/%D0%9F%D0%BE%D0%BA%D1%80%D0%BE%D0%B2%D1%81%D1%8C%D0%BA%D0%B8%D0%B9_%D1%81%D0%BE%D0%B1%D0%BE%D1%80_(%D0%A5%D0%B0%D1%80%D0%BA%D1%96%D0%B2)",
+      verified: true,
+      category: "other",
+      description: "Двухэтажный храм в стиле украинского барокко на улице Университетской, 8, входящий в ансамбль Покровского монастыря.",
+      actions: [
+        {
+          id: "pokrovskyi_visit",
+          label: "Осмотреть двор собора",
+          timeCost: 20,
+          moneyDelta: 0,
+          repDelta: 0.05,
+          logText: "Осмотрели Покровский собор на Университетской."
+        }
+      ]
+    },
+    {
+      id: "uspenskyi_cathedral",
+      name: "Свято-Успенський собор",
+      lat: 49.99000,
+      lng: 36.23083,
+      openHours: [0, 24],
+      hoursSource: null,
+      source: "https://uk.wikipedia.org/wiki/%D0%A1%D0%B2%D1%8F%D1%82%D0%BE-%D0%A3%D1%81%D0%BF%D0%B5%D0%BD%D1%81%D1%8C%D0%BA%D0%B8%D0%B9_%D1%81%D0%BE%D0%B1%D0%BE%D1%80_(%D0%A5%D0%B0%D1%80%D0%BA%D1%96%D0%B2)",
+      verified: true,
+      category: "other",
+      description: "Исторический собор на улице Университетской, 11 (современное здание возведено в 1771–1777 годах) с колокольней (1821–1844) высотой 89,5 м.",
+      actions: [
+        {
+          id: "uspenskyi_visit",
+          label: "Осмотреть колокольню и площадь",
+          timeCost: 20,
+          moneyDelta: 0,
+          repDelta: 0.05,
+          logText: "Осмотрели Свято-Успенский собор и колокольню."
+        }
+      ]
+    },
+    {
+      id: "budynok_zi_shpilem",
+      name: "Будинок зі шпилем",
+      lat: 49.98914,
+      lng: 36.23356,
+      osm: "way 1359081514 (OpenStreetMap) — за южной границей карты",
+      openHours: [0, 24],
+      hoursSource: null,
+      source: "https://uk.wikipedia.org/wiki/%D0%91%D1%83%D0%B4%D0%B8%D0%BD%D0%BE%D0%BA_%D0%B7%D1%96_%D1%88%D0%BF%D0%B8%D0%BB%D0%B5%D0%BC_(%D0%A5%D0%B0%D1%80%D0%BA%D1%96%D0%B2)",
+      verified: true,
+      category: "monument",
+      description: "Здание в стиле сталинского ампира на майдане Конституции, 2/2, один из узнаваемых архитектурных ориентиров центра Харькова.",
+      actions: [
+        {
+          id: "shpyl_view",
+          label: "Осмотреть фасад у майдана Конституции",
+          timeCost: 15,
+          moneyDelta: 0,
+          repDelta: 0.05,
+          logText: "Осмотрели «Будинок зі шпилем» на майдане Конституции."
+        }
+      ]
+    },
+    {
+      id: "maidan_svobody",
+      name: "Майдан Свободи",
+      lat: 50.00451,
+      lng: 36.23341,
+      openHours: [0, 24],
+      hoursSource: null,
+      source: "https://uk.wikipedia.org/wiki/%D0%9C%D0%B0%D0%B9%D0%B4%D0%B0%D0%BD_%D0%A1%D0%B2%D0%BE%D0%B1%D0%BE%D0%B4%D0%B8_(%D0%A5%D0%B0%D1%80%D0%BA%D1%96%D0%B2)",
+      verified: true,
+      category: "other",
+      description: "Главная площадь в центре Харькова протяжённостью около 690–750 м, соединяющая кварталы у Держпрома и университета.",
+      actions: [
+        {
+          id: "svobody_cross",
+          label: "Пройти через майдан Свободи",
+          timeCost: 20,
+          moneyDelta: 0,
+          repDelta: 0.05,
+          logText: "Пересекли майдан Свободи."
+        },
+        {
+          id: "svobody_lunch",
+          label: "Пообедать в центре (оценка)",
+          timeCost: 35,
+          moneyDelta: -220,
+          repDelta: 0.03,
+          logText: "Пообедали в районе майдана Свободи (оценка)."
+        }
+      ]
+    },
+    {
+      id: "maidan_konstytutsii",
+      name: "Майдан Конституції",
+      lat: 49.99237,
+      lng: 36.23111,
+      openHours: [0, 24],
+      hoursSource: null,
+      source: "https://uk.wikipedia.org/wiki/%D0%9C%D0%B0%D0%B9%D0%B4%D0%B0%D0%BD_%D0%9A%D0%BE%D0%BD%D1%81%D1%82%D0%B8%D1%82%D1%83%D1%86%D1%96%D1%97_(%D0%A5%D0%B0%D1%80%D0%BA%D1%96%D0%B2)",
+      verified: true,
+      category: "other",
+      description: "Историческая площадь в центре Харькова, связанная с началом городской застройки и пересадкой между линиями метро.",
+      actions: [
+        {
+          id: "konstytutsii_walk",
+          label: "Пройтись по майдану Конституции",
+          timeCost: 15,
+          moneyDelta: 0,
+          repDelta: 0.05,
+          logText: "Прошлись по майдану Конституции."
+        }
+      ]
+    },
+    {
+      id: "derzhprom_ext",
+      name: "Будинок Державної промисловості (Держпром)",
+      lat: 50.00667,
+      lng: 36.22694,
+      openHours: [0, 24],
+      hoursSource: null,
+      source: "https://uk.wikipedia.org/wiki/%D0%94%D0%B5%D1%80%D0%B6%D0%BF%D1%80%D0%BE%D0%BC",
+      verified: true,
+      category: "monument",
+      description: "Памятник архитектуры конструктивизма (1925–1928) на майдане Свободи, 5. С сентября 2023 года — под посиленим захистом ЮНЕСКО (Гаагская конвенция 1954 г.).",
+      actions: [
+        {
+          id: "derzhprom_inspect",
+          label: "Осмотреть корпуса Держпрома",
+          timeCost: 20,
+          moneyDelta: 0,
+          repDelta: 0.05,
+          logText: "Осмотрели здание Держпрома на майдане Свободи."
+        }
+      ]
+    },
+    {
+      id: "karazin_north_wing",
+      name: "Північний корпус ХНУ імені В. Н. Каразіна",
+      lat: 50.00718,
+      lng: 36.23033,
+      osm: "relation 136212 (OpenStreetMap)",
+      openHours: [0, 24],
+      hoursSource: null,
+      source2: "https://www.openstreetmap.org/relation/136212",
+      source: "https://wikimapia.org/125186/uk/%C2%AB%D0%9F%D1%96%D0%B2%D0%BD%D1%96%D1%87%D0%BD%D0%B8%D0%B9-%D0%BA%D0%BE%D1%80%D0%BF%D1%83%D1%81%C2%BB-%D0%A5%D0%9D%D0%A3-%D1%96%D0%BC-%C2%A0%D0%92-%C2%A0%D0%9D-%D0%9A%D0%B0%D1%80%D0%B0%D0%B7%D1%96%D0%BD%D0%B0",
+      verified: true,
+      category: "university",
+      description: "Корпус Харьковского национального университета имени В. Н. Каразина на майдане Свободи, 6 (бывший Дом кооперации).",
+      actions: [
+        {
+          id: "karazin_north_note",
+          label: "Отметить точку у Северного корпуса",
+          timeCost: 15,
+          moneyDelta: 0,
+          repDelta: 0.03,
+          logText: "Отметили маршрут у Северного корпуса ХНУ им. В. Н. Каразина."
+        }
+      ]
+    }
+  ],
+
+  QUEST_TEMPLATES: [
+    {
+      id: "q_opera_to_shevchenko",
+      title: "Афиша от ХНАТОБа к памятнику Шевченко",
+      description: "Передайте программу концерта от ХНАТОБа к памятнику Тарасу Шевченко у входа в сад.",
+      pickupId: "kharkiv_opera",
+      dropoffId: "shevchenko_monument",
+      deadlineMinutes: 18,
+      rewardMoney: 180,
+      rewardRep: 0.15,
+      minRep: 0
+    },
+    {
+      id: "q_shevchenko_to_kaskad",
+      title: "Маршрут по саду Шевченко к Каскаду",
+      description: "Пройдите от памятника Шевченко через парк к Каскаду и передайте записку дежурному.",
+      pickupId: "shevchenko_monument",
+      dropoffId: "kaskad_shevchenko",
+      deadlineMinutes: 19,
+      rewardMoney: 170,
+      rewardRep: 0.1,
+      minRep: 0
+    },
+    {
+      id: "q_kaskad_to_derzhprom",
+      title: "Документы от Каскада к Держпрому",
+      description: "Отнесите папку от Каскада в сторону Держпрома на северной стороне площади.",
+      pickupId: "kaskad_shevchenko",
+      dropoffId: "derzhprom_ext",
+      deadlineMinutes: 23,
+      rewardMoney: 220,
+      rewardRep: 0.2,
+      minRep: 0
+    },
+    {
+      id: "q_svobody_to_opera",
+      title: "Поручение с майдана Свободи на Сумскую",
+      description: "Доставьте небольшой пакет с майдана Свободи к зданию ХНАТОБа.",
+      pickupId: "maidan_svobody",
+      dropoffId: "kharkiv_opera",
+      deadlineMinutes: 23,
+      rewardMoney: 210,
+      rewardRep: 0.15,
+      minRep: 0
+    },
+    {
+      id: "q_dzerkalnyi_to_konstytutsii",
+      title: "Прогулка от Дзеркального струменя к майдану Конституции",
+      description: "Пройдите по центру от беседки «Дзеркальний струмінь» до майдана Конституции.",
+      pickupId: "dzerkalnyi_strumin",
+      dropoffId: "maidan_konstytutsii",
+      deadlineMinutes: 25,
+      rewardMoney: 240,
+      rewardRep: 0.2,
+      minRep: 0
+    },
+    {
+      id: "q_konstytutsii_to_pokrovskyi",
+      title: "Заметка от майдана Конституции к Покровскому собору",
+      description: "Передайте краеведческую заметку с майдана Конституции к Покровскому собору.",
+      pickupId: "maidan_konstytutsii",
+      dropoffId: "pokrovskyi_cathedral",
+      deadlineMinutes: 17,
+      rewardMoney: 160,
+      rewardRep: 0.15,
+      minRep: 0
+    },
+    {
+      id: "q_pokrovskyi_to_uspenskyi",
+      title: "По Университетской к Свято-Успенскому собору",
+      description: "Пройдите вдоль улицы Университетской от Покровского собора к Свято-Успенскому собору.",
+      pickupId: "pokrovskyi_cathedral",
+      dropoffId: "uspenskyi_cathedral",
+      deadlineMinutes: 18,
+      rewardMoney: 170,
+      rewardRep: 0.15,
+      minRep: 0
+    },
+    {
+      id: "q_shpyl_to_dzerkalnyi",
+      title: "От «Будинку зі шпилем» к Дзеркальному струменю",
+      description: "Доставьте письмо от «Будинку зі шпилем» в сквер Победы к «Дзеркальному струменю».",
+      pickupId: "budynok_zi_shpilem",
+      dropoffId: "dzerkalnyi_strumin",
+      deadlineMinutes: 25,
+      rewardMoney: 250,
+      rewardRep: 0.2,
+      minRep: 0.5
+    },
+    {
+      id: "q_garden_to_svobody",
+      title: "Из сада Шевченко на майдан Свободи",
+      description: "Передайте вещи из сада Шевченко на майдан Свободи.",
+      pickupId: "shevchenko_garden_ext",
+      dropoffId: "maidan_svobody",
+      deadlineMinutes: 22,
+      rewardMoney: 200,
+      rewardRep: 0.15,
+      minRep: 0
+    },
+    {
+      id: "q_derzhprom_to_konstytutsii",
+      title: "Большой маршрут через весь центр к майдану Конституции",
+      description: "Пройдите от Держпрома через центральную часть города до майдана Конституции.",
+      pickupId: "derzhprom_ext",
+      dropoffId: "maidan_konstytutsii",
+      deadlineMinutes: 35,
+      rewardMoney: 420,
+      rewardRep: 0.3,
+      minRep: 1
+    },
+    {
+      id: "q_uspenskyi_to_shevchenko",
+      title: "От Успенского собора к памятнику Шевченко",
+      description: "Доставьте сверток от Свято-Успенского собора к памятнику Шевченко у сада.",
+      pickupId: "uspenskyi_cathedral",
+      dropoffId: "shevchenko_monument",
+      deadlineMinutes: 33,
+      rewardMoney: 380,
+      rewardRep: 0.25,
+      minRep: 1
+    },
+    {
+      id: "q_metro_derzhprom_to_shpyl",
+      title: "От метро «Держпром» до «Будинку зі шпилем»",
+      description: "Встретьтесь у метро «Держпром» и передайте пакет у «Будинку зі шпилем».",
+      pickupId: "metro_derzhprom",
+      dropoffId: "budynok_zi_shpilem",
+      deadlineMinutes: 36,
+      rewardMoney: 450,
+      rewardRep: 0.35,
+      minRep: 1.5
+    }
+  ]
+};
+
+/*
+ * СПИСОК ИСТОЧНИКОВ:
+ * 1. https://uk.wikipedia.org/wiki/%D0%A5%D0%B0%D1%80%D0%BA%D1%96%D0%B2%D1%81%D1%8C%D0%BA%D0%B8%D0%B9_%D0%BD%D0%B0%D1%86%D1%96%D0%BE%D0%BD%D0%B0%D0%BB%D1%8C%D0%BD%D0%B8%D0%B9_%D1%82%D0%B5%D0%B0%D1%82%D1%80_%D0%BE%D0%BF%D0%B5%D1%80%D0%B8_%D1%82%D0%B0_%D0%B1%D0%B0%D0%BB%D0%B5%D1%82%D1%83_%D1%96%D0%BC%D0%B5%D0%BD%D1%96_%D0%9C%D0%B8%D0%BA%D0%BE%D0%BB%D0%B8_%D0%9B%D0%B8%D1%81%D0%B5%D0%BD%D0%BA%D0%B0
+ * 2. https://uk.wikipedia.org/wiki/%D0%9F%D0%B0%D0%BC%27%D1%8F%D1%82%D0%BD%D0%B8%D0%BA_%D0%A2%D0%B0%D1%80%D0%B0%D1%81%D0%BE%D0%B2%D1%96_%D0%A8%D0%B5%D0%B2%D1%87%D0%B5%D0%BD%D0%BA%D1%83_(%D0%A5%D0%B0%D1%80%D0%BA%D1%96%D0%B2)
+ * 3. https://uk.wikipedia.org/wiki/%D0%A1%D0%B0%D0%B4_%D1%96%D0%BC%D0%B5%D0%BD%D1%96_%D0%A2%D0%B0%D1%80%D0%B0%D1%81%D0%B0_%D0%A8%D0%B5%D0%B2%D1%87%D0%B5%D0%BD%D0%BA%D0%B0_(%D0%A5%D0%B0%D1%80%D0%BA%D1%96%D0%B2)
+ * 4. https://ru.wikipedia.org/wiki/%D0%93%D0%BE%D1%80%D0%BE%D0%B4%D1%81%D0%BA%D0%BE%D0%B9_%D1%81%D0%B0%D0%B4_%D0%B8%D0%BC%D0%B5%D0%BD%D0%B8_%D0%A8%D0%B5%D0%B2%D1%87%D0%B5%D0%BD%D0%BA%D0%BE_(%D0%A5%D0%B0%D1%80%D1%8C%D0%BA%D0%BE%D0%B2)
+ * 5. https://uk.wikipedia.org/wiki/%D0%94%D0%B7%D0%B5%D1%80%D0%BA%D0%B0%D0%BB%D1%8C%D0%BD%D0%B8%D0%B9_%D1%81%D1%82%D1%80%D1%83%D0%BC%D1%96%D0%BD%D1%8C
+ * 6. https://uk.wikipedia.org/wiki/%D0%9F%D0%BE%D0%BA%D1%80%D0%BE%D0%B2%D1%81%D1%8C%D0%BA%D0%B8%D0%B9_%D1%81%D0%BE%D0%B1%D0%BE%D1%80_(%D0%A5%D0%B0%D1%80%D0%BA%D1%96%D0%B2)
+ * 7. https://uk.wikipedia.org/wiki/%D0%A1%D0%B2%D1%8F%D1%82%D0%BE-%D0%A3%D1%81%D0%BF%D0%B5%D0%BD%D1%81%D1%8C%D0%BA%D0%B8%D0%B9_%D1%81%D0%BE%D0%B1%D0%BE%D1%80_(%D0%A5%D0%B0%D1%80%D0%BA%D1%96%D0%B2)
+ * 8. https://uk.wikipedia.org/wiki/%D0%91%D1%83%D0%B4%D0%B8%D0%BD%D0%BE%D0%BA_%D0%B7%D1%96_%D1%88%D0%BF%D0%B8%D0%BB%D0%B5%D0%BC_(%D0%A5%D0%B0%D1%80%D0%BA%D1%96%D0%B2)
+ * 9. https://uk.wikipedia.org/wiki/%D0%9C%D0%B0%D0%B9%D0%B4%D0%B0%D0%BD_%D0%A1%D0%B2%D0%BE%D0%B1%D0%BE%D0%B4%D0%B8_(%D0%A5%D0%B0%D1%80%D0%BA%D1%96%D0%B2)
+ * 10. https://uk.wikipedia.org/wiki/%D0%9C%D0%B0%D0%B9%D0%B4%D0%B0%D0%BD_%D0%9A%D0%BE%D0%BD%D1%81%D1%82%D0%B8%D1%82%D1%83%D1%86%D1%96%D1%97_(%D0%A5%D0%B0%D1%80%D0%BA%D1%96%D0%B2)
+ * 11. https://uk.wikipedia.org/wiki/%D0%94%D0%B5%D1%80%D0%B6%D0%BF%D1%80%D0%BE%D0%BC
+ * 12. https://wikimapia.org/125186/uk/%C2%AB%D0%9F%D1%96%D0%B2%D0%BD%D1%96%D1%87%D0%BD%D0%B8%D0%B9-%D0%BA%D0%BE%D1%80%D0%BF%D1%83%D1%81%C2%BB-%D0%A5%D0%9D%D0%A3-%D1%96%D0%BC-%C2%A0%D0%92-%C2%A0%D0%9D-%D0%9A%D0%B0%D1%80%D0%B0%D0%B7%D1%96%D0%BD%D0%B0
+ *
+ * ПРИМЕЧАНИЕ ПО ДОСТУПУ К ФАЙЛАМ РЕПОЗИТОРИЯ:
+ * Прямое чтение PROJECT.md и lib/kharkiv-world-pack.js по URL в этом окружении вернуло отказ доступа (PERMISSION_DENIED);
+ * структура объекта KharkivWorldExt и правила баланса взяты из технического задания.
+ *
+ * МЕСТА, НЕ ВКЛЮЧЁННЫЕ ИЗ-ЗА ОТСУТСТВИЯ ПОДТВЕРЖДЁННЫХ КООРДИНАТ / ЧАСОВ В РЕЗУЛЬТАТАХ ПОИСКА:
+ * - Харківська обласна філармонія (вул. Римарська, 21) — адрес подтверждён, точные WGS84-координаты в выдаче поиска не возвращены.
+ * - Харківський історичний музей імені М. Ф. Сумцова (вул. Університетська, 5) — точные WGS84-координаты в выдаче поиска не возвращены.
+ * - Конкретные кофейни и кафе на вул. Сумській и майдані Свободи (включая Книгарню «Є» на Сумській, 3) — точные WGS84-координаты для каждого заведения не подтверждены в результатах поиска, поэтому не добавлялись.
+ */
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/*@@JS@@*/</script>
+</body>
+</html>

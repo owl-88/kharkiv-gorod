@@ -1,0 +1,185 @@
+
+const QUAL={lv:'auto',cur:'high',t0:0,n:0,done:false};try{QUAL.lv=localStorage.getItem('kh-q')||'auto'}catch(e){}if(LITE)QUAL.cur='low';
+function qualApply(c){if(LITE||c===QUAL.cur)return;QUAL.cur=c;const hi=c==='high';window.__noPost=hi?0:1;R.setPixelRatio(Math.min(devicePixelRatio,hi?(MOB?1.25:1.5):1));resize();const ms=hi&&!MOB?2048:1024;if(sun.shadow.mapSize.x!==ms){sun.shadow.mapSize.set(ms,ms);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}}}
+function setQual(lv,fromMenu){QUAL.lv=lv;try{localStorage.setItem('kh-q',lv);if(lv==='low')localStorage.setItem('kh-lite','1');else if(LITE)localStorage.setItem('kh-lite','0')}catch(e){}
+ if(lv==='low'&&!LITE){save();location.reload();return}if(lv!=='low'&&LITE){save();location.reload();return}
+ if(lv==='auto'){QUAL.done=false;QUAL.t0=0;qualApply('high')}else qualApply(lv);if(fromMenu)pause()}
+window.__q={get Q(){return QUAL},set:(l)=>setQual(l)};function qualTick(now){if(QUAL.lv!=='auto'||QUAL.done||LITE||!running)return;if($('menu').classList.contains('on')){QUAL.t0=0;return}if(!QUAL.w)QUAL.w=now+10000;if(now<QUAL.w)return;/* перші 10 с — завантаження кварталів, не міряємо */if(!QUAL.t0){QUAL.t0=now;QUAL.n=0;return}QUAL.n++;const dt=now-QUAL.t0;if(dt<6000)return;const fps=QUAL.n*1000/dt;QUAL.t0=0;
+ if(fps<28&&QUAL.cur==='high'){qualApply('mid');sub('Графика: среднее качество — для плавности (в паузе можно изменить)');return}
+ if(fps<20&&QUAL.cur==='mid'&&!MOB){QUAL.done=true;try{localStorage.setItem('kh-lite','1')}catch(e){}sub('Компьютер не тянет полную графику — включаю упрощённую');setTimeout(()=>{save();location.reload()},2500);return}QUAL.done=true}
+let UPB=null;function loop(now){requestAnimationFrame(loop);qualTick(now);tbSync();tileTick();if(UPB){for(const o of UPB)o.frustumCulled=true;UPB=null}if(window.__UPQ&&window.__UPQ.length){UPB=window.__UPQ.splice(0,2000);for(const o of UPB)o.frustumCulled=false}const dt=Math.min(.05,(now-last)/1000);last=now;if(running&&!$('menu').classList.contains('on')&&!mapOpen())step(dt,now);if(window.__fc){const f=__fc;cam.position.set(f[0],f[1],f[2]);cam.lookAt(f[3],f[4],f[5]);sky.position.copy(cam.position);sun.position.set(f[3]+SUNDIR.x*300,f[4]+SUNDIR.y*300,f[5]+SUNDIR.z*300);sun.target.position.set(f[3],0,f[5])}if(CHUNKS.length)cullChunks();draw()}
+// ===== солнце Харькова: высота и азимут по дате и времени игры (49,99° с. ш., 36,23° в. д., Киевское время с переходом на летнее) =====
+const SUNDIR=new THREE.Vector3(.4,.6,.3);const LC={day:1,warm:0,on:0};
+function sunPos(){const now=new Date();const Y=now.getFullYear(),dt=new Date(Y,MONTH-1,DAYNUM+S.day-1);const N=Math.round((dt-new Date(Y,0,0))/864e5);
+ // летнее время: с последнего воскресенья марта до последнего воскресенья октября
+ const lastSun=m=>{const d=new Date(Y,m+1,0);return d.getDate()-d.getDay()};const dst=(dt>=new Date(Y,2,lastSun(2))&&dt<new Date(Y,9,lastSun(9)));const tz=dst?3:2;
+ const g=2*Math.PI/365*(N-1+(S.t/60-12)/24);const eq=229.18*(.000075+.001868*Math.cos(g)-.032077*Math.sin(g)-.014615*Math.cos(2*g)-.040849*Math.sin(2*g));
+ const dec=.006918-.399912*Math.cos(g)+.070257*Math.sin(g)-.006758*Math.cos(2*g)+.000907*Math.sin(2*g)-.002697*Math.cos(3*g)+.00148*Math.sin(3*g);
+ const lat=49.9935*Math.PI/180,lon=36.2304;const tst=S.t+eq+4*lon-60*tz;const ha=(tst/4-180)*Math.PI/180;
+ const se=Math.sin(lat)*Math.sin(dec)+Math.cos(lat)*Math.cos(dec)*Math.cos(ha);const el=Math.asin(Math.max(-1,Math.min(1,se)));
+ const az=Math.atan2(Math.sin(ha),Math.cos(ha)*Math.sin(lat)-Math.tan(dec)*Math.cos(lat))+Math.PI;// от севера по часовой
+ return{el:el*180/Math.PI,az}}
+const ss=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)};
+const C_=hex=>new THREE.Color(hex);const SKY={dayT:C_(WINTER?0x6d8fbb:0x3f78c0),dayB:C_(WINTER?0xd3dbe3:0xbcd4ea),goldB:C_(WINTER?0xe3b892:0xf0a868),goldT:C_(0x5a78a6),duskB:C_(0x6c6684),duskT:C_(0x1f2c4a),nightB:C_(0x1c2d42),nightT:C_(0x0b1628)};
+const SUNC={hi:C_(0xfff2df),lo:C_(0xffa860),moon:C_(0x9fb4d8)};const tB=new THREE.Color(),tT=new THREE.Color();
+function applyLighting(){const{el,az}=sunPos();const day=ss(-6,6,el),gold=el>-4?1-ss(1,16,el):0,dusk=1-ss(-6,0,el);
+ // небо: ночь → сумерки → золотой час → день
+ tB.copy(SKY.nightB).lerp(SKY.duskB,ss(-12,-5,el)).lerp(SKY.goldB,ss(-5,1,el)).lerp(SKY.dayB,ss(4,16,el));
+ tT.copy(SKY.nightT).lerp(SKY.duskT,ss(-12,-5,el)).lerp(SKY.goldT,ss(-4,2,el)).lerp(SKY.dayT,ss(4,18,el));
+ if(WINTER){tB.lerp(C_(0xc7cfd8),.25*day)}// зимняя дымка — холодная, не «молоко»
+ if(ALERT&&ALERT.on){tB.lerp(C_(0x8a8fa3),.18);tT.lerp(C_(0x2c3247),.15)}
+ if(!LITE&&!(ALERT&&ALERT.on)){tT.lerp(C_(0x2a64b8),.5*day);tB.lerp(C_(0xb4cbe4),.35*day)}/* ясне глибоке небо, як на референсах */skyU.bot.value.copy(tB);skyU.top.value.copy(tT);skyU.sunD.value.copy(SUNDIR);skyU.sunC.value.copy(sun.color);skyU.cDay.value=Math.max(.15,day);skyU.cT.value=performance.now()/1000;skyU.cov.value=WINTER?.44:.38;scene.fog.color.copy(tB).convertSRGBToLinear();{/* повітряна перспектива: взимку й у снігопад серпанок ближче, влітку — далі; уночі — ближче */const hz=(WINTER?.82:1);scene.fog.far=(LITE?380:820)*(.72+.28*day)*(LITE?1:hz+.06);/* далеко видно: за межею детальних кварталів — дальній план (tileLod) */scene.fog.near=(LITE?110:LITE?110:140)*(.6+.4*day)*hz}
+ // солнце (ночью — луна: холодный слабый свет сверху)
+ const e=Math.max(el,0)*Math.PI/180;if(el>-1){SUNDIR.set(Math.cos(e)*Math.sin(az),Math.max(.05,Math.sin(e)),-Math.cos(e)*Math.cos(az)).normalize();sun.color.copy(SUNC.lo).lerp(SUNC.hi,ss(3,22,el));sun.intensity=ss(-1,4,el)*(.3+.85*ss(0,22,el))*(WINTER?.92:1)*(LITE?1:MOB?1.3:1.45)}
+ else{SUNDIR.set(-Math.sin(az)*.5,.8,Math.cos(az)*.5).normalize();sun.color.copy(SUNC.moon);sun.intensity=.16*ss(-1,-8,el)}
+ hemi.intensity=.2+(LITE?.6:MOB?.5:.42)*day;/* ПК: менше розсіяного — чіткіша світлотінь на гранях */hemi.color.copy(C_(0x8fa2c4)).lerp(C_(0xe4ecf5),day);hemi.groundColor.copy(C_(0x2a2f38)).lerp(C_(0x7a838c),day);
+ R.toneMappingExposure=1.06+.22*(1-day)+.05*gold;
+ // свет в окнах, вывесках, фонарях — плавно с сумерками
+ const on=1-ss(-3,5,el);LC.day=day;LC.on=on;LC.warm=gold;
+ FMATS.forEach(m=>m.emissiveIntensity=.85*on);SIGNS.forEach(m=>m.emissiveIntensity=.05+.6*on);HLM.emissiveIntensity=.1+1.3*on;TLM.emissiveIntensity=.2+.8*on;if(window.iHead)iHead.material.emissiveIntensity=1.2*on}
+// ===== окружение для бликов: маленькая сцена «небо + земля» → PMREM (только полная графика) =====
+let ENV=null;function updateEnv(force){if(LITE||!THREE.PMREMGenerator)return;const k=Math.round(LC.day*12)+'_'+Math.round(LC.warm*6)+'_'+(ALERT&&ALERT.on?1:0);if(!force&&ENV&&ENV.k===k)return;
+ if(!ENV){const es=new THREE.Scene();const g=new THREE.SphereGeometry(50,32,16);const col=new Float32Array(g.attributes.position.count*3);g.setAttribute('color',new THREE.BufferAttribute(col,3));
+  es.add(new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide})));ENV={es,g,pm:new THREE.PMREMGenerator(R),rt:null}}
+ const P_=ENV.g.attributes.position,C=ENV.g.attributes.color,top=skyU.top.value.clone().convertSRGBToLinear(),bot=skyU.bot.value.clone().convertSRGBToLinear(),gr=new THREE.Color(WINTER?0xb9c2cc:0x6e6a60).convertSRGBToLinear().multiplyScalar(.25+.75*LC.day),t=new THREE.Color();
+ for(let i=0;i<P_.count;i++){const y=P_.getY(i)/50;if(y>=0)t.copy(bot).lerp(top,Math.min(1,y*1.8));else t.copy(bot).lerp(gr,Math.min(1,-y*4));C.setXYZ(i,t.r,t.g,t.b)}C.needsUpdate=true;
+ const rt=ENV.pm.fromScene(ENV.es,0);if(ENV.rt)ENV.rt.dispose();ENV.rt=rt;ENV.k=k;scene.environment=rt.texture}
+const TIME_SCALE=.1;
+function step(dt,now){
+ // игровые часы: 1 игровая минута = 10 с реального времени (сутки — 4 ч): задания «N минут» проходятся с реальной скоростью ходьбы и бега
+ S.t+=dt*TIME_SCALE;if(S.t>=1440){S.t-=1440;S.day++}S.fo=Math.max(0,S.fo-dt*.03);S.en=Math.max(0,S.en-dt*.015);
+ applyLighting();updateEnv();
+ sigTick(now/1000);
+ let fwd=(K.KeyW||K.ArrowUp?1:0)-(K.KeyS||K.ArrowDown?1:0)-joy.y,str=(K.KeyD||K.ArrowRight?1:0)-(K.KeyA||K.ArrowLeft?1:0)+joy.x;
+ if(inCar){const c=inCar;if(!c.taxi){carPhys(c,fwd,str,dt);moveCar(c,dt)}P.position.copy(c.g.position);
+  let da=(c.g.rotation.y+Math.PI)-camYaw;da=Math.atan2(Math.sin(da),Math.cos(da));if(!drag&&!document.pointerLockElement)camYaw+=da*Math.min(1,dt*2.2)}
+ else{{const el=$('spd');if(el&&el.style.display!=='none')el.style.display='none'}const run=K.ShiftLeft||K.ShiftRight||Math.hypot(joy.x,joy.y)>.9;const u=P.userData;u.v=u.v||0;let pv=0;if(u.sit){if(Math.hypot(fwd,str)>.1)standUp();else{fwd=str=0;sitPose(true);S.en=Math.min(100,S.en+dt*.35)}}if(P.userData.knock>0){P.userData.knock-=dt;P.rotation.x=-1.35;fwd=str=0}else P.rotation.x=0;
+  const m=Math.hypot(fwd,str);
+  // пешком: шаг ~1,55 м/с (5,5 км/ч), бег ~5,6 м/с (20 км/ч); разгон и остановка не мгновенные; в горку медленнее
+  const vt=m>.1?(run?5.6:1.55)*Math.min(1,m):0;u.v+=Math.max(-9*dt,Math.min((run?5:3.5)*dt,vt-u.v));
+  if(m>.1)u.dir=camYaw+Math.PI+Math.atan2(-str,fwd);
+  if(u.v>.02&&u.dir!=null){const a=u.dir;const gr=(TH(P.position.x+Math.sin(a),P.position.z+Math.cos(a))-TH(P.position.x,P.position.z));const v=u.v*Math.max(.55,Math.min(1.12,1-gr*2.2));
+   const nx=P.position.x+Math.sin(a)*v*dt,nz=P.position.z+Math.cos(a)*v*dt;const stuck=blocked(P.position.x,P.position.z,.3);/* якщо гравець уже всередині перешкоди — дозволяємо вийти */const nikB=(x,z)=>NIK.lv&&NIK.poly&&(!pip(x,z,NIK.inner)||(NIK.lv>0&&NIK.rims[NIK.lv]&&pip(x,z,NIK.rims[NIK.lv]))||(NIK.lv<-1&&NIK.cols&&NIK.cols.some(q=>Math.abs(q[0]-x)<.6&&Math.abs(q[1]-z)<.6)));/* на поверхах ТРЦ: не виходимо крізь стіни і не падаємо в атріум */if(stuck||(!blocked(nx,P.position.z,.35)&&!nikB(nx,P.position.z)))P.position.x=nx;if(stuck||(!blocked(P.position.x,nz,.35)&&!nikB(P.position.x,nz)))P.position.z=nz;let da=a-P.rotation.y;da=Math.atan2(Math.sin(da),Math.cos(da));P.rotation.y+=da*Math.min(1,dt*10);pv=v}if(!u.sit)animWalk(P,pv,dt)}
+ const tp=inCar?inCar.g.position:P.position;
+ if((cullT+=dt)>.4){cullT=0;for(const p of PEDS)p.g.visible=Math.abs(p.g.position.x-tp.x)<150&&Math.abs(p.g.position.z-tp.z)<150;for(const c of CARS)if(!c.cop&&c!==inCar)c.g.visible=Math.abs(c.g.position.x-tp.x)<330&&Math.abs(c.g.position.z-tp.z)<330}
+ for(const c of CARS)if(c.ai&&c!==inCar)aiCar(c,dt);for(const c of TRAMS)tramTick(c,dt);
+ for(const p of PEDS){if(p.free){if(p.down>0){p.down-=dt;p.g.rotation.x=-1.4}else p.g.rotation.x=0;continue}if(p.g.visible)pedTick(p,dt);else{p.s+=p.sp*dt;if(p.s>=p.L)pedTick(p,dt)}}
+ if(!inCar){let gy=TH(P.position.x,P.position.z)+groundH(P.position.x,P.position.z);if(NIK.poly&&NIK.lv&&pip(P.position.x,P.position.z,NIK.poly))gy=NIK.LY[NIK.lv+3];else if(NIK.lv&&NIK.poly&&!pip(P.position.x,P.position.z,NIK.poly))NIK.lv=0;P.position.y=Math.abs(gy-P.position.y)>3?gy:P.position.y+(gy-P.position.y)*Math.min(1,dt*14)}
+ if(HG){for(const c of CARS){const g=c.g;if(!g.visible&&!c.ai)continue;const y=g.rotation.y,fx=Math.sin(y),fz=Math.cos(y),h=(c.L||4)/2;const hf=TH(g.position.x+fx*h,g.position.z+fz*h),hb=TH(g.position.x-fx*h,g.position.z-fz*h);g.position.y=(hf+hb)/2;g.rotation.order='YXZ';g.rotation.x=-Math.atan2(hf-hb,h*2)+(c.pitchD||0);g.rotation.z=c.roll||0}
+  for(const p of PEDS)if(p.g.visible)p.g.position.y=TH(p.g.position.x,p.g.position.z);if(!inCar&&P.visible===false){} }
+ alertTick();kwTick(dt);taxiTick(dt);crowdTick(dt);FLAGS.forEach((f,i)=>f.rotation.z=Math.sin(now/600+i)*.08);
+ policeTick(dt);missionTick(dt);if(S.wp&&Math.hypot(S.wp.x-tp.x,S.wp.z-tp.z)<10){big('НА МЕСТЕ','#c13cff');setWp(null)}
+ const dist=(inCar?(inCar.L>6?18:11):6)*(cam.aspect<1?1.25:1);let cx=tp.x+Math.sin(camYaw)*Math.cos(camPitch)*dist,cz=tp.z+Math.cos(camYaw)*Math.cos(camPitch)*dist,cy=tp.y+1.7+Math.sin(camPitch)*dist;
+ for(let k=1;k<=8;k++){const f=k/8;const o=blocked(tp.x+(cx-tp.x)*f,tp.z+(cz-tp.z)*f,.2);if(o&&o!==true&&!o.tree&&(o.base||0)+o.h>cy-1){const ff=Math.max(.45,(k-1)/8+.02);cx=tp.x+(cx-tp.x)*ff;cz=tp.z+(cz-tp.z)*ff;cy=tp.y+1.7+(cy-tp.y-1.7)*ff+(1-ff)*2.6;/* біля стіни камера не впирається в потилицю — трохи піднімається */break}}
+ cam.position.set(cx,Math.max(TH(cx,cz)+.6,cy),cz);cam.lookAt(tp.x,tp.y+1.6,tp.z);sky.position.copy(cam.position);sun.position.set(tp.x+SUNDIR.x*300,tp.y+SUNDIR.y*300,tp.z+SUNDIR.z*300);sun.target.position.set(tp.x,0,tp.z);
+ snow.position.set(tp.x,tp.y,tp.z);const a=snowGeo.attributes.position.array;for(let i=0;i<a.length;i+=3){a[i+1]-=dt*3;if(a[i+1]<0)a[i+1]=50}snowGeo.attributes.position.needsUpdate=true;
+ const z=!inCar&&nearest(Z,3.2,q=>q);let zt='';if(z)zt=`<b>${esc(z.name)}</b><br>E — ${z.metro?'спуститься в метро':z.door?'позвонить в домофон':'выбрать'}`;else if(!inCar){const c=nearest(CARS,4,c=>c.g.position);if(c&&c.kind!=='police'&&c.kind!=='tram')zt=`<b>${c.name}</b><br>F — ${c.ai?'угнать':'сесть'}`;else{const q=nearest(PARKED,3.6,q=>({x:q[0],z:q[1]}));if(q)zt=`<b>${q[4]}</b> (припаркован)<br>F — вскрыть и угнать`}}
+ if(!zt&&!inCar&&!P.userData.sit&&BENCHES.length&&nearBench(1.6))zt='<b>Лавочка</b><br>E — сесть';if(!zt&&TAXI&&!inCar&&TAXI.phase==='wait'&&Math.hypot(TAXI.c.g.position.x-P.position.x,TAXI.c.g.position.z-P.position.z)<7)zt='<b>Ваше такси</b><br>E — сесть';$('zone').style.display=zt?'block':'none';if(zt)$('zone').innerHTML=zt;
+ if((streetT+=dt)>.5){streetT=0;curStreet=streetAt(tp.x,tp.z)}
+ const hh=Math.floor(S.t/60),mm=Math.floor(S.t%60);$('clk').textContent=`${DAYNUM+S.day-1} ${MONTHS[MONTH-1]} · ${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')}`;$('money').textContent='₴'+Math.floor(S.money);$('stars').innerHTML='<b>'+'★'.repeat(S.wanted)+'</b>'+'★'.repeat(5-S.wanted);$('bfo').style.width=S.fo+'%';$('ben').style.width=S.en+'%';
+ $('where').textContent=(inCar?inCar.name+' · ':'')+(curStreet||'Харьков')+(S.mission?` · Доставка: ${S.mission.n} (${Math.ceil(S.mission.t)} с)`:'')+(S.wp?` · GPS: ${S.wp.n} — ${Math.round(Math.hypot(S.wp.x-tp.x,S.wp.z-tp.z))} м`:'');
+ if(subT>0){subT-=dt;if(subT<=0)$('sub').style.opacity=0}if(msgT>0){msgT-=dt;if(msgT<=0)$('msg').style.display='none'}if((saveT+=dt)>10){saveT=0;save()}drawMini(tp)}
+
+// ================= СТАРТ =================
+function freeSpot(x,z){for(let r=0;r<80;r+=2)for(let k=0;k<Math.max(1,r*2);k++){const a=k/Math.max(1,r*2)*Math.PI*2,px=x+Math.cos(a)*r,pz=z+Math.sin(a)*r;if(!blocked(px,pz,.6)&&roadDist(px,pz)>1.5)return[px,pz,a]}return[x,z,0]}
+function startMenu(){openMenu('ГДЕ НАЧАТЬ?',(HERO.name?esc(HERO.name)+', в':'В')+'ыберите место в центре Харькова.',[['ТРЦ «Никольский»',()=>begin(null,'nik'),0,'площадь с фонтаном у входа, майдан Конституции'],['Держпром',()=>begin(null,'derzh'),0,'площадь Свободы, метро «Держпром»'],['Оперный театр',()=>begin(null,'opera'),0,'ХНАТОБ, сад Шевченко'],['Назад к персонажу',()=>heroMenu(startMenu)]])}
+const STARTS={nik:{t:'Вы на площади перед ТРЦ «Никольский». E у входа — зайти внутрь.'},derzh:{t:'Площадь Свободы, у метро «Держпром». M — карта, F — машина, E — выбрать действие.'},opera:{t:'Оперный театр (ХНАТОБ), сад Шевченко рядом. M — карта, F — машина, E — выбрать действие.'}};
+
+// упрощение контура (Рамер–Дуглас–Пекер), чтобы фото-фасад не дробился на мелких отрезках OSM
+function simplifyPoly(p,eps){const rdp=(a,i0,i1,out)=>{let dm=0,k=-1;const A=a[i0],B=a[i1],dx=B[0]-A[0],dz=B[1]-A[1],L=Math.hypot(dx,dz)||1e-9;for(let i=i0+1;i<i1;i++){const d=Math.abs((a[i][0]-A[0])*dz-(a[i][1]-A[1])*dx)/L;if(d>dm){dm=d;k=i}}if(dm>eps){rdp(a,i0,k,out);rdp(a,k,i1,out)}else out.push(A)};
+ let far=0,fd=0;for(let i=1;i<p.length;i++){const d=Math.hypot(p[i][0]-p[0][0],p[i][1]-p[0][1]);if(d>fd){fd=d;far=i}}const a=p.concat([p[0]]),out=[];rdp(a,0,far,out);rdp(a,far,a.length-1,out);return out.length>=3?out:p}
+// «Градусник» на Сумской, 1: светодиодный термометр и часы на южном фасаде (по фото Shev.vl.vas, 2015; на месте в 2025 — telegraf.com.ua)
+const PLANE=new THREE.PlaneGeometry(1,1);let GRAD=null;window.TEMP_C=window.TEMP_C??-1;
+function gradusnyk(b,G1,TH1){const p=b.p;let zmax=-1e9;for(const q of p)zmax=Math.max(zmax,q[1]);
+ // южный фасад (на майдан Конституції): почти горизонтальные стены у самого южного края; градусник — на 58% его длины с запада (по фото)
+ const E=[];for(let i=0;i<p.length;i++){const A=p[i],C=p[(i+1)%p.length],L=Math.hypot(C[0]-A[0],C[1]-A[1]);if(L>2&&Math.abs(C[0]-A[0])/L>.85&&(A[1]+C[1])/2>zmax-8)E.push(A[0]<C[0]?[A,C]:[C,A])}
+ let x0=1e9,x1=-1e9;for(const[A,C]of E){x0=Math.min(x0,A[0]);x1=Math.max(x1,C[0])}const xt=x0+(x1-x0)*.58;let a=E[0][0],c=E[0][1];for(const[A,C]of E)if(xt>=A[0]&&xt<=C[0]){a=A;c=C}
+ const L=Math.hypot(c[0]-a[0],c[1]-a[1]);let nx=(c[1]-a[1])/L,nz=-(c[0]-a[0])/L;const t=(xt-a[0])/(c[0]-a[0]);
+ const mx=a[0]+(c[0]-a[0])*t,mz=a[1]+(c[1]-a[1])*t;const cx=p.reduce((s,q)=>s+q[0],0)/p.length,cz=p.reduce((s,q)=>s+q[1],0)/p.length;if((mx+nx-cx)**2+(mz+nz-cz)**2<(mx-cx)**2+(mz-cz)**2){nx=-nx;nz=-nz}
+ const y0=EXB||0,g=new THREE.Group();g.position.set(mx+nx*.3,y0,mz+nz*.3);g.rotation.y=Math.atan2(nx,nz);g.userData.dr=1;scene.add(g);
+ const top=G1+TH1*.82,bot=G1+.1,H=top-bot;
+ mesh(BOX,mat(0x55595c),-.35,bot+H/2,-.05,.35,H,.4,g);// тёмное крепление
+ mesh(BOX,mat(0xe9e6df),.12,bot+H/2,0,.75,H,.45,g);// белый корпус
+ const tick=canvasTex(64,512,(q,w,h)=>{q.fillStyle='#f2efe8';q.fillRect(0,0,w,h);q.fillStyle='#6d6a66';for(let i=0;i<=26;i++){const y=8+i*(h-16)/26;q.fillRect(i%5?40:34,y,w,i%5?2:3)}},true);
+ mesh(PLANE,new THREE.MeshLambertMaterial({map:tick}),.12,bot+H/2,.231,.72,H,1,g,true);
+ const col=mesh(PLANE,new THREE.MeshBasicMaterial({color:0xff3a32}),.04,bot,.236,.2,1,1,g,true);
+ mesh(PLANE,new THREE.MeshBasicMaterial({color:0x5a1a18}),.04,bot+H/2,.233,.2,H,1,g,true);
+ // часы под термометром
+ const cy=G1-.75;const face=canvasTex(128,128,(q,w,h)=>{q.fillStyle='#f4f1ea';q.beginPath();q.arc(64,64,60,0,7);q.fill();q.lineWidth=4;q.strokeStyle='#4a4743';q.stroke();q.fillStyle='#3a3835';for(let i=0;i<12;i++){const a=i*Math.PI/6;q.fillRect(64+Math.sin(a)*50-2,64-Math.cos(a)*50-(i%3?3:6),4,i%3?6:12)}},true);
+ const fm=new THREE.MeshLambertMaterial({map:face,transparent:true,alphaTest:.5});mesh(PLANE,fm,.12,cy,.27,1.25,1.25,1,g,true);
+ mesh(CYL||BOX,mat(0x8f8a82),.12,cy,.12,.66,.24,.66,g).rotation.x=Math.PI/2;
+ const hand=(len,w)=>{const h=new THREE.Group();h.position.set(.12,cy,.29);g.add(h);mesh(BOX,mat(0x222222),0,len/2,0,w,len,.02,h,true);return h};
+ GRAD={col,bot,H,hh:hand(.34,.05),hm:hand(.52,.035)};gradTick()}
+function gradTick(){if(!GRAD)return;const T=Math.max(-30,Math.min(40,window.TEMP_C));const f=.05+.9*(T+30)/70;GRAD.col.scale.y=GRAD.H*f;GRAD.col.position.y=GRAD.bot+GRAD.H*f/2;
+ const m=S.t%60,hr=(S.t/60)%12;GRAD.hm.rotation.z=-m/60*Math.PI*2;GRAD.hh.rotation.z=-hr/12*Math.PI*2}
+// ===== KHARKIV WORLD PACK: укрытия, локации, задания, репутация, журнал =====
+const KW=window.KharkivWorld;let KWC=null,KWst=null,kwAcc=0,kwAlertAcc=0,kwNearLm=null;const JLOG=[];
+const KWKX=()=>111320*Math.cos(D.lat0*Math.PI/180);
+function kwLL(x,z){return{lat:D.lat0-z/110540,lng:D.lon0+x/KWKX()}}
+function kwXZ(lat,lng){return{x:(lng-D.lon0)*KWKX(),z:-(lat-D.lat0)*110540}}
+function kwInMap(p){const q=kwXZ(p.lat,p.lng);return q.x>BX1&&q.x<BX2&&q.z>BZ1&&q.z<BZ2}
+function jlog(t){JLOG.push({t,at:Date.now(),d:'День '+S.day+' '+String(Math.floor(S.t/60)).padStart(2,'0')+':'+String(Math.floor(S.t%60)).padStart(2,'0')});if(JLOG.length>60)JLOG.shift();drawJlog();try{localStorage.setItem(KEY+'-jlog',JSON.stringify(JLOG.slice(-60)))}catch(e){}}
+function drawJlog(){const el=$('jlog');if(!el)return;const now=Date.now();el.innerHTML=JLOG.slice(-4).map(j=>`<div style="opacity:${Math.max(0,1-(now-j.at)/14000)}">${esc(j.t)}</div>`).join('')}
+function kwSyncIn(){const tp=inCar?inCar.g.position:P.position;const ll=kwLL(tp.x,tp.z);Object.assign(KWst,{lat:ll.lat,lng:ll.lng,money:S.money,day:S.day,minutesOfDay:Math.floor(S.t),isAlert:!!(ALERT&&ALERT.on)})}
+function kwSyncOut(){S.money=Math.round(KWst.money);S.rep=KWst.reputation;S.kwq=KWst.activeQuest;if(KWst.day!==S.day||Math.floor(S.t)!==KWst.minutesOfDay){S.day=KWst.day;S.t=KWst.minutesOfDay+(S.t%1)}kwHud();save()}
+function kwTarget(){const q=KWst&&KWst.activeQuest;if(!q)return null;const id=q.stage==='pickup'?q.pickupId:q.dropoffId;return KW.LANDMARKS.concat(KW.SHELTERS).find(p=>p.id===id)||null}
+function kwGps(){const t=kwTarget();if(!t){if(S.wp&&S.wp.kw)setWp(null);return}const q=kwXZ(t.lat,t.lng);setWp({x:q.x,z:q.z,n:t.name,kw:1})}
+function kwHud(){if(!KWst)return;$('rep').textContent='Репутация ★'+(+KWst.reputation).toFixed(2);const q=KWst.activeQuest;if(!q){$('qline').textContent='';return}const t=kwTarget();const left=q.deadlineTotalMinutes-(S.day*1440+Math.floor(S.t));
+ let d='';if(t){const p=kwXZ(t.lat,t.lng);const tp=inCar?inCar.g.position:P.position;d=' · '+Math.round(Math.hypot(p.x-tp.x,p.z-tp.z))+' м'}$('qline').textContent=`Задание: ${q.title} → ${t?t.name:''}${d} · осталось ${Math.max(0,left)} мин`}
+// расширение от Гемини: дубли с паком объединяем, новые точки и задания добавляем
+const KW_ALIAS={shevchenko_garden_ext:'shevchenko_garden',derzhprom_ext:'derzhprom',maidan_konstytutsii:'constitution_sq',dzerkalnyi_strumin:'dzerkalnyi_strumin'};
+const KW_SKIPACT={garden_coffee:1};
+function kwMergeExt(){const E=window.KharkivWorldExt;if(!E||KW.extMerged)return;KW.extMerged=1;
+ const cs=KW.LANDMARKS.find(l=>l.id==='constitution_sq');if(cs){cs.lat=49.99240;cs.lng=36.23090}// центр площади по OSM
+ for(const l of E.LANDMARKS){const id=KW_ALIAS[l.id];const ex=id&&KW.LANDMARKS.find(x=>x.id===id);
+  if(ex){for(const a of l.actions)if(!KW_SKIPACT[a.id]&&!ex.actions.some(b=>b.id===a.id))ex.actions.push(a);ex.source=ex.source||l.source}
+  else if(!KW.LANDMARKS.some(x=>x.id===l.id))KW.LANDMARKS.push(l)}
+ for(const q of E.QUEST_TEMPLATES){if(KW.QUEST_TEMPLATES.some(x=>x.id===q.id))continue;KW.QUEST_TEMPLATES.push(Object.assign({},q,{pickupId:KW_ALIAS[q.pickupId]||q.pickupId,dropoffId:KW_ALIAS[q.dropoffId]||q.dropoffId}))}}
+function kwInit(){
+ kwMergeExt();
+ // укрытия ставим на реальные входы в метро из OpenStreetMap (если есть в пределах 500 м), иначе остаются координаты модуля
+ const M=Z.filter(q=>q.metro);for(const sh of KW.SHELTERS){const nm=sh.name.replace(/^.*«|».*$/g,'');const p0=kwXZ(sh.lat,sh.lng);let best=null,bd=500;for(const q of M){if(!(q.metro||'').includes(nm.split(' ').pop()))continue;const d=Math.hypot(q.x-p0.x,q.z-p0.z);if(d<bd){bd=d;best=q}}
+  if(best){const ll=kwLL(best.x,best.z);sh.lat=ll.lat;sh.lng=ll.lng;sh.osm=true}sh.inMap=kwInMap(sh)}
+ for(const lm of KW.LANDMARKS)lm.inMap=kwInMap(lm);
+ KWst={reputation:S.rep!=null?S.rep:5,activeQuest:S.kwq||null};kwSyncIn();
+ KWC=new KW.KharkivWorldController({state:KWst,onLog:t=>jlog(t),onStateChange:()=>kwSyncOut(),advanceMinutes:d=>{KWst.minutesOfDay+=d;while(KWst.minutesOfDay>=1440){KWst.minutesOfDay-=1440;KWst.day++}}});
+ KWC._origAlert=KWC._checkAlertSafety.bind(KWC);KWC._checkAlertSafety=m=>{if(KWst.alertPen)return;const r0=KWst.reputation;KWC._origAlert(m);if(KWst.reputation<r0)KWst.alertPen=1};
+ try{const j=JSON.parse(localStorage.getItem(KEY+'-jlog')||'[]');JLOG.length=0;j.forEach(x=>JLOG.push(Object.assign(x,{at:0})))}catch(e){}
+ kwHud();kwGps()}
+function kwTick(dt){gradTick();if(!KWC||!running)return;kwAcc+=dt;drawJlog();if(kwAcc<1)return;kwAcc=0;kwSyncIn();
+ const was=KWst.activeQuest?KWst.activeQuest.stage+KWst.activeQuest.id:'';KWC._checkQuestProgress();const now=KWst.activeQuest?KWst.activeQuest.stage+KWst.activeQuest.id:'';if(was!==now){kwSyncOut();kwGps();if(!now&&was){const ok=JLOG.length&&/выполнено/.test(JLOG[JLOG.length-1].t);big(ok?'ЗАДАНИЕ ВЫПОЛНЕНО':'ЗАДАНИЕ ПРОВАЛЕНО',ok?'#7CFC5A':'#ff4040')}}
+ // тревога игры ↔ тревога модуля
+ if(ALERT.on&&!KWst.wasAlert){KWst.wasAlert=true;KWC.state.isAlert=false;KWC.triggerAlert(Math.round(Math.max(5,(ALERT.end||0)-absT())))}
+ if(!ALERT.on&&KWst.wasAlert){KWst.wasAlert=false;KWC.clearAlert()}
+ // штраф за тревогу вне укрытия — один раз за тревогу, после времени, нужного чтобы добежать до ближайшего метро
+ if(ALERT.on){if(!kwAlertAcc){const ns=KW.findNearestShelter(KWst.lat,KWst.lng);KWst.alertGrace=Math.max(60,Math.min(240,ns.distanceMeters/4+20));KWst.alertPen=0}kwAlertAcc+=1;
+  if(!KWst.alertPen&&kwAlertAcc>=KWst.alertGrace){KWst.alertPen=1;KWst.alertEndTotalMinutes=null;const ns=KW.findNearestShelter(KWst.lat,KWst.lng);if(ns.isInShelter)jlog('Тревогу переждали у укрытия: '+ns.shelter.name+'.');else{KWC._origAlert(3);kwSyncOut()}}}else{kwAlertAcc=0;KWst.alertPen=0}
+ // подсказка у локаций модуля
+ const tp=P.position;let lm=null;for(const l of KW.LANDMARKS){if(!l.inMap)continue;const p=kwXZ(l.lat,l.lng);if(Math.hypot(p.x-tp.x,p.z-tp.z)<30){lm=l;break}}
+ if(lm!==kwNearLm){kwNearLm=lm;if(lm&&!inCar)sub('E — '+lm.name+': '+lm.actions.map(a=>a.label).join(', '))}kwHud()}
+function kwLandmarkMenu(l){const open=KW.isLandmarkOpen(l,Math.floor(S.t));const qs=KWC.getAvailableQuests().filter(q=>q.pickupId===l.id);
+ openMenu(l.name.toUpperCase(),esc(l.description)+(open?'':' <b>Сейчас закрыто</b> (часы работы '+l.openHours[0]+':00–'+l.openHours[1]+':00).'),
+  l.actions.map(a=>[a.label,()=>{kwSyncIn();KWC.performLandmarkAction(l.id,a.id);kwSyncOut()},!open]).concat(qs.map(q=>['Взять задание: '+q.title,()=>{kwSyncIn();KWC.acceptQuest(q.id);kwSyncOut();kwGps()},!!KWst.activeQuest||!kwQuestOk(q),kwQuestNote(q)])).concat([['Задания Харькова',kwQuestMenu],['Уйти',null]]))}
+function kwQuestOk(q){const ps=KW.LANDMARKS.concat(KW.SHELTERS);return[q.pickupId,q.dropoffId].every(id=>{const p=ps.find(x=>x.id===id);return p&&p.inMap})}
+function kwQuestNote(q){if(!kwQuestOk(q))return 'точка за пределами нашей карты';return `₴${q.rewardMoney} · +${q.rewardRep}★ · ${q.deadlineMinutes} мин · нужна репутация ${q.minRep}★`}
+function kwQuestMenu(){kwSyncIn();const a=KWst.activeQuest;const list=KWC.getAvailableQuests();const all=KW.QUEST_TEMPLATES;
+ openMenu('ЗАДАНИЯ ХАРЬКОВА',a?`Сейчас: «${esc(a.title)}» — ${a.stage==='pickup'?'забрать':'доставить'}. ${esc(a.description)}`:'Выбери задание — метка GPS появится на карте.',
+  (a?[['Отказаться от задания (−0.4★)',()=>{KWst.reputation=Math.max(0,+(KWst.reputation-.4).toFixed(2));jlog('Отказ от задания «'+a.title+'» (−0.4 ★).');KWst.activeQuest=null;kwSyncOut();kwGps()}]]:[])
+  .concat(all.map(q=>[q.title,()=>{kwSyncIn();KWC.acceptQuest(q.id);kwSyncOut();kwGps()},!!a||!list.includes(q)||!kwQuestOk(q),list.includes(q)?kwQuestNote(q):'нужна репутация '+q.minRep+'★'])).concat([['Журнал событий',kwJournal],['Назад',null]]))}
+function kwJournal(){openMenu('ЖУРНАЛ',JLOG.length?JLOG.slice(-14).reverse().map(j=>`<small>${esc(j.d)}</small> ${esc(j.t)}`).join('<br>'):'Пока пусто.',[['Закрыть',null]])}
+function begin(sv,spot){
+ if(sv){Object.assign(S,{alerts:sv.alerts!==false,money:sv.money,fo:sv.fo,en:sv.en,t:sv.t,day:sv.day,ach:sv.ach||{},delivered:sv.delivered||0,wanted:0,rep:sv.rep!=null?sv.rep:5,kwq:sv.kwq||null,inv:sv.inv||{}});P.position.set(sv.x,0,sv.z)}
+ else{Object.assign(S,{money:2000,fo:70,en:90,t:540,day:1,ach:{},delivered:0,wanted:0,rep:5,kwq:null,inv:{}});try{localStorage.removeItem(KEY+'-jlog')}catch(e){}
+  if(spot==='nik'&&NIK.door){const d=NIK.door;const[px,pz]=freeSpot(355+Math.sin(d[2])*4,1362.5+Math.cos(d[2])*4);P.position.set(px,0,pz);camYaw=Math.atan2(px-d[0],pz-d[1]);P.rotation.y=camYaw+Math.PI}
+  else if(spot==='opera'){const o=(D.lm||[]).find(b=>/ХНАТОБ/.test(b.n))||{x:240,z:468};const[px,pz,a]=freeSpot(o.x+100,o.z+10);P.position.set(px,0,pz);camYaw=Math.atan2(px-o.x,pz-o.z);P.rotation.y=camYaw+Math.PI}
+  else{const m=Z.find(q=>q.metro&&/Держпром/.test(q.metro))||Z.find(q=>q.metro)||{x:0,z:0};P.position.set(m.x,0,m.z+3);if(blocked(P.position.x,P.position.z,.4))P.position.set(m.x+3,0,m.z)}}
+ applyHero(sv&&sv.hero);P.visible=true;running=true;tileTick(true);if(QUAL.lv==='high'||QUAL.lv==='mid')qualApply(QUAL.lv);closeMenu();kwInit();save();sub((HERO.name?esc(HERO.name)+', ':'')+(sv?'с возвращением! M — карта, F — машина, E — выбрать действие.':(STARTS[spot]||STARTS.derzh).t))}
+(async()=>{try{D=await loadCity()}catch(e){$('box').innerHTML='<h2>Ошибка</h2><p>Не удалось загрузить карту города (city.json): '+esc(String(e&&e.message||e))+'. Обнови страницу.</p>';return}
+ $('ld').textContent='Строим город…';await new Promise(r=>setTimeout(r,30));
+ build();lodBuildAll();for(const p of D.pts)if(p.t==="signal")SIG.push(p);{let eco=LITE||MOB;try{const v=localStorage.getItem('kh-eco');if(v==='1')eco=true;else if(v==='0'&&!LITE)eco=false}catch(e){}spawnTraffic(eco?80:150);spawnTraffic(3,true);spawnTrams();spawnPeds(eco?140:260)}spawnCops(10);console.timeEnd('build');LINO(scene);liftScene();chunkInstanced();collectSmall();bakeMap();freeStatic();
+ const sv=loadSave();openMenu('ХАРЬКОВ','Настоящий центр города по карте OpenStreetMap: площадь Свободы, Госпром, Сумская, сад Шевченко. Зима, ₴2000 в кармане.',
+  (sv?[['Продолжить ('+(sv.hero&&sv.hero.name?esc(sv.hero.name)+', ':'')+Math.floor(sv.money)+'₴, день '+sv.day+')',()=>begin(sv)]]:[]).concat([['Новая игра',()=>heroMenu(startMenu),0,'создать персонажа и выбрать, где начать']]));
+ $('box').insertAdjacentHTML('beforeend','<p class="keys">WASD — идти / ехать · Shift — бег · мышь с зажатой кнопкой или двойной клик — камера · F — сесть / угнать · E — выбрать · ЛКМ — удар · Пробел — тормоз · M — карта · Esc — пауза</p>')})();
+requestAnimationFrame(loop);
+window.__topple=()=>{toppleSax();return KWst.reputation};window.__saxEnd=()=>{SAX.t=.999;crowdTick(.1)};window.__poezK=()=>POEZ.K.map(q=>[q[0],q[1],q[2],+roadDist(q[0],q[1]).toFixed(1)]);window.__poezT=()=>POEZ.TR;window.__med=()=>MEDIAN.map(m=>[m[0].length,m[1]]);window.__poez=()=>({n:POEZ.K&&POEZ.K.length,tr:POEZ.TR&&POEZ.TR.length,c:[POEZ.MX,POEZ.MZ]});window.__cp=(c,f,s,dt)=>carPhys(c,f,s,dt);window.__mv=(c,dt)=>moveCar(c,dt);window.__nik=()=>({lift:NIK.lift,LY:NIK.LY,sax:SAX&&[SAX.x,SAX.z,SAX.down],crowd:CROWD.length,door:NIK.door});window.__game={S,P,CARS,Z,PEDS,ALERT,cam,scene,R,groundH,HZ_,get D(){return D},view(x,z,yaw,pitch){P.position.set(x,0,z);if(yaw!=null)camYaw=yaw;if(pitch!=null)camPitch=pitch}};
+}
