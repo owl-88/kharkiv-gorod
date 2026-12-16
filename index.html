@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru">
-<head><script>window.__BUILD="20261216140350"</script>
+<head><script>window.__BUILD="20261216141231"</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Харьков. Город</title>
@@ -1728,7 +1728,7 @@ if(!b.part&&b.n==='Будинок Торгівлі'){houseKit(b,{gf:4.4,wall:'#d
   if(b.n==='Villa Tartufo'){villaTartufo(b);tmpc.set('#2a2e31');tmpc.lerp(snowC,WINTER?.2:0);hipRoof(b.p,4.7+(EXB||0),3.2,m.cx,m.cz,ROOF,tmpc);continue}
   if(b.n==='Кристал'&&Math.hypot(m.cx-128,m.cz-370)<15){crystalCafe(b);continue}
   if(b.n==='Сьомий склад'){seventhSklad(b,m.cx,m.cz);continue}if(b.k==='retail'&&b.ad==='Григорія Сковороди, 37'){mcdPavilion(b,m.cx,m.cz);continue}
-  if(b.k==='commercial'&&Math.hypot(m.cx-486,m.cz+210)<4){stekliashka(b,m.cx,m.cz);continue}
+  if(b.k==='commercial'&&Math.hypot(m.cx-486,m.cz+210)<4){stekliashka(b,m.cx,m.cz);continue}if(b.ad==='Сумська, 72'&&b.n==='Platinum Plaza'){platinumPlaza(b);if(o)o.h=22;continue}
   if(b.k==='roof'&&Math.hypot(m.cx+101,m.cz-685.6)<4){okkoStation(b,m.cx,m.cz);continue}if(b.k==='roof'&&Math.hypot(m.cx+116.6,m.cz-675)<3){smallCanopy(b,m.cx,m.cz);continue}
   if(b.part&&b.mat==='glass'&&Math.hypot(m.cx-122,m.cz-1204)<8){museumCube(b,m.cx,m.cz);continue}if(b.part&&m.cx>250&&m.cx<315&&m.cz>990&&m.cz<1030){avePlaza(b);continue}// новий корпус Історичного музею — скляний куб з білою аркою (фото 2020–2023)
   if(phd){}else if(b.part&&/Банк «Північний»/.test(b.pn||'')){houseKit(b,HOUSEKIT['Сумська, 1']);gradusnyk(b,5.4,(b.h*.86-5.4)/.82);bankTop(b)}// фото всего южного фасада 2019 г. (градусник и часы — на фото)
@@ -2300,6 +2300,15 @@ function buildSigns(){const L=(D.sig||[]).filter(s=>s.k!=='s');if(!L.length)retu
   window.__hang=Object.values(HANG).reduce((a,b)=>a+b.length,0)}}
 
 // ===== «Стекляшка» біля метро «Університет» (фото 2020, Наталья Шамина): низький скляний павільйон під білим плоским козирком, на даху — світлодіодний екран =====
+/* БЦ Platinum Plaza, Сумська, 72 (фото allbc.info від користувача 16.12): суцільне скло в тонких рамах з окремими теплими (теракотовими) панелями, сірий кам'яний каркас — консоль-«рамка» над фасадом до Сумської, сірий верхній пояс з написом PLATINUM PLAZA, перший поверх — вітрини між світлими пілонами */
+function platinumPlaza(b){const p=b.p,H=22,G1=4.6;const gt=canvasTex(256,256,(g,w,h)=>{const r=mulberry(72);for(let y=0;y<4;y++)for(let x=0;x<6;x++){const warm=r()<.14;const gr=g.createLinearGradient(0,y*64,0,y*64+64);gr.addColorStop(0,warm?'#b9846a':'#8ea0ad');gr.addColorStop(1,warm?'#8f5c47':'#5d6f7c');g.fillStyle=gr;g.fillRect(x*w/6,y*64,w/6,64)}g.fillStyle='#3d4247';for(let x=0;x<=6;x++)g.fillRect(x*w/6-1.5,0,3,h);for(let y=0;y<=4;y++)g.fillRect(0,y*64-2,w,4)});gt.wrapS=gt.wrapT=THREE.RepeatWrapping;gt.repeat.set(1/7.2,1/14.4);
+ const GL=new THREE.MeshLambertMaterial({map:gt,emissive:0x0d1418}),GR=mat(0x8c9196),GR2=mat(0x6d7277),ST=mat(0xd9dbdc);
+ extrude(p,0,G1,[GR,new THREE.MeshLambertMaterial({color:0x2c3a44})]);extrude(scaleP(p,p.reduce((a,q)=>a+q[0],0)/p.length,p.reduce((a,q)=>a+q[1],0)/p.length,1.0),G1,H,[GR,GL]);extrude(scaleP(p,p.reduce((a,q)=>a+q[0],0)/p.length,p.reduce((a,q)=>a+q[1],0)/p.length,1.01),H-1.4,H,[GR,GR]);
+ /* фасад до Сумської — ребро з найменшою відстанню до дороги */let f=null;for(let i=0;i<p.length;i++){const A=p[i],C=p[(i+1)%p.length],L=Math.hypot(C[0]-A[0],C[1]-A[1]);if(L<12)continue;let nx=-(C[1]-A[1])/L,nz=(C[0]-A[0])/L;const mx=(A[0]+C[0])/2,mz=(A[1]+C[1])/2;if(pip(mx+nx*.4,mz+nz*.4,p)){nx=-nx;nz=-nz}const rd=roadDist(mx+nx*6,mz+nz*6);if(!f||rd<f.rd)f={rd,cx:mx,cz:mz,nx,nz,L}}if(!f)return;
+ const g=facGroup(f,0);const W=f.L;for(let k=0;k<=Math.round(W/6);k++)mesh(BOX,ST,-W/2+k*W/Math.round(W/6),G1/2,.25,.7,G1,.5,g);/* пілони вітрин */
+ mesh(BOX,GR,-W*.1,15.2,1.3,W*.75,1.4,2.6,g);mesh(BOX,GR,-W*.47,9.9,1.3,1.4,10.6,2.6,g);mesh(BOX,GR2,W*.27,10.5,.9,.9,9,1.8,g);/* консоль-рамка */
+ mesh(BOX,GR,0,G1+.25,.6,W+.4,.5,1.2,g);/* козирок над вітринами */
+ const sg=new THREE.Mesh(new THREE.PlaneGeometry(9,.9),new THREE.MeshLambertMaterial({map:canvasTex(512,52,(q,w,h)=>{q.clearRect(0,0,w,h);q.fillStyle='#f4f6f8';q.font='600 40px sans-serif';q.textAlign='center';q.textBaseline='middle';q.fillText('PLATINUM PLAZA',w/2,h/2+2)}),transparent:true,emissive:0x222222}));sg.position.set(W*.22,H-.7,.08);g.add(sg)}
 function stekliashka(b,cx,cz){const p=b.p;const WH=mat(0xf3f3f1);const gt=canvasTex(128,128,(g,w,h)=>{const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#8fa4b4');gr.addColorStop(1,'#3d4e5c');g.fillStyle=gr;g.fillRect(0,0,w,h);g.fillStyle='rgba(240,240,236,.95)';for(let x=0;x<w;x+=32)g.fillRect(x,0,4,h);g.fillRect(0,h-14,w,14)});gt.wrapS=gt.wrapT=THREE.RepeatWrapping;gt.repeat.set(1/2.4,1/3);
  /* уточнено за фото користувача 15.12 (outdoor-online): цоколь з чорного полірованого граніту ~1 м, над ним смуга вітрин-лайтбоксів у вузьких рамах, зверху — масивний білий кам'яний пояс-козирок */
  const BG=new THREE.MeshPhongMaterial({color:0x17191a,shininess:90,specular:0x666666});const MR=new THREE.MeshLambertMaterial({map:canvasTex(128,64,(c,w,h)=>{c.fillStyle='#eeeeea';c.fillRect(0,0,w,h);for(let k=0;k<500;k++){const v=215+Math.random()*30|0;c.fillStyle=`rgb(${v},${v},${v-3})`;c.fillRect(Math.random()*w,Math.random()*h,3,1)}c.fillStyle='rgba(120,120,120,.35)';for(let x=0;x<w;x+=42)c.fillRect(x,0,1,h);c.fillRect(0,h/2,w,1)})});

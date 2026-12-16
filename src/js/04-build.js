@@ -105,7 +105,7 @@ if(!b.part&&b.n==='Будинок Торгівлі'){houseKit(b,{gf:4.4,wall:'#d
   if(b.n==='Villa Tartufo'){villaTartufo(b);tmpc.set('#2a2e31');tmpc.lerp(snowC,WINTER?.2:0);hipRoof(b.p,4.7+(EXB||0),3.2,m.cx,m.cz,ROOF,tmpc);continue}
   if(b.n==='Кристал'&&Math.hypot(m.cx-128,m.cz-370)<15){crystalCafe(b);continue}
   if(b.n==='Сьомий склад'){seventhSklad(b,m.cx,m.cz);continue}if(b.k==='retail'&&b.ad==='Григорія Сковороди, 37'){mcdPavilion(b,m.cx,m.cz);continue}
-  if(b.k==='commercial'&&Math.hypot(m.cx-486,m.cz+210)<4){stekliashka(b,m.cx,m.cz);continue}
+  if(b.k==='commercial'&&Math.hypot(m.cx-486,m.cz+210)<4){stekliashka(b,m.cx,m.cz);continue}if(b.ad==='Сумська, 72'&&b.n==='Platinum Plaza'){platinumPlaza(b);if(o)o.h=22;continue}
   if(b.k==='roof'&&Math.hypot(m.cx+101,m.cz-685.6)<4){okkoStation(b,m.cx,m.cz);continue}if(b.k==='roof'&&Math.hypot(m.cx+116.6,m.cz-675)<3){smallCanopy(b,m.cx,m.cz);continue}
   if(b.part&&b.mat==='glass'&&Math.hypot(m.cx-122,m.cz-1204)<8){museumCube(b,m.cx,m.cz);continue}if(b.part&&m.cx>250&&m.cx<315&&m.cz>990&&m.cz<1030){avePlaza(b);continue}// новий корпус Історичного музею — скляний куб з білою аркою (фото 2020–2023)
   if(phd){}else if(b.part&&/Банк «Північний»/.test(b.pn||'')){houseKit(b,HOUSEKIT['Сумська, 1']);gradusnyk(b,5.4,(b.h*.86-5.4)/.82);bankTop(b)}// фото всего южного фасада 2019 г. (градусник и часы — на фото)
