@@ -95,7 +95,7 @@ window.__spot=k=>spotXZ(k);function spotXZ(k){const lm=re=>(D.lm||[]).find(b=>re
 // ===== Дім гравця: адреса (вулиця й номер — з адрес OSM), старт біля під'їзду, мітка «Дім»; E біля під'їзду — квартира.
 // Квартира — окрема легка сцена далеко за межами міста. Планування — типова однокімнатна (умовно, не з плану реального будинку); висота стелі — від висоти й поверховості будинку з OSM;
 // оздоблення — за описом фото користувача (сучасний ремонт однушки) =====
-let HOMES=null;window.__hf=q=>homeFind(q);window.__hl=()=>homesList();const APT={on:false,built:false,AX:-2600,AZ:-2600,y:0,H:2.7,SEG:[],blk(x,z,r){/* у квартирі — власна перевірка стін (поза сіткою міста); зовнішній контур — жорстка межа */const lx=x-this.AX,lz=z-this.AZ;if(lx<.06+r||lx>this.OW-.06-r||lz<.06+r||lz>this.OD-.06-r)return{apt:1};for(const s of this.SEG)if(segD(lx,lz,s[0],s[1],s[2],s[3])[0]<r+s[4]/2)return{apt:1};return null}};window.__apt=APT;window.__apt=APT;
+let HOMES=null;window.__hf=q=>homeFind(q);window.__hl=()=>homesList();const APT={on:false,built:false,AX:-2600,AZ:-2600,y:0,H:2.7,SEG:[],blk(x,z,r){/* у квартирі — власна перевірка стін (поза сіткою міста); зовнішній контур — жорстка межа */const lx=x-this.AX,lz=z-this.AZ;if(lx<(this.X0||0)+.06+r||lx>this.OW-.06-r||lz<.06+r||lz>this.OD-.06-r)return{apt:1};for(const s of this.SEG)if(segD(lx,lz,s[0],s[1],s[2],s[3])[0]<r+s[4]/2)return{apt:1};return null}};window.__apt=APT;window.__apt=APT;
 function homesList(){if(HOMES)return HOMES;HOMES=[];for(const b of D.b){if(b.part||!b.ad||!/[А-Яа-яІіЇїЄєҐґ]/.test(b.ad)||!/\d/.test(b.ad))continue;const kk=b.k||'yes';if(!['apartments','residential','house','dormitory','detached'].includes(kk)&&!(kk==='yes'&&!b.n))continue;
   let cx=0,cz=0;for(const q of b.p){cx+=q[0];cz+=q[1]}cx/=b.p.length;cz/=b.p.length;if(cx<BX1+15||cx>BX2-15||cz<BZ1+15||cz>BZ2-15)continue;const e=nearRoadPt(cx,cz);if(!e)continue;
   // двері — точка фасаду, найближча до дороги
@@ -111,7 +111,11 @@ function homeMenu(back,pick){const L=homesList();const opts=L.map(h=>`<option va
  openMenu('ВАШ ДОМ','Укажите адрес: улица и номер дома (только дома на карте центра). Квартиру и этаж выбирать не нужно — этаж будет случайным.',[['Назад',()=>(back||startMenu)()]]);
  const box=$('box');const d=document.createElement('div');d.innerHTML=`<input id="haddr" list="hlist" placeholder="Например: Сумська, 12" style="width:100%;font-size:16px;padding:8px;margin:6px 0;box-sizing:border-box"><datalist id="hlist">${opts}</datalist><div id="hmsg" style="min-height:1.2em;color:#ffb3a7"></div><button id="hgo">Начать у дома</button>`;box.insertBefore(d,box.querySelector('button')||null);
  const go=()=>{const h=homeFind($('haddr').value);if(!h){$('hmsg').textContent='Такого жилого дома нет на карте центра. Начните вводить улицу — появятся подсказки.';return}setHome(h);if(pick)startMenu();else begin(null,'home')};$('hgo').onclick=go;if(pick){$('hgo').textContent='Далее';if(S.home&&S.home.ad)$('haddr').value=S.home.ad}$('haddr').onkeydown=e=>{if(e.key==='Enter')go()};setTimeout(()=>{try{$('haddr').focus()}catch(e){}},50)}
-function homeZ(){if(!S.home)return;for(let i=Z.length-1;i>=0;i--)if(Z[i].home)Z.splice(i,1);Z.push({home:1,name:'Ваш дом',ad:S.home.ad,x:S.home.dx+S.home.nx*.6,z:S.home.dz+S.home.nz*.6,acts:[['Зайти домой',0,{fn:enterApt}]]})}
+function homeZ(){if(!S.home)return;for(let i=Z.length-1;i>=0;i--)if(Z[i].home)Z.splice(i,1);Z.push({home:1,name:'Ваш дом',ad:S.home.ad,x:S.home.dx+S.home.nx*.6,z:S.home.dz+S.home.nz*.6,acts:[['Зайти домой',0,{fn:enterApt}],['Купить квартиру побольше',0,{fn:aptBuyMenu}]]})}
+/* ігрові ціни (на прохання власника — щоб реально заробити таксі й доставками): повна вартість квартири; обмін — продаємо свою, доплачуємо різницю */
+const APT_PRICE={1:40000,2:100000,3:190000},USD_UAH=1;
+function aptBuyMenu(){const n=(S.home&&S.home.rooms)||1;const area=r=>Math.round(39+(r-1)*3.6*5.4*(APT.K||1.046)**2);const it=[];for(const r of[2,3]){if(r<=n)continue;const pay=Math.round((APT_PRICE[r]-APT_PRICE[n])*USD_UAH/1000)*1000;it.push([`${r}-комнатная, ≈${area(r)} м² — доплата ₴${pay.toLocaleString('ru-RU')}`,()=>{if(S.money<pay){sub('Не хватает денег на доплату.');pause();return}S.money-=pay;S.home.rooms=r;if(APT.G){scene.remove(APT.G);APT.G.traverse(o=>{if(o.geometry)o.geometry.dispose()});APT.G=null}APT.built=false;APT.scaled=0;for(let i=Z.length-1;i>=0;i--)if(Z[i].apt)Z.splice(i,1);save();sub(`Поздравляем! Теперь у вас ${r}-комнатная квартира (${area(r)} м²).`);closeMenu()},S.money<pay]);}
+ openMenu('КВАРТИРА',n>=3?'У вас уже 3-комнатная.':`Сейчас: ${n}-комнатная, ${area(n)} м². Обмен: продаёте свою и доплачиваете разницу. `,it.concat([['Назад',()=>closeMenu()]]))}
 // ---- квартира
 function aptBuild(){if(APT.built)return;APT.built=true;const AX=APT.AX,AZ=APT.AZ;APT.y=TH(AX,AZ)+300;const Y=APT.y,H=APT.H=(S.home&&S.home.H)||2.7;const G=new THREE.Group();G.position.set(AX,Y,AZ);G.userData.dr=1;G.visible=false;scene.add(G);APT.G=G;APT.SEG=[];
  const tx=(w,h,f)=>{const t=canvasTex(w,h,f);t.wrapS=t.wrapT=THREE.RepeatWrapping;return t};const L=(o)=>new THREE.MeshLambertMaterial(o);
@@ -126,12 +130,20 @@ function aptBuild(){if(APT.built)return;APT.built=true;const AX=APT.AX,AZ=APT.AZ
  wallT.repeat.set(6,4);const WALL=L({map:wallT}),WH=L({color:0xf6f6f3}),CEIL=L({color:0xfbfbfa,emissive:0x202020}),OAK=L({map:oakT}),HER=L({map:herT}),STN=L({map:stoneT}),MAR=L({map:marT}),DG=L({color:0x4a4d50}),BR=L({color:0x6b4a32}),GLS=new THREE.MeshPhongMaterial({color:0xbfdcef,transparent:true,opacity:.35,shininess:90,side:THREE.DoubleSide}),CHR=new THREE.MeshPhongMaterial({color:0xdfe3e6,shininess:120,specular:0xffffff});
  const box=(m,x,y,z,sx,sy,sz)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),m);o.position.set(x,y,z);G.add(o);return o};
  const plane=(m,x,y,z,sx,sy,ry,rx)=>{const o=new THREE.Mesh(new THREE.PlaneGeometry(sx,sy),m);o.position.set(x,y,z);o.rotation.y=ry||0;if(rx)o.rotation.x=rx;G.add(o);return o};
- const W=(x0,z0,x1,z1,m,th)=>{th=th||.12;const sx=Math.abs(x1-x0)||th,sz=Math.abs(z1-z0)||th;box(m||WALL,(x0+x1)/2,H/2,(z0+z1)/2,sx,H,sz);APT.SEG.push([x0,z0,x1,z1,th])};APT.OW=6.6;APT.OD=5.4;
+ const BEDS=[],zz2=(n,x,z)=>BEDS.push([n,x,z]);const W=(x0,z0,x1,z1,m,th)=>{th=th||.12;const sx=Math.abs(x1-x0)||th,sz=Math.abs(z1-z0)||th;box(m||WALL,(x0+x1)/2,H/2,(z0+z1)/2,sx,H,sz);APT.SEG.push([x0,z0,x1,z1,th])};APT.OW=6.6;APT.OD=5.4;
  // підлоги / стеля
  const fl=(m,x0,z0,x1,z1,rep)=>{const o=plane(m,(x0+x1)/2,.01,(z0+z1)/2,x1-x0,z1-z0,0,-Math.PI/2);if(m.map){const t=m.map;t.repeat.set((x1-x0)/(rep||2),(z1-z0)/(rep||2))}};
  fl(OAK,0,0,3.4,5.4,2.4);fl(HER,3.4,0,6.6,2.8,1.6);fl(HER,3.4,2.8,5.0,5.4,1.6);fl(L({map:BT_F}),5.0,2.8,6.6,5.4,1.2);plane(CEIL,3.3,H,2.7,6.6,5.4,0,Math.PI/2);
  // стіни (зовнішні й перегородки з дверними прорізами)
- W(0,0,.9,0);W(2.5,0,4.3,0);W(5.5,0,6.6,0);W(0,5.4,3.8,5.4);W(4.7,5.4,6.6,5.4);W(0,0,0,5.4);W(6.6,0,6.6,5.4);
+ W(0,0,.9,0);W(2.5,0,4.3,0);W(5.5,0,6.6,0);W(0,5.4,3.8,5.4);W(4.7,5.4,6.6,5.4);const NR=Math.max(1,Math.min(3,(S.home&&S.home.rooms)||1));APT.X0=-3.6*(NR-1);if(NR>1){W(0,0,0,.5);W(0,1.4,0,5.4);box(WALL,0,H-.25,.95,.12,.5,.9)}else W(0,0,0,5.4);W(6.6,0,6.6,5.4);
+ /* куплені кімнати (2- і 3-кімнатна): спальні 3,6×5,4 м ліворуч від вітальні — двері біля вікна, вікно, ліжко, шафа, радіатор, світильник */
+ for(let k=1;k<NR;k++){const x0=-3.6*k,x1=x0+3.6;fl(OAK,x0,0,x1,5.4,2.4);plane(CEIL,(x0+x1)/2,H,2.7,3.6,5.4,0,Math.PI/2);W(x0,0,x0+1.0,0);W(x0+2.6,0,x1,0);box(WALL,x0+1.8,H-.25,0,1.6,.5,.12);box(WALL,x0+1.8,.45,0,1.6,.9,.12);W(x0,5.4,x1,5.4);
+  if(k===NR-1)W(x0,0,x0,5.4);else{W(x0,0,x0,.5);W(x0,1.4,x0,5.4);box(WALL,x0,H-.25,.95,.12,.5,.9)}
+  plane(GLS,x0+1.8,1.55,.0,1.6,1.3);box(WH,x0+1.8,.92,.1,1.7,.05,.28);box(WH,x0+1.8,.5,.12,1.2,.55,.08);/* вікно, підвіконня, радіатор */
+  box(L({color:0x7a5a40}),x0+1.8,.22,4.2,1.7,.36,2.1);box(L({color:0xf3f1ec}),x0+1.8,.47,4.25,1.6,.18,1.95);box(L({color:0x6a4a33}),x0+1.8,.7,5.3,1.75,.95,.08);for(const sx of[-.45,.45])box(L({color:0xffffff}),x0+1.8+sx,.6,5.05,.6,.12,.35);box(L({color:k===1?0x5c7a99:0x8a6a8a}),x0+1.8,.57,3.8,1.62,.04,1.3);
+  box(L({color:0xe9e4dc}),x0+.35,1.1,2.6,.6,2.2,1.6);box(L({color:0x9a9184}),x0+.66,1.1,2.6,.01,2.0,.02);/* шафа */
+  box(L({color:0xfff6e0,emissive:0xfff0d0,emissiveIntensity:.6}),x0+1.8,H-.05,2.7,.5,.06,.5);
+  zz2('Кровать',x0+1.8,3.9)}
  W(3.4,0,3.4,3.35);W(3.4,4.25,3.4,5.4);W(3.4,2.8,3.65,2.8);W(4.45,2.8,6.6,2.8);W(5.0,2.8,5.0,3.6);W(5.0,4.35,5.0,5.4);
  // перемички над прорізами
  for(const[x,z,sx,sz]of[[.9+.8,0,1.6,.2],[4.9,0,1.2,.2],[4.25,5.4,.9,.2],[3.4,3.8,.12,.9],[4.05,2.8,.8,.12],[5.0,3.97,.12,.75]])box(WALL,x,H-.25,z,sx,.5,sz);
@@ -173,15 +185,15 @@ function aptBuild(){if(APT.built)return;APT.built=true;const AX=APT.AX,AZ=APT.AZ
  // світло: тепле загальне + точкові
  const am=new THREE.PointLight(0xfff1dc,.9,9);am.position.set(1.7,H-.4,2.7);G.add(am);const am2=new THREE.PointLight(0xffffff,.7,6);am2.position.set(4.8,H-.3,1.4);G.add(am2);const am3=new THREE.PointLight(0xffffff,.5,4);am3.position.set(4.6,H-.3,4.1);G.add(am3);const am4=new THREE.PointLight(0xfff6ea,.7,4);am4.position.set(5.8,H-.3,4.0);G.add(am4);
  // інтерактив: диван — сон; холодильник — їжа; шафа — одяг; двері — вийти
- /* площа за словами власника — 39 м²: план 6,6×5,4 м пропорційно збільшено */APT.K=Math.sqrt(39/(6.6*5.4));const zz=(name,x,z,acts)=>Z.push({apt:1,name,x:AX+x*APT.K,z:AZ+z*APT.K,acts});
+ /* площа за словами власника — 39 м²: план 6,6×5,4 м пропорційно збільшено */APT.K=Math.sqrt(39/(6.6*5.4));const zz=(name,x,z,acts)=>Z.push({apt:1,name,x:AX+x*APT.K,z:AZ+z*APT.K,acts});for(const[n2,x2,z2]of BEDS)zz(n2,x2,z2,[['Поспати до ранку',0,{fn:aptSleep}]]);
  zz('Диван-ліжко',1.2,3.6,[['Поспати до ранку',0,{fn:aptSleep}],['Подрімати 2 години',0,{fn:()=>{skip(120);S.en=Math.min(100,S.en+25);sub('Подремали. Силы +25.');save()}}]]);
  zz('Холодильник',5.6,2.3,[['Поесть дома',0,{fn:()=>{S.fo=Math.min(100,S.fo+45);skip(20);sub('Поели дома. Сытость +45.');save()}}],['Попить чаю',0,{fn:()=>{S.en=Math.min(100,S.en+5);skip(10);sub('Чай с печеньем.');save()}}]]);
  zz('Душ',5.9,4.0,[['Принять душ',0,{fn:()=>{skip(15);S.en=Math.min(100,S.en+10);sub('Приняли душ. Бодрость +10.');save()}}]]);zz('Шкаф',1.1,4.4,[['Переодеться',0,{fn:()=>heroMenu(()=>{closeMenu()})}]]);
  zz('Входная дверь',4.25,4.9,[['Выйти на улицу',0,{fn:exitApt}],['Сохранить игру',0,{fn:()=>{save();sub('Сохранено.')}}]])}
 function aptSleep(){const m=S.t%1440;const toMorning=((7*60-m)+1440)%1440||1440;skip(Math.min(toMorning,12*60));S.en=100;sub('Выспались. Силы 100%.');save()}
-function aptScale(){const K=APT.K||1;if(APT.scaled||!APT.G)return;APT.scaled=1;APT.G.scale.set(K,1,K);APT.SEG=APT.SEG.map(q=>[q[0]*K,q[1]*K,q[2]*K,q[3]*K,q[4]*K]);APT.OW*=K;APT.OD*=K}
+function aptScale(){const K=APT.K||1;if(APT.scaled||!APT.G)return;APT.scaled=1;APT.G.scale.set(K,1,K);APT.SEG=APT.SEG.map(q=>[q[0]*K,q[1]*K,q[2]*K,q[3]*K,q[4]*K]);APT.OW*=K;APT.OD*=K;APT.X0=(APT.X0||0)*K}
 function enterApt(){if(!S.home)return;if(inCar){sub('Сначала выйдите из машины.');return}aptBuild();aptScale();APT.G.visible=true;/* світильники квартири рахуються лише поки ми в ній */APT.ret=[P.position.x,P.position.z];APT.on=true;P.position.set(APT.AX+4.2*(APT.K||1),APT.y,APT.AZ+4.7*(APT.K||1));P.rotation.y=Math.PI;camYaw=0;
- sub(`Дома: ${S.home.ad}, ${S.home.fl}-й этаж${S.home.lv>1?' из '+S.home.lv:''}. Однокомнатная, 39 м². E у дивана — спать, у холодильника — есть, у шкафа — переодеться, у двери — выйти.`)}
+ sub(`Дома: ${S.home.ad}, ${S.home.fl}-й этаж${S.home.lv>1?' из '+S.home.lv:''}. ${['Одно','Двух','Трёх'][((S.home.rooms||1)-1)]}комнатная, ${Math.round(39+((S.home.rooms||1)-1)*3.6*5.4*(APT.K||1.046)**2)} м². E у дивана — спать, у холодильника — есть, у шкафа — переодеться, у двери — выйти.`)}
 function exitApt(){APT.on=false;if(APT.G)APT.G.visible=false;P.visible=true;resize();const h=S.home;const[x,z]=APT.ret||[h.x,h.z];P.position.set(h?h.x:x,TH(h?h.x:x,h?h.z:z),h?h.z:z);sub('Вы на улице, у своего подъезда.')}
 // ===== адмін-меню (вхід — ім'я персонажа «бог»; захист від випадкового входу, не пароль — код сторінки відкритий) =====
 const ADM={free:false,freeze:false,dbg:false,lay:null,fp:{x:0,y:0,z:0,yaw:0,pitch:-.3},fc:0,ft:0,fps:0,dens:1};window.__adm=ADM;
