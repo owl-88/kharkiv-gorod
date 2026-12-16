@@ -203,7 +203,7 @@ function enterApt(){if(!S.home)return;if(inCar){sub('Сначала выйдит
 const MET={on:false,st:null,AX:-3300,AZ:-2600,y:0,G:{},R:[],C:[],
  fy(lx,lz){if(lz<-70){/* під'їзд: марш 6→12 м піднімається на 3 м */return lx<6?0:lx<12?(lx-6)/6*3:3}if(lx<-16)return 7;if(lx<0&&Math.abs(lz)<2.7)return 7*(-lx/16);return 0},
  blk(x,z,r){const lx=x-this.AX,lz=z-this.AZ;let ok=false;for(const q of this.R)if(lx>q[0]+r&&lx<q[1]-r&&lz>q[2]+r&&lz<q[3]-r){ok=true;break}if(!ok)return{met:1};for(const c of this.C)if(Math.abs(lx-c[0])<c[2]+r&&Math.abs(lz-c[1])<c[3]+r)return{met:1};return null}};window.__met=MET;
-MET.R=[[-34,-16,-7,7],[-16.5,.5,-2.6,2.6],[0,80,-9.1,9.1],[.6,18.4,59.3,60.7],[.3,14.3,-81.2,-79.4],[12,14.3,-81.2,-77.6]];
+MET.R=[[-34,-15.5,-7,7],[-17,1,-2.6,2.6],[0,80,-9.1,9.1],[.6,18.4,59.3,60.7],[.3,14.3,-81.2,-79.4],[12,14.3,-81.2,-77.6]];
 function metBuild(st){if(MET.G[st])return MET.G[st];MET.y=TH(MET.AX,MET.AZ)+420;const G=new THREE.Group();G.position.set(MET.AX,MET.y,MET.AZ);G.userData.dr=1;G.visible=false;scene.add(G);MET.G[st]=G;const U=st==='Університет',SY=U?'U':st==='Держпром'?'D':st==='Історичний музей'?'I':'K';
  const tx=(w,h,f,rx,ry)=>{const t=canvasTex(w,h,f);t.wrapS=t.wrapT=THREE.RepeatWrapping;if(rx)t.repeat.set(rx,ry);return t};const LM=(c,m,e)=>new THREE.MeshLambertMaterial({color:c,map:m||null,emissive:e!=null?e:c,emissiveIntensity:.26});
  const gran=(c0,n)=>tx(128,128,(g,w,h)=>{g.fillStyle=c0;g.fillRect(0,0,w,h);for(let k=0;k<1400;k++){const v=Math.random()*255|0;g.fillStyle=`rgba(${v},${v},${v},.13)`;g.fillRect(Math.random()*w,Math.random()*h,2,2)}g.fillStyle='rgba(40,40,40,.35)';g.fillRect(0,0,w,1);g.fillRect(0,0,1,h)},n,n);
@@ -247,7 +247,7 @@ function metBuild(st){if(MET.G[st])return MET.G[st];MET.y=TH(MET.AX,MET.AZ)+420;
  return G}
 /* рух потягів: цикл 70 с — прибуття (8 с, гальмування), стоянка 22 с, відправлення (8 с); другий бік — зі зсувом на 35 с */
 function metPhase(sd){const t=(performance.now()/1000+(sd>0?0:35))%70;return t}
-function metTick(){if(!MET.TR)return;for(const T of MET.TR){const t=metPhase(T.userData.sd);let x;if(t<8){const u=t/8;x=2+120*(1-u)*(1-u)}else if(t<30)x=2;else if(t<38){const u=(t-30)/8;x=2-120*u*u}else x=500;T.position.x=x;T.visible=x<400}}
+function metTick(){/* ескалатор їде сам: ліва стрічка (z<0) — вниз до платформи, права — вгору, 0,75 м/с; на ньому можна ще й іти */{const now=performance.now(),dt=Math.min(.1,(now-(MET.lt||now))/1000);MET.lt=now;if(MET.st&&MET.st!=='pod'&&!inCar){const lx=P.position.x-MET.AX,lz=P.position.z-MET.AZ;if(lx>-16&&lx<0&&Math.abs(lz)<2.6){const v=lz<0?.75:-.75,nx=P.position.x+v*dt;if(!blocked(nx,P.position.z,.3))P.position.x=nx}}}if(!MET.TR)return;for(const T of MET.TR){const t=metPhase(T.userData.sd);let x;if(t<8){const u=t/8;x=2+120*(1-u)*(1-u)}else if(t<30)x=2;else if(t<38){const u=(t-30)/8;x=2-120*u*u}else x=500;T.position.x=x;T.visible=x<400}}
 function metEnter(st,where){if(inCar){sub('Сначала выйдите из машины.');return}if(APT.on)exitApt();for(const k in MET.G)MET.G[k].visible=false;MET.C=[];if(MET.G[st]){MET.G[st].parent.remove(MET.G[st]);delete MET.G[st]}const G=metBuild(st);G.visible=true;if(!MET.on)MET.ret=[P.position.x,P.position.z];MET.on=true;MET.st=st;
  if(where==='plat'){P.position.set(MET.AX+40,MET.y,MET.AZ+3.5);P.rotation.y=0;camYaw=Math.PI/2}else{P.position.set(MET.AX-31,MET.y+7,MET.AZ);P.rotation.y=-Math.PI/2;camYaw=-Math.PI/2}
  for(let i=Z.length-1;i>=0;i--)if(Z[i].met)Z.splice(i,1);const zz=(name,x,z,acts)=>Z.push({met:1,name,x:MET.AX+x,z:MET.AZ+z,acts});
