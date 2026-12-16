@@ -32,7 +32,7 @@ const sky=new THREE.Mesh(new THREE.SphereGeometry(LITE?370:560,32,16),new THREE.
    vec3 cc=mix(lit,shade,thick*.85)+sunC*pow(sd,6.)*.35*cDay*(1.-thick);
    float fade=smoothstep(0.,.18,d.y);col=mix(col,cc,c*fade*.95);}
   gl_FragColor=vec4(col,1.);}`}));scene.add(sky);
-function resize(){R.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.fov=cam.aspect<1?Math.min(82,62/Math.pow(cam.aspect,.35)):62;/* вертикальний екран телефону — ширший огляд */cam.updateProjectionMatrix()}
+let BASEFOV=62;function resize(){R.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.fov=BASEFOV=cam.aspect<1?Math.min(82,62/Math.pow(cam.aspect,.35)):62;/* вертикальний екран телефону — ширший огляд */cam.updateProjectionMatrix()}
 /* ПК: м'яке затінення в кутах і стиках (SSAO з буфера глибини того ж кадру — сцена малюється один раз) + згладжування країв (FXAA); на телефонах і в LITE вимкнено */
 let POST=null;try{if(!LITE&&!MOB&&R.capabilities.isWebGL2&&!/[?&]noao/.test(location.search)){
  const mkRT=(w,h,d)=>{const t=new THREE.WebGLRenderTarget(w,h,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:!!d});if(d){t.depthTexture=new THREE.DepthTexture(w,h);t.depthTexture.type=THREE.UnsignedIntType}return t};
