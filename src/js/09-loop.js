@@ -105,7 +105,7 @@ function homesList(){if(HOMES)return HOMES;HOMES=[];for(const b of D.b){if(b.par
 function homeFind(q){q=(q||'').trim().toLowerCase().replace(/\s+/g,' ').replace(/^(вул\.?|вулиця|улица|ул\.?)\s*/,'');if(!q)return null;const L=homesList();return L.find(h=>h.ad.toLowerCase()===q)||L.find(h=>h.ad.toLowerCase().startsWith(q))||L.find(h=>h.ad.toLowerCase().includes(q))||null}
 function homeMenuIngame(){homeMenu(closeMenu);const b=$('hgo');if(b){b.textContent='Это мой дом';b.onclick=()=>{const h=homeFind($('haddr').value);if(!h){$('hmsg').textContent='Такого жилого дома нет на карте центра.';return}setHome(h);homeZ();closeMenu();save();sub('Дом: '+S.home.ad+' ('+S.home.fl+'-й этаж). Метка «Дом» на карте.')}}}
 function setHome(h){const lv=Math.max(1,Math.min(25,Math.round(h.h/3.25)));const fl=h.k==='house'?1:1+Math.floor(Math.random()*lv);const H=Math.max(2.5,Math.min(3.4,h.h/lv-.35));
- /* новий дім — квартиру перебудуємо з його висотою стелі */if(APT.G){scene.remove(APT.G);APT.G.traverse(o=>{if(o.geometry)o.geometry.dispose()});APT.G=null}APT.built=false;for(let i=Z.length-1;i>=0;i--)if(Z[i].apt)Z.splice(i,1);
+ /* новий дім — квартиру перебудуємо з його висотою стелі */if(APT.G){scene.remove(APT.G);APT.G.traverse(o=>{if(o.geometry)o.geometry.dispose()});APT.G=null}APT.built=false;APT.scaled=0;for(let i=Z.length-1;i>=0;i--)if(Z[i].apt)Z.splice(i,1);
  S.home={ad:h.ad,x:h.dx+h.nx*1.6,z:h.dz+h.nz*1.6,dx:h.dx,dz:h.dz,nx:h.nx,nz:h.nz,fl,lv,H:+H.toFixed(2)}}
 function homeMenu(back,pick){const L=homesList();const opts=L.map(h=>`<option value="${esc(h.ad)}">`).join('');
  openMenu('ВАШ ДОМ','Укажите адрес: улица и номер дома (только дома на карте центра). Квартиру и этаж выбирать не нужно — этаж будет случайным.',[['Назад',()=>(back||startMenu)()]]);
@@ -173,14 +173,15 @@ function aptBuild(){if(APT.built)return;APT.built=true;const AX=APT.AX,AZ=APT.AZ
  // світло: тепле загальне + точкові
  const am=new THREE.PointLight(0xfff1dc,.9,9);am.position.set(1.7,H-.4,2.7);G.add(am);const am2=new THREE.PointLight(0xffffff,.7,6);am2.position.set(4.8,H-.3,1.4);G.add(am2);const am3=new THREE.PointLight(0xffffff,.5,4);am3.position.set(4.6,H-.3,4.1);G.add(am3);const am4=new THREE.PointLight(0xfff6ea,.7,4);am4.position.set(5.8,H-.3,4.0);G.add(am4);
  // інтерактив: диван — сон; холодильник — їжа; шафа — одяг; двері — вийти
- const zz=(name,x,z,acts)=>Z.push({apt:1,name,x:AX+x,z:AZ+z,acts});
+ /* площа за словами власника — 39 м²: план 6,6×5,4 м пропорційно збільшено */APT.K=Math.sqrt(39/(6.6*5.4));const zz=(name,x,z,acts)=>Z.push({apt:1,name,x:AX+x*APT.K,z:AZ+z*APT.K,acts});
  zz('Диван-ліжко',1.2,3.6,[['Поспати до ранку',0,{fn:aptSleep}],['Подрімати 2 години',0,{fn:()=>{skip(120);S.en=Math.min(100,S.en+25);sub('Подремали. Силы +25.');save()}}]]);
  zz('Холодильник',5.6,2.3,[['Поесть дома',0,{fn:()=>{S.fo=Math.min(100,S.fo+45);skip(20);sub('Поели дома. Сытость +45.');save()}}],['Попить чаю',0,{fn:()=>{S.en=Math.min(100,S.en+5);skip(10);sub('Чай с печеньем.');save()}}]]);
  zz('Душ',5.9,4.0,[['Принять душ',0,{fn:()=>{skip(15);S.en=Math.min(100,S.en+10);sub('Приняли душ. Бодрость +10.');save()}}]]);zz('Шкаф',1.1,4.4,[['Переодеться',0,{fn:()=>heroMenu(()=>{closeMenu()})}]]);
  zz('Входная дверь',4.25,4.9,[['Выйти на улицу',0,{fn:exitApt}],['Сохранить игру',0,{fn:()=>{save();sub('Сохранено.')}}]])}
 function aptSleep(){const m=S.t%1440;const toMorning=((7*60-m)+1440)%1440||1440;skip(Math.min(toMorning,12*60));S.en=100;sub('Выспались. Силы 100%.');save()}
-function enterApt(){if(!S.home)return;if(inCar){sub('Сначала выйдите из машины.');return}aptBuild();APT.G.visible=true;/* світильники квартири рахуються лише поки ми в ній */APT.ret=[P.position.x,P.position.z];APT.on=true;P.position.set(APT.AX+4.2,APT.y,APT.AZ+4.7);P.rotation.y=Math.PI;camYaw=0;
- sub(`Дома: ${S.home.ad}, ${S.home.fl}-й этаж${S.home.lv>1?' из '+S.home.lv:''}. Планировка — типовая однокомнатная (условно). E у дивана — спать, у холодильника — есть, у шкафа — переодеться, у двери — выйти.`)}
+function aptScale(){const K=APT.K||1;if(APT.scaled||!APT.G)return;APT.scaled=1;APT.G.scale.set(K,1,K);APT.SEG=APT.SEG.map(q=>[q[0]*K,q[1]*K,q[2]*K,q[3]*K,q[4]*K]);APT.OW*=K;APT.OD*=K}
+function enterApt(){if(!S.home)return;if(inCar){sub('Сначала выйдите из машины.');return}aptBuild();aptScale();APT.G.visible=true;/* світильники квартири рахуються лише поки ми в ній */APT.ret=[P.position.x,P.position.z];APT.on=true;P.position.set(APT.AX+4.2*(APT.K||1),APT.y,APT.AZ+4.7*(APT.K||1));P.rotation.y=Math.PI;camYaw=0;
+ sub(`Дома: ${S.home.ad}, ${S.home.fl}-й этаж${S.home.lv>1?' из '+S.home.lv:''}. Однокомнатная, 39 м². E у дивана — спать, у холодильника — есть, у шкафа — переодеться, у двери — выйти.`)}
 function exitApt(){APT.on=false;if(APT.G)APT.G.visible=false;P.visible=true;resize();const h=S.home;const[x,z]=APT.ret||[h.x,h.z];P.position.set(h?h.x:x,TH(h?h.x:x,h?h.z:z),h?h.z:z);sub('Вы на улице, у своего подъезда.')}
 // ===== адмін-меню (вхід — ім'я персонажа «бог»; захист від випадкового входу, не пароль — код сторінки відкритий) =====
 const ADM={free:false,freeze:false,dbg:false,lay:null,fp:{x:0,y:0,z:0,yaw:0,pitch:-.3},fc:0,ft:0,fps:0,dens:1};window.__adm=ADM;
