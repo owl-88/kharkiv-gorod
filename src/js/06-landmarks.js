@@ -624,12 +624,25 @@ function seventhSklad(b,cx,cz){extrude(b.p,0,b.h,[mat(0x4a4038),brickMat()]);
  const pts=[];for(let i=0;i<b.p.length;i++){const a=b.p[i],c=b.p[(i+1)%b.p.length],L=Math.hypot(c[0]-a[0],c[1]-a[1]);for(let t=1;t<L;t+=1.2)pts.push([a[0]+(c[0]-a[0])*t/L,a[1]+(c[1]-a[1])*t/L])}
  const bulb=new THREE.MeshBasicMaterial({color:0xffd98a});inst(SPH,bulb,pts.filter((q,i)=>i%2===0),(q,o)=>{o.position.set(q[0],(EXB||0)+3.4,q[1]);o.scale.setScalar(.07)});
  LM.push(['«Сьомий склад»',cx,cz,'#8a4a35'])}
-// ===== McDonald's (Григорія Сковороди, 37, біля метро «Архітектора Бекетова»): скляний павільйон під темним фризом; за даними OSM і мережі зараз тимчасово зачинений =====
-function mcdPavilion(b,cx,cz){const gt=canvasTex(128,128,(g,w,h)=>{const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#5d6e78');gr.addColorStop(1,'#2a333a');g.fillStyle=gr;g.fillRect(0,0,w,h);g.fillStyle='#2b2b2b';for(let x=0;x<w;x+=32)g.fillRect(x,0,3,h)});gt.wrapS=gt.wrapT=THREE.RepeatWrapping;gt.repeat.set(1/2.5,1/3.6);
- extrude(b.p,0,3.6,[mat(0x2f2f2f),new THREE.MeshPhongMaterial({map:gt,shininess:70})]);extrude(scaleP(b.p,cx,cz,1.03),3.6,4.6,[mat(0x2f2f2f),mat(0x3a3530)]);
- let best=null;for(let i=0;i<b.p.length;i++){const a=b.p[i],c=b.p[(i+1)%b.p.length],L=Math.hypot(c[0]-a[0],c[1]-a[1]);if(L<5)continue;let nx=-(c[1]-a[1])/L,nz=(c[0]-a[0])/L;if(pip((a[0]+c[0])/2+nx*.5,(a[1]+c[1])/2+nz*.5,b.p)){nx=-nx;nz=-nz}const mx=(a[0]+c[0])/2,mz=(a[1]+c[1])/2;const rd=roadDist(mx+nx*4,mz+nz*4);if(!best||rd<best.rd)best={rd,mx,mz,nx,nz,L}}
- if(best){sign("McDonald's",best.mx+best.nx*.2,4.1,best.mz+best.nz*.2,Math.atan2(best.nx,best.nz),'#2f2f2f','#ffc72c',Math.min(5,best.L*.5));sign('Тимчасово зачинено',best.mx+best.nx*.08,2.2,best.mz+best.nz*.08,Math.atan2(best.nx,best.nz),'#f4f4f2','#222',1.8,false)}
- addPoly(b.p,4.6,"McDonald's");LM.push(["McDonald's",cx,cz,'#ffc72c'])}
+// ===== McDonald's (Григорія Сковороди, 37, біля метро «Архітектора Бекетова»), за фото користувача 16.12 (kh.vgorode.ua; БудОгляд/Нацполіція 2024): одноповерховий павільйон — стіни з коричневих горизонтальних дерев'яних панелей на світлому цоколі, вітрини й двері в темних рамах, по периметру темно-зелений фриз з білими літерами McDonald's і жовтою «М», над входом — похилий навіс з коричневих ламелей, біла панель DRIVE; за OSM зараз зачинений. Окремий «короб» OSM 9,9 м усередині павільйону на фото не видно — не малюємо =====
+function mcdPavilion(b,cx,cz){const bb=[1e9,1e9,-1e9,-1e9];for(const[x,z]of b.p){bb[0]=Math.min(bb[0],x);bb[1]=Math.min(bb[1],z);bb[2]=Math.max(bb[2],x);bb[3]=Math.max(bb[3],z)}
+  const y0=0,H=3.4,FR=1.1;
+ const wood=canvasTex(128,128,(g,w,h)=>{g.fillStyle='#7a4a2a';g.fillRect(0,0,w,h);for(let y=0;y<h;y+=16){g.fillStyle=y%32?'#8a5633':'#6f4226';g.fillRect(0,y,w,14);g.fillStyle='rgba(0,0,0,.35)';g.fillRect(0,y+14,w,2)}});wood.wrapS=wood.wrapT=THREE.RepeatWrapping;wood.repeat.set(1/2,1/1.2);
+ const plinth=mat(0xd9d5cc),frame=mat(0x2a2c2e),green=mat(0x2f5446),glass=new THREE.MeshPhongMaterial({color:0x3a4a55,shininess:90,emissive:0x0a0f12});
+ extrude(b.p,y0,y0+.5,[plinth,plinth]);extrude(b.p,y0+.5,y0+H,[mat(0x3a3530),new THREE.MeshLambertMaterial({map:wood})]);extrude(scaleP(b.p,cx,cz,1.02),y0+H,y0+H+FR,[mat(0x4a4744),green]);
+ const faces=[];for(let i=0;i<b.p.length;i++){const a=b.p[i],c=b.p[(i+1)%b.p.length],L=Math.hypot(c[0]-a[0],c[1]-a[1]);if(L<4)continue;let nx=-(c[1]-a[1])/L,nz=(c[0]-a[0])/L;if(pip((a[0]+c[0])/2+nx*.5,(a[1]+c[1])/2+nz*.5,b.p)){nx=-nx;nz=-nz}const mx=(a[0]+c[0])/2,mz=(a[1]+c[1])/2;faces.push({a,c,L,nx,nz,mx,mz,rd:roadDist(mx+nx*4,mz+nz*4)})}
+ faces.sort((p,q)=>p.rd-q.rd);
+ for(const[fi,f]of faces.entries()){const ry=Math.atan2(f.nx,f.nz),ux=(f.c[0]-f.a[0])/f.L,uz=(f.c[1]-f.a[1])/f.L;
+  /* вітрини в темних рамах: на фасаді до вулиці — широкі, на інших — по одній біля кутів */const gw=fi===0?Math.min(f.L*.45,9):Math.min(3,f.L*.25);const gx=f.mx+(fi===0?ux*f.L*.15:0),gz=f.mz+(fi===0?uz*f.L*.15:0);
+  const gp=mesh(BOX,frame,gx+f.nx*.06,y0+1.85,gz+f.nz*.06,gw+.2,2.9,.1);gp.rotation.y=ry;const gl=mesh(BOX,glass,gx+f.nx*.12,y0+1.85,gz+f.nz*.12,gw,2.7,.04);gl.rotation.y=ry;
+  for(let t=-gw/2+1.5;t<gw/2;t+=1.5){const m2=mesh(BOX,frame,gx+ux*t+f.nx*.14,y0+1.85,gz+uz*t+f.nz*.14,.07,2.7,.05);m2.rotation.y=ry}
+  if(fi<2&&f.L>8){sign("McDonald's",f.mx-ux*f.L*.12+f.nx*.62,y0+H+FR/2,f.mz-uz*f.L*.12+f.nz*.62,ry,'#2f5446','#ffffff',Math.min(6,f.L*.45),false);sign('M',f.mx-ux*(f.L*.12+Math.min(6,f.L*.45)*.62)+f.nx*.62,y0+H+FR/2,f.mz-uz*(f.L*.12+Math.min(6,f.L*.45)*.62)+f.nz*.62,ry,'#2f5446','#ffc72c',1,false)}}
+ const f=faces[0];if(f){const ry=Math.atan2(f.nx,f.nz),ux=(f.c[0]-f.a[0])/f.L,uz=(f.c[1]-f.a[1])/f.L;
+  /* похилий навіс з ламелей над входом */const slat=mat(0x8a5633);const cw=Math.min(8,f.L*.4),bx=f.mx+ux*f.L*.15,bz=f.mz+uz*f.L*.15;for(let k=0;k<12;k++){const t=-cw/2+k*cw/11;const s2=mesh(BOX,slat,bx+ux*t+f.nx*.9,y0+H+FR+.55,bz+uz*t+f.nz*.9,.12,.08,2.2);s2.rotation.order='YXZ';s2.rotation.set(-.45,ry,0)}
+  mesh(BOX,slat,bx+f.nx*.1,y0+H+FR+.15,bz+f.nz*.1,cw,.12,.3).rotation.y=ry;
+  sign('DRIVE',f.mx+ux*(f.L*.45-1)+f.nx*.62,y0+H+FR/2,f.mz+uz*(f.L*.45-1)+f.nz*.62,ry,'#f4f4f2','#555',1.6,false);
+  sign('Тимчасово зачинено',bx+f.nx*.2,y0+2.1,bz+f.nz*.2,ry,'#f4f4f2','#222',1.8,false)}
+ addPoly(b.p,H+FR,"McDonald's");LM.push(["McDonald's",cx,cz,'#ffc72c'])}
 
 // ================= ЛАВОЧКИ вдоль дорожек =================
 function benches(BE){const segs=[];for(const r of D.paths.concat(D.roads)){const w=r.w||(r.t==='pedestrian'?7:r.t==='steps'?3:r.t==='path'?1.8:2.6);for(let i=1;i<r.p.length;i++)segs.push([r.p[i-1],r.p[i],w])}
