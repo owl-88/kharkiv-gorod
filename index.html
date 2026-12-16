@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru">
-<head><script>window.__BUILD="20261216154924"</script>
+<head><script>window.__BUILD="20261216155315"</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Харьков. Город</title>
@@ -3871,7 +3871,7 @@ function step(dt,now){
  for(const c of CARS)if(c.ai&&c!==inCar)aiCar(c,dt);for(const c of TRAMS)tramTick(c,dt);
  for(const p of PEDS){if(p.free){if(p.down>0){p.down-=dt;p.g.rotation.x=-1.4}else p.g.rotation.x=0;continue}if(p.g.visible)pedTick(p,dt);else{p.s+=p.sp*dt;if(p.s>=p.L)pedTick(p,dt)}}
  pedSeparate(dt);
- if(!inCar){let gy=TH(P.position.x,P.position.z)+(groundH(P.position.x,P.position.z)||walkH(P.position.x,P.position.z));if(APT.on)gy=APT.y;else if(MET.on)gy=MET.y+MET.fy(P.position.x-MET.AX,P.position.z-MET.AZ);else if(NIK.poly&&NIK.lv&&pip(P.position.x,P.position.z,NIK.poly))gy=NIK.LY[NIK.lv+3];else if(NIK.lv&&NIK.poly&&!pip(P.position.x,P.position.z,NIK.poly))NIK.lv=0;P.position.y=Math.abs(gy-P.position.y)>3?gy:P.position.y+(gy-P.position.y)*Math.min(1,dt*14)}
+ if(!inCar){let gy=TH(P.position.x,P.position.z)+(groundH(P.position.x,P.position.z)||walkH(P.position.x,P.position.z));if(MET.on)metTick();if(APT.on)gy=APT.y;else if(MET.on)gy=MET.y+MET.fy(P.position.x-MET.AX,P.position.z-MET.AZ);else if(NIK.poly&&NIK.lv&&pip(P.position.x,P.position.z,NIK.poly))gy=NIK.LY[NIK.lv+3];else if(NIK.lv&&NIK.poly&&!pip(P.position.x,P.position.z,NIK.poly))NIK.lv=0;P.position.y=Math.abs(gy-P.position.y)>3?gy:P.position.y+(gy-P.position.y)*Math.min(1,dt*14)}
  if(HG){for(const c of CARS){const g=c.g;if(!g.visible&&!c.ai)continue;const y=g.rotation.y,fx=Math.sin(y),fz=Math.cos(y),h=(c.L||4)/2;const hf=TH(g.position.x+fx*h,g.position.z+fz*h),hb=TH(g.position.x-fx*h,g.position.z-fz*h);g.position.y=(hf+hb)/2;g.rotation.order='YXZ';g.rotation.x=-Math.atan2(hf-hb,h*2)+(c.pitchD||0);g.rotation.z=c.roll||0}
   for(const p of PEDS)if(p.g.visible)p.g.position.y=TH(p.g.position.x,p.g.position.z)+walkH(p.g.position.x,p.g.position.z);if(!inCar&&P.visible===false){} }
  admHud(dt);alertTick();kwTick(dt);taxiTick(dt);tdTick(dt);lifeTick(dt);try{sndTick(dt)}catch(e){}crowdTick(dt);FLAGS.forEach((f,i)=>f.rotation.z=Math.sin(now/600+i)*.08);
@@ -4014,7 +4014,15 @@ function metBuild(st){if(MET.G[st])return MET.G[st];MET.y=TH(MET.AX,MET.AZ)+420;
  /* підлога/стіни */const FL=LM(U?0x7e5a4e:0xb9b8b4,gran(U?'#7e5a4e':'#b9b8b4',1),U?0x3a2a24:0x55554f),WL=LM(U?0xe8dccb:0xc7ccd1,null),CE=LM(U?0xe6d2c4:0xf2f2ef,null),TW=LM(0xbfc8cf,tx(256,128,(g,w,h)=>{g.fillStyle='#c3ccd3';g.fillRect(0,0,w,h);for(let k=0;k<900;k++){g.fillStyle='rgba(255,255,255,.12)';g.fillRect(Math.random()*w,Math.random()*h,3,1)}g.fillStyle='#4b4f55';g.fillRect(0,h*.62,w,h*.38);g.fillStyle='rgba(30,30,30,.5)';for(let x=0;x<w;x+=64)g.fillRect(x,0,1,h)},10,1),0x5c646a);
  B(FL,40,-.1,0,80,.2,19);/* край платформи — світла смуга */B(LM(0xe9e4d6),40,0,9.3,80,.02,.35);B(LM(0xe9e4d6),40,0,-9.3,80,.02,.35);
  /* колії: лоток, рейки, колійні стіни */for(const sd of[-1,1]){B(LM(0x3a3633,null,0x1a1817),40,-1.15,sd*11.8,80,.1,4.6);B(LM(0x6d6a66),40,-.6,sd*9.55,80,1.1,.1);for(const r of[-.76,.76])B(LM(0x8c8f93,null,0x444648),40,-.95,sd*11.8+r,80,.16,.08);B(TW,40,2.6,sd*14.2,80,7.4,.3)}
- /* торці */B(WL,80.15,2.6,0,.3,7.4,28.8);for(const sd of[-1,1])B(WL,-.15,2.6,sd*8.6,.3,7.4,11.6);
+ /* торці */B(WL,80.15,2.6,0,.3,7.4,19);for(const sd of[-1,1]){B(WL,-.15,2.6,sd*6.15,.3,7.4,6.7);/* колійні тунелі за торцями — темні */const tn=LM(0x16181a,null,0x050505);for(const tx2 of[-30,110]){B(tn,tx2,1.4,sd*11.8,60,.2,4.6);B(tn,tx2,1.4,sd*14.1,60,5,.2);B(tn,tx2,1.4,sd*9.5,60,5,.2);B(tn,tx2,3.9,sd*11.8,60,.2,4.6)}B(WL,80.15,4.6,sd*11.8,.3,3.4,4.6);B(WL,-.15,4.6,sd*11.8,.3,3.4,4.6)}
+ /* потяг 81-718/719 (фото uk/ru.wikipedia від користувача 16.12): низ блакитний, біла смуга, верх салатово-зелений, сіра торцева маска з двома червоними вогнями вгорі й шістьма фарами внизу; 5 вагонів по ~19 м */
+ MET.TR=[];for(const sd of[-1,1]){const T=new THREE.Group();G.add(T);const side=canvasTex(512,128,(g,w,h)=>{g.fillStyle='#9fcf6a';g.fillRect(0,0,w,h*.52);g.fillStyle='#f1f3ef';g.fillRect(0,h*.52,w,h*.07);g.fillStyle='#86b5d8';g.fillRect(0,h*.59,w,h*.41);g.strokeStyle='rgba(60,80,100,.35)';for(let y=h*.66;y<h;y+=h*.09){g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke()}
+   for(let k=0;k<4;k++){const x=w*(.1+k*.26);g.fillStyle='#d9dde0';g.fillRect(x,h*.12,w*.09,h*.84);g.fillStyle='#2c3640';g.fillRect(x+4,h*.17,w*.09/2-6,h*.36);g.fillRect(x+w*.045+2,h*.17,w*.09/2-6,h*.36);if(k<3){g.fillStyle='#2c3640';g.fillRect(x+w*.12,h*.17,w*.1,h*.3)}}});
+  const BM=new THREE.MeshLambertMaterial({map:side,emissive:0x333333}),RM=LM(0x9aa0a4),FM=LM(0x51575d);
+  /* голова — з боку −x (потяг приходить з +x і йде в −x) */for(let k=0;k<5;k++){const cz=k*19.4;const body=new THREE.Mesh(new THREE.BoxGeometry(19,3.1,2.7),[BM,BM,RM,RM,BM,BM]);body.position.set(cz+9.5,.55,0);T.add(body)}
+  const fr=new THREE.Group();fr.position.set(-.05,.55,0);fr.rotation.y=Math.PI;T.add(fr);mesh(BOX,FM,0,0,0,.2,3.1,2.72,fr,true);mesh(BOX,new THREE.MeshLambertMaterial({color:0x22303a,emissive:0x0a1218}),.11,.6,-.65,.04,1.1,1,fr,true);mesh(BOX,new THREE.MeshLambertMaterial({color:0x22303a,emissive:0x0a1218}),.11,.6,.6,.04,1.1,.9,fr,true);
+  for(const zz of[-1.05,1.05])mesh(BOX,new THREE.MeshBasicMaterial({color:0xff2a1a}),.14,1.4,zz,.05,.24,.24,fr,true);for(let k=0;k<6;k++)mesh(BOX,new THREE.MeshBasicMaterial({color:0xfff6dc}),.14,-.75,(k<3?-.75:.3)+(k%3)*.22,.05,.16,.16,fr,true);
+  T.position.set(500,0,sd*11.8);T.userData.sd=sd;MET.TR.push(T)}
  /* стеля */if(U){B(CE,40,6.2,0,80,.3,9.6);/* овальні ніші в стелі з люстрами — по осі зали */const ring=LM(0xf6eee6);const lm=new THREE.MeshBasicMaterial({color:0xfff6e0}),cr=new THREE.MeshPhongMaterial({color:0xdfe8f2,emissive:0x8a95a5,shininess:120,transparent:true,opacity:.85});
    for(let x=6;x<80;x+=10){const ov=new THREE.Mesh(new THREE.CylinderGeometry(3.2,3.2,.5,28,1,true),ring);ov.scale.set(1.25,1,1);ov.position.set(x,5.85,0);G.add(ov);const dk=new THREE.Mesh(new THREE.CircleGeometry(3.2,28),LM(0xf3ecea));dk.rotation.x=Math.PI/2;dk.scale.set(1.25,1,1);dk.position.set(x,6.05,0);G.add(dk);
     /* люстра: ярус кришталевих підвісок навколо світлої кулі */const ch=new THREE.Group();ch.position.set(x,4.6,0);G.add(ch);mesh(BOX,lm,0,.2,0,.5,.5,.5,ch,true);const sp=new THREE.Mesh(new THREE.SphereGeometry(.32,10,8),lm);ch.add(sp);for(let k=0;k<14;k++){const a=k/14*6.283;const c=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,1.1,5),cr);c.position.set(Math.cos(a)*.75,.15,Math.sin(a)*.75);ch.add(c)}mesh(BOX,ring,0,1.05,0,.06,1.6,.06,ch,true)}
@@ -4034,10 +4042,13 @@ function metBuild(st){if(MET.G[st])return MET.G[st];MET.y=TH(MET.AX,MET.AZ)+420;
  /* двері виходу */for(const z of[-3,0,3])B(new THREE.MeshPhongMaterial({color:0x9fb6c4,emissive:0x34414a,transparent:true,opacity:.75}),-33.9,8.3,z,.08,2.6,2.6);
  const l1=new THREE.PointLight(0xfff4e2,.9,46);l1.position.set(40,4.2,0);G.add(l1);const l2=new THREE.PointLight(0xf2f6ff,.8,30);l2.position.set(-25,10.4,0);G.add(l2);
  return G}
+/* рух потягів: цикл 70 с — прибуття (8 с, гальмування), стоянка 22 с, відправлення (8 с); другий бік — зі зсувом на 35 с */
+function metPhase(sd){const t=(performance.now()/1000+(sd>0?0:35))%70;return t}
+function metTick(){if(!MET.TR)return;for(const T of MET.TR){const t=metPhase(T.userData.sd);let x;if(t<8){const u=t/8;x=2+120*(1-u)*(1-u)}else if(t<30)x=2;else if(t<38){const u=(t-30)/8;x=2-120*u*u}else x=500;T.position.x=x;T.visible=x<400}}
 function metEnter(st,where){if(inCar){sub('Сначала выйдите из машины.');return}if(APT.on)exitApt();for(const k in MET.G)MET.G[k].visible=false;MET.C=[];if(MET.G[st]){MET.G[st].parent.remove(MET.G[st]);delete MET.G[st]}const G=metBuild(st);G.visible=true;if(!MET.on)MET.ret=[P.position.x,P.position.z];MET.on=true;MET.st=st;
  if(where==='plat'){P.position.set(MET.AX+40,MET.y,MET.AZ+3.5);P.rotation.y=0;camYaw=Math.PI/2}else{P.position.set(MET.AX-31,MET.y+7,MET.AZ);P.rotation.y=-Math.PI/2;camYaw=-Math.PI/2}
  for(let i=Z.length-1;i>=0;i--)if(Z[i].met)Z.splice(i,1);const zz=(name,x,z,acts)=>Z.push({met:1,name,x:MET.AX+x,z:MET.AZ+z,acts});
- zz('Выход в город',-32.5,0,[['Выйти на улицу',0,{fn:metExit}]]);for(const[x,z]of[[30,8.8],[30,-8.8],[60,8.8],[60,-8.8],[12,-8.8],[12,8.8]])zz('Посадка на поезд',x,z,[...metDest(st)]);
+ zz('Выход в город',-32.5,0,[['Выйти на улицу',0,{fn:metExit}]]);for(const[x,z]of[[30,8.8],[30,-8.8],[60,8.8],[60,-8.8],[12,-8.8],[12,8.8]])zz('Посадка на поезд',x,z,metDest(st).map(a=>[a[0],a[1],{fn:()=>{const t=metPhase(z>0?1:-1);if(t<8||t>=30){const w=Math.ceil(t<8?8-t:78-t);closeMenu();sub('Поезда нет — прибудет через '+w+' с.');return}a[2].fn()}}]));
  sub(`Станция «${st}». К поезду — на край платформы (E), выход — через турникеты наверх.`);gain('metroIn','Спустились в харьковское метро')}
 function metDest(st){const all=[...new Set(Z.filter(q=>q.metro).map(q=>q.metro))].concat(['Держпром']).filter((v,i,a)=>a.indexOf(v)===i&&v!==st);return all.map(n=>['До станции «'+n+'»',0,{fn:()=>{closeMenu();skip(4);if(n==='Університет'||n==='Держпром'){metEnter(n,'plat');return}const q=Z.find(z=>z.metro===n);metExit(q?[q.x,q.z]:null);sub('Доехали. Станция «'+n+'».')}}])}
 function metExit(at){if(!MET.on)return;MET.on=false;for(const k in MET.G)MET.G[k].visible=false;for(let i=Z.length-1;i>=0;i--)if(Z[i].met)Z.splice(i,1);P.visible=true;resize();let x,z;if(Array.isArray(at)){[x,z]=at}else if(MET.st==='Держпром'){x=158;z=-274}else{const q=Z.find(q=>q.metro===MET.st);[x,z]=q?[q.x,q.z]:(MET.ret||[0,0])}
