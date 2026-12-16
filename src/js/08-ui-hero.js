@@ -363,7 +363,10 @@ const BMc=$('bigmap');let bmT=null;const mapOpen=()=>$('mapov').style.display===
 function openMap(){if(document.pointerLockElement)document.exitPointerLock();for(const k in K)K[k]=0;$('mapov').style.display='flex';{const tp=inCar?inCar.g.position:P.position;BV.z=2.5;BV.px=tp.x-(BMP.X0+BMP.WW/2);BV.pz=tp.z-(BMP.Z0+BMP.HH/2)}drawBig()}
 function closeMap(){$('mapov').style.display='none'}
 let BV={z:1,px:0,pz:0};
-function drawBig(){const r=BMc.getBoundingClientRect(),dpr=Math.min(2,devicePixelRatio||1);const k0=Math.min(r.width/BMP.WW,r.height/BMP.HH)*.98;const k=k0*BV.z;const cxw=BMP.X0+BMP.WW/2+BV.px,czw=BMP.Z0+BMP.HH/2+BV.pz;bmT={k,ox:r.width/2-cxw*k,oz:r.height/2-czw*k};BMc.width=r.width*dpr;BMc.height=r.height*dpr;const g=BMc.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);
+/* велика карта: розмір полотна міняємо лише коли змінився (інакше щоразу перевиділяється буфер), перетягування малюємо раз на кадр */
+function bmCalc(){const r=BMc.getBoundingClientRect();const k0=Math.min(r.width/BMP.WW,r.height/BMP.HH)*.98;const k=k0*BV.z;const cxw=BMP.X0+BMP.WW/2+BV.px,czw=BMP.Z0+BMP.HH/2+BV.pz;bmT={k,ox:r.width/2-cxw*k,oz:r.height/2-czw*k};return r}
+let bmRaf=0;function reqBig(){if(!bmRaf)bmRaf=requestAnimationFrame(()=>{bmRaf=0;drawBig()})}
+function drawBig(){const r=bmCalc(),dpr=Math.min(2,devicePixelRatio||1);const cw=Math.round(r.width*dpr),ch=Math.round(r.height*dpr);if(BMc.width!==cw||BMc.height!==ch){BMc.width=cw;BMc.height=ch};const k=bmT.k;const g=BMc.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);
  g.fillStyle='#0b121b';g.fillRect(0,0,r.width,r.height);g.save();g.translate(bmT.ox,bmT.oz);g.scale(k,k);g.drawImage(BMP.c,BMP.X0,BMP.Z0,BMP.WW,BMP.HH);g.restore();const P2=(x,z)=>[bmT.ox+x*k,bmT.oz+z*k];
  const boxes=[];const free=(x,y,w,h)=>{if(x<0||y<0||x+w>r.width||y+h>r.height)return false;for(const b of boxes)if(x<b[0]+b[2]&&x+w>b[0]&&y<b[1]+b[3]&&y+h>b[1])return false;boxes.push([x,y,w,h]);return true};
  // ориентиры и метро — главное
@@ -384,12 +387,12 @@ function drawBig(){const r=BMc.getBoundingClientRect(),dpr=Math.min(2,devicePixe
  const tp=inCar?inCar.g.position:P.position;const[a,b]=P2(tp.x,tp.z);g.save();g.translate(a,b);g.rotate(Math.PI-(inCar?inCar.g.rotation.y:P.rotation.y));g.fillStyle='#d3262e';g.strokeStyle='#fff';g.lineWidth=3;g.beginPath();g.moveTo(0,-14);g.lineTo(-10,11);g.lineTo(10,11);g.closePath();g.stroke();g.fill();g.restore()}
 // перетаскивание и масштаб большой карты (мышь, колесо, пальцы), тап — метка GPS
 {let drag=null,pinch=null,moved=false;const W2=(cx,cy)=>{const r=BMc.getBoundingClientRect();return[(cx-r.left-bmT.ox)/bmT.k,(cy-r.top-bmT.oz)/bmT.k]};
- const zoomAt=(f,cx,cy)=>{const[wx,wz]=W2(cx,cy);BV.z=Math.max(1,Math.min(8,BV.z*f));drawBig();const[wx2,wz2]=W2(cx,cy);BV.px+=wx-wx2;BV.pz+=wz-wz2;drawBig()};
+ const zoomAt=(f,cx,cy)=>{const[wx,wz]=W2(cx,cy);BV.z=Math.max(1,Math.min(8,BV.z*f));bmCalc();const[wx2,wz2]=W2(cx,cy);BV.px+=wx-wx2;BV.pz+=wz-wz2;reqBig()};
  BMc.addEventListener('wheel',e=>{e.preventDefault();zoomAt(e.deltaY<0?1.2:1/1.2,e.clientX,e.clientY)},{passive:false});
  BMc.addEventListener('touchstart',e=>{if(e.touches.length===2){const[a,b]=e.touches;pinch={d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)};drag=null}else{drag={x:e.touches[0].clientX,y:e.touches[0].clientY};moved=false}},{passive:true});
- BMc.addEventListener('touchmove',e=>{e.preventDefault();if(pinch&&e.touches.length===2){const[a,b]=e.touches;const d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);zoomAt(d/pinch.d,(a.clientX+b.clientX)/2,(a.clientY+b.clientY)/2);pinch.d=d;moved=true}else if(drag){const t=e.touches[0];const dx=t.clientX-drag.x,dy=t.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4)moved=true;BV.px-=dx/bmT.k;BV.pz-=dy/bmT.k;drag={x:t.clientX,y:t.clientY};drawBig()}},{passive:false});
+ BMc.addEventListener('touchmove',e=>{e.preventDefault();if(pinch&&e.touches.length===2){const[a,b]=e.touches;const d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);zoomAt(d/pinch.d,(a.clientX+b.clientX)/2,(a.clientY+b.clientY)/2);pinch.d=d;moved=true}else if(drag){const t=e.touches[0];const dx=t.clientX-drag.x,dy=t.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4)moved=true;BV.px-=dx/bmT.k;BV.pz-=dy/bmT.k;drag={x:t.clientX,y:t.clientY};bmCalc();reqBig()}},{passive:false});
  BMc.addEventListener('touchend',e=>{if(e.touches.length<2)pinch=null;if(!e.touches.length)drag=null});
- BMc.addEventListener('mousedown',e=>{drag={x:e.clientX,y:e.clientY};moved=false});addEventListener('mousemove',e=>{if(!drag||!mapOpen()||e.buttons!==1)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4)moved=true;BV.px-=dx/bmT.k;BV.pz-=dy/bmT.k;drag={x:e.clientX,y:e.clientY};drawBig()});addEventListener('mouseup',()=>{drag=null});
+ BMc.addEventListener('mousedown',e=>{drag={x:e.clientX,y:e.clientY};moved=false});addEventListener('mousemove',e=>{if(!drag||!mapOpen()||e.buttons!==1)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4)moved=true;BV.px-=dx/bmT.k;BV.pz-=dy/bmT.k;drag={x:e.clientX,y:e.clientY};bmCalc();reqBig()});addEventListener('mouseup',()=>{drag=null});
  window.__mapMoved=()=>moved}
 BMc.addEventListener('click',e=>{if(!bmT||window.__mapMoved())return;const r=BMc.getBoundingClientRect();const wx=(e.clientX-r.left-bmT.ox)/bmT.k,wz=(e.clientY-r.top-bmT.oz)/bmT.k;let best=null,bd=30;for(const c of LM.map(([n,x,z])=>({n,x,z})).concat(Z.map(q=>({n:q.name,x:q.x,z:q.z}))))if(Math.hypot(c.x-wx,c.z-wz)<bd){bd=Math.hypot(c.x-wx,c.z-wz);best=c}setWp(best||{n:streetAt(wx,wz)||'точка на карте',x:wx,z:wz});drawBig()});
 
@@ -407,7 +410,7 @@ function navTick(dt){/* маршрут і до мітки GPS, і до точк�
 /* прибрати петлі: маршрут A* починається з найближчого вузла графа, який може бути позаду; якщо точка пізніше знову близько до ранішої (≤10 м) — вирізаємо петлю */
 function navClean(p){const o=[];for(const q of p){let cut=-1;for(let j=0;j<o.length-1;j++)if(Math.hypot(o[j][0]-q[0],o[j][1]-q[1])<10){cut=j;break}if(cut>=0)o.length=cut+1;o.push(q)}return o}
 function navDraw(g,P2,lw){const P_=NAV.pts;if(!P_||!(S.wp||S.mission))return;g.save();g.lineCap=g.lineJoin='round';for(const[c,w]of[['#ffffff',lw*1.6],['#c13cff',lw]]){g.strokeStyle=c;g.lineWidth=w;g.beginPath();for(let i=NAV.k-1;i<P_.length;i++){const[a,b]=P2?P2(P_[i][0],P_[i][1]):P_[i];i===NAV.k-1?g.moveTo(a,b):g.lineTo(a,b)}g.stroke()}g.restore()}
-let wpBeam=null;function setWp(w){if(wpBeam){scene.remove(wpBeam);wpBeam=null}S.wp=w;if(w){wpBeam=mesh(CYL,new THREE.MeshBasicMaterial({color:0xc13cff,transparent:true,opacity:.35,depthWrite:false}),w.x,40,w.z,2,80,2,null,true);sub('Метка GPS: '+w.n)}}
+let wpBeam=null;function setWp(w){if(wpBeam){scene.remove(wpBeam);wpBeam=null}S.wp=w;if(w){wpBeam=mesh(CYL,setWp.M||(setWp.M=new THREE.MeshBasicMaterial({color:0xc13cff,transparent:true,opacity:.35,depthWrite:false})),w.x,40,w.z,2,80,2,null,true);sub('Метка GPS: '+w.n)}}
 $('mini').addEventListener('click',()=>{if(running)openMap()});$('mapClose').onclick=closeMap;$('wpClear').onclick=()=>{setWp(null);drawBig()};addEventListener('resize',()=>{if(mapOpen())drawBig()});
 function streetAt(x,z){let best='',bd=14;for(const r of D.roads.concat(D.paths.filter(p=>p.n)))if(r.n)for(let i=1;i<r.p.length;i++){const[d]=segD(x,z,r.p[i-1][0],r.p[i-1][1],r.p[i][0],r.p[i][1]);if(d<bd){bd=d;best=r.n}}return best}
 
