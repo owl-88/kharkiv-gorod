@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru">
-<head><script>window.__BUILD="20261216130443"</script>
+<head><script>window.__BUILD="20261216132335"</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Харьков. Город</title>
@@ -1325,7 +1325,7 @@ function houseKit(b,K){if(K.h)b.h=K.h;const p=b.p,H=b.h;let cx=0,cz=0;for(const 
   if(K.stripe){for(let y=.6;y<(K.stripe==='all'?H-att:gf);y+=.5)box(L/2,y,.02,L,.05,.04,RS)}else for(let y=.5;y<gf-.2;y+=.5)box(L/2,y,.02,L,.04,.04,hx3('#000'));
   if(K.bands)for(let f=1;f<nf;f++)box(L/2,gf+f*fh,.06,L,.14,.12,T);
   if(K.pil&&n>1)for(let k=0;k<=n;k++)box(k*bw,(gf+H-att)/2,.07,.38,H-att-gf,.14,T);
-  if(K.cols&&n>1){const r=.32;Gm.c=T;for(let k=0;k<=n;k++){const q=at(k*bw,0,.45);cylSeg(Gm,q[0],gf+K.colFrom*fh,q[2],q[0],H-att,q[2],r,r*.9,8);const ln=Gm.pos.length/3;}while(Gm.col.length<Gm.pos.length)Gm.col.push(T[0],T[1],T[2])}
+  if(K.cols&&n>1){const r=K.colR||.32;Gm.c=T;for(let k=0;k<=n;k++){const q=at(k*bw,0,.45);cylSeg(Gm,q[0],gf+K.colFrom*fh,q[2],q[0],H-att,q[2],r,r*.9,8);const ln=Gm.pos.length/3;}while(Gm.col.length<Gm.pos.length)Gm.col.push(T[0],T[1],T[2])}
   // перший поверх
   const gAt=u=>{const q=at(u,0,.5);return (HG?TH(q[0],q[2]):0)-y0};// рівень землі біля стіни (на схилі вікна не ховаються під тротуар)
   for(let k=0;k<n;k++){const u=(k+.5)*bw;const shop=street&&K.shop!==false;const ww=Math.min(bw*.7,K.gw||2.4),wh=Math.min(gf*.62,2.6),yc=gf*.46;if(yc-wh/2<gAt(u)+.12)continue;
@@ -1388,6 +1388,10 @@ const HOUSEKIT={
  /* фото користувача 16.12 (news.telegraf): руст первого поверху бежевий камінь з арковими вікнами, 2–3 поверхи бежеві, 4–5 світло-сірі з пілястрами, на даху банер «Харків – місто героїв!» */
  /* фото користувача 16.12 (moniacs.kh.ua): сірий 5-поверховий з темним гранітним першим поверхом, пілястри, на заокругленому розі — півкруглі плити лоджій і барабан над дахом з карнизом */
  'Григорія Сковороди, 42':{h:17.3,gf:3.6,wall:'#cdcecb',base:'#3f4244',trim:'#dfdfdc',bay:3.0,pil:1,win:'rect',fh:3.2,shop:true},
+ /* фото від користувача 16.12: майдан Конституції, 24 (zabytki.in.ua) — модерн, кремовий, 3 поверхи, над карнизом — сегментна аркова «аттика» з мозаїчним панно, бічні пілони; синя орнаментальна смуга під вікнами верхнього поверху */
+ 'майдан Конституції, 24':{h:15,gf:4.6,wall:'#efe5cc',trim:'#f8f2e2',base:'#efe5cc',bay:2.8,pil:1,win:'rect',fh:4.6,gwin:'arch',gw:2.2},
+ /* майдан Конституції, 28 (moniacs.kh.ua) — неоренесанс: руст першого поверху з арковими вікнами, високий другий поверх з арковими вікнами між пілястрами, над ним — мезонін, у центрі фігурний фронтон з овальним вікном, червоний цоколь */
+ 'майдан Конституції, 28':{h:17,gf:5.2,wall:'#efe6d0',trim:'#fbf8ef',base:'#e9dfc6',rust:'#c9bc9e',stripe:1,bay:3.4,pil:1,win:'arch',fh:5.6,gwin:'arch',gw:1.8},
  'Сумська, 1':{h:22,gf:5.6,wall:'#d8c4a6',base:'#c2ab8b',rust:'#9b8668',stripe:1,trim:'#efe7d8',gwin:'arch',gw:2.6,bay:3.0,pil:1,win:'rect',fh:3.8},
  // Різдвяна, 29 — Управління КП «Харківський метрополітен» (Street View 2015 від користувача): сірі бетонні стрічки, червоні простінки між вікнами, червоний торець
  'Різдвяна, 29':{gf:4.2,wall:'#8f8d87',trim:'#a3342d',base:'#7d2b26',bay:3.0,pil:1,win:'rect',fh:3.3,shop:false},
@@ -1703,7 +1707,7 @@ if(!b.part&&b.n==='Будинок Торгівлі'){houseKit(b,{gf:4.4,wall:'#d
   if(b.part&&/Банк «Північний»/.test(b.pn||'')&&PAREA(b.p)<500)continue;// детальная OSM-модель (стены-кольца, окна-блоки) заменена фото-фасадом
   if(/Храм|Собор|Церква|церква/.test(b.n||'')&&b.k==='church'&&b.h<45){church(b,m.cx,m.cz);continue}
   if(/Інтернаціонал/.test(b.n||'')){hotelKharkiv(b,m.cx,m.cz,o);continue}
-  if(/обласна військова адміністрація|обласна державна адміністрація/.test(b.n||'')){extrude(b.p,0,4.2,[roofM,facadeMat('stalin','#d8c7a6','plain',false)]);houseKit({p:b.p,h:b.h+4},{h:b.h+4,gf:4.2,wall:'#d8c7a6',base:'#b9a684',trim:'#efe6d2',bay:3.4,pil:1,win:'rect',top:[0,0,0,0,'arch'],fh:3.8,cols:1,colFrom:1});odaCrown(b,m.cx,m.cz,b.h+4);if(o)o.h=b.h+4;continue}
+  if(/обласна військова адміністрація|обласна державна адміністрація/.test(b.n||'')){extrude(b.p,0,4.2,[roofM,facadeMat('stalin','#d8c7a6','plain',false)]);/* за фото (kh.vgorode.ua, від користувача 16.12): гігантські колони на всю висоту над першим поверхом, крок ~5 м, між ними по одному вікну; аттик з малими вікнами; на даху кам'яна група з тризубом і стягами, прапор */houseKit({p:b.p,h:b.h+4},{h:b.h+4,gf:4.2,wall:'#d8c7a6',base:'#b9a684',trim:'#e8dcc0',bay:5.0,win:'rect',fh:3.8,att:2.2,cols:1,colFrom:0,colR:.55,shop:false});oda64({p:b.p,h:b.h+4});if(o)o.h=b.h+4;continue}
   if(/Кулиничі/.test(b.n||'')&&b.h<12){const red=m.cz<0;const H=4.2;extrude(b.p,0,H,[roofM,kulWall()]);
    for(let i=0;i<b.p.length;i++){const a=b.p[i],c=b.p[(i+1)%b.p.length];const L=Math.hypot(c[0]-a[0],c[1]-a[1]);if(L<2.5)continue;let nx=-(c[1]-a[1])/L,nz=(c[0]-a[0])/L;const mx=(a[0]+c[0])/2,mz=(a[1]+c[1])/2;if(pip(mx+nx*.5,mz+nz*.5,b.p)){nx=-nx;nz=-nz}const ry=Math.atan2(nx,nz);
     const f=mesh(BOX,kulFascia(red),mx+nx*.35,H-.45,mz+nz*.35,L+.5,.9,.7,null);f.rotation.y=ry;
@@ -1711,7 +1715,7 @@ if(!b.part&&b.n==='Будинок Торгівлі'){houseKit(b,{gf:4.4,wall:'#d
     else{const n=Math.max(2,Math.round(L/3.2));for(let k=0;k<=n;k++){const t=k/n,px=a[0]+(c[0]-a[0])*t+nx*.15,pz=a[1]+(c[1]-a[1])*t+nz*.15;const p=mesh(BOX,mat(0x9aa3ab),px,H/2,pz,.35,H,.3,null);p.rotation.y=ry}}}
    if(o){o.shop=1;o.h=H}continue}
   if(!KITP)kitPre();
-  const HP0=b.ad&&(HOUSEPH[b.ad]||HOUSEKIT[b.ad]);const phd=!b.part&&HP0&&!m0&&(!HP0.at||Math.hypot(m.cx-HP0.at[0],m.cz-HP0.at[1])<15);if(phd){if(HOUSEKIT[b.ad]){houseKit(b,HOUSEKIT[b.ad]);if(b.ad==='Сумська, 1'){gradusnyk(b,5.4,(b.h*.86-5.4)/.82);bankTop(b)}if(b.ad==='Григорія Сковороди, 42')skov42(b);rymExtra(b,m);if(b.ad==='Сумська, 2'){/* вивіска «Пузатої хати» над арками, на фасаді до Сумської */{const W=21.2,t=canvasTex(MOB||LITE?1024:2048,MOB||LITE?40:80,(g,w,h)=>{g.fillStyle='#c81e28';g.fillRect(0,0,w,h);g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.font='bold '+(h*.62|0)+'px Georgia,serif';g.fillText('ПУЗАТА ХАТА',w*.5,h*.54);g.font=(h*.4|0)+'px Georgia,serif';g.fillText('Українські страви',w*.1,h*.54);g.fillText('Українські страви',w*.9,h*.54)});const m=new THREE.Mesh(new THREE.PlaneGeometry(W,.82),new THREE.MeshLambertMaterial({map:t,emissive:0xffffff,emissiveMap:t,emissiveIntensity:.12}));m.position.set(233.21,5.0,1124.52);m.rotation.y=-1.668;scene.add(m);const bx=new THREE.Mesh(BOX,mat(0xa81820));bx.scale.set(.3,.82,W);bx.position.set(233.37,5.0,1124.53);bx.rotation.y=-1.668+Math.PI/2;scene.add(bx)}/* суцільна червона смуга-вивіска над арками, як на фото */}}else houseWithPhoto(b,HOUSEPH[b.ad],base)}
+  const HP0=b.ad&&(HOUSEPH[b.ad]||HOUSEKIT[b.ad]);const phd=!b.part&&HP0&&!m0&&(!HP0.at||Math.hypot(m.cx-HP0.at[0],m.cz-HP0.at[1])<15);if(phd){if(HOUSEKIT[b.ad]){houseKit(b,HOUSEKIT[b.ad]);if(b.ad==='Сумська, 1'){gradusnyk(b,5.4,(b.h*.86-5.4)/.82);bankTop(b)}if(b.ad==='Григорія Сковороди, 42')skov42(b);if(b.ad==='майдан Конституції, 24')mk24(b);if(b.ad==='майдан Конституції, 28')mk28(b);rymExtra(b,m);if(b.ad==='Сумська, 2'){/* вивіска «Пузатої хати» над арками, на фасаді до Сумської */{const W=21.2,t=canvasTex(MOB||LITE?1024:2048,MOB||LITE?40:80,(g,w,h)=>{g.fillStyle='#c81e28';g.fillRect(0,0,w,h);g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.font='bold '+(h*.62|0)+'px Georgia,serif';g.fillText('ПУЗАТА ХАТА',w*.5,h*.54);g.font=(h*.4|0)+'px Georgia,serif';g.fillText('Українські страви',w*.1,h*.54);g.fillText('Українські страви',w*.9,h*.54)});const m=new THREE.Mesh(new THREE.PlaneGeometry(W,.82),new THREE.MeshLambertMaterial({map:t,emissive:0xffffff,emissiveMap:t,emissiveIntensity:.12}));m.position.set(233.21,5.0,1124.52);m.rotation.y=-1.668;scene.add(m);const bx=new THREE.Mesh(BOX,mat(0xa81820));bx.scale.set(.3,.82,W);bx.position.set(233.37,5.0,1124.53);bx.rotation.y=-1.668+Math.PI/2;scene.add(bx)}/* суцільна червона смуга-вивіска над арками, як на фото */}}else houseWithPhoto(b,HOUSEPH[b.ad],base)}
   if(b.part&&/Виконавчий комітет Харківської міської ради/.test(b.pn||'')&&b.h>31){// башня горсовета: белые пинакли-шпили по углам (фото 2020)
    const W2=mat(0xefece4);const g=new THREE.Group();g.position.set(m.cx,(EXB||0)+b.h,m.cz);scene.add(g);mesh(BOX,W2,0,.5,0,1.1,1,1.1,g);mesh(CYL8,W2,0,1.6,0,.42,1.4,.42,g);mesh(SPH,W2,0,2.6,0,.45,.6,.45,g);mesh(CONE,W2,0,4,0,.16,2.4,.16,g);mesh(SPH,mat(0xd8c070),0,5.3,0,.12,.12,.12,g);g.scale.setScalar(1.7);g.userData.dr=1}
   if(b.part&&/Виконавчий комітет Харківської міської ради/.test(b.pn||'')&&b.h>24){// башня горсовета: ярус з ліпним рослинним фризом і вікнами між пілястрами (фото 2020, Serhii Bobok)
@@ -3908,6 +3912,29 @@ function simplifyPoly(p,eps){const rdp=(a,i0,i1,out)=>{let dm=0,k=-1;const A=a[i
 // «Градусник» на Сумской, 1: светодиодный термометр и часы на южном фасаде (по фото Shev.vl.vas, 2015; на месте в 2025 — telegraf.com.ua)
 const PLANE=new THREE.PlaneGeometry(1,1);let GRAD=null;window.TEMP_C=window.TEMP_C??-1;
 /* верхні два поверхи світло-сірі (фото) + банер на даху «Харків – місто героїв!» над фасадом до майдану Конституції */
+/* фасад будинку в бік dir: найдовша безперервна ділянка ребер з зовнішньою нормаллю ≈ dir → центр, напрям, довжина */
+function facadeRun(p,dx,dz){const E=[];for(let i=0;i<p.length;i++){const A=p[i],C=p[(i+1)%p.length],L=Math.hypot(C[0]-A[0],C[1]-A[1]);if(L<.5)continue;let nx=-(C[1]-A[1])/L,nz=(C[0]-A[0])/L;if(pip((A[0]+C[0])/2+nx*.3,(A[1]+C[1])/2+nz*.3,p)){nx=-nx;nz=-nz}E.push({A,C,L,nx,nz,ok:nx*dx+nz*dz>.75})}
+ let best=null,cur=[];const runs=[];for(const e of E.concat(E)){if(e.ok)cur.push(e);else{if(cur.length)runs.push(cur);cur=[]}}if(cur.length)runs.push(cur);for(const r of runs){const L=r.reduce((s2,e)=>s2+e.L,0);if(!best||L>best.L)best={L,r}}if(!best)return null;
+ const r=best.r,A=r[0].A,C=r[r.length-1].C,L=Math.hypot(C[0]-A[0],C[1]-A[1]);let nx=0,nz=0;for(const e of r){nx+=e.nx*e.L;nz+=e.nz*e.L}const nl=Math.hypot(nx,nz);return{cx:(A[0]+C[0])/2,cz:(A[1]+C[1])/2,ux:(C[0]-A[0])/L,uz:(C[1]-A[1])/L,nx:nx/nl,nz:nz/nl,L}}
+function facGroup(f,y){const g=new THREE.Group();g.position.set(f.cx,(EXB||0)+y,f.cz);/* локально: x — уздовж фасаду, z — назовні */g.rotation.y=Math.atan2(f.nx,f.nz);if(f.ux*Math.cos(g.rotation.y)-f.uz*Math.sin(g.rotation.y)<0){}g.userData.dr=1;scene.add(g);return g}
+const segShape=(w,h0,rise)=>{const sh=new THREE.Shape();sh.moveTo(-w/2,0);sh.lineTo(w/2,0);sh.lineTo(w/2,h0);const R=(w*w/4+rise*rise)/(2*rise);sh.absarc(0,h0+rise-R,R,Math.asin((w/2)/R)*0+Math.PI/2-Math.asin((w/2)/R),Math.PI/2+Math.asin((w/2)/R),false);sh.lineTo(-w/2,0);return sh};
+function mk24(b){const f=facadeRun(b.p,-1,0);if(!f)return;const g=facGroup(f,b.h-.2),CR=mat(0xf3ead3),TR=mat(0xfaf5e8);const w=Math.min(f.L*.6,22);
+ const ex=(sh,d,m,z)=>{const geo=new THREE.ExtrudeGeometry(sh,{depth:d,bevelEnabled:false,curveSegments:24});const o=new THREE.Mesh(geo,m);o.position.z=z;g.add(o);return o};
+ ex(segShape(w+.8,.9,2.6),.5,TR,-.35);ex(segShape(w,.7,2.3),.5,CR,-.2);
+ /* мозаїчне панно — абстрактна дрібна смальта теплих тонів (саме зображення не відтворюємо) */const mt=canvasTex(512,128,(q,W2,H2)=>{for(let y=0;y<H2;y+=4)for(let x=0;x<W2;x+=4){const v=180+Math.random()*50|0;q.fillStyle=`rgb(${v},${v-12+Math.random()*10|0},${v-40})`;q.fillRect(x,y,4,4)}q.fillStyle='rgba(90,120,160,.35)';for(let k=0;k<5;k++)q.fillRect(60+k*95,30+Math.random()*30,30,60)});
+ const pn=new THREE.Mesh(new THREE.PlaneGeometry(w*.82,1.6),new THREE.MeshLambertMaterial({map:mt}));pn.position.set(0,1.05,.32);g.add(pn);
+ for(const sx of[-1,1]){mesh(BOX,CR,sx*(w/2+.9),1.6,0,1.6,3.6,1.2,g);mesh(BOX,TR,sx*(w/2+.9),3.5,0,1.9,.3,1.4,g);const pr=mesh(BOX,TR,sx*(w/2+.9),1.9,.75,.7,1.4,.6,g);pr.rotation.x=.35}/* пілони з «носами кораблів» */
+ const bl=mesh(BOX,mat(0x4f86b8),0,-1.55,.12,f.L*.8,.22,.06,g)}
+function mk28(b){const f=facadeRun(b.p,-1,0);if(!f)return;const g=facGroup(f,b.h-.2),TR=mat(0xfbf8ef),CR=mat(0xefe6d0);const ex=(sh,d,m,z)=>{const o=new THREE.Mesh(new THREE.ExtrudeGeometry(sh,{depth:d,bevelEnabled:false,curveSegments:20}),m);o.position.z=z;g.add(o);return o};
+ ex(segShape(9,1.6,1.6),.6,CR,-.3);ex(segShape(9.8,1.4,1.8),.3,TR,-.45);const ov=new THREE.Mesh(new THREE.CircleGeometry(.5,20),mat(0x2a3138));ov.scale.set(1.5,1,1);ov.position.set(0,1.55,.32);g.add(ov);const ring=new THREE.Mesh(new THREE.TorusGeometry(.52,.08,6,20),TR);ring.scale.set(1.5,1,1);ring.position.set(0,1.55,.34);g.add(ring);
+ for(const sx of[-1,1])mesh(BOX,TR,sx*4.9,.9,0,.5,1.8,.7,g);/* балюстрада-аттик по краях */mesh(BOX,TR,0,.45,.05,f.L*.9,.9,.4,g);
+ /* червоний цоколь ~0,7 м */const rm=new THREE.MeshLambertMaterial({color:0xb4564c,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});extrude(b.p,0,.7,[rm,rm])}
+function oda64(b){const f=facadeRun(b.p,-1,0);if(!f)return;const g=facGroup(f,b.h-.1),ST=mat(0xcfc3a7),DK=mat(0xb5a888);
+ mesh(BOX,ST,0,.6,0,12,1.2,2.4,g);/* герб — тризуб на щиті (державний символ), камінь */const tt=canvasTex(128,160,(q,W2,H2)=>{q.fillStyle='#cfc3a7';q.fillRect(0,0,W2,H2);q.strokeStyle='#8f8470';q.lineWidth=6;q.strokeRect(8,8,W2-16,H2-30);q.fillStyle='#8f8470';q.fillRect(60,26,8,90);q.fillRect(30,40,8,60);q.fillRect(90,40,8,60);q.fillRect(30,96,68,8);q.beginPath();q.moveTo(30,40);q.lineTo(64,24);q.lineTo(98,40);q.lineWidth=5;q.stroke()});
+ const sh=new THREE.Mesh(new THREE.PlaneGeometry(1.8,2.3),new THREE.MeshLambertMaterial({map:tt}));sh.position.set(0,2.4,1.21);g.add(sh);mesh(BOX,ST,0,2.4,.9,2.1,2.6,.6,g);
+ for(const sx of[-1,1])for(let k=0;k<4;k++){const fl=mesh(BOX,k%2?ST:DK,sx*(1.6+k*1.2),2.1+(3-k)*.35,.3+k*.1,.9,2.8-k*.4,.25,g);fl.rotation.z=-sx*(.25+k*.18)}/* стяги віялом */
+ mesh(CYL8,mat(0x9aa0a6),0,5.2,.9,.07,4.2,.07,g);const flg=new THREE.Group();flg.position.set(.75,6.6,.9);g.add(flg);mesh(BOX,new THREE.MeshLambertMaterial({color:0x0057b7}),0,.3,0,1.4,.5,.03,flg);mesh(BOX,new THREE.MeshLambertMaterial({color:0xffd700}),0,-.2,0,1.4,.5,.03,flg);
+ /* три входи з темно-червоними порталами й світлими дверима — у центрі фасаду */const g0=facGroup(f,0);for(const sx of[-6,0,6]){mesh(BOX,mat(0x6e2a22),sx,1.9,.25,2.6,3.8,.5,g0);mesh(BOX,mat(0xc8a25a),sx,1.5,.52,1.6,2.9,.06,g0)}}
 function skov42(b){const p=b.p,H=b.h,gf=3.6,att=.9,nf=Math.max(1,Math.round((H-gf-att)/3.2)),fh=(H-gf-att)/nf;
  /* заокруглений ріг з OSM (вершини 14–18): центр — описане коло трьох точок */const P=[p[14],p[16],p[18]];const[ax,az]=P[0],[bx,bz]=P[1],[cx,cz]=P[2];const dd=2*(ax*(bz-cz)+bx*(cz-az)+cx*(az-bz));if(Math.abs(dd)<1e-6)return;
  const ox=((ax*ax+az*az)*(bz-cz)+(bx*bx+bz*bz)*(cz-az)+(cx*cx+cz*cz)*(az-bz))/dd,oz=((ax*ax+az*az)*(cx-bx)+(bx*bx+bz*bz)*(ax-cx)+(cx*cx+cz*cz)*(bx-ax))/dd,r=Math.hypot(ax-ox,az-oz);if(!(r>1&&r<15))return;

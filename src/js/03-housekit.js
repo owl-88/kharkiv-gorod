@@ -11,7 +11,7 @@ function houseKit(b,K){if(K.h)b.h=K.h;const p=b.p,H=b.h;let cx=0,cz=0;for(const 
   if(K.stripe){for(let y=.6;y<(K.stripe==='all'?H-att:gf);y+=.5)box(L/2,y,.02,L,.05,.04,RS)}else for(let y=.5;y<gf-.2;y+=.5)box(L/2,y,.02,L,.04,.04,hx3('#000'));
   if(K.bands)for(let f=1;f<nf;f++)box(L/2,gf+f*fh,.06,L,.14,.12,T);
   if(K.pil&&n>1)for(let k=0;k<=n;k++)box(k*bw,(gf+H-att)/2,.07,.38,H-att-gf,.14,T);
-  if(K.cols&&n>1){const r=.32;Gm.c=T;for(let k=0;k<=n;k++){const q=at(k*bw,0,.45);cylSeg(Gm,q[0],gf+K.colFrom*fh,q[2],q[0],H-att,q[2],r,r*.9,8);const ln=Gm.pos.length/3;}while(Gm.col.length<Gm.pos.length)Gm.col.push(T[0],T[1],T[2])}
+  if(K.cols&&n>1){const r=K.colR||.32;Gm.c=T;for(let k=0;k<=n;k++){const q=at(k*bw,0,.45);cylSeg(Gm,q[0],gf+K.colFrom*fh,q[2],q[0],H-att,q[2],r,r*.9,8);const ln=Gm.pos.length/3;}while(Gm.col.length<Gm.pos.length)Gm.col.push(T[0],T[1],T[2])}
   // перший поверх
   const gAt=u=>{const q=at(u,0,.5);return (HG?TH(q[0],q[2]):0)-y0};// рівень землі біля стіни (на схилі вікна не ховаються під тротуар)
   for(let k=0;k<n;k++){const u=(k+.5)*bw;const shop=street&&K.shop!==false;const ww=Math.min(bw*.7,K.gw||2.4),wh=Math.min(gf*.62,2.6),yc=gf*.46;if(yc-wh/2<gAt(u)+.12)continue;
@@ -74,6 +74,10 @@ const HOUSEKIT={
  /* фото користувача 16.12 (news.telegraf): руст первого поверху бежевий камінь з арковими вікнами, 2–3 поверхи бежеві, 4–5 світло-сірі з пілястрами, на даху банер «Харків – місто героїв!» */
  /* фото користувача 16.12 (moniacs.kh.ua): сірий 5-поверховий з темним гранітним першим поверхом, пілястри, на заокругленому розі — півкруглі плити лоджій і барабан над дахом з карнизом */
  'Григорія Сковороди, 42':{h:17.3,gf:3.6,wall:'#cdcecb',base:'#3f4244',trim:'#dfdfdc',bay:3.0,pil:1,win:'rect',fh:3.2,shop:true},
+ /* фото від користувача 16.12: майдан Конституції, 24 (zabytki.in.ua) — модерн, кремовий, 3 поверхи, над карнизом — сегментна аркова «аттика» з мозаїчним панно, бічні пілони; синя орнаментальна смуга під вікнами верхнього поверху */
+ 'майдан Конституції, 24':{h:15,gf:4.6,wall:'#efe5cc',trim:'#f8f2e2',base:'#efe5cc',bay:2.8,pil:1,win:'rect',fh:4.6,gwin:'arch',gw:2.2},
+ /* майдан Конституції, 28 (moniacs.kh.ua) — неоренесанс: руст першого поверху з арковими вікнами, високий другий поверх з арковими вікнами між пілястрами, над ним — мезонін, у центрі фігурний фронтон з овальним вікном, червоний цоколь */
+ 'майдан Конституції, 28':{h:17,gf:5.2,wall:'#efe6d0',trim:'#fbf8ef',base:'#e9dfc6',rust:'#c9bc9e',stripe:1,bay:3.4,pil:1,win:'arch',fh:5.6,gwin:'arch',gw:1.8},
  'Сумська, 1':{h:22,gf:5.6,wall:'#d8c4a6',base:'#c2ab8b',rust:'#9b8668',stripe:1,trim:'#efe7d8',gwin:'arch',gw:2.6,bay:3.0,pil:1,win:'rect',fh:3.8},
  // Різдвяна, 29 — Управління КП «Харківський метрополітен» (Street View 2015 від користувача): сірі бетонні стрічки, червоні простінки між вікнами, червоний торець
  'Різдвяна, 29':{gf:4.2,wall:'#8f8d87',trim:'#a3342d',base:'#7d2b26',bay:3.0,pil:1,win:'rect',fh:3.3,shop:false},
