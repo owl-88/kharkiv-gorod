@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru">
-<head><script>window.__BUILD="20261216231923"</script>
+<head><script>window.__BUILD="20261216232320"</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Харьков. Город</title>
@@ -1887,6 +1887,9 @@ if(!b.part&&b.n==='Будинок Торгівлі'){houseKit(b,{gf:4.4,wall:'#d
  for(const p of D.pts)if(p.t==='stop')busStop(p);
  ROADG=graph(D.roads.filter(r=>r.t!=='service'&&!r.arch));PATHG=graph(safePaths(D.paths.filter(p=>['footway','pedestrian','path'].includes(p.t)&&!(MEDIAN.length&&p.p.filter(q=>inMedian(q[0],q[1])).length>p.p.length*.5)).concat(sidewalkWays())));window.__PATHG=PATHG;window.__rd=roadDist;// пішоходи не ходять уздовж середини майдану Конституції
  streetLife();today();
+  /* написи не дзеркалять: усі двобічні площини з намальованою на canvas текстурою (вивіски, банери, написи) — дві однобічні площини спиною одна до одної, кожна читається правильно */
+  {const L=[];scene.traverse(o=>{if(o.isMesh&&!o.isInstancedMesh&&o.geometry&&o.geometry.type==='PlaneGeometry'&&o.material&&!Array.isArray(o.material)&&o.material.side===THREE.DoubleSide&&o.material.map&&o.material.map.image&&o.material.map.image.getContext)L.push(o)});
+   const MC=new Map();for(const o of L){let m=MC.get(o.material);if(!m){m=o.material.clone();m.side=THREE.FrontSide;MC.set(o.material,m);if(SIGNS.includes(o.material))SIGNS.push(m)}o.material=m;const b=o.clone();b.rotateY(Math.PI);b.translateZ(.005);o.parent.add(b)}window.__flip=L.length}
 }
 // ================= ДЗЕРКАЛЬНИЙ СТРУМІНЬ =================
 const HZ_=[];function groundH(x,z){const ls=lakeStep(x,z);if(ls>0)return ls;for(const h of HZ_){const dx=x-h.x,dz=z-h.z,lim=h.r||14;if(Math.abs(dx)>lim||Math.abs(dz)>lim)continue;const u=dx*h.ca-dz*h.sa,v=dx*h.sa+dz*h.ca;const y=h.f(u,v);if(y>0)return y}return 0}
@@ -3906,7 +3909,7 @@ function step(dt,now){
   const vt=m>.1?(run?5.6:1.55)*Math.min(1,m):0;u.v+=Math.max(-9*dt,Math.min((run?5:3.5)*dt,vt-u.v));
   if(m>.1)u.dir=camYaw+Math.PI+Math.atan2(-str,fwd);
   if(u.v>.02&&u.dir!=null){const a=u.dir;const gr=(TH(P.position.x+Math.sin(a),P.position.z+Math.cos(a))-TH(P.position.x,P.position.z));const v=u.v*Math.max(.55,Math.min(1.12,1-gr*2.2));
-   const nx=P.position.x+Math.sin(a)*v*dt,nz=P.position.z+Math.cos(a)*v*dt;const stuck=blocked(P.position.x,P.position.z,.3);/* якщо гравець уже всередині перешкоди — дозволяємо вийти */const nikB=(x,z)=>NIK.lv&&NIK.poly&&(!pip(x,z,NIK.inner)||(NIK.lv>0&&NIK.rims[NIK.lv]&&pip(x,z,NIK.rims[NIK.lv]))||(NIK.lv<-1&&NIK.cols&&NIK.cols.some(q=>Math.abs(q[0]-x)<.6&&Math.abs(q[1]-z)<.6)));/* на поверхах ТРЦ: не виходимо крізь стіни і не падаємо в атріум */if(stuck||(!blocked(nx,P.position.z,.35)&&!nikB(nx,P.position.z)))P.position.x=nx;if(stuck||(!blocked(P.position.x,nz,.35)&&!nikB(P.position.x,nz)))P.position.z=nz;let da=a-P.rotation.y;da=Math.atan2(Math.sin(da),Math.cos(da));P.rotation.y+=da*Math.min(1,dt*10);pv=v}if(!u.sit)animWalk(P,pv,dt)}
+   const nx=P.position.x+Math.sin(a)*v*dt,nz=P.position.z+Math.cos(a)*v*dt;const stuck=blocked(P.position.x,P.position.z,.36);/* той самий радіус, що й для кроку (.35) — інакше на межі «не всередині, але й кроку немає» гравець застрягав *//* якщо гравець уже всередині перешкоди — дозволяємо вийти */const nikB=(x,z)=>NIK.lv&&NIK.poly&&(!pip(x,z,NIK.inner)||(NIK.lv>0&&NIK.rims[NIK.lv]&&pip(x,z,NIK.rims[NIK.lv]))||(NIK.lv<-1&&NIK.cols&&NIK.cols.some(q=>Math.abs(q[0]-x)<.6&&Math.abs(q[1]-z)<.6)));/* на поверхах ТРЦ: не виходимо крізь стіни і не падаємо в атріум */if(stuck||(!blocked(nx,P.position.z,.35)&&!nikB(nx,P.position.z)))P.position.x=nx;if(stuck||(!blocked(P.position.x,nz,.35)&&!nikB(P.position.x,nz)))P.position.z=nz;let da=a-P.rotation.y;da=Math.atan2(Math.sin(da),Math.cos(da));P.rotation.y+=da*Math.min(1,dt*10);pv=v}if(!u.sit)animWalk(P,pv,dt)}
  const tp=inCar?inCar.g.position:P.position;
  if((cullT+=dt)>.4){cullT=0;for(const p of PEDS)p.g.visible=Math.abs(p.g.position.x-tp.x)<150&&Math.abs(p.g.position.z-tp.z)<150;for(const c of CARS)if(!c.cop&&c!==inCar)c.g.visible=Math.abs(c.g.position.x-tp.x)<330&&Math.abs(c.g.position.z-tp.z)<330}
  for(const c of CARS)if(c.ai&&c!==inCar)aiCar(c,dt);for(const c of TRAMS)tramTick(c,dt);
