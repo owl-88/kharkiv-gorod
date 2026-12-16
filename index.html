@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru">
-<head><script>window.__BUILD="20261216235501"</script>
+<head><script>window.__BUILD="20261216235908"</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Харьков. Город</title>
@@ -1896,6 +1896,10 @@ if(!b.part&&b.n==='Будинок Торгівлі'){houseKit(b,{gf:4.4,wall:'#d
   /* написи не дзеркалять: усі двобічні площини з намальованою на canvas текстурою (вивіски, банери, написи) — дві однобічні площини спиною одна до одної, кожна читається правильно */
   {const L=[];scene.traverse(o=>{if(o.isMesh&&!o.isInstancedMesh&&o.geometry&&o.geometry.type==='PlaneGeometry'&&o.material&&!Array.isArray(o.material)&&o.material.side===THREE.DoubleSide&&o.material.map&&o.material.map.image&&o.material.map.image.getContext)L.push(o)});
    const MC=new Map();for(const o of L){let m=MC.get(o.material);if(!m){m=o.material.clone();m.side=THREE.FrontSide;MC.set(o.material,m);if(SIGNS.includes(o.material))SIGNS.push(m)}o.material=m;const b=o.clone();b.rotateY(Math.PI);b.translateZ(.005);o.parent.add(b)}window.__flip=L.length}
+  /* продуктивність: дрібні нерухомі предмети (лавки, урни, знаки, стовпчики, дрібний декор) далі за ~140 м на телефоні / 260 м на комп'ютері не малюємо — менше викликів відмальовки */
+  {const dyn=new Set([P,sky,snow]);for(const L of[CARS,PEDS,TRAMS,CROWD,typeof SAXF!=='undefined'?SAXF:[]])for(const c of L){if(!c)continue;dyn.add(c.g||c);if(c.mesh)dyn.add(c.mesh)}if(typeof SAX!=='undefined'&&SAX)dyn.add(SAX.g||SAX);const G=new Map(),sp=new THREE.Sphere();let n=0;
+   const BX=new THREE.Box3();for(const o of scene.children){if(dyn.has(o)||!o.visible)continue;if(o.isGroup){if(o.userData.dyn)continue;BX.setFromObject(o);if(BX.isEmpty())continue;BX.getBoundingSphere(sp);if(sp.radius>8)continue}else{if(!o.isMesh||o.isInstancedMesh||!o.geometry)continue;if(!o.geometry.boundingSphere)o.geometry.computeBoundingSphere();o.updateMatrixWorld();sp.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld);if(sp.radius>4)continue}const k=Math.floor(sp.center.x/40)+','+Math.floor(sp.center.z/40);(G.get(k)||G.set(k,{x:(Math.floor(sp.center.x/40)+.5)*40,z:(Math.floor(sp.center.z/40)+.5)*40,o:[],on:true}).get(k)).o.push(o);n++}
+   window.__smallN=n;window.SMALLC={G,R:MOB||LITE?140:260,t:0}}
 }
 // ================= ДЗЕРКАЛЬНИЙ СТРУМІНЬ =================
 const HZ_=[];function groundH(x,z){const ls=lakeStep(x,z);if(ls>0)return ls;for(const h of HZ_){const dx=x-h.x,dz=z-h.z,lim=h.r||14;if(Math.abs(dx)>lim||Math.abs(dz)>lim)continue;const u=dx*h.ca-dz*h.sa,v=dx*h.sa+dz*h.ca;const y=h.f(u,v);if(y>0)return y}return 0}
@@ -3863,7 +3867,7 @@ window.__q={get Q(){return QUAL},set:(l)=>setQual(l)};function qualTick(now){if(
  /* авто: якість міняється на льоту в обидва боки, без перезапуску сторінки */const O=['low','mid','high'],i=O.indexOf(QUAL.cur),since=now-(QUAL.tc||0);if(since<4000)return;
  if(i>0&&fps<(i===2?28:22)){QUAL.bad=QUAL.bad||{};QUAL.bad[O[i]]=now;qualApply(O[i-1]);sub('Графика: '+({mid:'среднее',low:'низкое'})[O[i-1]]+' качество — для плавности');return}
  if(i<2&&fps>52&&since>15000&&now-((QUAL.bad||{})[O[i+1]]||-1e9)>90000){qualApply(O[i+1]);sub('Графика: '+({mid:'среднее',high:'высокое'})[O[i+1]]+' качество');}}
-let UPB=null;function loop(now){requestAnimationFrame(loop);qualTick(now);tbSync();tileTick();if(UPB){for(const o of UPB)o.frustumCulled=true;UPB=null}if(window.__UPQ&&window.__UPQ.length){UPB=window.__UPQ.splice(0,2000);for(const o of UPB)o.frustumCulled=false}const dt=Math.min(.05,(now-last)/1000);last=now;if(running&&!$('menu').classList.contains('on')&&!mapOpen())step(dt,now);if(window.__fc){const f=__fc;cam.position.set(f[0],f[1],f[2]);cam.lookAt(f[3],f[4],f[5]);sky.position.copy(cam.position);sun.position.set(f[3]+SUNDIR.x*300,f[4]+SUNDIR.y*300,f[5]+SUNDIR.z*300);sun.target.position.set(f[3],0,f[5])}if(CHUNKS.length)cullChunks();draw()}
+let UPB=null;function loop(now){requestAnimationFrame(loop);qualTick(now);if(window.SMALLC&&now-SMALLC.t>400){SMALLC.t=now;const px=P?P.position.x:cam.position.x,pz=P?P.position.z:cam.position.z,R=SMALLC.R+28;for(const c of SMALLC.G.values()){const on=Math.abs(c.x-px)<R&&Math.abs(c.z-pz)<R&&Math.hypot(c.x-px,c.z-pz)<R;if(on!==c.on){c.on=on;for(const o of c.o)o.visible=on}}}tbSync();tileTick();if(UPB){for(const o of UPB)o.frustumCulled=true;UPB=null}if(window.__UPQ&&window.__UPQ.length){UPB=window.__UPQ.splice(0,2000);for(const o of UPB)o.frustumCulled=false}const dt=Math.min(.05,(now-last)/1000);last=now;if(running&&!$('menu').classList.contains('on')&&!mapOpen())step(dt,now);if(window.__fc){const f=__fc;cam.position.set(f[0],f[1],f[2]);cam.lookAt(f[3],f[4],f[5]);sky.position.copy(cam.position);sun.position.set(f[3]+SUNDIR.x*300,f[4]+SUNDIR.y*300,f[5]+SUNDIR.z*300);sun.target.position.set(f[3],0,f[5])}if(CHUNKS.length)cullChunks();draw()}
 // ===== солнце Харькова: высота и азимут по дате и времени игры (49,99° с. ш., 36,23° в. д., Киевское время с переходом на летнее) =====
 const SUNDIR=new THREE.Vector3(.4,.6,.3);const LC={day:1,warm:0,on:0};
 function sunPos(){const now=new Date();const Y=now.getFullYear(),dt=new Date(Y,MONTH-1,DAYNUM+S.day-1);const N=Math.round((dt-new Date(Y,0,0))/864e5);
