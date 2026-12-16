@@ -174,10 +174,12 @@ if(!b.part&&b.n==='Будинок Торгівлі'){houseKit(b,{gf:4.4,wall:'#d
  // фонари: у проезжей части — высокие серые с консолью и вытянутым светильником; в парках и на площадях — чёрные классические с фонарём-«лампой»
  const HM=new THREE.MeshLambertMaterial({color:0xe8edf0,emissive:0xffd9a0,emissiveIntensity:0});window.iHead={material:HM};
  const ST=[],PK2=[];for(const p of LP){let best=null,bd=9;for(const r of D.roads){if(r.t==='service')continue;for(let i=1;i<r.p.length;i++){const[d,px,pz]=segD(p.x,p.z,r.p[i-1][0],r.p[i-1][1],r.p[i][0],r.p[i][1]);if(d<bd){bd=d;best=[px,pz]}}}if(best){p.ra=Math.atan2(best[0]-p.x,best[1]-p.z);ST.push(p)}else PK2.push(p)}
- {const SR=D.roads.filter(r=>r.n==='Сумська вулиця');const onS=p=>SR.some(r=>{for(let i=1;i<r.p.length;i++)if(segD(p.x,p.z,r.p[i-1][0],r.p[i-1][1],r.p[i][0],r.p[i][1])[0]<14)return true;return false});const SUM=ST.filter(onS);for(const p of SUM)ST.splice(ST.indexOf(p),1);if(SQ&&SQ.lamps)SUM.push(...SQ.lamps);sumLamps(SUM,HM)}
+ let SUM0=[];{const SR=D.roads.filter(r=>r.n==='Сумська вулиця');const onS=p=>SR.some(r=>{for(let i=1;i<r.p.length;i++)if(segD(p.x,p.z,r.p[i-1][0],r.p[i-1][1],r.p[i][0],r.p[i][1])[0]<14)return true;return false});const SUM=ST.filter(onS);for(const p of SUM)ST.splice(ST.indexOf(p),1);if(SQ&&SQ.lamps)SUM.push(...SQ.lamps);sumLamps(SUM,HM);SUM0=SUM}
  const armG=new THREE.CylinderGeometry(.045,.045,1,6);armG.rotateZ(Math.PI/2);armG.translate(.5,0,0);const lumG=new THREE.BoxGeometry(.9,.14,.34);
  inst(CYL8,pbrMat(0x6f767c,{metalness:.65,roughness:.45}),ST,(p,o)=>{o.position.set(p.x,4.25,p.z);o.scale.set(.1,8.5,.1)});inst(armG,pbrMat(0x6f767c,{metalness:.65,roughness:.45}),ST,(p,o)=>{o.position.set(p.x,8.3,p.z);o.rotation.y=p.ra-Math.PI/2;o.scale.set(1.6,1,1)});
  inst(lumG,HM,ST,(p,o)=>{o.rotation.y=p.ra-Math.PI/2;o.position.set(p.x+Math.sin(p.ra)*1.55,8.22,p.z+Math.cos(p.ra)*1.55)});
+ /* вночі під ліхтарями — плями теплого світла на дорозі й тротуарі (адитивні диски, яскравість від часу доби) */{const pg=new THREE.PlaneGeometry(1,1);pg.rotateX(-Math.PI/2);const PL=ST.map(p=>({x:p.x+Math.sin(p.ra)*1.55,z:p.z+Math.cos(p.ra)*1.55,r:13})).concat(PK2.map(p=>({x:p.x,z:p.z,r:8}))).concat(SUM0.map(p=>({x:p.x,z:p.z,r:11})));
+  {const im=inst(pg,POOLM,PL,(p,o)=>{o.position.set(p.x,.26,p.z);o.scale.set(p.r,1,p.r)});im.castShadow=im.receiveShadow=false;im.renderOrder=3}}
  const lanG=new THREE.CylinderGeometry(.2,.14,.55,6),capG=new THREE.ConeGeometry(.3,.28,6),bsG=new THREE.CylinderGeometry(.16,.2,.6,8);
  // сад Шевченко после реконструкции (фото 2019–2023): тёмно-зелёные чугунные фонари с одним фонарём-«лампой», у памятника — многорожковые
  const GL=PK2.filter(p=>inSH(p.x,p.z));

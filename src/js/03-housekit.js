@@ -161,7 +161,8 @@ const plainT=canvasTex(128,128,(g,w,h)=>{g.fillStyle=WINTER?'#4a4f54':'#42474c';
 const M_roadNM=RMat({map:roadNM,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-8},2,16,0x1c1c1c);const M_road=RMat({map:roadT,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-8},2,16,0x1c1c1c),M_walk=RMat({map:paveT,side:THREE.DoubleSide},3,8,0x141414);
 
 // ================= ЗАГРУЗКА ДАННЫХ =================
-let D=null;const PEDS=[],CARS=[],Z=[],LAMPS=[],TL=[];let ROADG=null,PATHG=null,wheelDummy=null;
+let D=null;const PEDS=[],CARS=[],Z=[],LAMPS=[],TL=[];
+const POOLM=new THREE.MeshBasicMaterial({map:(()=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');const gr=g.createRadialGradient(64,64,0,64,64,64);gr.addColorStop(0,'rgba(255,214,150,1)');gr.addColorStop(.35,'rgba(255,205,140,.55)');gr.addColorStop(1,'rgba(255,200,130,0)');g.fillStyle=gr;g.fillRect(0,0,128,128);return new THREE.CanvasTexture(c)})(),transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-20});let ROADG=null,PATHG=null,wheelDummy=null;
 async function loadCity(){const emb=document.getElementById('cityData');if(emb)return JSON.parse(emb.textContent);
  const url=new URL('city.json',location.href).href;let last;for(let k=0;k<3;k++){try{const res=await fetch(url,{cache:'no-cache'});if(!res.ok)throw new Error('HTTP '+res.status);
   if(res.body&&res.body.getReader){const total=+res.headers.get('content-length')||670000;const rd=res.body.getReader();let got=0;const chunks=[];for(;;){const{done,value}=await rd.read();if(done)break;chunks.push(value);got+=value.length;$('ldb').style.width=Math.min(100,got/total*100)+'%';$('ld').textContent=`Загружаем карту центра… ${Math.round(got/1024)} КБ`}

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru">
-<head><script>window.__BUILD="20261216124243"</script>
+<head><script>window.__BUILD="20261216124653"</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Харьков. Город</title>
@@ -1475,7 +1475,8 @@ const plainT=canvasTex(128,128,(g,w,h)=>{g.fillStyle=WINTER?'#4a4f54':'#42474c';
 const M_roadNM=RMat({map:roadNM,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-8},2,16,0x1c1c1c);const M_road=RMat({map:roadT,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-8},2,16,0x1c1c1c),M_walk=RMat({map:paveT,side:THREE.DoubleSide},3,8,0x141414);
 
 // ================= ЗАГРУЗКА ДАННЫХ =================
-let D=null;const PEDS=[],CARS=[],Z=[],LAMPS=[],TL=[];let ROADG=null,PATHG=null,wheelDummy=null;
+let D=null;const PEDS=[],CARS=[],Z=[],LAMPS=[],TL=[];
+const POOLM=new THREE.MeshBasicMaterial({map:(()=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');const gr=g.createRadialGradient(64,64,0,64,64,64);gr.addColorStop(0,'rgba(255,214,150,1)');gr.addColorStop(.35,'rgba(255,205,140,.55)');gr.addColorStop(1,'rgba(255,200,130,0)');g.fillStyle=gr;g.fillRect(0,0,128,128);return new THREE.CanvasTexture(c)})(),transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-20});let ROADG=null,PATHG=null,wheelDummy=null;
 async function loadCity(){const emb=document.getElementById('cityData');if(emb)return JSON.parse(emb.textContent);
  const url=new URL('city.json',location.href).href;let last;for(let k=0;k<3;k++){try{const res=await fetch(url,{cache:'no-cache'});if(!res.ok)throw new Error('HTTP '+res.status);
   if(res.body&&res.body.getReader){const total=+res.headers.get('content-length')||670000;const rd=res.body.getReader();let got=0;const chunks=[];for(;;){const{done,value}=await rd.read();if(done)break;chunks.push(value);got+=value.length;$('ldb').style.width=Math.min(100,got/total*100)+'%';$('ld').textContent=`Загружаем карту центра… ${Math.round(got/1024)} КБ`}
@@ -1790,10 +1791,12 @@ if(!b.part&&b.n==='Будинок Торгівлі'){houseKit(b,{gf:4.4,wall:'#d
  // фонари: у проезжей части — высокие серые с консолью и вытянутым светильником; в парках и на площадях — чёрные классические с фонарём-«лампой»
  const HM=new THREE.MeshLambertMaterial({color:0xe8edf0,emissive:0xffd9a0,emissiveIntensity:0});window.iHead={material:HM};
  const ST=[],PK2=[];for(const p of LP){let best=null,bd=9;for(const r of D.roads){if(r.t==='service')continue;for(let i=1;i<r.p.length;i++){const[d,px,pz]=segD(p.x,p.z,r.p[i-1][0],r.p[i-1][1],r.p[i][0],r.p[i][1]);if(d<bd){bd=d;best=[px,pz]}}}if(best){p.ra=Math.atan2(best[0]-p.x,best[1]-p.z);ST.push(p)}else PK2.push(p)}
- {const SR=D.roads.filter(r=>r.n==='Сумська вулиця');const onS=p=>SR.some(r=>{for(let i=1;i<r.p.length;i++)if(segD(p.x,p.z,r.p[i-1][0],r.p[i-1][1],r.p[i][0],r.p[i][1])[0]<14)return true;return false});const SUM=ST.filter(onS);for(const p of SUM)ST.splice(ST.indexOf(p),1);if(SQ&&SQ.lamps)SUM.push(...SQ.lamps);sumLamps(SUM,HM)}
+ let SUM0=[];{const SR=D.roads.filter(r=>r.n==='Сумська вулиця');const onS=p=>SR.some(r=>{for(let i=1;i<r.p.length;i++)if(segD(p.x,p.z,r.p[i-1][0],r.p[i-1][1],r.p[i][0],r.p[i][1])[0]<14)return true;return false});const SUM=ST.filter(onS);for(const p of SUM)ST.splice(ST.indexOf(p),1);if(SQ&&SQ.lamps)SUM.push(...SQ.lamps);sumLamps(SUM,HM);SUM0=SUM}
  const armG=new THREE.CylinderGeometry(.045,.045,1,6);armG.rotateZ(Math.PI/2);armG.translate(.5,0,0);const lumG=new THREE.BoxGeometry(.9,.14,.34);
  inst(CYL8,pbrMat(0x6f767c,{metalness:.65,roughness:.45}),ST,(p,o)=>{o.position.set(p.x,4.25,p.z);o.scale.set(.1,8.5,.1)});inst(armG,pbrMat(0x6f767c,{metalness:.65,roughness:.45}),ST,(p,o)=>{o.position.set(p.x,8.3,p.z);o.rotation.y=p.ra-Math.PI/2;o.scale.set(1.6,1,1)});
  inst(lumG,HM,ST,(p,o)=>{o.rotation.y=p.ra-Math.PI/2;o.position.set(p.x+Math.sin(p.ra)*1.55,8.22,p.z+Math.cos(p.ra)*1.55)});
+ /* вночі під ліхтарями — плями теплого світла на дорозі й тротуарі (адитивні диски, яскравість від часу доби) */{const pg=new THREE.PlaneGeometry(1,1);pg.rotateX(-Math.PI/2);const PL=ST.map(p=>({x:p.x+Math.sin(p.ra)*1.55,z:p.z+Math.cos(p.ra)*1.55,r:13})).concat(PK2.map(p=>({x:p.x,z:p.z,r:8}))).concat(SUM0.map(p=>({x:p.x,z:p.z,r:11})));
+  {const im=inst(pg,POOLM,PL,(p,o)=>{o.position.set(p.x,.26,p.z);o.scale.set(p.r,1,p.r)});im.castShadow=im.receiveShadow=false;im.renderOrder=3}}
  const lanG=new THREE.CylinderGeometry(.2,.14,.55,6),capG=new THREE.ConeGeometry(.3,.28,6),bsG=new THREE.CylinderGeometry(.16,.2,.6,8);
  // сад Шевченко после реконструкции (фото 2019–2023): тёмно-зелёные чугунные фонари с одним фонарём-«лампой», у памятника — многорожковые
  const GL=PK2.filter(p=>inSH(p.x,p.z));
@@ -3103,7 +3106,7 @@ const BRKM=new THREE.MeshBasicMaterial({color:0xff2a1a}),BEAMT=(()=>{/* кону
  BEAMM=new THREE.MeshBasicMaterial({map:BEAMT,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-20});
 function carLightsSetup(c){const g=c.g;c.bl=[];for(const m of g.children.slice())if(m.material===TLM){const b=new THREE.Mesh(m.geometry,BRKM);b.position.copy(m.position);b.position.z-=.012;b.rotation.copy(m.rotation);b.scale.copy(m.scale).multiplyScalar(1.03);b.visible=false;g.add(b);c.bl.push(b)}
  if(c.kind!=='tram'){const bm=new THREE.Mesh(carLightsSetup.G||(carLightsSetup.G=new THREE.PlaneGeometry(1,1)),BEAMM);bm.rotation.x=-Math.PI/2;bm.scale.set(c.W*1.2,BIGK[c.kind]?12:10,1);bm.position.set(0,.16,c.L/2+(BIGK[c.kind]?6:5));bm.visible=false;bm.renderOrder=3;g.add(bm);c.beam=bm}}
-function carLightsTick(dt){const on=LC.on||0;BEAMM.opacity=.45*on;carLightsTick.t=(carLightsTick.t||0)-dt;const far=carLightsTick.t<=0;if(far)carLightsTick.t=.4;const tp=inCar?inCar.g.position:P.position;
+function carLightsTick(dt){const on=LC.on||0;BEAMM.opacity=.45*on;POOLM.opacity=.5*on;POOLM.visible=on>.03;carLightsTick.t=(carLightsTick.t||0)-dt;const far=carLightsTick.t<=0;if(far)carLightsTick.t=.4;const tp=inCar?inCar.g.position:P.position;
  for(const c of CARS){if(!c.g.visible)continue;const b=!!c.brk;if(c.bl&&c.bl.length&&c.bl[0].visible!==b)for(const m of c.bl)m.visible=b;if(far&&c.beam){const d=Math.abs(c.g.position.x-tp.x)+Math.abs(c.g.position.z-tp.z);c.beam.visible=on>.05&&d<(MOB?90:150)&&(c.ai||c===inCar||c.cop||c.lit);if(c.beam.visible){/* пляма світла лягає на дорогу й на схилі */const v=carLightsTick.v||(carLightsTick.v=new THREE.Vector3());c.beam.getWorldPosition(v);c.beam.position.y+=TH(v.x,v.z)+.13-v.y}}}}
 // движение ИИ по графу: на полосе справа
 const SPD={primary:13,secondary:11,tertiary:10,residential:7,unclassified:7,living_street:5,primary_link:8,secondary_link:8,tertiary_link:8};
