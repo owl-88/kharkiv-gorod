@@ -90,6 +90,9 @@ const HOUSEKIT={
  'Сумська, 100':{h:26,gf:4.6,wall:'#7e766b',trim:'#e9e7e2',base:'#6a6358',rust:'#544e45',stripe:1,bay:3.0,win:'rect',fh:3.4,balc:[2,3,4],balcEvery:4},
  'Чернишевська, 11':{h:24,gf:4.2,wall:'#e8e3d6',trim:'#8b5444',base:'#8d7064',bands:1,bay:3.0,win:'rect',fh:3.4,gwin:'arch',gw:2.4},
  'Чернишевська, 13':{h:27,gf:4.6,wall:'#ebe3cc',trim:'#f7f3e8',bay:3.0,win:'rect',fh:3.4,gwin:'arch',gw:2.6},
+ /* фото від користувача 16.12 (2day.kh.ua, moniacs) */
+ 'Сумська, 60':{h:19,gf:4.4,wall:'#a9b9b9',trim:'#eef0ea',base:'#3a3836',stripe:1,pil:1,bay:2.6,win:'rect',fh:3.5,balc:[1],balcEvery:3},
+ 'майдан Конституції, 13':{h:17.3,gf:4.4,wall:'#a8c9c0',trim:'#f3f4ef',rust:'#9cbdb4',stripe:'all',bay:2.8,win:'arch',fh:3.6,gwin:'arch',gw:2.2,balc:[1],balcEvery:6},
  'Сумська, 1':{h:22,gf:5.6,wall:'#d8c4a6',base:'#c2ab8b',rust:'#9b8668',stripe:1,trim:'#efe7d8',gwin:'arch',gw:2.6,bay:3.0,pil:1,win:'rect',fh:3.8},
  // Різдвяна, 29 — Управління КП «Харківський метрополітен» (Street View 2015 від користувача): сірі бетонні стрічки, червоні простінки між вікнами, червоний торець
  'Різдвяна, 29':{gf:4.2,wall:'#8f8d87',trim:'#a3342d',base:'#7d2b26',bay:3.0,pil:1,win:'rect',fh:3.3,shop:false},
