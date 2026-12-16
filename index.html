@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru">
-<head><script>window.__BUILD="20261216133144"</script>
+<head><script>window.__BUILD="20261216133618"</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Харьков. Город</title>
@@ -2879,7 +2879,7 @@ function streetLife(){
  // урны
  const BNall=D.pts.filter(p=>p.t==='bin'&&!blocked(p.x,p.z,.3));const BNg=window.inSH?BNall.filter(p=>inSH(p.x,p.z)):[];const BN=BNall.filter(p=>!BNg.includes(p));
  // урны сада: мятно-бирюзовые, с крышкой (как на фото аллей)
- if(BNg.length){const mm=mat(0x63c7ae);inst(CYL8,mm,BNg,(p,o)=>{o.position.set(p.x,.42,p.z);o.scale.set(.24,.8,.24)});inst(CYL8,mat(0x2f6f5c),BNg,(p,o)=>{o.position.set(p.x,.86,p.z);o.scale.set(.27,.08,.27)});inst(CYL8,mat(0x2f6f5c),BNg,(p,o)=>{o.position.set(p.x,.05,p.z);o.scale.set(.27,.1,.27)})}inst(CYL8,mat(0x34383c),BN,(p,o)=>{o.position.set(p.x,.36,p.z);o.scale.set(.2,.72,.2)});inst(CYL8,mat(0x6d7379),BN,(p,o)=>{o.position.set(p.x,.74,p.z);o.scale.set(.23,.05,.23)});inst(CYL8,mat(0x1d1f21),BN,(p,o)=>{o.position.set(p.x,.02,p.z);o.scale.set(.16,.04,.16)});
+ if(BNg.length){const mm=mat(0x63c7ae);inst(CYL8,mm,BNg,(p,o)=>{o.position.set(p.x,.42,p.z);o.scale.set(.24,.8,.24)});inst(CYL8,mat(0x2f6f5c),BNg,(p,o)=>{o.position.set(p.x,.86,p.z);o.scale.set(.27,.08,.27)});inst(CYL8,mat(0x2f6f5c),BNg,(p,o)=>{o.position.set(p.x,.05,p.z);o.scale.set(.27,.1,.27)})}{const a=inst(CYL8,mat(0x34383c),BN,(p,o)=>{o.position.set(p.x,.36,p.z);o.scale.set(.2,.72,.2)}),b2=inst(CYL8,mat(0x6d7379),BN,(p,o)=>{o.position.set(p.x,.74,p.z);o.scale.set(.23,.05,.23)}),c2=inst(CYL8,mat(0x1d1f21),BN,(p,o)=>{o.position.set(p.x,.02,p.z);o.scale.set(.16,.04,.16)});BN.forEach((p,i)=>knockReg(p.x,p.z,[a,b2,c2],i,.25))}
  // киоски
  /* мережеві кіоски за фото: «Кисет» — світлий прямокутний з вітринами і чорною вивіскою; «Аттика» — восьмигранний темний зі світлими вітринами і літерами на даху. Точки — з OSM (та фото «Саламандри» на Сумській, 17) */
  const kFace=(x,z)=>{let ba=0,bd=1e9;for(let i=0;i<16;i++){const a=i/16*Math.PI*2,d=roadDist(x+Math.sin(a)*5,z+Math.cos(a)*5);if(d<bd){bd=d;ba=a}}return ba};
@@ -3125,6 +3125,16 @@ let HORN=null;function hornOn(v){if(!inCar)v=false;try{ensureAudio()}catch(e){}i
  else if(!v&&HORN){const h=HORN;HORN=null;h.g.gain.setTargetAtTime(0,AC.currentTime,.02);setTimeout(()=>{try{h.o.forEach(o=>o.stop())}catch(e){}},150)}}
 addEventListener('keydown',e=>{if(e.code==='KeyH'&&!e.repeat&&running)hornOn(true)});addEventListener('keyup',e=>{if(e.code==='KeyH')hornOn(false)});
 {const b=document.getElementById('tbHorn');if(b){b.addEventListener('touchstart',e=>{e.preventDefault();hornOn(true)},{passive:false});b.addEventListener('touchend',e=>{e.preventDefault();hornOn(false)},{passive:false});b.addEventListener('mousedown',()=>hornOn(true));b.addEventListener('mouseup',()=>hornOn(false))}}
+
+/* ===== збивні дрібні об'єкти (урни): машина на швидкості збиває — урна відлітає й лягає; коли гравець далеко (>150 м) — повертається на місце ===== */
+const KNOCK=[],KNG=new Map(),KNC=10;window.__kn=()=>KNOCK.length;window.__knSim=(c,dt)=>knockTick(dt,c);window.__knSt=()=>KNOCK.filter(o=>o.st).length;window.__kn0=()=>KNOCK[0];function knockReg(x,z,ims,i,r){const o={x,z,ims,i,r,st:0};KNOCK.push(o);const k=gk(Math.floor(x/KNC),Math.floor(z/KNC));let c=KNG.get(k);if(!c)KNG.set(k,c=[]);c.push(o)}
+const KNM=new THREE.Matrix4(),KNQ=new THREE.Quaternion(),KNV=new THREE.Vector3(),KNS=new THREE.Vector3(),KNA=new THREE.Vector3(),KNR=new THREE.Quaternion(),KNT=new THREE.Matrix4();
+function knockApply(o){for(let j=0;j<o.ims.length;j++){const im=o.ims[j],b=o.base[j];/* обертання навколо точки біля землі */KNR.setFromAxisAngle(KNA.set(o.ax,0,o.az),o.ang);KNV.set(b.p.x-o.x,b.p.y-o.y0,b.p.z-o.z).applyQuaternion(KNR);KNV.x+=o.x+o.dx;KNV.y+=o.y0;KNV.z+=o.z+o.dz;KNQ.copy(KNR).multiply(b.q);KNM.compose(KNV,KNQ,b.s);im.setMatrixAt(o.i,KNM);im.instanceMatrix.needsUpdate=true}}
+function knockTick(dt,cc){const c=cc||inCar,tp=c?c.g.position:P.position;if(c){const sp=Math.abs(c.vx!=null?c.vx:c.sp);if(sp>4){const cx=Math.floor(tp.x/KNC),cz=Math.floor(tp.z/KNC);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const L=KNG.get(gk(cx+i,cz+j));if(!L)continue;for(const o of L){if(o.st)continue;const d=Math.hypot(o.x-tp.x,o.z-tp.z);if(d>(c.W||1.8)/2+o.r+.3)continue;
+   o.base=o.ims.map(im=>{im.getMatrixAt(o.i,KNT);const b={p:new THREE.Vector3(),q:new THREE.Quaternion(),s:new THREE.Vector3()};KNT.decompose(b.p,b.q,b.s);return b});o.y0=o.base[o.base.length-1].p.y;
+   const th=c.g.rotation.y,fx=Math.sin(th),fz=Math.cos(th);o.vx=fx*sp*.7+(o.x-tp.x)*1.5;o.vz=fz*sp*.7+(o.z-tp.z)*1.5;const l=Math.hypot(o.vx,o.vz)||1;o.ax=o.vz/l;o.az=-o.vx/l;o.ang=0;o.dx=o.dz=0;o.t=0;o.st=1;CAMSH=Math.max(CAMSH,.08);}}}}
+ for(const o of KNOCK){if(o.st===1){o.t+=dt;const k=Math.max(0,1-o.t*1.6);o.dx+=o.vx*dt*k;o.dz+=o.vz*dt*k;o.ang=Math.min(Math.PI/2,o.ang+dt*6);knockApply(o);if(o.t>1.2)o.st=2}
+  else if(o.st===2&&Math.abs(o.x-tp.x)+Math.abs(o.z-tp.z)>200){o.ang=0;o.dx=o.dz=0;knockApply(o);o.st=0}}}
 const INDM=new THREE.MeshBasicMaterial({color:0xffa31a});
 function carLightsSetup(c){const g=c.g;c.bl=[];if(c.kind!=='tram'){c.ind={'-1':[],'1':[]};for(const sd of[-1,1])for(const fz of[c.L/2+.03,-c.L/2-.03]){const m=new THREE.Mesh(BOX,INDM);m.scale.set(.14,.08,.04);/* x>0 — ліво машини (вісь z уперед) */m.position.set(-sd*(c.W/2-.12),BIGK[c.kind]?.9:.66,fz);m.visible=false;g.add(m);c.ind[sd].push(m)}}for(const m of g.children.slice())if(m.material===TLM){const b=new THREE.Mesh(m.geometry,BRKM);b.position.copy(m.position);b.position.z-=.012;b.rotation.copy(m.rotation);b.scale.copy(m.scale).multiplyScalar(1.03);b.visible=false;g.add(b);c.bl.push(b)}
  if(c.kind!=='tram'){const bm=new THREE.Mesh(carLightsSetup.G||(carLightsSetup.G=new THREE.PlaneGeometry(1,1)),BEAMM);bm.rotation.x=-Math.PI/2;bm.scale.set(c.W*1.2,BIGK[c.kind]?12:10,1);bm.position.set(0,.16,c.L/2+(BIGK[c.kind]?6:5));bm.visible=false;bm.renderOrder=3;g.add(bm);c.beam=bm}}
@@ -3772,7 +3782,7 @@ function step(dt,now){
  if(!zt&&!inCar&&!P.userData.sit&&BENCHES.length&&nearBench(1.6))zt='<b>Лавочка</b><br>E — сесть';if(!zt&&TAXI&&!inCar&&TAXI.phase==='wait'&&Math.hypot(TAXI.c.g.position.x-P.position.x,TAXI.c.g.position.z-P.position.z)<7)zt='<b>Ваше такси</b><br>E — сесть';if(zt!==step.zt){step.zt=zt;$('zone').style.display=zt?'block':'none';if(zt)$('zone').innerHTML=zt}
  if((streetT+=dt)>.5){streetT=0;curStreet=streetAt(tp.x,tp.z)}
  const hh=Math.floor(S.t/60),mm=Math.floor(S.t%60);$('clk').textContent=`${DAYNUM+S.day-1} ${MONTHS[MONTH-1]} · ${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')}`;$('money').textContent='₴'+Math.floor(S.money);if(step.sw!==S.wanted){step.sw=S.wanted;$('stars').innerHTML='<b>'+'★'.repeat(S.wanted)+'</b>'+'★'.repeat(5-S.wanted)}$('bfo').style.width=S.fo+'%';$('ben').style.width=S.en+'%';
- navTick(dt);carLightsTick(dt);skidTick(dt);$('where').textContent=(inCar?inCar.name+' · ':'')+(curStreet||'Харьков')+(S.mission?` · Доставка: ${S.mission.n} (${Math.ceil(S.mission.t)} с)`:'')+(S.wp?` · ${S.wp.n}: ${NAV.hint||Math.round(Math.hypot(S.wp.x-tp.x,S.wp.z-tp.z))+' м'}`:S.mission&&NAV.hint?' · '+NAV.hint:'')+tdInfo();
+ navTick(dt);carLightsTick(dt);skidTick(dt);knockTick(dt);$('where').textContent=(inCar?inCar.name+' · ':'')+(curStreet||'Харьков')+(S.mission?` · Доставка: ${S.mission.n} (${Math.ceil(S.mission.t)} с)`:'')+(S.wp?` · ${S.wp.n}: ${NAV.hint||Math.round(Math.hypot(S.wp.x-tp.x,S.wp.z-tp.z))+' м'}`:S.mission&&NAV.hint?' · '+NAV.hint:'')+tdInfo();
  if(subT>0){subT-=dt;if(subT<=0)$('sub').style.opacity=0}if(msgT>0){msgT-=dt;if(msgT<=0)$('msg').style.display='none'}if((saveT+=dt)>10){saveT=0;save()}drawMini(tp)}
 
 // ================= СТАРТ =================
