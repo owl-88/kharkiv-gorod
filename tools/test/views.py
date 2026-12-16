@@ -27,7 +27,7 @@ async def m():
     b=await p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
     pg=await b.new_page(viewport={'width':560,'height':420});await pg.add_init_script("try{localStorage.clear();localStorage.setItem('kh-q','high')}catch(e){}");err=[];pg.on('pageerror',lambda e:err.append(str(e)))
     await pg.goto('http://localhost:8765/index.html?noao');await pg.wait_for_function("document.querySelector('#box button')",timeout=300000)
-    await pg.evaluate("(()=>{const f=t=>[...document.querySelectorAll('#box button')].find(b=>t.test(b.textContent));const n=f(/Новая/);if(n){n.click();document.querySelector('#hok').click();f(/Держпром/).click()}else document.querySelector('#box button').click()})()");await pg.wait_for_timeout(1000)
+    await pg.evaluate("(()=>{const f=t=>[...document.querySelectorAll('#box button')].find(b=>t.test(b.textContent));const n=f(/Новая/);if(n){n.click();document.querySelector('#hok').click();document.querySelector('#haddr').value='Сумська, 57';document.querySelector('#hgo').click();f(/Держпром/).click()}else document.querySelector('#box button').click()})()");await pg.wait_for_timeout(1000)
     await pg.evaluate("__game.S.alerts=false;__game.S.t=11*60;[...document.body.children].forEach(e=>{if(!e.querySelector('canvas')&&e.tagName!=='CANVAS'&&e.tagName!=='SCRIPT')e.style.display='none'});__game.CARS.forEach(c=>c.g.visible=false);__game.PEDS.forEach(q=>q.g.visible=false);__game.scene.children.forEach(o=>{if(o.isPoints)o.visible=false})")
     res={}
     for nm,v,fc in V:

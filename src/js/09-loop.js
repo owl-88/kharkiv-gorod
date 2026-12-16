@@ -51,7 +51,7 @@ function step(dt,now){
  if(!ADM.freeze)S.t+=dt*TIME_SCALE;if(S.t>=1440){S.t-=1440;S.day++}S.fo=Math.max(0,S.fo-dt*.03);S.en=Math.max(0,S.en-dt*.015);
  applyLighting();updateEnv();
  sigTick(now/1000);
- let fwd=Math.max(-1,Math.min(1,(K.KeyW||K.ArrowUp||K.PedG?1:0)-(K.KeyS||K.ArrowDown||K.PedB?1:0)-(inCar&&(K.PedG||K.PedB)?0:joy.y))),str=Math.max(-1,Math.min(1,(K.KeyD||K.ArrowRight?1:0)-(K.KeyA||K.ArrowLeft?1:0)+(inCar?Math.sign(joy.x)*Math.max(0,(Math.abs(joy.x)-.08)/.92)**1.6:joy.x)));/* у машині джойстик: мертва зона й м'яка крива — малий відхил = легке підрулювання */
+ let fwd=Math.max(-1,Math.min(1,(K.KeyW||K.ArrowUp||K.PedG?1:0)-(K.KeyS||K.ArrowDown||K.PedB?1:0)-(inCar&&(K.PedG||K.PedB)?0:joy.y))),_brk=(inCar?(inCar.brk=!!(K.Space||(inCar.vx>.4&&((K.KeyS||K.ArrowDown||K.PedB)||joy.y>.3)))):0),str=Math.max(-1,Math.min(1,(K.KeyD||K.ArrowRight?1:0)-(K.KeyA||K.ArrowLeft?1:0)+(inCar?Math.sign(joy.x)*Math.max(0,(Math.abs(joy.x)-.08)/.92)**1.6:joy.x)));/* у машині джойстик: мертва зона й м'яка крива — малий відхил = легке підрулювання */
  if(inCar){const c=inCar;if(!c.taxi){carPhys(c,fwd,str,dt);moveCar(c,dt)}P.position.copy(c.g.position);
   let da=(c.g.rotation.y+Math.PI)-camYaw;da=Math.atan2(Math.sin(da),Math.cos(da));if(!drag&&!document.pointerLockElement)camYaw+=da*Math.min(1,dt*2.2)}
  else{{const el=$('spd');if(el&&el.style.display!=='none')el.style.display='none'}const run=K.ShiftLeft||K.ShiftRight||Math.hypot(joy.x,joy.y)>.9;const u=P.userData;u.v=u.v||0;let pv=0;if(u.sit){if(Math.hypot(fwd,str)>.1)standUp();else{fwd=str=0;sitPose(true);S.en=Math.min(100,S.en+dt*.35)}}if(P.userData.knock>0){P.userData.knock-=dt;P.rotation.x=-1.35;fwd=str=0}else P.rotation.x=0;
@@ -80,7 +80,7 @@ function step(dt,now){
  if(!zt&&!inCar&&!P.userData.sit&&BENCHES.length&&nearBench(1.6))zt='<b>Лавочка</b><br>E — сесть';if(!zt&&TAXI&&!inCar&&TAXI.phase==='wait'&&Math.hypot(TAXI.c.g.position.x-P.position.x,TAXI.c.g.position.z-P.position.z)<7)zt='<b>Ваше такси</b><br>E — сесть';if(zt!==step.zt){step.zt=zt;$('zone').style.display=zt?'block':'none';if(zt)$('zone').innerHTML=zt}
  if((streetT+=dt)>.5){streetT=0;curStreet=streetAt(tp.x,tp.z)}
  const hh=Math.floor(S.t/60),mm=Math.floor(S.t%60);$('clk').textContent=`${DAYNUM+S.day-1} ${MONTHS[MONTH-1]} · ${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')}`;$('money').textContent='₴'+Math.floor(S.money);if(step.sw!==S.wanted){step.sw=S.wanted;$('stars').innerHTML='<b>'+'★'.repeat(S.wanted)+'</b>'+'★'.repeat(5-S.wanted)}$('bfo').style.width=S.fo+'%';$('ben').style.width=S.en+'%';
- navTick(dt);$('where').textContent=(inCar?inCar.name+' · ':'')+(curStreet||'Харьков')+(S.mission?` · Доставка: ${S.mission.n} (${Math.ceil(S.mission.t)} с)`:'')+(S.wp?` · ${S.wp.n}: ${NAV.hint||Math.round(Math.hypot(S.wp.x-tp.x,S.wp.z-tp.z))+' м'}`:S.mission&&NAV.hint?' · '+NAV.hint:'')+tdInfo();
+ navTick(dt);carLightsTick(dt);$('where').textContent=(inCar?inCar.name+' · ':'')+(curStreet||'Харьков')+(S.mission?` · Доставка: ${S.mission.n} (${Math.ceil(S.mission.t)} с)`:'')+(S.wp?` · ${S.wp.n}: ${NAV.hint||Math.round(Math.hypot(S.wp.x-tp.x,S.wp.z-tp.z))+' м'}`:S.mission&&NAV.hint?' · '+NAV.hint:'')+tdInfo();
  if(subT>0){subT-=dt;if(subT<=0)$('sub').style.opacity=0}if(msgT>0){msgT-=dt;if(msgT<=0)$('msg').style.display='none'}if((saveT+=dt)>10){saveT=0;save()}drawMini(tp)}
 
 // ================= СТАРТ =================
@@ -224,6 +224,22 @@ function simplifyPoly(p,eps){const rdp=(a,i0,i1,out)=>{let dm=0,k=-1;const A=a[i
  let far=0,fd=0;for(let i=1;i<p.length;i++){const d=Math.hypot(p[i][0]-p[0][0],p[i][1]-p[0][1]);if(d>fd){fd=d;far=i}}const a=p.concat([p[0]]),out=[];rdp(a,0,far,out);rdp(a,far,a.length-1,out);return out.length>=3?out:p}
 // «Градусник» на Сумской, 1: светодиодный термометр и часы на южном фасаде (по фото Shev.vl.vas, 2015; на месте в 2025 — telegraf.com.ua)
 const PLANE=new THREE.PlaneGeometry(1,1);let GRAD=null;window.TEMP_C=window.TEMP_C??-1;
+/* верхні два поверхи світло-сірі (фото) + банер на даху «Харків – місто героїв!» над фасадом до майдану Конституції */
+function skov42(b){const p=b.p,H=b.h,gf=3.6,att=.9,nf=Math.max(1,Math.round((H-gf-att)/3.2)),fh=(H-gf-att)/nf;
+ /* заокруглений ріг з OSM (вершини 14–18): центр — описане коло трьох точок */const P=[p[14],p[16],p[18]];const[ax,az]=P[0],[bx,bz]=P[1],[cx,cz]=P[2];const dd=2*(ax*(bz-cz)+bx*(cz-az)+cx*(az-bz));if(Math.abs(dd)<1e-6)return;
+ const ox=((ax*ax+az*az)*(bz-cz)+(bx*bx+bz*bz)*(cz-az)+(cx*cx+cz*cz)*(az-bz))/dd,oz=((ax*ax+az*az)*(cx-bx)+(bx*bx+bz*bz)*(ax-cx)+(cx*cx+cz*cz)*(bx-ax))/dd,r=Math.hypot(ax-ox,az-oz);if(!(r>1&&r<15))return;
+ let a0=Math.atan2(ax-ox,az-oz),a1=Math.atan2(cx-ox,cz-oz);let da=a1-a0;while(da>Math.PI)da-=2*Math.PI;while(da<-Math.PI)da+=2*Math.PI;
+ const ring=(r0,r1,k)=>{const out=[],inn=[];for(let i=0;i<=k;i++){const a=a0+da*i/k;out.push([ox+Math.sin(a)*r1,oz+Math.cos(a)*r1]);inn.push([ox+Math.sin(a)*r0,oz+Math.cos(a)*r0])}return out.concat(inn.reverse())};
+ const SL=mat(0xd6d7d4),y0=EXB||0;const slab=ring(r-.15,r+1.0,14);for(let f=0;f<nf;f++){const y=gf+f*fh-.02;extrude(slab,y,y+.18,[SL,SL])}
+ /* барабан над дахом із карнизом-сухариками */const cap=[[ox,oz]].concat(ring(0,r+.25,14).slice(0,15));extrude(cap,H-.1,H+1.5,[SL,mat(0xd0d1ce)]);const cor=ring(r+.1,r+.55,14);extrude(cor,H+1.3,H+1.6,[SL,SL]);
+ for(let i=0;i<=24;i++){const a=a0+da*i/24,q=[ox+Math.sin(a)*(r+.32),oz+Math.cos(a)*(r+.32)];mesh(BOX,SL,q[0],y0+H+1.18,q[1],.14,.16,.14,null).rotation.y=a}}
+function bankTop(b){const p=b.p,H=b.h,gf=5.6,att=.9,nf=Math.max(1,Math.round((H-gf-att)/3.8)),fh=(H-gf-att)/nf;let cx=0,cz=0;for(const q of p){cx+=q[0];cz+=q[1]}cx/=p.length;cz/=p.length;
+ const gm=new THREE.MeshLambertMaterial({color:0xd3d4d1,map:plasterT(),polygonOffset:true,polygonOffsetFactor:-.5,polygonOffsetUnits:-1});extrude(p,gf+2*fh-.1,H-.06,[gm,gm]);
+ let zmax=-1e9;for(const q of p)zmax=Math.max(zmax,q[1]);let best=null,bl=0;for(let i=0;i<p.length;i++){const A=p[i],C=p[(i+1)%p.length],L=Math.hypot(C[0]-A[0],C[1]-A[1]);if(L>bl&&(A[1]+C[1])/2>zmax-8&&Math.abs(C[0]-A[0])/L>.85){bl=L;best=[A,C]}}if(!best)return;
+ const[A,C]=best,L=bl,ux=(C[0]-A[0])/L,uz=(C[1]-A[1])/L;let nx=-uz,nz=ux;if(pip((A[0]+C[0])/2+nx*.5,(A[1]+C[1])/2+nz*.5,p)){nx=-nx;nz=-nz}
+ const W=Math.min(L*.72,17),t=canvasTex(1024,170,(g,w,h)=>{const gr=g.createLinearGradient(0,0,w,h);gr.addColorStop(0,'#1d63b5');gr.addColorStop(.55,'#2a77c4');gr.addColorStop(.62,'#f5d21a');gr.addColorStop(1,'#f2cc14');g.fillStyle=gr;g.fillRect(0,0,w,h);g.fillStyle='#2f8a3a';g.fillRect(28,30,110,110);g.fillStyle='#f3d34a';g.font='bold 64px sans-serif';g.fillText('🐎',44,112);g.fillStyle='#fff';g.font='600 86px sans-serif';g.textBaseline='middle';g.fillText('Харків – місто героїв!',165,h/2+4)});
+ const y0=EXB||0,mx=(A[0]+C[0])/2-nx*2.2,mz=(A[1]+C[1])/2-nz*2.2;const g=new THREE.Group();g.position.set(mx,y0+H,mz);g.rotation.y=Math.atan2(nx,nz);g.userData.dr=1;scene.add(g);
+ mesh(PLANE,new THREE.MeshLambertMaterial({map:t,side:THREE.DoubleSide}),0,1.9,0,W,W*170/1024,1,g,true);mesh(BOX,mat(0x3a3d40),0,1.9,-.08,W+.2,W*170/1024+.2,.1,g);for(const sx of[-.35,0,.35])mesh(BOX,mat(0x4a4d50),sx*W,.6,-.5,.12,1.4,.12,g)}
 function gradusnyk(b,G1,TH1){const p=b.p;let zmax=-1e9;for(const q of p)zmax=Math.max(zmax,q[1]);
  // южный фасад (на майдан Конституції): почти горизонтальные стены у самого южного края; градусник — на 58% его длины с запада (по фото)
  const E=[];for(let i=0;i<p.length;i++){const A=p[i],C=p[(i+1)%p.length],L=Math.hypot(C[0]-A[0],C[1]-A[1]);if(L>2&&Math.abs(C[0]-A[0])/L>.85&&(A[1]+C[1])/2>zmax-8)E.push(A[0]<C[0]?[A,C]:[C,A])}
