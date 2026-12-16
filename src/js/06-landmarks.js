@@ -930,7 +930,7 @@ function sidewalkWays(){const out=[];let k=0;for(const r of D.roads){if(r.t==='s
 function safePaths(list){const CR=new Map();for(const q of D.pts)if(q.t==='cross'){const k=Math.floor(q.x/10)+','+Math.floor(q.z/10);(CR.get(k)||CR.set(k,[]).get(k)).push(q)}
  const nearX=(x,z)=>{const i=Math.floor(x/10),j=Math.floor(z/10);for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const L=CR.get((i+a)+','+(j+b));if(L)for(const q of L)if(Math.hypot(q.x-x,q.z-z)<6)return true}return false};
  const out=[];for(const w of list){if(!w.r||w.p.length<2){out.push(w);continue}let cur=null;for(let i=1;i<w.p.length;i++){const a=w.p[i-1],b=w.p[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.ceil(L/2));let bad=false;
-   for(let k=0;k<=n&&!bad;k++){const x=a[0]+(b[0]-a[0])*k/n,z=a[1]+(b[1]-a[1])*k/n;if((roadDist(x,z)<-.4||inFill(x,z))&&!nearX(x,z))bad=true}
+   for(let k=0;k<=n&&!bad;k++){const x=a[0]+(b[0]-a[0])*k/n,z=a[1]+(b[1]-a[1])*k/n;if((roadDist(x,z)<-.4||inFill(x,z)||(D.isl&&D.isl.some(o=>pip(x,z,o.p))))&&!nearX(x,z))bad=true}
    if(bad){if(cur&&cur.p.length>1)out.push(cur);cur=null;continue}if(!cur)cur={...w,p:[a],r:[w.r[i-1]]};cur.p.push(b);cur.r.push(w.r[i])}if(cur&&cur.p.length>1)out.push(cur)}return out}
 function graph(list){const node=new Map();list.forEach((w,wi)=>{if(!w.r)return;w.r.forEach((id,i)=>{if(!node.has(id))node.set(id,[]);node.get(id).push([wi,i])})});return{list,node}}
 
