@@ -870,9 +870,11 @@ function today(){
 const FLAGS=[];
 // воздушная тревога
 const ALERT={on:false,end:0,next:0};let AC=null,SIREN=null;
-function ensureAudio(){try{if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();if(AC.state!=='running'&&!document.hidden)AC.resume()}catch(e){}}
-document.addEventListener('visibilitychange',()=>{try{if(!AC)return;if(document.hidden)AC.suspend();else AC.resume()}catch(e){}});
-['keydown','mousedown','touchstart'].forEach(ev=>addEventListener(ev,ensureAudio,{passive:true}));
+/* після згортання на iPhone аудіоконтекст стає «interrupted» і resume() без дотику не спрацьовує; тому: пробуємо відновити при поверненні й на кожен дотик/клік, а якщо за 0,4 с так і не запрацював — створюємо контекст заново (звуки міста перебудуються самі) */
+function newAC(){try{if(AC)AC.close()}catch(e){}AC=new(window.AudioContext||window.webkitAudioContext)();SND=null;SIREN=null}
+function ensureAudio(){try{if(!AC){AC=new(window.AudioContext||window.webkitAudioContext)();return}if(AC.state!=='running'&&!document.hidden){const p=AC.resume();const chk=()=>{if(AC.state!=='running'&&!document.hidden)newAC()};if(p&&p.then)p.then(()=>setTimeout(chk,400),()=>newAC());else setTimeout(chk,400)}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{try{if(!AC)return;if(document.hidden)AC.suspend();else ensureAudio()}catch(e){}});addEventListener('pageshow',()=>ensureAudio());addEventListener('focus',()=>ensureAudio());
+['keydown','mousedown','touchstart','touchend','click','pointerup'].forEach(ev=>addEventListener(ev,ensureAudio,{passive:true}));
 function sirenOn(){if(!AC||SIREN)return;const o=AC.createOscillator(),l=AC.createOscillator(),lg=AC.createGain(),f=AC.createBiquadFilter(),g=AC.createGain();o.type='sawtooth';o.frequency.value=700;l.frequency.value=.09;lg.gain.value=300;l.connect(lg);lg.connect(o.frequency);f.type='lowpass';f.frequency.value=1400;g.gain.value=0;g.gain.linearRampToValueAtTime(.05,AC.currentTime+2);o.connect(f);f.connect(g);g.connect(AC.destination);o.start();l.start();SIREN={o,l,g}}
 function sirenOff(){if(!SIREN)return;const s=SIREN;SIREN=null;try{s.g.gain.linearRampToValueAtTime(0,AC.currentTime+1.5);setTimeout(()=>{s.o.stop();s.l.stop()},1700)}catch(e){}}
 const absT=()=>S.day*1440+S.t;
