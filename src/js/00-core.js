@@ -20,14 +20,18 @@ const skyU={top:{value:new THREE.Color(0x6f93bf)},bot:{value:new THREE.Color(0xd
 /* небо: градієнт + сонце + кучеві хмари (fbm), що повільно пливуть; нижня сторона хмар темніша, край — підсвічений сонцем */
 const sky=new THREE.Mesh(new THREE.SphereGeometry(LITE?370:560,32,16),new THREE.ShaderMaterial({uniforms:skyU,side:THREE.BackSide,depthWrite:false,fog:false,
  vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
- fragmentShader:`uniform vec3 top;uniform vec3 bot;uniform vec3 sunD;uniform vec3 sunC;uniform float cT;uniform float cov;uniform float cDay;varying vec3 vP;
- float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+ fragmentShader:`
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#endif
+uniform vec3 top;uniform vec3 bot;uniform vec3 sunD;uniform vec3 sunC;uniform float cT;uniform float cov;uniform float cDay;varying vec3 vP;
+ /* хеш без sin і великих чисел: на телефонах з mediump-точністю старий хеш переповнювався (NaN) і хмари ставали чорними плямами */float hs(vec2 p){p=mod(p,289.);vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
  float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);}
  float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<${LITE||MOB?4:6};i++){v+=a*ns(p);p=p*2.03+vec2(1.7,9.2);a*=.5;}return v;}
  void main(){vec3 d=normalize(vP);float h=clamp(d.y*1.8+0.02,0.,1.);vec3 col=mix(bot,top,h);
   float sd=max(dot(d,normalize(sunD)),0.);col+=sunC*(pow(sd,600.)*3.*cDay+pow(sd,12.)*.18*cDay);
   if(d.y>0.){vec2 uv=d.xz/(d.y+.12)*.9+vec2(cT*.012,cT*.004);float n=fbm(uv);float n2=fbm(uv*1.9+vec2(5.,3.));
-   float c=smoothstep(1.-cov,1.-cov+.16,n*.75+n2*.35);float thick=smoothstep(1.-cov,1.,n);
+   float c=smoothstep(1.-cov,1.-cov+.16,n*.75+n2*.35);float thick=smoothstep(1.-max(cov,.02),1.,n);
    vec3 lit=mix(vec3(.62,.66,.72),vec3(1.),cDay)*mix(vec3(1.),sunC,.25);vec3 shade=mix(vec3(.18,.2,.26),vec3(.72,.76,.84),cDay);
    vec3 cc=mix(lit,shade,thick*.85)+sunC*pow(sd,6.)*.35*cDay*(1.-thick);
    float fade=smoothstep(0.,.18,d.y);col=mix(col,cc,c*fade*.95);}

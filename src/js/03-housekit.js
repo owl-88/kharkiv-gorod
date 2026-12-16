@@ -80,6 +80,16 @@ const HOUSEKIT={
  'майдан Конституції, 28':{h:17,gf:5.2,wall:'#efe6d0',trim:'#fbf8ef',base:'#e9dfc6',rust:'#c9bc9e',stripe:1,bay:3.4,pil:1,win:'arch',fh:5.6,gwin:'arch',gw:1.8},
  /* Чернишевська, 4 — Компанійський будинок (фото uk.wikipedia, 2018, від користувача 16.12): 5 поверхів, сіро-коричнева «шуба» без білого декору, рустований перший поверх, балкони з металевими ґратами */
  'Чернишевська, 4':{h:17,gf:3.8,wall:'#8d857a',base:'#7b746a',rust:'#5f594f',stripe:1,trim:'#958d81',bay:3.0,win:'rect',fh:3.2,balc:[1,2,3],balcEvery:3},
+ /* фото від користувача 16.12 (uk.wikipedia, telegraf, moniacs, domik, novobudovy, kharkovgo) */
+ 'майдан Конституції, 11':{h:19,gf:4.2,wall:'#ecdfa8',trim:'#f7f3e4',base:'#e4cd7c',rust:'#ddcd92',stripe:'all',pil:1,bay:2.6,win:'arch',fh:3.6,balc:[1,2],balcEvery:5},
+ 'майдан Конституції, 16-А':{h:15,gf:4,wall:'#c8c1ae',trim:'#a9a69d',base:'#8f9092',bay:3.0,win:'rect',fh:3.3,balc:[1,2],balcEvery:5},
+ 'Сумська, 40':{h:24,gf:4.4,wall:'#c9ccd0',trim:'#d9dce0',base:'#9b9ea2',rust:'#7f8287',stripe:1,bay:3.0,win:'rect',fh:3.4,balc:[3,4,5],balcEvery:4},
+ 'Сумська, 53':{h:18,gf:4,wall:'#e4ce8d',trim:'#f3ede0',base:'#d9c27e',pil:1,bay:2.6,win:'rect',fh:3.4,balc:[1,2,3],balcEvery:4},
+ 'Сумська, 76':{h:20,gf:4.4,wall:'#b8bab9',trim:'#cacccb',base:'#8f908d',rust:'#6f706d',stripe:1,bay:3.0,win:'rect',fh:3.4,balc:[1,2,3],balcEvery:3},
+ 'Сумська, 92':{h:9,gf:4,wall:'#e9dbb5',trim:'#f4ecd8',bay:3.0,win:'rect',fh:3.6},
+ 'Сумська, 100':{h:26,gf:4.6,wall:'#7e766b',trim:'#e9e7e2',base:'#6a6358',rust:'#544e45',stripe:1,bay:3.0,win:'rect',fh:3.4,balc:[2,3,4],balcEvery:4},
+ 'Чернишевська, 11':{h:24,gf:4.2,wall:'#e8e3d6',trim:'#8b5444',base:'#8d7064',bands:1,bay:3.0,win:'rect',fh:3.4,gwin:'arch',gw:2.4},
+ 'Чернишевська, 13':{h:27,gf:4.6,wall:'#ebe3cc',trim:'#f7f3e8',bay:3.0,win:'rect',fh:3.4,gwin:'arch',gw:2.6},
  'Сумська, 1':{h:22,gf:5.6,wall:'#d8c4a6',base:'#c2ab8b',rust:'#9b8668',stripe:1,trim:'#efe7d8',gwin:'arch',gw:2.6,bay:3.0,pil:1,win:'rect',fh:3.8},
  // Різдвяна, 29 — Управління КП «Харківський метрополітен» (Street View 2015 від користувача): сірі бетонні стрічки, червоні простінки між вікнами, червоний торець
  'Різдвяна, 29':{gf:4.2,wall:'#8f8d87',trim:'#a3342d',base:'#7d2b26',bay:3.0,pil:1,win:'rect',fh:3.3,shop:false},

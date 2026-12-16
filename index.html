@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru">
-<head><script>window.__BUILD="20261216144108"</script>
+<head><script>window.__BUILD="20261216144954"</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Харьков. Город</title>
@@ -950,14 +950,18 @@ const skyU={top:{value:new THREE.Color(0x6f93bf)},bot:{value:new THREE.Color(0xd
 /* небо: градієнт + сонце + кучеві хмари (fbm), що повільно пливуть; нижня сторона хмар темніша, край — підсвічений сонцем */
 const sky=new THREE.Mesh(new THREE.SphereGeometry(LITE?370:560,32,16),new THREE.ShaderMaterial({uniforms:skyU,side:THREE.BackSide,depthWrite:false,fog:false,
  vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
- fragmentShader:`uniform vec3 top;uniform vec3 bot;uniform vec3 sunD;uniform vec3 sunC;uniform float cT;uniform float cov;uniform float cDay;varying vec3 vP;
- float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+ fragmentShader:`
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#endif
+uniform vec3 top;uniform vec3 bot;uniform vec3 sunD;uniform vec3 sunC;uniform float cT;uniform float cov;uniform float cDay;varying vec3 vP;
+ /* хеш без sin і великих чисел: на телефонах з mediump-точністю старий хеш переповнювався (NaN) і хмари ставали чорними плямами */float hs(vec2 p){p=mod(p,289.);vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
  float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);}
  float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<${LITE||MOB?4:6};i++){v+=a*ns(p);p=p*2.03+vec2(1.7,9.2);a*=.5;}return v;}
  void main(){vec3 d=normalize(vP);float h=clamp(d.y*1.8+0.02,0.,1.);vec3 col=mix(bot,top,h);
   float sd=max(dot(d,normalize(sunD)),0.);col+=sunC*(pow(sd,600.)*3.*cDay+pow(sd,12.)*.18*cDay);
   if(d.y>0.){vec2 uv=d.xz/(d.y+.12)*.9+vec2(cT*.012,cT*.004);float n=fbm(uv);float n2=fbm(uv*1.9+vec2(5.,3.));
-   float c=smoothstep(1.-cov,1.-cov+.16,n*.75+n2*.35);float thick=smoothstep(1.-cov,1.,n);
+   float c=smoothstep(1.-cov,1.-cov+.16,n*.75+n2*.35);float thick=smoothstep(1.-max(cov,.02),1.,n);
    vec3 lit=mix(vec3(.62,.66,.72),vec3(1.),cDay)*mix(vec3(1.),sunC,.25);vec3 shade=mix(vec3(.18,.2,.26),vec3(.72,.76,.84),cDay);
    vec3 cc=mix(lit,shade,thick*.85)+sunC*pow(sd,6.)*.35*cDay*(1.-thick);
    float fade=smoothstep(0.,.18,d.y);col=mix(col,cc,c*fade*.95);}
@@ -1397,6 +1401,16 @@ const HOUSEKIT={
  'майдан Конституції, 28':{h:17,gf:5.2,wall:'#efe6d0',trim:'#fbf8ef',base:'#e9dfc6',rust:'#c9bc9e',stripe:1,bay:3.4,pil:1,win:'arch',fh:5.6,gwin:'arch',gw:1.8},
  /* Чернишевська, 4 — Компанійський будинок (фото uk.wikipedia, 2018, від користувача 16.12): 5 поверхів, сіро-коричнева «шуба» без білого декору, рустований перший поверх, балкони з металевими ґратами */
  'Чернишевська, 4':{h:17,gf:3.8,wall:'#8d857a',base:'#7b746a',rust:'#5f594f',stripe:1,trim:'#958d81',bay:3.0,win:'rect',fh:3.2,balc:[1,2,3],balcEvery:3},
+ /* фото від користувача 16.12 (uk.wikipedia, telegraf, moniacs, domik, novobudovy, kharkovgo) */
+ 'майдан Конституції, 11':{h:19,gf:4.2,wall:'#ecdfa8',trim:'#f7f3e4',base:'#e4cd7c',rust:'#ddcd92',stripe:'all',pil:1,bay:2.6,win:'arch',fh:3.6,balc:[1,2],balcEvery:5},
+ 'майдан Конституції, 16-А':{h:15,gf:4,wall:'#c8c1ae',trim:'#a9a69d',base:'#8f9092',bay:3.0,win:'rect',fh:3.3,balc:[1,2],balcEvery:5},
+ 'Сумська, 40':{h:24,gf:4.4,wall:'#c9ccd0',trim:'#d9dce0',base:'#9b9ea2',rust:'#7f8287',stripe:1,bay:3.0,win:'rect',fh:3.4,balc:[3,4,5],balcEvery:4},
+ 'Сумська, 53':{h:18,gf:4,wall:'#e4ce8d',trim:'#f3ede0',base:'#d9c27e',pil:1,bay:2.6,win:'rect',fh:3.4,balc:[1,2,3],balcEvery:4},
+ 'Сумська, 76':{h:20,gf:4.4,wall:'#b8bab9',trim:'#cacccb',base:'#8f908d',rust:'#6f706d',stripe:1,bay:3.0,win:'rect',fh:3.4,balc:[1,2,3],balcEvery:3},
+ 'Сумська, 92':{h:9,gf:4,wall:'#e9dbb5',trim:'#f4ecd8',bay:3.0,win:'rect',fh:3.6},
+ 'Сумська, 100':{h:26,gf:4.6,wall:'#7e766b',trim:'#e9e7e2',base:'#6a6358',rust:'#544e45',stripe:1,bay:3.0,win:'rect',fh:3.4,balc:[2,3,4],balcEvery:4},
+ 'Чернишевська, 11':{h:24,gf:4.2,wall:'#e8e3d6',trim:'#8b5444',base:'#8d7064',bands:1,bay:3.0,win:'rect',fh:3.4,gwin:'arch',gw:2.4},
+ 'Чернишевська, 13':{h:27,gf:4.6,wall:'#ebe3cc',trim:'#f7f3e8',bay:3.0,win:'rect',fh:3.4,gwin:'arch',gw:2.6},
  'Сумська, 1':{h:22,gf:5.6,wall:'#d8c4a6',base:'#c2ab8b',rust:'#9b8668',stripe:1,trim:'#efe7d8',gwin:'arch',gw:2.6,bay:3.0,pil:1,win:'rect',fh:3.8},
  // Різдвяна, 29 — Управління КП «Харківський метрополітен» (Street View 2015 від користувача): сірі бетонні стрічки, червоні простінки між вікнами, червоний торець
  'Різдвяна, 29':{gf:4.2,wall:'#8f8d87',trim:'#a3342d',base:'#7d2b26',bay:3.0,pil:1,win:'rect',fh:3.3,shop:false},
@@ -1720,7 +1734,7 @@ if(!b.part&&b.n==='Будинок Торгівлі'){houseKit(b,{gf:4.4,wall:'#d
     else{const n=Math.max(2,Math.round(L/3.2));for(let k=0;k<=n;k++){const t=k/n,px=a[0]+(c[0]-a[0])*t+nx*.15,pz=a[1]+(c[1]-a[1])*t+nz*.15;const p=mesh(BOX,mat(0x9aa3ab),px,H/2,pz,.35,H,.3,null);p.rotation.y=ry}}}
    if(o){o.shop=1;o.h=H}continue}
   if(!KITP)kitPre();
-  const HP0=b.ad&&(HOUSEPH[b.ad]||HOUSEKIT[b.ad]);const phd=!b.part&&HP0&&!m0&&(!HP0.at||Math.hypot(m.cx-HP0.at[0],m.cz-HP0.at[1])<15);if(phd){if(HOUSEKIT[b.ad]){houseKit(b,HOUSEKIT[b.ad]);if(b.ad==='Сумська, 1'){gradusnyk(b,5.4,(b.h*.86-5.4)/.82);bankTop(b)}if(b.ad==='Григорія Сковороди, 42')skov42(b);if(b.ad==='майдан Конституції, 24')mk24(b);if(b.ad==='майдан Конституції, 28')mk28(b);rymExtra(b,m);if(b.ad==='Сумська, 2'){/* вивіска «Пузатої хати» над арками, на фасаді до Сумської */{const W=21.2,t=canvasTex(MOB||LITE?1024:2048,MOB||LITE?40:80,(g,w,h)=>{g.fillStyle='#c81e28';g.fillRect(0,0,w,h);g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.font='bold '+(h*.62|0)+'px Georgia,serif';g.fillText('ПУЗАТА ХАТА',w*.5,h*.54);g.font=(h*.4|0)+'px Georgia,serif';g.fillText('Українські страви',w*.1,h*.54);g.fillText('Українські страви',w*.9,h*.54)});const m=new THREE.Mesh(new THREE.PlaneGeometry(W,.82),new THREE.MeshLambertMaterial({map:t,emissive:0xffffff,emissiveMap:t,emissiveIntensity:.12}));m.position.set(233.21,5.0,1124.52);m.rotation.y=-1.668;scene.add(m);const bx=new THREE.Mesh(BOX,mat(0xa81820));bx.scale.set(.3,.82,W);bx.position.set(233.37,5.0,1124.53);bx.rotation.y=-1.668+Math.PI/2;scene.add(bx)}/* суцільна червона смуга-вивіска над арками, як на фото */}}else houseWithPhoto(b,HOUSEPH[b.ad],base)}
+  const HP0=b.ad&&(HOUSEPH[b.ad]||HOUSEKIT[b.ad]);const phd=!b.part&&HP0&&!m0&&(!HP0.at||Math.hypot(m.cx-HP0.at[0],m.cz-HP0.at[1])<15);if(phd){if(HOUSEKIT[b.ad]){houseKit(b,HOUSEKIT[b.ad]);if(b.ad==='Сумська, 1'){gradusnyk(b,5.4,(b.h*.86-5.4)/.82);bankTop(b)}if(b.ad==='Григорія Сковороди, 42')skov42(b);if(b.ad==='майдан Конституції, 24')mk24(b);if(b.ad==='Чернишевська, 13')lira13(b);if(b.ad==='майдан Конституції, 28')mk28(b);rymExtra(b,m);if(b.ad==='Сумська, 2'){/* вивіска «Пузатої хати» над арками, на фасаді до Сумської */{const W=21.2,t=canvasTex(MOB||LITE?1024:2048,MOB||LITE?40:80,(g,w,h)=>{g.fillStyle='#c81e28';g.fillRect(0,0,w,h);g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.font='bold '+(h*.62|0)+'px Georgia,serif';g.fillText('ПУЗАТА ХАТА',w*.5,h*.54);g.font=(h*.4|0)+'px Georgia,serif';g.fillText('Українські страви',w*.1,h*.54);g.fillText('Українські страви',w*.9,h*.54)});const m=new THREE.Mesh(new THREE.PlaneGeometry(W,.82),new THREE.MeshLambertMaterial({map:t,emissive:0xffffff,emissiveMap:t,emissiveIntensity:.12}));m.position.set(233.21,5.0,1124.52);m.rotation.y=-1.668;scene.add(m);const bx=new THREE.Mesh(BOX,mat(0xa81820));bx.scale.set(.3,.82,W);bx.position.set(233.37,5.0,1124.53);bx.rotation.y=-1.668+Math.PI/2;scene.add(bx)}/* суцільна червона смуга-вивіска над арками, як на фото */}}else houseWithPhoto(b,HOUSEPH[b.ad],base)}
   if(b.part&&/Виконавчий комітет Харківської міської ради/.test(b.pn||'')&&b.h>31){// башня горсовета: белые пинакли-шпили по углам (фото 2020)
    const W2=mat(0xefece4);const g=new THREE.Group();g.position.set(m.cx,(EXB||0)+b.h,m.cz);scene.add(g);mesh(BOX,W2,0,.5,0,1.1,1,1.1,g);mesh(CYL8,W2,0,1.6,0,.42,1.4,.42,g);mesh(SPH,W2,0,2.6,0,.45,.6,.45,g);mesh(CONE,W2,0,4,0,.16,2.4,.16,g);mesh(SPH,mat(0xd8c070),0,5.3,0,.12,.12,.12,g);g.scale.setScalar(1.7);g.userData.dr=1}
   if(b.part&&/Виконавчий комітет Харківської міської ради/.test(b.pn||'')&&b.h>24){// башня горсовета: ярус з ліпним рослинним фризом і вікнами між пілястрами (фото 2020, Serhii Bobok)
@@ -3744,11 +3758,12 @@ BMc.addEventListener('click',e=>{if(!bmT||window.__mapMoved())return;const r=BMc
 // ===== навігатор: коли стоїть мітка GPS — маршрут дорогами (з урахуванням одностороннього руху) на мінікарті й великій карті, підказка повороту =====
 const NAV={pts:null,wp:null,t:0,k:0,hint:''};window.__nav=NAV;window.__swp=w=>setWp(w);window.__navTick=dt=>navTick(dt);
 function navTick(dt){/* маршрут і до мітки GPS, і до точки доставки */const w=S.wp||(S.mission&&S.mission.x!=null?(NAV.mw&&NAV.mw.src===S.mission?NAV.mw:(NAV.mw={src:S.mission,n:S.mission.n,x:S.mission.x,z:S.mission.z,mis:1})):null);if(!w||!running||APT.on){NAV.pts=null;NAV.hint='';return}const tp=inCar?inCar.g.position:P.position;NAV.t-=dt;
- const off=()=>{if(!NAV.pts)return 1e9;let d=1e9;for(let i=Math.max(1,NAV.k);i<Math.min(NAV.pts.length,NAV.k+12);i++)d=Math.min(d,segD(tp.x,tp.z,NAV.pts[i-1][0],NAV.pts[i-1][1],NAV.pts[i][0],NAV.pts[i][1])[0]);return d};
- if(NAV.wp!==w||(NAV.t<=0&&off()>22)){NAV.t=2;NAV.wp=w;const r=Math.hypot(w.x-tp.x,w.z-tp.z)>40?roadRoute(tp.x,tp.z,w.x,w.z):null;NAV.pts=navClean(r?[[tp.x,tp.z],...r.pts,[w.x,w.z]]:[[tp.x,tp.z],[w.x,w.z]]);NAV.k=1}
+ /* відхилення рахуємо по незміненому маршруту (NAV.raw): у NAV.pts перша точка завжди «прилипає» до гравця, тож по ньому відхилення було б 0 і маршрут ніколи не перебудовувався */const off=()=>{const R_=NAV.raw;if(!R_)return 1e9;let d=1e9;for(let i=Math.max(1,NAV.k);i<Math.min(R_.length,NAV.k+12);i++)d=Math.min(d,segD(tp.x,tp.z,R_[i-1][0],R_[i-1][1],R_[i][0],R_[i][1])[0]);return d};
+ if(NAV.wp!==w||(NAV.t<=0&&(off()>22||NAV.back))){NAV.t=2;NAV.wp=w;NAV.ml=1e9;NAV.back=0;const r=Math.hypot(w.x-tp.x,w.z-tp.z)>40?roadRoute(tp.x,tp.z,w.x,w.z):null;NAV.pts=navClean(r?[[tp.x,tp.z],...r.pts,[w.x,w.z]]:[[tp.x,tp.z],[w.x,w.z]]);NAV.raw=NAV.pts.map(q=>q.slice());NAV.k=1}
  /* якщо маршрут робить петлю й повертається повз гравця — переходимо на найдальший відрізок поруч (≤8 м), а не малюємо «трикутник» */{const P_=NAV.pts;let best=-1;for(let i=Math.max(1,NAV.k);i<Math.min(P_.length,NAV.k+80);i++){if(segD(tp.x,tp.z,P_[i-1][0],P_[i-1][1],P_[i][0],P_[i][1])[0]<8)best=i}if(best>NAV.k)NAV.k=best}
  const P_=NAV.pts;while(NAV.k<P_.length-1&&Math.hypot(P_[NAV.k][0]-tp.x,P_[NAV.k][1]-tp.z)<14)NAV.k++;P_[NAV.k-1]=[tp.x,tp.z];
  let left=0;for(let i=NAV.k;i<P_.length;i++)left+=Math.hypot(P_[i][0]-P_[i-1][0],P_[i][1]-P_[i-1][1]);
+ /* їдемо в інший бік по тій самій вулиці: залишок зріс на 40 м від найменшого — перебудувати */if(left<NAV.ml)NAV.ml=left;else if(left>NAV.ml+40&&NAV.t<=0)NAV.back=1;
  if(left<15){NAV.hint='GPS: вы на месте';if(left<8&&!w.mis&&!w.tt){sub('Вы прибыли: '+w.n);setWp(null)}return}
  /* найближчий поворот > 35° у межах 250 м */let acc=0,turn='';for(let i=NAV.k;i<P_.length-1&&acc<250;i++){acc+=Math.hypot(P_[i][0]-P_[i-1][0],P_[i][1]-P_[i-1][1]);const ax=P_[i][0]-P_[i-1][0],az=P_[i][1]-P_[i-1][1],bx=P_[i+1][0]-P_[i][0],bz=P_[i+1][1]-P_[i][1];const la=Math.hypot(ax,az),lb=Math.hypot(bx,bz);if(la<1||lb<4)continue;const cr=(ax*bz-az*bx)/(la*lb),dt_=(ax*bx+az*bz)/(la*lb);const ang=Math.atan2(cr,dt_);if(Math.abs(ang)>.6){/* екран: x праворуч, z донизу (як на карті) — cross>0 означає поворот праворуч */turn=`через ${Math.max(10,Math.round(acc/10)*10)} м ${ang>0?'направо':'налево'}${Math.abs(ang)>2.3?' (разворот)':''}`;break}}
  NAV.hint='GPS '+(left>=1000?(left/1000).toFixed(1)+' км':Math.round(left/10)*10+' м')+(turn?' · '+turn:' · прямо')}
@@ -3796,7 +3811,7 @@ function applyLighting(){const{el,az}=sunPos();const day=ss(-6,6,el),gold=el>-4?
  tT.copy(SKY.nightT).lerp(SKY.duskT,ss(-12,-5,el)).lerp(SKY.goldT,ss(-4,2,el)).lerp(SKY.dayT,ss(4,18,el));
  if(WINTER){tB.lerp(C_(0xc7cfd8),.25*day)}// зимняя дымка — холодная, не «молоко»
  if(ALERT&&ALERT.on){tB.lerp(C_(0x8a8fa3),.18);tT.lerp(C_(0x2c3247),.15)}
- if(!LITE&&!(ALERT&&ALERT.on)){tT.lerp(C_(0x2a64b8),.5*day);tB.lerp(C_(0xb4cbe4),.35*day)}/* ясне глибоке небо, як на референсах */skyU.bot.value.copy(tB);skyU.top.value.copy(tT);skyU.sunD.value.copy(SUNDIR);skyU.sunC.value.copy(sun.color);skyU.cDay.value=Math.max(.15,day);skyU.cT.value=performance.now()/1000;skyU.cov.value=WINTER?.44:.38;scene.fog.color.copy(tB).convertSRGBToLinear();{/* повітряна перспектива: взимку й у снігопад серпанок ближче, влітку — далі; уночі — ближче */const hz=(WINTER?.82:1);scene.fog.far=(LITE?380:QUAL.cur==='low'?480:820)*(.72+.28*day)*(LITE?1:hz+.06);/* далеко видно: за межею детальних кварталів — дальній план (tileLod) */scene.fog.near=(LITE?110:LITE?110:140)*(.6+.4*day)*hz}
+ if(!LITE&&!(ALERT&&ALERT.on)){tT.lerp(C_(0x2a64b8),.5*day);tB.lerp(C_(0xb4cbe4),.35*day)}/* ясне глибоке небо, як на референсах */skyU.bot.value.copy(tB);skyU.top.value.copy(tT);skyU.sunD.value.copy(SUNDIR);skyU.sunC.value.copy(sun.color);skyU.cDay.value=Math.max(.15,day);skyU.cT.value=(performance.now()/1000)%7200;skyU.cov.value=WINTER?.44:.38;scene.fog.color.copy(tB).convertSRGBToLinear();{/* повітряна перспектива: взимку й у снігопад серпанок ближче, влітку — далі; уночі — ближче */const hz=(WINTER?.82:1);scene.fog.far=(LITE?380:QUAL.cur==='low'?480:820)*(.72+.28*day)*(LITE?1:hz+.06);/* далеко видно: за межею детальних кварталів — дальній план (tileLod) */scene.fog.near=(LITE?110:LITE?110:140)*(.6+.4*day)*hz}
  // солнце (ночью — луна: холодный слабый свет сверху)
  const e=Math.max(el,0)*Math.PI/180;if(el>-1){SUNDIR.set(Math.cos(e)*Math.sin(az),Math.max(.05,Math.sin(e)),-Math.cos(e)*Math.cos(az)).normalize();sun.color.copy(SUNC.lo).lerp(SUNC.hi,ss(3,22,el));sun.intensity=ss(-1,4,el)*(.3+.85*ss(0,22,el))*(WINTER?.92:1)*(LITE?1:MOB?1.3:1.45)}
  else{SUNDIR.set(-Math.sin(az)*.5,.8,Math.cos(az)*.5).normalize();sun.color.copy(SUNC.moon);sun.intensity=.16*ss(-1,-8,el)}
@@ -4012,6 +4027,11 @@ function facadeRun(p,dx,dz){const E=[];for(let i=0;i<p.length;i++){const A=p[i],
  const r=best.r,A=r[0].A,C=r[r.length-1].C,L=Math.hypot(C[0]-A[0],C[1]-A[1]);let nx=0,nz=0;for(const e of r){nx+=e.nx*e.L;nz+=e.nz*e.L}const nl=Math.hypot(nx,nz);return{cx:(A[0]+C[0])/2,cz:(A[1]+C[1])/2,ux:(C[0]-A[0])/L,uz:(C[1]-A[1])/L,nx:nx/nl,nz:nz/nl,L}}
 function facGroup(f,y){const g=new THREE.Group();g.position.set(f.cx,(EXB||0)+y,f.cz);/* локально: x — уздовж фасаду, z — назовні */g.rotation.y=Math.atan2(f.nx,f.nz);if(f.ux*Math.cos(g.rotation.y)-f.uz*Math.sin(g.rotation.y)<0){}g.userData.dr=1;scene.add(g);return g}
 const segShape=(w,h0,rise)=>{const sh=new THREE.Shape();sh.moveTo(-w/2,0);sh.lineTo(w/2,0);sh.lineTo(w/2,h0);const R=(w*w/4+rise*rise)/(2*rise);sh.absarc(0,h0+rise-R,R,Math.asin((w/2)/R)*0+Math.PI/2-Math.asin((w/2)/R),Math.PI/2+Math.asin((w/2)/R),false);sh.lineTo(-w/2,0);return sh};
+/* БЦ «Ліра»: два верхні поверхи суцільно засклені, засклена кутова сходова вежа на всю висоту */
+function lira13(b){const p=b.p,H=b.h;const gt=canvasTex(128,128,(g,w,h)=>{g.fillStyle='#7f8f99';g.fillRect(0,0,w,h);g.fillStyle='#4a5258';for(let x=0;x<=w;x+=32)g.fillRect(x-1.5,0,3,h);g.fillRect(0,h/2-1.5,w,3);g.fillRect(0,0,w,3)});gt.wrapS=gt.wrapT=THREE.RepeatWrapping;gt.repeat.set(1/2.6,1/3.4);const GM=new THREE.MeshLambertMaterial({map:gt,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
+ let cx=0,cz=0;for(const q of p){cx+=q[0];cz+=q[1]}cx/=p.length;cz/=p.length;extrude(scaleP(p,cx,cz,1.004),H-7.6,H-1,[mat(0xebe3cc),GM]);
+ let best=null;for(let i=0;i<p.length;i++){const A=p[(i+p.length-1)%p.length],B=p[i],C=p[(i+1)%p.length];const ax=B[0]-A[0],az=B[1]-A[1],bx=C[0]-B[0],bz=C[1]-B[1];const la=Math.hypot(ax,az),lb=Math.hypot(bx,bz);if(la<8||lb<8)continue;const rd=roadDist(B[0],B[1]);if(!best||rd<best.rd)best={rd,B}}
+ if(best){const[x,z]=best.B;const q=[[x-2.2,z-2.2],[x+2.2,z-2.2],[x+2.2,z+2.2],[x-2.2,z+2.2]];extrude(q,0,H+.6,[mat(0x6e7c86),GM])}}
 function mk24(b){const f=facadeRun(b.p,-1,0);if(!f)return;const g=facGroup(f,b.h-.2),CR=mat(0xf3ead3),TR=mat(0xfaf5e8);const w=Math.min(f.L*.6,22);
  const ex=(sh,d,m,z)=>{const geo=new THREE.ExtrudeGeometry(sh,{depth:d,bevelEnabled:false,curveSegments:24});const o=new THREE.Mesh(geo,m);o.position.z=z;g.add(o);return o};
  ex(segShape(w+.8,.9,2.6),.5,TR,-.35);ex(segShape(w,.7,2.3),.5,CR,-.2);
