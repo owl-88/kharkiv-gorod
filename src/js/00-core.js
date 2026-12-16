@@ -32,6 +32,9 @@ const sky=new THREE.Mesh(new THREE.SphereGeometry(LITE?370:560,32,16),new THREE.
    vec3 cc=mix(lit,shade,thick*.85)+sunC*pow(sd,6.)*.35*cDay*(1.-thick);
    float fade=smoothstep(0.,.18,d.y);col=mix(col,cc,c*fade*.95);}
   gl_FragColor=vec4(col,1.);}`}));scene.add(sky);
+/* налаштування гравця (localStorage kh-set): гучність, чутливість камери, розмір кнопок, спосіб кермування на телефоні */
+const SET=(()=>{let o={};try{o=JSON.parse(localStorage.getItem('kh-set')||'{}')}catch(e){}return Object.assign({vol:1,cam:1,btn:1,steer:'joy'},o)})();function setSave(){try{localStorage.setItem('kh-set',JSON.stringify(SET))}catch(e){}setApply()}
+function setApply(){document.documentElement.style.setProperty('--tbs',SET.btn);try{if(SND&&AC)SND.M.gain.setTargetAtTime(sndOn()?SET.vol:0,AC.currentTime,.05)}catch(e){}const sb=document.getElementById('steerBtns');if(sb)sb.style.display=(SET.steer==='btn'&&inCar&&TOUCHDEV)?'block':'none';const J=document.getElementById('joy');if(J&&TOUCHDEV)J.style.visibility=(inCar&&SET.steer!=='joy')?'hidden':'visible'}
 let BASEFOV=62;const TOUCHDEV=matchMedia('(pointer:coarse)').matches;/* на телефоні в машині газ/гальмо — лише кнопками, джойстик — тільки кермо (щоб випадково не тиснути газ, коли кермуєш) */function resize(){R.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.fov=BASEFOV=cam.aspect<1?Math.min(82,62/Math.pow(cam.aspect,.35)):62;/* вертикальний екран телефону — ширший огляд */cam.updateProjectionMatrix()}
 /* ПК: м'яке затінення в кутах і стиках (SSAO з буфера глибини того ж кадру — сцена малюється один раз) + згладжування країв (FXAA); на телефонах і в LITE вимкнено */
 let POST=null;try{if(!LITE&&!MOB&&R.capabilities.isWebGL2&&!/[?&]noao/.test(location.search)){
