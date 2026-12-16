@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru">
-<head><script>window.__BUILD="20261216235908"</script>
+<head><script>window.__BUILD="20261217000245"</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Харьков. Город</title>
@@ -3480,6 +3480,17 @@ function openMenu(t,p,items){if(document.pointerLockElement)document.exitPointer
  $('box').querySelectorAll('button').forEach(b=>b.onclick=()=>{const f=items[+b.dataset.i][1];closeMenu();if(f)f()});$('menu').classList.add('on')}
 function closeMenu(){$('menu').classList.remove('on');for(const k in K)K[k]=0}
 function pause(){let eco=false;try{eco=localStorage.getItem('kh-eco')==='1'}catch(e){}openMenu('ПАУЗА','Деньги, время и место сохраняются автоматически.',[['Продолжить',null],...(S.home?[['Домой: '+S.home.ad,()=>{setWp({n:'Дом',x:S.home.x,z:S.home.z});sub('Метка GPS — ваш дом.')}]]:[['Указать свой дом',()=>homeMenuIngame()]]),['Настройки',settingsMenu,0,'звук, громкость, руль, кнопки, камера, качество, перенос сохранения'],['Задания Харькова',kwQuestMenu,0,'репутация, гривны, метки GPS'],['Журнал событий',kwJournal],['Вызвать такси',callTaxi,0,'клавиша T'],['Источники и авторы',creditsMenu,0,'фото, карта, рельеф — кто и на каких условиях'],['Сумка',bagMenu,0,'покупки из магазинов'],['Внешность персонажа',()=>heroMenu(()=>{save();closeMenu()}),0,'одежда, причёска, борода'],...(isAdmin()?[['АДМИН',()=>admMenu(),0,'телепорт, время, деньги, камера, отладка, пометки']]:[]),['Начать заново',()=>heroMenu(()=>{try{localStorage.removeItem(KEY)}catch(e){}startMenu()}),0,'новый персонаж и место старта']])}
+/* ===== дзвінки друзів: час від часу дзвонить друг і кличе на каву в реальне кафе з OSM неподалік (назва й адреса — з карти); прийти треба до вказаного часу ===== */
+const FRIENDS=['Оля','Діма','Сашко','Ірина','Макс','Катя'];
+function callTick(dt){if(!S||typeof S.t!=='number')return;const now=S.day*1440+S.t;if(!S.call||typeof S.call.next!=='number')S.call={next:now+180+Math.random()*240};
+ if(S.fq){const q=S.fq;if(Math.hypot(P.position.x-q.x,P.position.z-q.z)<9&&!inCar){S.fq=null;skip(45);S.money-=70;S.en=Math.min(100,(S.en||0)+20);S.fo=Math.min(100,(S.fo||0)+10);sub('Посидели с '+q.f+' в «'+q.n+'» — кофе за 70 ₴, настроение и энергия +.');gain('friend','Встретились с другом в кафе');if(typeof save==='function')save();return}
+  if(now>q.until){S.fq=null;sub(q.f+' не дождался(лась) — в другой раз.');return}return}
+ if(now<S.call.next||(typeof MET!=='undefined'&&MET.on)||(typeof APT!=='undefined'&&APT.on)||document.querySelector('#menu.on,#menu[style*="block"]'))return;
+ S.call.next=now+360+Math.random()*540;const h=Math.floor(S.t/60);if(h<9||h>21)return;
+ const C=Z.filter(z=>z.a==='cafe'&&z.name&&!z.met&&ohOpen(z.oh,gameWeekday(),Math.floor(S.t%1440))!==false).map(z=>[z,Math.hypot(z.x-P.position.x,z.z-P.position.z)]).filter(([z,d])=>d>150&&d<1200);if(!C.length)return;
+ const[z,d]=C[Math.floor(Math.random()*C.length)];const f=FRIENDS[Math.floor(Math.random()*FRIENDS.length)];const lim=Math.ceil(d/60)+30,until=now+lim,ut=Math.floor((S.t+lim)%1440),hh=String(Math.floor(ut/60)).padStart(2,'0'),mm=String(ut%60).padStart(2,'0');
+ openMenu('📞 ЗВОНИТ '+f.toUpperCase(),'<b>'+esc(f)+':</b> «Привет! Давай на кофе в «'+esc(z.name)+'»'+(z.ad?' ('+esc(z.ad)+')':'')+'? Буду ждать до '+hh+':'+mm+'.»',[['Иду!',()=>{closeMenu();S.fq={f,n:z.name,x:z.x,z:z.z,until};setWp({n:z.name,x:z.x,z:z.z});sub('Метка GPS: «'+z.name+'». Успеть до '+hh+':'+mm+'.')}],['Не могу',()=>{closeMenu();sub('Сказали '+f+', что сегодня не выйдет.')}]])}
+
 function skip(min){S.t+=min;while(S.t>=1440){S.t-=1440;S.day++}}
 function toggleCar(){if(!running)return;if(inCar&&inCar.taxi){const c=inCar;inCar=null;P.visible=true;P.position.set(c.g.position.x+Math.cos(c.g.rotation.y)*2.4,0,c.g.position.z-Math.sin(c.g.rotation.y)*2.4);sub('Вышли из такси раньше. Деньги не возвращаются.');endTaxi();return}if(!inCar&&TAXI&&TAXI.phase==='wait'&&nearest([TAXI.c],5,c=>c.g.position)){boardTaxi();return}
  if(inCar){const c=inCar;inCar=null;c.ai=false;c.sp=0;c.vx=null;c.roll=0;c.pitchD=0;P.visible=true;let ex=c.g.position.x+Math.cos(c.g.rotation.y)*2.4,ez=c.g.position.z-Math.sin(c.g.rotation.y)*2.4;if(blocked(ex,ez,.4)){ex=c.g.position.x-Math.cos(c.g.rotation.y)*2.4;ez=c.g.position.z+Math.sin(c.g.rotation.y)*2.4}P.position.set(ex,0,ez);return}
@@ -3941,7 +3952,7 @@ function step(dt,now){
  if(!zt&&!inCar&&!P.userData.sit&&BENCHES.length&&nearBench(1.6))zt='<b>Лавочка</b><br>E — сесть';if(!zt&&TAXI&&!inCar&&TAXI.phase==='wait'&&Math.hypot(TAXI.c.g.position.x-P.position.x,TAXI.c.g.position.z-P.position.z)<7)zt='<b>Ваше такси</b><br>E — сесть';if(zt!==step.zt){step.zt=zt;$('zone').style.display=zt?'block':'none';if(zt)$('zone').innerHTML=zt}
  if((streetT+=dt)>.5){streetT=0;curStreet=streetAt(tp.x,tp.z)}
  const hh=Math.floor(S.t/60),mm=Math.floor(S.t%60);$('clk').textContent=`${DAYNUM+S.day-1} ${MONTHS[MONTH-1]} · ${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')}`;$('money').textContent='₴'+Math.floor(S.money);if(step.sw!==S.wanted){step.sw=S.wanted;$('stars').innerHTML='<b>'+'★'.repeat(S.wanted)+'</b>'+'★'.repeat(5-S.wanted)}$('bfo').style.width=S.fo+'%';$('ben').style.width=S.en+'%';
- navTick(dt);carLightsTick(dt);skidTick(dt);knockTick(dt);eggTick(dt,now);ttTick(dt);tutTick(dt);$('where').textContent=(inCar?inCar.name+' · ':'')+(curStreet||'Харьков')+(S.mission?` · Доставка: ${S.mission.n} (${Math.ceil(S.mission.t)} с)`:'')+(S.wp?` · ${S.wp.n}: ${NAV.hint||Math.round(Math.hypot(S.wp.x-tp.x,S.wp.z-tp.z))+' м'}`:S.mission&&NAV.hint?' · '+NAV.hint:'')+tdInfo()+eggHud()+ttHud();
+ navTick(dt);carLightsTick(dt);skidTick(dt);knockTick(dt);eggTick(dt,now);ttTick(dt);tutTick(dt);callTick(dt);$('where').textContent=(inCar?inCar.name+' · ':'')+(curStreet||'Харьков')+(S.mission?` · Доставка: ${S.mission.n} (${Math.ceil(S.mission.t)} с)`:'')+(S.wp?` · ${S.wp.n}: ${NAV.hint||Math.round(Math.hypot(S.wp.x-tp.x,S.wp.z-tp.z))+' м'}`:S.mission&&NAV.hint?' · '+NAV.hint:'')+tdInfo()+eggHud()+ttHud();
  if(subT>0){subT-=dt;if(subT<=0)$('sub').style.opacity=0}if(msgT>0){msgT-=dt;if(msgT<=0)$('msg').style.display='none'}if((saveT+=dt)>10){saveT=0;save()}drawMini(mapTP(tp))}
 
 // ================= СТАРТ =================
