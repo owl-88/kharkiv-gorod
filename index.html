@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru">
-<head><script>window.__BUILD="20261216232714"</script>
+<head><script>window.__BUILD="20261216233620"</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Харьков. Город</title>
@@ -2557,8 +2557,8 @@ function nikolsky(b,cx,cz){const p=b.p,H=b.h||17.3,NF=4,FL=H/NF;const y0=EXB!=nu
   const bk=mesh(PLANE,new THREE.MeshBasicMaterial({color:0xf2e2c4}),mx-nx*5,yG+H/2,mz-nz*5,L+.3,H,1,null,true);bk.rotation.y=ry;bk.userData.dr=1;
   const cq=[A,C,[C[0]+nx*1.8,C[1]+nz*1.8],[A[0]+nx*1.8,A[1]+nz*1.8]];extrude(cq,DY+H-.6,DY+H+2.4,[roofM,ST])}
  // 6 білих колон перед склом
- {const pts=[];let tot=0;for(const s of DS)tot+=s.L;for(let k=0;k<6;k++){let t=(k+.5)/6*tot;for(const s of DS){if(t<=s.L){pts.push([s.A[0]+(s.C[0]-s.A[0])*t/s.L+s.nx*1.1,s.A[1]+(s.C[1]-s.A[1])*t/s.L+s.nz*1.1]);break}t-=s.L}}
-  for(const[x,z]of pts){const c=mesh(CYL,WH,x,yG+(H-.6)/2,z,.34,H-.6,.34,null);c.userData.dr=1;addPoly([[x-.3,z-.3],[x+.3,z-.3],[x+.3,z+.3],[x-.3,z+.3]],H,null)}}
+ {const pts=[];let tot=0;for(const s of DS)tot+=s.L;/* за фото головного входу (rau.ua від користувача 16.12) — 4 товсті колони */for(let k=0;k<4;k++){let t=(k+.5)/4*tot;for(const s of DS){if(t<=s.L){pts.push([s.A[0]+(s.C[0]-s.A[0])*t/s.L+s.nx*1.1,s.A[1]+(s.C[1]-s.A[1])*t/s.L+s.nz*1.1]);break}t-=s.L}}
+  for(const[x,z]of pts){const c=mesh(CYL,WH,x,yG+(H-.6)/2,z,.62,H-.6,.62,null);c.userData.dr=1;addPoly([[x-.6,z-.6],[x+.6,z-.6],[x+.6,z+.6],[x-.6,z+.6]],H,null)}}
  // золоті літери на карнизі — кожна на своєму місці вздовж дуги
  {let tot=0;for(const s of DS)tot+=s.L;const TXT='NIKOLSKY';for(let k=0;k<TXT.length;k++){let t=tot*(.2+.6*(k+.5)/TXT.length);for(const s of DS){if(t<=s.L){const x=s.A[0]+(s.C[0]-s.A[0])*t/s.L+s.nx*1.86,z=s.A[1]+(s.C[1]-s.A[1])*t/s.L+s.nz*1.86;
    const lt=canvasTex(128,160,(g,w,h)=>{g.clearRect(0,0,w,h);g.font='bold 130px Georgia,"Times New Roman",serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#e9c66a';g.shadowColor='rgba(255,210,120,.9)';g.shadowBlur=10;g.fillText(TXT[k],w/2,h/2+8)},true);
@@ -2567,7 +2567,7 @@ function nikolsky(b,cx,cz){const p=b.p,H=b.h||17.3,NF=4,FL=H/NF;const y0=EXB!=nu
  {const x=MP[0]+mid.nx*.2,z=MP[1]+mid.nz*.2;const d=mesh(CYL,GLD,x,yG+1.35,z,1.7,2.7,1.7,null);d.userData.dr=1;const cp=mesh(CYL,mat(0xb9bec4),x,yG+2.8,z,1.8,.25,1.8,null);cp.userData.dr=1}
  NIK.door=[MP[0]+mid.nx*3.5,MP[1]+mid.nz*3.5,Math.atan2(mid.nx,mid.nz)];
  // ---- пілони з золотими «N» і вертикальними екранами
- const nT=canvasTex(256,256,(g,w,h)=>{g.clearRect(0,0,w,h);g.font='italic 210px Georgia,serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#e2bd5e';g.shadowColor='rgba(255,200,100,.8)';g.shadowBlur=10;g.fillText('N',w/2,h/2+14)},true);const NM=new THREE.MeshBasicMaterial({map:nT,transparent:true});
+ const nT=canvasTex(256,256,(g,w,h)=>{g.clearRect(0,0,w,h);g.font='italic 210px Georgia,serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#e2bd5e';g.shadowColor='rgba(255,200,100,.8)';g.shadowBlur=10;g.fillText('Н',w/2,h/2+14)},true);/* монограма на пілонах — рукописна кирилична «Н» (фото rau.ua від користувача 16.12) */const NM=new THREE.MeshBasicMaterial({map:nT,transparent:true});
  const scrT=canvasTex(128,512,(g,w,h)=>{const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#1b2a3a');gr.addColorStop(1,'#33506a');g.fillStyle=gr;g.fillRect(0,0,w,h)},true);/* що показують екрани — невідомо: просто світлий екран без вигаданого зображення */const SM=new THREE.MeshBasicMaterial({map:scrT});
  const pyl=[[E1,-1],[E2,1]];const PYL=[];for(const[E,sg]of pyl){const px=E[0]+ux*sg*4.6-nx0*2.6,pz=E[1]+uz*sg*4.6-nz0*2.6,ry=Math.atan2(nx0,nz0),yy=TH(px,pz),PH=yG+H+3.6-yy;
   const g=new THREE.Group();g.position.set(px,yy,pz);g.rotation.y=ry;g.userData.dr=1;scene.add(g);const bx=mesh(BOX,ST,0,PH/2,0,9.2,PH,7.2,g);mesh(BOX,ST2,0,PH+.25,0,9.6,.5,7.6,g);
