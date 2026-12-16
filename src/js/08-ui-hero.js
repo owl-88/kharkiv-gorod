@@ -404,7 +404,7 @@ function navTick(dt){/* маршрут і до мітки GPS, і до точк�
  /* якщо маршрут робить петлю й повертається повз гравця — переходимо на найдальший відрізок поруч (≤8 м), а не малюємо «трикутник» */{const P_=NAV.pts;let best=-1;for(let i=Math.max(1,NAV.k);i<Math.min(P_.length,NAV.k+80);i++){if(segD(tp.x,tp.z,P_[i-1][0],P_[i-1][1],P_[i][0],P_[i][1])[0]<8)best=i}if(best>NAV.k)NAV.k=best}
  const P_=NAV.pts;while(NAV.k<P_.length-1&&Math.hypot(P_[NAV.k][0]-tp.x,P_[NAV.k][1]-tp.z)<14)NAV.k++;P_[NAV.k-1]=[tp.x,tp.z];
  let left=0;for(let i=NAV.k;i<P_.length;i++)left+=Math.hypot(P_[i][0]-P_[i-1][0],P_[i][1]-P_[i-1][1]);
- if(left<15){NAV.hint='GPS: вы на месте';if(left<8&&!w.mis){sub('Вы прибыли: '+w.n);setWp(null)}return}
+ if(left<15){NAV.hint='GPS: вы на месте';if(left<8&&!w.mis&&!w.tt){sub('Вы прибыли: '+w.n);setWp(null)}return}
  /* найближчий поворот > 35° у межах 250 м */let acc=0,turn='';for(let i=NAV.k;i<P_.length-1&&acc<250;i++){acc+=Math.hypot(P_[i][0]-P_[i-1][0],P_[i][1]-P_[i-1][1]);const ax=P_[i][0]-P_[i-1][0],az=P_[i][1]-P_[i-1][1],bx=P_[i+1][0]-P_[i][0],bz=P_[i+1][1]-P_[i][1];const la=Math.hypot(ax,az),lb=Math.hypot(bx,bz);if(la<1||lb<4)continue;const cr=(ax*bz-az*bx)/(la*lb),dt_=(ax*bx+az*bz)/(la*lb);const ang=Math.atan2(cr,dt_);if(Math.abs(ang)>.6){/* екран: x праворуч, z донизу (як на карті) — cross>0 означає поворот праворуч */turn=`через ${Math.max(10,Math.round(acc/10)*10)} м ${ang>0?'направо':'налево'}${Math.abs(ang)>2.3?' (разворот)':''}`;break}}
  NAV.hint='GPS '+(left>=1000?(left/1000).toFixed(1)+' км':Math.round(left/10)*10+' м')+(turn?' · '+turn:' · прямо')}
 /* прибрати петлі: маршрут A* починається з найближчого вузла графа, який може бути позаду; якщо точка пізніше знову близько до ранішої (≤10 м) — вирізаємо петлю */

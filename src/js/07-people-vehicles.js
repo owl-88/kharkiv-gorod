@@ -161,6 +161,21 @@ function knockTick(dt,cc){const c=cc||inCar,tp=c?c.g.position:P.position;if(c){c
  for(const o of KNOCK){if(o.st===1){o.t+=dt;const k=Math.max(0,1-o.t*1.6);o.dx+=o.vx*dt*k;o.dz+=o.vz*dt*k;o.ang=Math.min(Math.PI/2,o.ang+dt*6);knockApply(o);if(o.t>1.2)o.st=2}
   else if(o.st===2&&Math.abs(o.x-tp.x)+Math.abs(o.z-tp.z)>200){o.ang=0;o.dx=o.dz=0;knockApply(o);o.st=0}}}
 
+
+/* ===== заїзди на час: 3 траси дорогами центру, неонові ворота-чекпоінти, навігатор веде до наступних воріт, найкращий час — у localStorage ===== */
+const TT={R:[],cur:null,done:false,best:{}};window.__tt=()=>TT.R.map(r=>[r.k,Math.round(r.L),r.G.length,r.start.map(Math.round)]);try{TT.best=JSON.parse(localStorage.getItem('kh-tt')||'{}')}catch(e){}
+const TTDEF=[['sum','Спринт: майдан Конституции → Госпром',[200,1135],[-40,-250]],['burs','Спуск: Бурсацкий → Автостанция №2',[30,1150],[-320,1195]],['opera','Сумская: ХНАТОБ → «Стекляшка»',[255,450],[480,-200]]];
+function ttInit(){if(TT.done)return;TT.done=true;for(const[k,n,a,b]of TTDEF){const r=roadRoute(a[0],a[1],b[0],b[1]);if(!r||!r.pts||r.pts.length<2)continue;const pts=r.pts;let L=0;const G=[];let acc=0;for(let i=1;i<pts.length;i++){const d=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);L+=d;acc+=d;if(acc>=110||i===pts.length-1){G.push({x:pts[i][0],z:pts[i][1],ux:(pts[i][0]-pts[i-1][0])/(d||1),uz:(pts[i][1]-pts[i-1][1])/(d||1)});acc=0}}
+  if(L<300)continue;const R={k,n,start:pts[0],G,L};TT.R.push(R);Z.push({name:'Заезд на время',x:pts[0][0],z:pts[0][1],tt:1,acts:[[n+(TT.best[k]?` (рекорд ${TT.best[k].toFixed(1)} с)`:''),0,{fn:()=>ttStart(R)}]]})}
+ TT.M=new THREE.MeshBasicMaterial({color:0x29e6ff,transparent:true,opacity:.85});TT.M2=new THREE.MeshBasicMaterial({color:0xff2bd6,transparent:true,opacity:.85})}
+function ttGate(g,last){const grp=new THREE.Group();grp.position.set(g.x,TH(g.x,g.z),g.z);grp.rotation.y=Math.atan2(g.ux,g.uz);grp.userData.dr=1;const m=last?TT.M2:TT.M;for(const sx of[-5,5])mesh(BOX,m,sx,2.2,0,.3,4.4,.3,grp);mesh(BOX,m,0,4.4,0,10.3,.3,.3,grp);scene.add(grp);return grp}
+function ttStart(R){closeMenu();if(!inCar){sub('Сядьте в машину, чтобы начать заезд.');return}if(TT.cur)ttEnd(false);TT.cur={R,i:0,t:-3,gate:null};big('3','#29e6ff');sub(R.n+'. Езжайте через ворота — навигатор ведёт.')}
+function ttEnd(ok){const c=TT.cur;if(!c)return;if(c.gate){scene.remove(c.gate);c.gate=null}if(S.wp&&S.wp.tt)setWp(null);TT.cur=null;if(ok){const t=c.t,k=c.R.k,b=TT.best[k];const rec=!b||t<b;if(rec){TT.best[k]=t;try{localStorage.setItem('kh-tt',JSON.stringify(TT.best))}catch(e){}}const pay=Math.round(Math.max(100,c.R.L/(t||1)*25)/10)*10;S.money+=pay;big((rec?'РЕКОРД ':'ФИНИШ ')+t.toFixed(1)+' с','#ff2bd6');sub(`${c.R.n}: ${t.toFixed(1)} с${b&&!rec?` (рекорд ${b.toFixed(1)} с)`:''}. Награда ₴${pay}.`);save();const zt=Z.find(q=>q.tt&&q.x===c.R.start[0]&&q.z===c.R.start[1]);if(zt)zt.acts[0][0]=c.R.n+` (рекорд ${TT.best[k].toFixed(1)} с)`}}
+function ttTick(dt){const c=TT.cur;if(!c)return;if(!inCar){sub('Заезд прерван: вы вышли из машины.');ttEnd(false);return}const pt=c.t;c.t+=dt;if(pt<0){if(Math.ceil(pt)!==Math.ceil(c.t))big(c.t>=0?'СТАРТ!':String(-Math.floor(c.t)),'#29e6ff');if(c.t<0)return}
+ const g=c.R.G[c.i];if(!c.gate){c.gate=ttGate(g,c.i===c.R.G.length-1);setWp({n:'Ворота '+(c.i+1)+'/'+c.R.G.length,x:g.x,z:g.z,tt:1})}
+ const tp=inCar.g.position;if(Math.hypot(tp.x-g.x,tp.z-g.z)<9){scene.remove(c.gate);c.gate=null;c.i++;try{blip&&0}catch(e){}if(c.i>=c.R.G.length){ttEnd(true);return}}
+ if(c.t>c.R.L/3+60){sub('Время вышло — заезд не засчитан.');ttEnd(false)}}
+function ttHud(){const c=TT.cur;return c&&c.t>=0?` · Заезд ${c.t.toFixed(1)} с · ворота ${c.i+1}/${c.R.G.length}`:''}
 /* ===== знахідки-пасхалки: 15 золотих жетонів біля знакових місць центру; підійти — +₴300, прогрес «Находки N/15» зберігається ===== */
 const EGG={list:[],done:false};function eggsInit(){if(EGG.done)return;EGG.done=true;const L=[];const lmF=re=>{const o=(D.lm||[]).find(b=>re.test(b.n||''));return o&&[o.x,o.z]};
  const add=(k,n,xz)=>{if(!xz||!isFinite(xz[0]))return;const[x,z]=freeSpot(xz[0],xz[1]);if(x<BX1||x>BX2||z<BZ1||z>BZ2)return;L.push({k,n,x,z})};

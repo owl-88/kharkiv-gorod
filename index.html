@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru">
-<head><script>window.__BUILD="20261216133858"</script>
+<head><script>window.__BUILD="20261216134134"</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Харьков. Город</title>
@@ -3136,6 +3136,21 @@ function knockTick(dt,cc){const c=cc||inCar,tp=c?c.g.position:P.position;if(c){c
  for(const o of KNOCK){if(o.st===1){o.t+=dt;const k=Math.max(0,1-o.t*1.6);o.dx+=o.vx*dt*k;o.dz+=o.vz*dt*k;o.ang=Math.min(Math.PI/2,o.ang+dt*6);knockApply(o);if(o.t>1.2)o.st=2}
   else if(o.st===2&&Math.abs(o.x-tp.x)+Math.abs(o.z-tp.z)>200){o.ang=0;o.dx=o.dz=0;knockApply(o);o.st=0}}}
 
+
+/* ===== заїзди на час: 3 траси дорогами центру, неонові ворота-чекпоінти, навігатор веде до наступних воріт, найкращий час — у localStorage ===== */
+const TT={R:[],cur:null,done:false,best:{}};window.__tt=()=>TT.R.map(r=>[r.k,Math.round(r.L),r.G.length,r.start.map(Math.round)]);try{TT.best=JSON.parse(localStorage.getItem('kh-tt')||'{}')}catch(e){}
+const TTDEF=[['sum','Спринт: майдан Конституции → Госпром',[200,1135],[-40,-250]],['burs','Спуск: Бурсацкий → Автостанция №2',[30,1150],[-320,1195]],['opera','Сумская: ХНАТОБ → «Стекляшка»',[255,450],[480,-200]]];
+function ttInit(){if(TT.done)return;TT.done=true;for(const[k,n,a,b]of TTDEF){const r=roadRoute(a[0],a[1],b[0],b[1]);if(!r||!r.pts||r.pts.length<2)continue;const pts=r.pts;let L=0;const G=[];let acc=0;for(let i=1;i<pts.length;i++){const d=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);L+=d;acc+=d;if(acc>=110||i===pts.length-1){G.push({x:pts[i][0],z:pts[i][1],ux:(pts[i][0]-pts[i-1][0])/(d||1),uz:(pts[i][1]-pts[i-1][1])/(d||1)});acc=0}}
+  if(L<300)continue;const R={k,n,start:pts[0],G,L};TT.R.push(R);Z.push({name:'Заезд на время',x:pts[0][0],z:pts[0][1],tt:1,acts:[[n+(TT.best[k]?` (рекорд ${TT.best[k].toFixed(1)} с)`:''),0,{fn:()=>ttStart(R)}]]})}
+ TT.M=new THREE.MeshBasicMaterial({color:0x29e6ff,transparent:true,opacity:.85});TT.M2=new THREE.MeshBasicMaterial({color:0xff2bd6,transparent:true,opacity:.85})}
+function ttGate(g,last){const grp=new THREE.Group();grp.position.set(g.x,TH(g.x,g.z),g.z);grp.rotation.y=Math.atan2(g.ux,g.uz);grp.userData.dr=1;const m=last?TT.M2:TT.M;for(const sx of[-5,5])mesh(BOX,m,sx,2.2,0,.3,4.4,.3,grp);mesh(BOX,m,0,4.4,0,10.3,.3,.3,grp);scene.add(grp);return grp}
+function ttStart(R){closeMenu();if(!inCar){sub('Сядьте в машину, чтобы начать заезд.');return}if(TT.cur)ttEnd(false);TT.cur={R,i:0,t:-3,gate:null};big('3','#29e6ff');sub(R.n+'. Езжайте через ворота — навигатор ведёт.')}
+function ttEnd(ok){const c=TT.cur;if(!c)return;if(c.gate){scene.remove(c.gate);c.gate=null}if(S.wp&&S.wp.tt)setWp(null);TT.cur=null;if(ok){const t=c.t,k=c.R.k,b=TT.best[k];const rec=!b||t<b;if(rec){TT.best[k]=t;try{localStorage.setItem('kh-tt',JSON.stringify(TT.best))}catch(e){}}const pay=Math.round(Math.max(100,c.R.L/(t||1)*25)/10)*10;S.money+=pay;big((rec?'РЕКОРД ':'ФИНИШ ')+t.toFixed(1)+' с','#ff2bd6');sub(`${c.R.n}: ${t.toFixed(1)} с${b&&!rec?` (рекорд ${b.toFixed(1)} с)`:''}. Награда ₴${pay}.`);save();const zt=Z.find(q=>q.tt&&q.x===c.R.start[0]&&q.z===c.R.start[1]);if(zt)zt.acts[0][0]=c.R.n+` (рекорд ${TT.best[k].toFixed(1)} с)`}}
+function ttTick(dt){const c=TT.cur;if(!c)return;if(!inCar){sub('Заезд прерван: вы вышли из машины.');ttEnd(false);return}const pt=c.t;c.t+=dt;if(pt<0){if(Math.ceil(pt)!==Math.ceil(c.t))big(c.t>=0?'СТАРТ!':String(-Math.floor(c.t)),'#29e6ff');if(c.t<0)return}
+ const g=c.R.G[c.i];if(!c.gate){c.gate=ttGate(g,c.i===c.R.G.length-1);setWp({n:'Ворота '+(c.i+1)+'/'+c.R.G.length,x:g.x,z:g.z,tt:1})}
+ const tp=inCar.g.position;if(Math.hypot(tp.x-g.x,tp.z-g.z)<9){scene.remove(c.gate);c.gate=null;c.i++;try{blip&&0}catch(e){}if(c.i>=c.R.G.length){ttEnd(true);return}}
+ if(c.t>c.R.L/3+60){sub('Время вышло — заезд не засчитан.');ttEnd(false)}}
+function ttHud(){const c=TT.cur;return c&&c.t>=0?` · Заезд ${c.t.toFixed(1)} с · ворота ${c.i+1}/${c.R.G.length}`:''}
 /* ===== знахідки-пасхалки: 15 золотих жетонів біля знакових місць центру; підійти — +₴300, прогрес «Находки N/15» зберігається ===== */
 const EGG={list:[],done:false};function eggsInit(){if(EGG.done)return;EGG.done=true;const L=[];const lmF=re=>{const o=(D.lm||[]).find(b=>re.test(b.n||''));return o&&[o.x,o.z]};
  const add=(k,n,xz)=>{if(!xz||!isFinite(xz[0]))return;const[x,z]=freeSpot(xz[0],xz[1]);if(x<BX1||x>BX2||z<BZ1||z>BZ2)return;L.push({k,n,x,z})};
@@ -3694,7 +3709,7 @@ function navTick(dt){/* маршрут і до мітки GPS, і до точк�
  /* якщо маршрут робить петлю й повертається повз гравця — переходимо на найдальший відрізок поруч (≤8 м), а не малюємо «трикутник» */{const P_=NAV.pts;let best=-1;for(let i=Math.max(1,NAV.k);i<Math.min(P_.length,NAV.k+80);i++){if(segD(tp.x,tp.z,P_[i-1][0],P_[i-1][1],P_[i][0],P_[i][1])[0]<8)best=i}if(best>NAV.k)NAV.k=best}
  const P_=NAV.pts;while(NAV.k<P_.length-1&&Math.hypot(P_[NAV.k][0]-tp.x,P_[NAV.k][1]-tp.z)<14)NAV.k++;P_[NAV.k-1]=[tp.x,tp.z];
  let left=0;for(let i=NAV.k;i<P_.length;i++)left+=Math.hypot(P_[i][0]-P_[i-1][0],P_[i][1]-P_[i-1][1]);
- if(left<15){NAV.hint='GPS: вы на месте';if(left<8&&!w.mis){sub('Вы прибыли: '+w.n);setWp(null)}return}
+ if(left<15){NAV.hint='GPS: вы на месте';if(left<8&&!w.mis&&!w.tt){sub('Вы прибыли: '+w.n);setWp(null)}return}
  /* найближчий поворот > 35° у межах 250 м */let acc=0,turn='';for(let i=NAV.k;i<P_.length-1&&acc<250;i++){acc+=Math.hypot(P_[i][0]-P_[i-1][0],P_[i][1]-P_[i-1][1]);const ax=P_[i][0]-P_[i-1][0],az=P_[i][1]-P_[i-1][1],bx=P_[i+1][0]-P_[i][0],bz=P_[i+1][1]-P_[i][1];const la=Math.hypot(ax,az),lb=Math.hypot(bx,bz);if(la<1||lb<4)continue;const cr=(ax*bz-az*bx)/(la*lb),dt_=(ax*bx+az*bz)/(la*lb);const ang=Math.atan2(cr,dt_);if(Math.abs(ang)>.6){/* екран: x праворуч, z донизу (як на карті) — cross>0 означає поворот праворуч */turn=`через ${Math.max(10,Math.round(acc/10)*10)} м ${ang>0?'направо':'налево'}${Math.abs(ang)>2.3?' (разворот)':''}`;break}}
  NAV.hint='GPS '+(left>=1000?(left/1000).toFixed(1)+' км':Math.round(left/10)*10+' м')+(turn?' · '+turn:' · прямо')}
 /* прибрати петлі: маршрут A* починається з найближчого вузла графа, який може бути позаду; якщо точка пізніше знову близько до ранішої (≤10 м) — вирізаємо петлю */
@@ -3782,7 +3797,7 @@ function step(dt,now){
  if(HG){for(const c of CARS){const g=c.g;if(!g.visible&&!c.ai)continue;const y=g.rotation.y,fx=Math.sin(y),fz=Math.cos(y),h=(c.L||4)/2;const hf=TH(g.position.x+fx*h,g.position.z+fz*h),hb=TH(g.position.x-fx*h,g.position.z-fz*h);g.position.y=(hf+hb)/2;g.rotation.order='YXZ';g.rotation.x=-Math.atan2(hf-hb,h*2)+(c.pitchD||0);g.rotation.z=c.roll||0}
   for(const p of PEDS)if(p.g.visible)p.g.position.y=TH(p.g.position.x,p.g.position.z)+walkH(p.g.position.x,p.g.position.z);if(!inCar&&P.visible===false){} }
  admHud(dt);alertTick();kwTick(dt);taxiTick(dt);tdTick(dt);lifeTick(dt);try{sndTick(dt)}catch(e){}crowdTick(dt);FLAGS.forEach((f,i)=>f.rotation.z=Math.sin(now/600+i)*.08);
- policeTick(dt);missionTick(dt);if(S.wp&&!S.wp.td&&Math.hypot(S.wp.x-tp.x,S.wp.z-tp.z)<10){big('НА МЕСТЕ','#c13cff');setWp(null)}
+ policeTick(dt);missionTick(dt);if(S.wp&&!S.wp.td&&!S.wp.tt&&Math.hypot(S.wp.x-tp.x,S.wp.z-tp.z)<10){big('НА МЕСТЕ','#c13cff');setWp(null)}
  /* відчуття швидкості: у машині на швидкості камера трохи відходить, кут огляду ширшає (до +12%) */const spd=inCar?Math.abs(inCar.vx!=null?inCar.vx:inCar.sp):0,sk=Math.min(1,spd/28);step.fk=(step.fk||0)+(sk-(step.fk||0))*Math.min(1,dt*2.5);
  const dist=(inCar?(inCar.L>6?18:11)*(1+.18*step.fk):6)*(cam.aspect<1?1.25:1);if(!APT.on&&!ADM.free){const f=BASEFOV*(1+.12*step.fk);if(Math.abs(cam.fov-f)>.05){cam.fov=f;cam.updateProjectionMatrix()}}let cx=tp.x+Math.sin(camYaw)*Math.cos(camPitch)*dist,cz=tp.z+Math.cos(camYaw)*Math.cos(camPitch)*dist,cy=tp.y+1.7+Math.sin(camPitch)*dist;
  for(let k=1;k<=8;k++){const f=k/8;const o=blocked(tp.x+(cx-tp.x)*f,tp.z+(cz-tp.z)*f,.2);if(o&&o!==true&&!o.tree&&(o.base||0)+o.h>cy-1){const ff=Math.max(.45,(k-1)/8+.02);cx=tp.x+(cx-tp.x)*ff;cz=tp.z+(cz-tp.z)*ff;cy=tp.y+1.7+(cy-tp.y-1.7)*ff+(1-ff)*2.6;/* біля стіни камера не впирається в потилицю — трохи піднімається */break}}
@@ -3793,7 +3808,7 @@ function step(dt,now){
  if(!zt&&!inCar&&!P.userData.sit&&BENCHES.length&&nearBench(1.6))zt='<b>Лавочка</b><br>E — сесть';if(!zt&&TAXI&&!inCar&&TAXI.phase==='wait'&&Math.hypot(TAXI.c.g.position.x-P.position.x,TAXI.c.g.position.z-P.position.z)<7)zt='<b>Ваше такси</b><br>E — сесть';if(zt!==step.zt){step.zt=zt;$('zone').style.display=zt?'block':'none';if(zt)$('zone').innerHTML=zt}
  if((streetT+=dt)>.5){streetT=0;curStreet=streetAt(tp.x,tp.z)}
  const hh=Math.floor(S.t/60),mm=Math.floor(S.t%60);$('clk').textContent=`${DAYNUM+S.day-1} ${MONTHS[MONTH-1]} · ${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')}`;$('money').textContent='₴'+Math.floor(S.money);if(step.sw!==S.wanted){step.sw=S.wanted;$('stars').innerHTML='<b>'+'★'.repeat(S.wanted)+'</b>'+'★'.repeat(5-S.wanted)}$('bfo').style.width=S.fo+'%';$('ben').style.width=S.en+'%';
- navTick(dt);carLightsTick(dt);skidTick(dt);knockTick(dt);eggTick(dt,now);$('where').textContent=(inCar?inCar.name+' · ':'')+(curStreet||'Харьков')+(S.mission?` · Доставка: ${S.mission.n} (${Math.ceil(S.mission.t)} с)`:'')+(S.wp?` · ${S.wp.n}: ${NAV.hint||Math.round(Math.hypot(S.wp.x-tp.x,S.wp.z-tp.z))+' м'}`:S.mission&&NAV.hint?' · '+NAV.hint:'')+tdInfo()+eggHud();
+ navTick(dt);carLightsTick(dt);skidTick(dt);knockTick(dt);eggTick(dt,now);ttTick(dt);$('where').textContent=(inCar?inCar.name+' · ':'')+(curStreet||'Харьков')+(S.mission?` · Доставка: ${S.mission.n} (${Math.ceil(S.mission.t)} с)`:'')+(S.wp?` · ${S.wp.n}: ${NAV.hint||Math.round(Math.hypot(S.wp.x-tp.x,S.wp.z-tp.z))+' м'}`:S.mission&&NAV.hint?' · '+NAV.hint:'')+tdInfo()+eggHud()+ttHud();
  if(subT>0){subT-=dt;if(subT<=0)$('sub').style.opacity=0}if(msgT>0){msgT-=dt;if(msgT<=0)$('msg').style.display='none'}if((saveT+=dt)>10){saveT=0;save()}drawMini(tp)}
 
 // ================= СТАРТ =================
@@ -4074,7 +4089,7 @@ function begin(sv,spot){
   else if(spot==='opera'){const o=(D.lm||[]).find(b=>/ХНАТОБ/.test(b.n))||{x:240,z:468};const[px,pz,a]=freeSpot(o.x+100,o.z+10);P.position.set(px,0,pz);camYaw=Math.atan2(px-o.x,pz-o.z);P.rotation.y=camYaw+Math.PI}
   else if(spot&&spot!=='derzh'&&spotXZ(spot)){const[x,z]=spotXZ(spot);let px,pz;for(let r=0;r<60;r+=3){let ok=false;for(let a=0;a<16&&!ok;a++){const qx=x+Math.sin(a/16*Math.PI*2)*r,qz=z+Math.cos(a/16*Math.PI*2)*r;if(!blocked(qx,qz,.6)&&!(D.lake&&k_inLake(qx,qz))&&roadDist(qx,qz)>.5){px=qx;pz=qz;ok=true}}if(ok)break}if(px==null){px=x;pz=z}P.position.set(px,0,pz);camYaw=Math.atan2(px-x,pz-z)||0;P.rotation.y=camYaw+Math.PI}
   else{const m=Z.find(q=>q.metro&&/Держпром/.test(q.metro))||Z.find(q=>q.metro)||{x:0,z:0};P.position.set(m.x,0,m.z+3);if(blocked(P.position.x,P.position.z,.4))P.position.set(m.x+3,0,m.z)}}
- for(const k in K)K[k]=0;applyHero(sv&&sv.hero);P.visible=true;running=true;tileTick(true);if(QUAL.lv!=='auto')qualApply(QUAL.lv);closeMenu();kwInit();homeZ();eggsInit();for(const e of EGG.list)if(e.m)e.m.visible=!(S.eggs&&S.eggs[e.k]);save();sub((HERO.name?HERO.name+', ':'')+(sv?'с возвращением! M — карта, F — машина, E — выбрать действие.':(spot==='home'&&S.home?`Ваш дом: ${S.home.ad} (${S.home.fl}-й этаж). E у подъезда — зайти. Метка «Дом» на карте.`:STARTS[spot]?STARTS[spot].t:(SPOTS.find(q=>q[0]===spot)||[0,'Площадь Свободы'])[1]+'. M — карта, F — машина, E — выбрать действие.')))}
+ for(const k in K)K[k]=0;applyHero(sv&&sv.hero);P.visible=true;running=true;tileTick(true);if(QUAL.lv!=='auto')qualApply(QUAL.lv);closeMenu();kwInit();homeZ();eggsInit();ttInit();for(const e of EGG.list)if(e.m)e.m.visible=!(S.eggs&&S.eggs[e.k]);save();sub((HERO.name?HERO.name+', ':'')+(sv?'с возвращением! M — карта, F — машина, E — выбрать действие.':(spot==='home'&&S.home?`Ваш дом: ${S.home.ad} (${S.home.fl}-й этаж). E у подъезда — зайти. Метка «Дом» на карте.`:STARTS[spot]?STARTS[spot].t:(SPOTS.find(q=>q[0]===spot)||[0,'Площадь Свободы'])[1]+'. M — карта, F — машина, E — выбрать действие.')))}
 (async()=>{try{D=await loadCity()}catch(e){$('box').innerHTML='<h2>Ошибка</h2><p>Не удалось загрузить карту города (city.json): '+esc(String(e&&e.message||e))+'. Обнови страницу.</p>';return}
  $('ld').textContent='Строим город…';await new Promise(r=>setTimeout(r,30));
  build();lodBuildAll();for(const p of D.pts)if(p.t==="signal")SIG.push(p);{let eco=LITE||MOB;try{const v=localStorage.getItem('kh-eco');if(v==='1')eco=true;else if(v==='0'&&!LITE)eco=false}catch(e){}spawnTraffic(eco?80:150);spawnTraffic(3,true);spawnTrams();as2Buses();spawnPeds(eco?140:260)}spawnCops(10);console.timeEnd('build');LINO(scene);liftScene();chunkInstanced();collectSmall();bakeMap();freeStatic();
