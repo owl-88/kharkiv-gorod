@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru">
-<head><script>window.__BUILD="20261216130159"</script>
+<head><script>window.__BUILD="20261216130443"</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Харьков. Город</title>
@@ -3175,7 +3175,7 @@ function aiCar(c,dt){if(c.drv&&!c.drv.visible)c.drv.visible=true;const w=ROADG.l
  const v0=c.cruise*(c.temper||(c.temper=.85+rr()*.3));let lead=1e9,dv=0;
  /* попереду в тій самій смузі: машини (і машина гравця), пішоходи та гравець на проїжджій частині */
  const look=(ox,oz,ov,ofx,ofz,len,lat)=>{const dx=ox-x,dz=oz-z,al=dx*fx+dz*fz;if(al<=0||al>45)return;const lt=Math.abs(dx*fz-dz*fx);if(lt>lat)return;const gap=al-c.L/2-len/2;if(gap<lead){lead=gap;dv=v-(ov*(ofx*fx+ofz*fz))}};
- for(const o of CARS){if(o===c||!o.g.visible)continue;const ox=o.g.position.x,oz=o.g.position.z;if(Math.abs(ox-x)>46||Math.abs(oz-z)>46)continue;const ofx=Math.sin(o.g.rotation.y),ofz=Math.cos(o.g.rotation.y);if(ofx*fx+ofz*fz<-.3&&o!==inCar)continue;/* зустрічні не заважають */look(ox,oz,Math.max(0,o.sp||0),ofx,ofz,o.L||4.5,1.9)}
+ for(const o of CARS){if(o===c||!o.g.visible)continue;const ox=o.g.position.x,oz=o.g.position.z;if(Math.abs(ox-x)>46||Math.abs(oz-z)>46)continue;const ofx=Math.sin(o.g.rotation.y),ofz=Math.cos(o.g.rotation.y);const hd=ofx*fx+ofz*fz;if(hd<-.7&&o!==inCar)continue;/* зустрічні не заважають */if(hd<.6){/* поперечний рух на перехресті: машина перед нами впоперек — чекаємо, доки проїде */const dx=ox-x,dz=oz-z,al=dx*fx+dz*fz;if(al>0&&al<14&&Math.abs(dx*fz-dz*fx)<(o.L||4.5)/2+1.4&&((o.sp||0)>.5||(o.uid||(o.uid=Math.random()))<(c.uid||(c.uid=Math.random())))){/* обидва стоять — проїжджає один (без взаємного очікування) */const gap=al-c.L/2-1.2;if(gap<lead){lead=gap;dv=v}}continue}look(ox,oz,Math.max(0,o.sp||0),ofx,ofz,o.L||4.5,1.9)}
  if(!inCar)look(P.position.x,P.position.z,0,0,0,.6,1.6);
  for(const p of PEDS){if(p.down>0||!p.g.visible)continue;const ox=p.g.position.x,oz=p.g.position.z;if(Math.abs(ox-x)>20||Math.abs(oz-z)>20)continue;if(roadDist(ox,oz)>-.3)continue;/* лише хто на проїжджій частині */look(ox,oz,0,0,0,.6,1.7)}
  /* перехрестя й повороти попереду: швидкість, з якою комфортно повернути (бічне ≤ 2 м/с²) */let cap=v0;const ni=c.i+c.d,toNode=Math.max(0,(c.segL||0)-c.s);const nid=w.r[ni],deg=(ROADG.node.get(nid)||[]).length;
