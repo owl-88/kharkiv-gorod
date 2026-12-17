@@ -229,6 +229,7 @@ function arriveTaxi(){const c=TAXI.c,d=TAXI.d;inCar=null;P.visible=true;const rx
 function endTaxi(){const c=TAXI.c;TAXI=null;c.taxi=0;c.ai=false;c.g.visible=false;const i=CARS.indexOf(c);if(i>=0)CARS.splice(i,1);scene.remove(c.g)}
 // ===== Источники и авторы (меню «Источники и авторы»): все фото и данные, которые использованы в игре =====
 const CREDITS={photos:[
+  ['Голоси перехожих і водіїв (озвучка фраз)','модель Piper uk_UA «ukrainian_tts» (голоси Lada, Tetiana, Mykyta), rhasspy/piper-voices; датасет OHF-Voice voice-datasets (CC0)','Michael Hansen / Rhasspy, Open Home Foundation','MIT (модель), CC0 (дані)','https://huggingface.co/rhasspy/piper-voices/tree/main/uk/uk_UA/ukrainian_tts'],
  ['Вулиця Григорія Сковороди, будинки 3, 14, 31, 41, 53, 54, 57, 62 (2020–2026)','категорії «N Hryhoriia Skovorody Street, Kharkiv»','автори Wikimedia Commons (див. сторінки файлів)','CC BY / CC BY-SA','https://commons.wikimedia.org/wiki/Category:Hryhoriia_Skovorody_Street,_Kharkiv'],
  ['Ресторан у саду Шевченка, 2022–2023','«Сад Шевченка. Зима. Вхід до ресторану», «Ресторан у саду»','Andreeva Aliona01','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/Category:Cafe_in_Shevchenko_Garden'],
  ['Кафе «Кристал», сад Шевченка, 2021','«Сад Шевченка. Зима 2021. Кафе Кристал»','Andreeva Aliona01','CC BY-SA 4.0','https://commons.wikimedia.org/wiki/Category:Crystal,_Shevchenko_Garden'],
