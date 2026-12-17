@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru">
-<head><script>window.__BUILD="20261217105853"</script>
+<head><script>window.__BUILD="20261217112415"</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Харьков. Город</title>
@@ -1696,7 +1696,7 @@ function build(){console.time('build');initH();initLake();HX=D.hx-4;HZ=D.hz-4;if
  const inB=(x,z)=>{const L=BH.get(Math.floor(x/20)+','+Math.floor(z/20));if(!L)return false;for(const p of L){let c=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[i],b=p[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])c=!c}if(c)return true}return false};
  function fitW(r,w){const cl=[],cr=[];for(let q=1;q<r.p.length;q++){const a=r.p[q-1],b=r.p[q],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<1)continue;const tx=(b[0]-a[0])/L,tz=(b[1]-a[1])/L;for(let t=.5;t<L;t+=6){const x=a[0]+tx*t,z=a[1]+tz*t;for(const s of[1,-1]){let d=1;for(;d<w/2+3.5;d+=.5)if(inB(x-tz*s*d,z+tx*s*d))break;(s>0?cl:cr).push(d)}}}
   /* звужуємо лише якщо будинки тісно з ОБОХ боків (з одного боку парк/огорожа — дорога там справжньої ширини) */if(!cl.length||!cr.length)return w;cl.sort((u,v)=>u-v);cr.sort((u,v)=>u-v);const a=cl[Math.floor(cl.length*.1)],b=cr[Math.floor(cr.length*.1)];return(a-3<w/2&&b-3<w/2)?Math.max(6,2*(Math.min(a,b)-3)):w}
- const rlj=[];const rl=[],rls=[],sw=[];for(const r of D.roads){let w=r.l?Math.max(6,r.l*3.4):W[r.t]||7;if(r.t==='service')w=4.5;if(r.t!=='service'&&r.l)w=fitW(r,w);r.w=w;{const RK={service:0,living_street:0,unclassified:1,residential:1,tertiary_link:2,tertiary:2,secondary_link:3,secondary:3,primary_link:4,primary:4};const yo=(RK[r.t]??1)*.007+(rl.length%3)*.0023;/* проїзди (service): без осьової розмітки (на дворових проїздах її немає); якщо проїзд у OSM заходить у будинок без позначки арки — малюємо асфальт лише до стіни */let rp=r;if(r.t==='service'&&!r.arch){const P0=inB(r.p[0][0],r.p[0][1])?r.p.slice().reverse():r.p;const o=[P0[0]];let cut=false;if(!inB(P0[0][0],P0[0][1]))for(let i=1;i<P0.length&&!cut;i++){const a=P0[i-1],b=P0[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]);for(let t=.5;t<=L;t+=.5){const x=a[0]+(b[0]-a[0])*t/L,z=a[1]+(b[1]-a[1])*t/L;if(inB(x,z)){const t2=Math.max(0,t-.6);o.push([a[0]+(b[0]-a[0])*t2/L,a[1]+(b[1]-a[1])*t2/L]);cut=true;break}}if(!cut)o.push(b)}if(cut&&o.length>=2)rp={p:o,r:null,t:r.t}}
+ const rlj=[];const rl=[],rls=[],sw=[];for(const r of D.roads){let w=r.l?Math.max(6,r.l*3.4):W[r.t]||7;if(r.t==='service')w=4.5;if(r.t!=='service'&&r.l)w=fitW(r,w);r.w=w;{const RK={service:0,living_street:0,unclassified:1,residential:1,tertiary_link:2,tertiary:2,secondary_link:3,secondary:3,primary_link:4,primary:4};const yo=(RK[r.t]??1)*.007+(rl.length%3)*.0023;/* проїзди (service): без осьової розмітки (на дворових проїздах її немає); якщо проїзд у OSM заходить у будинок без позначки арки — малюємо асфальт лише до стіни */let rp=r;if(r.t==='service'&&!r.arch){const P0=inB(r.p[0][0],r.p[0][1])?r.p.slice().reverse():r.p;const o=[P0[0]];let cut=false;if(!inB(P0[0][0],P0[0][1]))for(let i=1;i<P0.length&&!cut;i++){const a=P0[i-1],b=P0[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]);for(let t=.5;t<=L;t+=.5){const x=a[0]+(b[0]-a[0])*t/L,z=a[1]+(b[1]-a[1])*t/L;if(inB(x,z)){const t2=Math.max(0,t-.6);o.push([a[0]+(b[0]-a[0])*t2/L,a[1]+(b[1]-a[1])*t2/L]);cut=true;{const tw=Math.max(0,t-.5);GATES.push({x:a[0]+(b[0]-a[0])*tw/L,z:a[1]+(b[1]-a[1])*tw/L,dx:(b[0]-a[0])/L,dz:(b[1]-a[1])/L})}break}}if(!cut)o.push(b)}if(cut&&o.length>=2)rp={p:o,r:null,t:r.t}}
  if(r.s==='sett')rls.push([rp.p,w,yo]);else for(const[pp,mk]of splitAtJ(rp))(mk&&r.t!=='service'?rl:rlj).push([pp,w,yo])}if(r.t!=='service')sw.push([r.p,w+7])}
  {// деревья, фонари и лавочки из OSM, попавшие на проезжую часть, — переносим на тротуар
   const SG=new Map(),C=25;for(const r of D.roads)for(let i=1;i<r.p.length;i++){const a=r.p[i-1],b=r.p[i];const x1=Math.floor(Math.min(a[0],b[0])/C)-1,x2=Math.floor(Math.max(a[0],b[0])/C)+1,z1=Math.floor(Math.min(a[1],b[1])/C)-1,z2=Math.floor(Math.max(a[1],b[1])/C)+1;for(let x=x1;x<=x2;x++)for(let z=z1;z<=z2;z++){const k=gk(x,z);if(!SG.has(k))SG.set(k,[]);SG.get(k).push([a,b,r.w])}}
@@ -1831,7 +1831,7 @@ if(!b.part&&b.n==='Будинок Торгівлі'){houseKit(b,{gf:4.4,wall:'#d
  plantTrees(TP);fences(D.fen.filter(f=>!(f.k==='w'&&[1015414863,1015414864].includes(f.id))).map(f=>f.id===1361476604?{...f,k:'c',h:3}/* Клочківська: бетонний паркан 3 м (пометка користувача 17.12, -132.3, 779.7) */:f));/* дві окремі стінки OSM (barrier=wall, 2 м) біля виходу метро «Держпром» на Трінклера — на фото Street View 2015 від користувача їх немає, там відкриті сходи (користувач 17.12: «стінку прибрати») */
  // стволы — препятствия для игрока и машин (камеру не цепляют)
  for(const t of TP){const r=t.big?.32:.24,[x,z]=t;const o=addPoly([[x-r,z-r],[x+r,z-r],[x+r,z+r],[x-r,z+r]],4,null);o.tree=1}
- metroSquare();arches();bursatskyi();oldSigns();rymTower();bookMarket();if(D.zoo)buildZoo(D.zoo);{const MN=D.areas.find(a=>a.t==='monument'&&/Україна, що летить/.test(a.n||''));if(MN)independenceMonument(MN.p.reduce((s2,q)=>s2+q[0],0)/MN.p.length,MN.p.reduce((s2,q)=>s2+q[1],0)/MN.p.length)}
+ metroSquare();arches();gates();bursatskyi();oldSigns();rymTower();bookMarket();if(D.zoo)buildZoo(D.zoo);{const MN=D.areas.find(a=>a.t==='monument'&&/Україна, що летить/.test(a.n||''));if(MN)independenceMonument(MN.p.reduce((s2,q)=>s2+q[0],0)/MN.p.length,MN.p.reduce((s2,q)=>s2+q[1],0)/MN.p.length)}
  // фонари, лавочки (реальные точки)
  const dm=DM;
  const KSQ=D.areas.find(a=>a.t==='square'&&pip(121,1250,a.p)||a.t==='square'&&Math.hypot(a.p.reduce((s2,q)=>s2+q[0],0)/a.p.length-136,a.p.reduce((s2,q)=>s2+q[1],0)/a.p.length-1226)<4);
@@ -2045,6 +2045,24 @@ let smT=0;function cullSmall(){const cp=cam.position;for(const o of SMALLS){cons
 function cullChunks(){if(++smT%10===0&&SMALLS.length)cullSmall();PM.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);FR.setFromProjectionMatrix(PM);const cp=cam.position;
  for(const n of CHUNKS){const d=Math.hypot(n.userData.c.x-cp.x,n.userData.c.z-cp.z)-n.userData.r;if(d>n.userData.far){n.visible=false;continue}SPHt.center.copy(n.userData.c);SPHt.radius=n.userData.r+12;n.visible=d<40||FR.intersectsSphere(SPHt)}}
 
+/* справжня арка: у стіні — «вікно» (невидима площина пише глибину раніше за будинок, тож стіна в прорізі не малюється), за ним склепінчастий тунель з підлогою, лампою і світлим виходом у двір; навколо — кам'яне обрамлення. kind 'gate' — неглибока ніша з металевими воротами */
+const ARCMAT={};function archPortal(ix,iz,nx,nz,W,H,D,kind){if(!ARCMAT.in){ARCMAT.in=new THREE.MeshLambertMaterial({color:0xb9b2a6,side:THREE.BackSide});ARCMAT.fl=new THREE.MeshLambertMaterial({color:0x4a4c50});ARCMAT.fr=mat(0xd6cfc2);ARCMAT.pt=new THREE.MeshBasicMaterial({colorWrite:false});ARCMAT.ex=new THREE.MeshBasicMaterial({color:0xdfe6ea});ARCMAT.lp=new THREE.MeshBasicMaterial({color:0xfff0cc});
+  ARCMAT.gt=new THREE.MeshLambertMaterial({map:canvasTex(128,128,(g,w,h)=>{g.fillStyle='#3d4a44';g.fillRect(0,0,w,h);g.fillStyle='#26302c';for(let x=3;x<w;x+=8)g.fillRect(x,0,3,h);g.fillRect(0,h*.15,w,5);g.fillRect(0,h*.85,w,5);g.fillRect(w/2-2,0,4,h)},true)})}
+ const r=W/2,h0=Math.max(1.6,H-r);const sh=new THREE.Shape();sh.moveTo(-r,0);sh.lineTo(-r,h0);sh.absarc(0,h0,r,Math.PI,0,true);sh.lineTo(r,0);sh.lineTo(-r,0);
+ const g=new THREE.Group();g.position.set(ix,0,iz);g.rotation.y=Math.atan2(nx,nz);scene.add(g);
+ const pt=new THREE.Mesh(new THREE.ShapeGeometry(sh,16),ARCMAT.pt);pt.position.z=.05;pt.renderOrder=-1;g.add(pt);
+ const dep=kind==='gate'?.7:D;const tu=new THREE.Mesh(new THREE.ExtrudeGeometry(sh,{depth:dep,bevelEnabled:false,curveSegments:16}),[ARCMAT.in,ARCMAT.in]);tu.position.z=-dep+.06;tu.renderOrder=-2;g.add(tu);
+ const fl=new THREE.Mesh(new THREE.PlaneGeometry(W,dep),ARCMAT.fl);fl.rotation.x=-Math.PI/2;fl.position.set(0,.03,-dep/2+.06);fl.renderOrder=-2;g.add(fl);
+ const end=new THREE.Mesh(new THREE.ShapeGeometry(sh,16),kind==='gate'?ARCMAT.gt:ARCMAT.ex);end.position.z=-dep+.07;end.renderOrder=-2;g.add(end);
+ if(kind!=='gate'){const lp=new THREE.Mesh(new THREE.BoxGeometry(.5,.08,.5),ARCMAT.lp);lp.position.set(0,h0+r-.1,-Math.min(dep/2,4));lp.renderOrder=-2;g.add(lp)}
+ const fr=new THREE.Shape();fr.moveTo(-r-.45,0);fr.lineTo(-r-.45,h0);fr.absarc(0,h0,r+.45,Math.PI,0,true);fr.lineTo(r+.45,0);fr.lineTo(r,0);fr.lineTo(r,h0);fr.absarc(0,h0,r,0,Math.PI,false);fr.lineTo(-r,0);fr.lineTo(-r-.45,0);
+ const fm=new THREE.Mesh(new THREE.ExtrudeGeometry(fr,{depth:.14,bevelEnabled:false,curveSegments:16}),ARCMAT.fr);fm.position.z=.02;g.add(fm);return g}
+/* проїзд OSM упирається в стіну будинку (без позначки арки) — щоб не було «тупика в стіну»: на стіні в цьому місці ворота у арковому прорізі (користувач 17.12: «там должна быть или арка или ворота») */
+const GATES=[];function gates(){if(!GATES.length)return;const tex=canvasTex(128,128,(g,w,h)=>{g.clearRect(0,0,w,h);g.fillStyle='#cfc9bd';g.beginPath();g.moveTo(2,h);g.lineTo(2,h*.36);g.arc(w/2,h*.36,w/2-2,Math.PI,0);g.lineTo(w-2,h);g.closePath();g.fill();
+  g.fillStyle='#1b1e21';g.beginPath();g.moveTo(10,h);g.lineTo(10,h*.38);g.arc(w/2,h*.38,w/2-10,Math.PI,0);g.lineTo(w-10,h);g.closePath();g.fill();
+  g.fillStyle='#3d4a44';g.fillRect(12,h*.36,w-24,h*.64);g.fillStyle='#2a332f';for(let x=14;x<w-12;x+=7)g.fillRect(x,h*.38,3,h*.62);g.fillRect(12,h*.5,w-24,4);g.fillRect(12,h*.9,w-24,4);g.fillRect(w/2-1,h*.36,3,h*.64)},true);
+ const m=new THREE.MeshLambertMaterial({map:tex,transparent:true,alphaTest:.1,side:THREE.DoubleSide});const seen=[];
+ for(const q of GATES){if(seen.some(s=>Math.hypot(s[0]-q.x,s[1]-q.z)<3))continue;seen.push([q.x,q.z]);archPortal(q.x,q.z,-q.dx,-q.dz,3.6,3.8,0,'gate')}window.__gateN=seen.length;window.__GATES=GATES}
 // арки-проезды сквозь дома (tunnel=building_passage): тёмный арочный проём на стене, проход открыт
 function arches(){const tex=canvasTex(128,128,(g,w,h)=>{g.clearRect(0,0,w,h);g.fillStyle='#d9d4ca';g.beginPath();g.moveTo(4,h);g.lineTo(4,h*.42);g.arc(w/2,h*.42,w/2-4,Math.PI,0);g.lineTo(w-4,h);g.closePath();g.fill();
   const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#15181b');gr.addColorStop(1,'#2a2d31');g.fillStyle=gr;g.beginPath();g.moveTo(14,h);g.lineTo(14,h*.44);g.arc(w/2,h*.44,w/2-14,Math.PI,0);g.lineTo(w-14,h);g.closePath();g.fill();
@@ -2053,7 +2071,7 @@ function arches(){const tex=canvasTex(128,128,(g,w,h)=>{g.clearRect(0,0,w,h);g.f
   for(const o of POLYS){if(o.name==='car'||o.h<5)continue;if(Math.max(a[0],b[0])<o.x1||Math.min(a[0],b[0])>o.x2||Math.max(a[1],b[1])<o.z1||Math.min(a[1],b[1])>o.z2)continue;const p=o.p;
    for(let j=0;j<p.length;j++){const c=p[j],d=p[(j+1)%p.length];const den=(b[0]-a[0])*(d[1]-c[1])-(b[1]-a[1])*(d[0]-c[0]);if(Math.abs(den)<1e-6)continue;const t=((c[0]-a[0])*(d[1]-c[1])-(c[1]-a[1])*(d[0]-c[0]))/den,u=((c[0]-a[0])*(b[1]-a[1])-(c[1]-a[1])*(b[0]-a[0]))/den;if(t<0||t>1||u<0||u>1)continue;
     const ix=a[0]+(b[0]-a[0])*t,iz=a[1]+(b[1]-a[1])*t;const L=Math.hypot(d[0]-c[0],d[1]-c[1]);let nx=-(d[1]-c[1])/L,nz=(d[0]-c[0])/L;if(pip(ix+nx*.5,iz+nz*.5,p)){nx=-nx;nz=-nz}
-    const pl=new THREE.Mesh(new THREE.PlaneGeometry(w+.8,4.4),m);pl.position.set(ix+nx*.06,2.2,iz+nz*.06);pl.rotation.y=Math.atan2(nx,nz);scene.add(pl)}}}}}
+    let D=1;while(D<25&&pip(ix-nx*(D+.5),iz-nz*(D+.5),p))D+=.5;archPortal(ix,iz,nx,nz,w,Math.max(3.8,Math.min(4.6,o.h*.35)),D+.3,'arch')}}}}}
 
 // «сухой» фонтан (как у Госпрома на фото 2021): круглая гранитная площадка с узорами и форсунками, зимой без воды
 function dryFountain(a){const cx=a.p.reduce((s,q)=>s+q[0],0)/a.p.length,cz=a.p.reduce((s,q)=>s+q[1],0)/a.p.length;const R=Math.sqrt(a.p.reduce((s,q)=>s+(q[0]-cx)**2+(q[1]-cz)**2,0)/a.p.length);
