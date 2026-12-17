@@ -86,7 +86,7 @@ if(!b.part&&b.n==='Будинок Торгівлі'){houseKit(b,{gf:4.4,wall:'#d
   if(!b.part&&b.k==='service'&&b.p.length>=12&&Math.hypot(m.cx-209,m.cz+246)<4){const st=mat(0x6d7072),dk=mat(0x2c3035),rf=mat(0x8a8d8f),gr=mat(0x8e8c88),wd=mat(0x7a5a3c);extrude(b.p,0,1.7,[st,st]);
    let r=0;for(const q of b.p)r+=Math.hypot(q[0]-m.cx,q[1]-m.cz);r/=b.p.length;const y0=-.1/* висоту рельєфу додає «посадка на схил» */;
    const sl=new THREE.Mesh(new THREE.CylinderGeometry(r-.15,r-.15,.35,36,1,true),dk);sl.position.set(m.cx,y0+1.85,m.cz);scene.add(sl);const ro=new THREE.Mesh(new THREE.CylinderGeometry(r+.7,r+.7,.35,40),rf);ro.position.set(m.cx,y0+2.2,m.cz);scene.add(ro);
-   for(let k=0;k<6;k++){const a=k/6*Math.PI*2+.3,R=r+3.2,x=m.cx+Math.cos(a)*R,z=m.cz+Math.sin(a)*R,g=new THREE.Group();g.position.set(x,y0,z);g.rotation.y=-a;mesh(BOX,gr,0,.22,-1.5,.45,.44,.5,g);mesh(BOX,gr,0,.22,1.5,.45,.44,.5,g);mesh(BOX,wd,0,.48,0,.5,.08,3.6,g);scene.add(g)}
+   /* лава — суцільним кільцем по всьому периметру шахти, впритул (за скріном користувача 17.12) */const sb=new THREE.Mesh(new THREE.CylinderGeometry(r+.9,r+.95,.42,48),gr);sb.position.set(m.cx,y0+.21,m.cz);scene.add(sb);const ss=new THREE.Mesh(new THREE.CylinderGeometry(r+1,r+1,.08,48),wd);ss.position.set(m.cx,y0+.46,m.cz);scene.add(ss);
    addPoly(b.p,1.8,'вентиляция метро');continue}
   /* дрібна споруда без висоти/поверховості в OSM (усталені 9,9 м) — не 3-поверховий будинок: біля метро — вентиляційний кіоск (гранітна тумба з жалюзі), інакше — низька гладка споруда без вигаданих вікон */
   /* кіоск OSM (building=kiosk) біля метро «Майдан Конституції» — це «Кисет» (за словами користувача 16.12) */if(!b.part&&b.k==='kiosk'&&Math.hypot(m.cx-243,m.cz-1398)<5){(window.__kisB=window.__kisB||[]).push([m.cx,m.cz]);continue}/* будівля OSM «Кисет»/«Аттика» — замість коробки ставиться павільйон за фото (див. кіоски) */if(!b.part&&/^К[иі]сет$|^Ат+[иі]ка$/.test(b.n||''))continue;
@@ -242,7 +242,7 @@ if(!b.part&&b.n==='Будинок Торгівлі'){houseKit(b,{gf:4.4,wall:'#d
  // остановки
  for(const p of D.pts)if(p.t==='stop')busStop(p);
  ROADG=graph(D.roads.filter(r=>r.t!=='service'&&!r.arch));PATHG=graph(safePaths(D.paths.filter(p=>['footway','pedestrian','path'].includes(p.t)&&!(MEDIAN.length&&p.p.filter(q=>inMedian(q[0],q[1])).length>p.p.length*.5)).concat(sidewalkWays())));window.__PATHG=PATHG;window.__rd=roadDist;// пішоходи не ходять уздовж середини майдану Конституції
- streetLife();today();
+ museumYard();streetLife();today();
   /* написи не дзеркалять: усі двобічні площини з намальованою на canvas текстурою (вивіски, банери, написи) — дві однобічні площини спиною одна до одної, кожна читається правильно */
   {const L=[];scene.traverse(o=>{if(o.isMesh&&!o.isInstancedMesh&&o.geometry&&o.geometry.type==='PlaneGeometry'&&o.material&&!Array.isArray(o.material)&&o.material.side===THREE.DoubleSide&&o.material.map&&o.material.map.image&&o.material.map.image.getContext)L.push(o)});
    const MC=new Map();for(const o of L){let m=MC.get(o.material);if(!m){m=o.material.clone();m.side=THREE.FrontSide;MC.set(o.material,m);if(SIGNS.includes(o.material))SIGNS.push(m)}o.material=m;const b=o.clone();b.rotateY(Math.PI);b.translateZ(.005);o.parent.add(b)}window.__flip=L.length}
