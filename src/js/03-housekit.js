@@ -41,11 +41,13 @@ function towerKit(b,from,to){const p=b.p;extrude(p,from,to,[mat(0xefece4),new TH
 
 // контури будинків, зібраних конструктором фасадів: частини будівель (building:part) усередині них не малюємо — інакше два фасади накладаються і мерехтять
 /* автоперевірка (?check): записуємо базу кожного будинку для tools/test/check.py */const CHK=/[?&]check/.test(location.search)?(window.__CHK=[]):null;
-let KITP=null;function kitPre(){KITP=[];for(const b of D.b){if(b.ad&&/^Римарська, /.test(b.ad)&&!HOUSEKIT[b.ad]&&!b.part&&b.h>=6.5&&b.h<30){const PAL=['#e4dccd','#d9c39a','#e8d7b4','#cdb9a0','#e2c98e','#d7d3c8','#e9cfc0','#c9cfc4'];const hh=[...b.ad].reduce((s2,c)=>s2*31+c.charCodeAt(0)>>>0,7);
+let KITP=null;function kitPre(){KITP=[];for(const b of D.b)if(b.ad==='11/13'&&!b.part&&Math.abs(b.p[0][0]-638)<2&&Math.abs(b.p[0][1]-1033)<2)b.ad='Театральний провулок, 11/13';/* в OSM без вулиці; будинок вказав користувач міткою на карті 17.12 */for(const b of D.b){if(b.ad&&/^Римарська, /.test(b.ad)&&!HOUSEKIT[b.ad]&&!b.part&&b.h>=6.5&&b.h<30){const PAL=['#e4dccd','#d9c39a','#e8d7b4','#cdb9a0','#e2c98e','#d7d3c8','#e9cfc0','#c9cfc4'];const hh=[...b.ad].reduce((s2,c)=>s2*31+c.charCodeAt(0)>>>0,7);
    HOUSEKIT[b.ad]={gf:b.h>12?4.4:3.8,wall:PAL[hh%PAL.length],trim:'#f5f0e6',bay:2.9+(hh>>3)%3*.2,pil:(hh>>5)%2,win:['rect','hood','arch','ped'][(hh>>7)%4],bands:(hh>>9)%2,fh:3.4}}}
  for(const b of D.b)if(!b.part&&b.ad&&(HOUSEKIT[b.ad]||HOUSEPH[b.ad]))KITP.push(b)}
 const inKit=(x,z)=>KITP&&KITP.some(k=>pip(x,z,k.p));
 const HOUSEKIT={
+ // Театральний провулок, 11/13 — за фото (kh.vgorode.ua, від користувача 16.12): піщаний 7-поверховий, перший поверх облицьований сірою цеглою, над ним карниз, вище — вертикальні смуги вузьких вікон між пілястрами
+ 'Театральний провулок, 11/13':{gf:4.2,wall:'#cdbf9e',base:'#6b6d6b',trim:'#d9cdb0',bay:2.3,pil:1,win:'rect',bands:0,fh:3.1},
  // Григорія Сковороди — за фото Commons 2020–2026 (див. «Джерела»): 3 — модерн, сіра штукатурка з ліпними панно на еркері; 14 (інститут Мечникова) — світлий неокласицизм з колонами;
  // 31 — рожевий двоповерховий з білими лиштвами; 41 і 57 — рустований камінь; 53 — білий модерн; 54 — світло-вохристий сталінський; 62 — білий з арковими вікнами
  'Григорія Сковороди, 3':{gf:4.6,wall:'#c9c6bb',trim:'#f1efe8',bay:3,pil:1,win:'rect',balc:[2,3],balcEvery:3,fh:3.4},
