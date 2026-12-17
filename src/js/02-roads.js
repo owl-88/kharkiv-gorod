@@ -49,8 +49,8 @@ function fences(list){if(!list.some(f=>f.sale)){const sl=D.areas.find(a=>a.t==='
   list=out;window.__fenN=list.filter(f=>f.k==='f').length}// стенки подземных переходов из OSM заменены моделью входа в метро
  const barT=canvasTex(256,64,(g,w,h)=>{g.clearRect(0,0,w,h);g.fillStyle='#fff';g.fillRect(0,3,w,4);g.fillRect(0,h-9,w,4);for(let x=6;x<w;x+=16)g.fillRect(x,3,3,h-6);g.fillRect(0,0,7,h)},true);
  const fM=LITE?new THREE.MeshLambertMaterial({color:0x1e2721,map:barT,alphaTest:.5,side:THREE.DoubleSide}):LIN(new THREE.MeshStandardMaterial({color:0x1e2721,map:barT,alphaTest:.5,side:THREE.DoubleSide,metalness:.6,roughness:.5}));
- const solid={w:[.35,mat(0xb8ab98)],r:[.45,mat(0x8f8e89)],h:[.9,mat(WINTER?0x34432f:0x2f5a2a)],g:[.12,mat(0x9ea3a8)]};
- const F=[],FM=[],SB={w:[],r:[],h:[],g:[]};
+ const solid={c:[.22,mat(0x9c9a95)]/* бетонний паркан */,w:[.35,mat(0xb8ab98)],r:[.45,mat(0x8f8e89)],h:[.9,mat(WINTER?0x34432f:0x2f5a2a)],g:[.12,mat(0x9ea3a8)]};
+ const F=[],FM=[],SB={w:[],r:[],h:[],g:[],c:[]};
  /* огорожа вздовж спортмайданчика (pitch з OSM) — сітка ~3 м (Клочківська, за словами користувача) */const PIT=D.areas.filter(a=>a.t==='pitch');const nearPitch=f=>PIT.some(a=>{let c=0;for(const q of f.p){let dm=1e9;for(let i=0;i<a.p.length;i++){const A=a.p[i],B=a.p[(i+1)%a.p.length];dm=Math.min(dm,segD(q[0],q[1],A[0],A[1],B[0],B[1])[0])}if(dm<35)c++}return c>=Math.max(2,f.p.length*.6)});
  for(const f of list){const p=f.p;for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<.05)continue;
    const o=addPoly([a,b],f.h,null);o.tree=1;
