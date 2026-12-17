@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru">
-<head><script>window.__BUILD="20261217122126"</script>
+<head><script>window.__BUILD="20261217123243"</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Харьков. Город</title>
@@ -1990,7 +1990,7 @@ function derzhPortal(){const p=D.pts.find(q=>q.t==='metro'&&q.n==='Держпр�
  const yb=TH(cx-nx*30,cz-nz*30)-y0;/* верхній майданчик — лише над порталом (між сходами), а не над самими сходами: інакше сходи впиралися «під дах» */mesh(BOX,TOP,0,Hf+.05,-5.5,22.5,.1,11,g);{const G2=new THREE.BufferGeometry(),P=[-21,Hf,-11,21,Hf,-11,21,Math.max(.2,yb),-30,-21,Hf,-11,21,Math.max(.2,yb),-30,-21,Math.max(.2,yb),-30];G2.setAttribute('position',new THREE.Float32BufferAttribute(P,3));G2.computeVertexNormals();const m=new THREE.Mesh(G2,new THREE.MeshLambertMaterial({color:0x9a9ea3,side:THREE.DoubleSide}));m.receiveShadow=true;g.add(m)}
  for(const sx of[-1,1]){mesh(BOX,GR,sx*21.2,Hf/2-.6,-15,.4,Hf+1.2,30,g);
   const N=24,run=11/N,rise=Hf/N;for(let k=0;k<N;k++){mesh(BOX,FL,sx*16,(k+1)*rise/2,-(k+.5)*run,9,(k+1)*rise,run+.02,g)}
-  /* за фото (від користувача 17.12): бічні гранітні щоки сходів похилі — йдуть уздовж маршу на висоті ~0,9 м над сходинками; унизу маршу по обидва боки — гранітні тумби з чашами-вазами */for(const xw of[sx*11.25,sx*20.75]){const sh=new THREE.Shape();sh.moveTo(0,0);sh.lineTo(0,.95);sh.lineTo(11,Hf+.95);sh.lineTo(11,0);sh.lineTo(0,0);const ge=new THREE.ExtrudeGeometry(sh,{depth:.5,bevelEnabled:false});const m=new THREE.Mesh(ge,GR);m.rotation.y=Math.PI/2;m.position.set(xw+.25,0,0);m.castShadow=true;g.add(m)}
+  /* за фото (від користувача 17.12): бічні гранітні щоки сходів похилі — йдуть уздовж маршу на висоті ~0,9 м над сходинками; унизу маршу по обидва боки — гранітні тумби з чашами-вазами */for(const xw of[sx*11.25,sx*20.75]){const sh=new THREE.Shape();sh.moveTo(0,0);sh.lineTo(0,.95);sh.lineTo(11,Hf+.95);sh.lineTo(11,0);sh.lineTo(0,0);const ge=new THREE.ExtrudeGeometry(sh,{depth:.5,bevelEnabled:false});const m=new THREE.Mesh(ge,GR);m.rotation.y=Math.PI/2;m.position.set(xw-.25,0,0);m.castShadow=true;g.add(m)}mesh(BOX,GR,sx*11.25,Hf/2,-5.5,.5,Hf,11,g);/* бік порталу біля сходів — суцільна стіна на всю висоту (інакше між сходами і порталом видно щілину) */
   const VS=mat(0x8f9398);for(const xw of[sx*11.25,sx*20.75]){mesh(BOX,GR,xw,1.1,.9,1.3,2.2,1.3,g);mesh(BOX,VS,xw,2.27,.9,1.5,.14,1.5,g);const pr=[[.12,0],[.18,.06],[.2,.25],[.35,.32],[.62,.48],[.66,.62],[.6,.64],[0,.6]].map(([x,y])=>new THREE.Vector2(x,y));const v=new THREE.Mesh(new THREE.LatheGeometry(pr,14),VS);v.position.set(xw,2.34,.9);v.castShadow=true;g.add(v)}}
  {mesh(CYL8,mat(0xd8dadc),0,Hf+1.6,-3,.08,3.2,.08,g);const lg=metroLogo();lg.position.set(0,Hf+3.6,-3);lg.scale.setScalar(1.1);g.add(lg)}
  const W=(lx,lz)=>[cx+lx*nz+lz*nx,cz-lx*nx+lz*nz];{const o=addPoly([W(-11,-3.1),W(11,-3.1),W(11,-11),W(-11,-11)],Hf,'Метро «Держпром»');if(o)o.pass=()=>P.position.y>y0+Hf-1.3}
