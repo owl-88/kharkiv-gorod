@@ -242,7 +242,7 @@ if(!b.part&&b.n==='Будинок Торгівлі'){houseKit(b,{gf:4.4,wall:'#d
  // остановки
  for(const p of D.pts)if(p.t==='stop')busStop(p);
  ROADG=graph(D.roads.filter(r=>r.t!=='service'&&!r.arch));PATHG=graph(safePaths(D.paths.filter(p=>['footway','pedestrian','path'].includes(p.t)&&!(MEDIAN.length&&p.p.filter(q=>inMedian(q[0],q[1])).length>p.p.length*.5)).concat(sidewalkWays())));window.__PATHG=PATHG;window.__rd=roadDist;// пішоходи не ходять уздовж середини майдану Конституції
- museumYard();streetLife();today();
+ museumYard();sweeterFronts();streetLife();today();
   /* написи не дзеркалять: усі двобічні площини з намальованою на canvas текстурою (вивіски, банери, написи) — дві однобічні площини спиною одна до одної, кожна читається правильно */
   {const L=[];scene.traverse(o=>{if(o.isMesh&&!o.isInstancedMesh&&o.geometry&&o.geometry.type==='PlaneGeometry'&&o.material&&!Array.isArray(o.material)&&o.material.side===THREE.DoubleSide&&o.material.map&&o.material.map.image&&o.material.map.image.getContext)L.push(o)});
    const MC=new Map();for(const o of L){let m=MC.get(o.material);if(!m){m=o.material.clone();m.side=THREE.FrontSide;MC.set(o.material,m);if(SIGNS.includes(o.material))SIGNS.push(m)}o.material=m;const b=o.clone();b.rotateY(Math.PI);b.translateZ(.005);o.parent.add(b)}window.__flip=L.length}
@@ -334,7 +334,7 @@ function derzhPortal(){const p=D.pts.find(q=>q.t==='metro'&&q.n==='Держпр�
   const N=24,run=11/N,rise=Hf/N;for(let k=0;k<N;k++){mesh(BOX,FL,sx*16,(k+1)*rise/2,-(k+.5)*run,9,(k+1)*rise,run+.02,g)}
   mesh(BOX,GR,sx*11.25,Hf/2,-5.5,.5,Hf,11,g);mesh(BOX,GR,sx*20.75,Hf/2,-5.5,.5,Hf,11,g)}
  {mesh(CYL8,mat(0xd8dadc),0,Hf+1.6,-3,.08,3.2,.08,g);const lg=metroLogo();lg.position.set(0,Hf+3.6,-3);lg.scale.setScalar(1.1);g.add(lg)}
- const W=(lx,lz)=>[cx+lx*nz+lz*nx,cz-lx*nx+lz*nz];addPoly([W(-11,-.8),W(11,-.8),W(11,-11),W(-11,-11)],Hf,'Метро «Держпром»')}
+ const W=(lx,lz)=>[cx+lx*nz+lz*nx,cz-lx*nx+lz*nz];addPoly([W(-11,-3.1),W(11,-3.1),W(11,-11),W(-11,-11)],Hf,'Метро «Держпром»');/* фасад порталу: бічні пілони і центральна колона — перешкоди повної глибини (раніше в колону можна було «зайти») */for(const[a0,a1]of[[-11,-8.2],[-1.05,1.05],[8.2,11]])addPoly([W(a0,0),W(a1,0),W(a1,-3.2),W(a0,-3.2)],Hf,'Метро «Держпром»');/* вхід у метро: зона перед прольотами (раніше її не було — зайти було неможливо) */for(const lx of[-4.6,4.6]){const zp=W(lx,1.6);Z.push({name:'Метро «Держпром»',x:zp[0],z:zp[1],metro:'Держпром',acts:[]})}}
 const MEX={};function metroEntrance(p){let best=null,bd=25;for(const r of D.roads){if(r.t==='service')continue;for(let i=1;i<r.p.length;i++){const[d]=segD(p.x,p.z,r.p[i-1][0],r.p[i-1][1],r.p[i][0],r.p[i][1]);if(d<bd){bd=d;best=[r.p[i-1],r.p[i]]}}}
  const ang=best?Math.atan2(best[1][0]-best[0][0],best[1][1]-best[0][1]):0;const g=new THREE.Group();g.position.set(p.x,0,p.z);g.rotation.y=ang;scene.add(g);
  const GR=mat(0x2a2d31),ST=pbrMat(0xc9ced3,{roughness:.25,metalness:.85}),TR=mat(0x6e7277),RS=mat(0x303337);
