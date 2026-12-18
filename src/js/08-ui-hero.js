@@ -24,13 +24,15 @@ addEventListener('mousemove',e=>{if(document.pointerLockElement===cv){camYaw-=e.
 cv.addEventListener('dblclick',()=>{try{cv.requestPointerLock()}catch(e){}});
 const joy={x:0,y:0,id:null};const J=$('joy'),Ji=J.querySelector('i');
 J.addEventListener('touchstart',e=>{joy.id=e.changedTouches[0].identifier;e.preventDefault()},{passive:false});
-J.addEventListener('touchmove',e=>{for(const t of e.changedTouches)if(t.identifier===joy.id){const r=J.getBoundingClientRect();let dx=(t.clientX-r.left-65)/50,dy=(t.clientY-r.top-65)/50;const m=Math.hypot(dx,dy);if(m>1){dx/=m;dy/=m}joy.x=dx;joy.y=dy;Ji.style.transform=`translate(${dx*40}px,${dy*40}px)`}e.preventDefault()},{passive:false});
+J.addEventListener('touchmove',e=>{for(const t of e.changedTouches)if(t.identifier===joy.id){const r=J.getBoundingClientRect(),c=r.width/2,u=c*50/65;let dx=(t.clientX-r.left-c)/u,dy=(t.clientY-r.top-c)/u;const m=Math.hypot(dx,dy);if(m>1){dx/=m;dy/=m}joy.x=dx;joy.y=dy;Ji.style.transform=`translate(${dx*c*40/65}px,${dy*c*40/65}px)`}e.preventDefault()},{passive:false});
 J.addEventListener('touchend',()=>{joy.x=joy.y=0;Ji.style.transform=''});
 /* сенсорне керування: камеру крутить окремий палець (за ідентифікатором), кнопки спрацьовують одразу при дотику, навіть коли інший палець тримає джойстик */
 let tdrag=null;cv.addEventListener('touchstart',e=>{if(tdrag)return;const t=e.changedTouches[0];tdrag=[t.clientX,t.clientY,t.identifier]},{passive:true});
 cv.addEventListener('touchmove',e=>{if(!tdrag)return;for(const t of e.changedTouches)if(t.identifier===tdrag[2]){camYaw-=(t.clientX-tdrag[0])*.006*SET.cam;camPitch=Math.max(.04,Math.min(1.2,camPitch+(t.clientY-tdrag[1])*.004*SET.cam));tdrag[0]=t.clientX;tdrag[1]=t.clientY}e.preventDefault()},{passive:false});
 const tEnd=e=>{if(tdrag)for(const t of e.changedTouches)if(t.identifier===tdrag[2])tdrag=null};cv.addEventListener('touchend',tEnd);cv.addEventListener('touchcancel',tEnd);
 J.addEventListener('touchcancel',()=>{joy.x=joy.y=0;joy.id=null;Ji.style.transform=''});
+/* натиснута кнопка/джойстик — непрозорі (клас .dn; :active на iPhone не спрацьовує через preventDefault) */
+{const dn=v=>e=>{for(const t of e.changedTouches||[]){const b=t.target&&t.target.closest&&t.target.closest('.tb,.tb2,#joy');if(b)b.classList.toggle('dn',v)}};document.addEventListener('touchstart',dn(true),{capture:true,passive:true});document.addEventListener('touchend',dn(false),{capture:true,passive:true});document.addEventListener('touchcancel',dn(false),{capture:true,passive:true})}
 const tap=(id,fn)=>{const b=$(id);let tt=0;b.addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();tt=performance.now();fn()},{passive:false});b.addEventListener('click',()=>{if(performance.now()-tt>600)fn()})};
 tap('tbE',()=>interact());tap('tbF',()=>toggleCar());tap('tbP',()=>punch());tap('tbT',()=>callTaxi());tap('tbM',()=>{if(running&&!$('menu').classList.contains('on'))pause()});
 for(const[id,key]of[['tbG','PedG'],['tbB','PedB']]){const h=$(id);const on=v=>{K[key]=v;h.classList.toggle('on',!!v)};h.addEventListener('touchstart',e=>{e.preventDefault();on(1)},{passive:false});h.addEventListener('touchend',e=>{e.preventDefault();on(0)},{passive:false});h.addEventListener('touchcancel',()=>on(0));h.addEventListener('mousedown',()=>on(1));h.addEventListener('mouseup',()=>on(0))}
