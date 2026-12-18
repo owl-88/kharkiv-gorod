@@ -24,14 +24,15 @@ function person(o){o=o||{};const G=pgeo();const g=new THREE.Group();const add=(p
  else{add(head,G.head,hair,0,.035,-.014,.107,.11,.115);if(hairS==='long')add(head,BOX,hair,0,-.09,-.07,.19,.26,.05);if(hairS==='pony'){add(head,G.ball,hair,0,.03,-.115,.035,.035,.035);add(head,G.limb,hair,0,-.06,-.125,.025,.16,.025)}}
  const arms=[];[-1,1].forEach(s=>{const sh=new THREE.Group();sh.position.set(s*(fem?.205:.225)*puf,.58,0);torso.add(sh);add(sh,G.ball,coat,0,0,0,.075*puf,.075*puf,.075*puf);add(sh,G.limb,tee?coat:coat,0,tee?-.08:-.15,0,.06*puf,tee?.16:.31,.062*puf);if(tee)add(sh,G.limb,skin,0,-.22,0,.05,.16,.052);const el=new THREE.Group();el.position.y=-.3;sh.add(el);add(el,G.ball,sleeve,0,0,0,.058,.058,.058);
   add(el,G.limb,sleeve,0,-.13,0,.055*(tee?.85:puf),.27,.057*(tee?.85:puf));if(!tee)add(el,G.limb,0x1a1a1a,0,-.27,0,.052,.03,.054);add(el,G.ball,o.gloves||skin,0,-.32,.008,.042,.055,.03);arms.push([sh,el])});
- {const bl=new THREE.Mesh(BLOBG,BLOBM);bl.scale.set(.85,1,.85);bl.position.y=.03;bl.renderOrder=1;g.add(bl)}/* контактна тінь під ногами */
- g.userData={legs,arms,hips,ph:Math.random()*6};g.scale.setScalar(o.k||1);scene.add(g);LINO(g);return g}
-function animWalk(g,sp,dt){const u=g.userData;u.ph+=sp*dt*2.3;const s=Math.sin(u.ph),amp=Math.min(1,sp/2.5)*(sp>6?.95:.6);
+ {const bl=new THREE.Mesh(BLOBG,BLOBM);bl.scale.set(.85,1,.85);bl.position.y=.03;bl.renderOrder=1;bl.userData.blob=1;g.add(bl)}/* контактна тінь під ногами */
+ g.userData={legs,arms,hips,ph:Math.random()*6};p3Reg(g,o);g.scale.setScalar(o.k||1);scene.add(g);LINO(g);return g}
+function animWalk(g,sp,dt){const u=g.userData;u.sp3=sp;u.ph+=sp*dt*2.3;const s=Math.sin(u.ph),amp=Math.min(1,sp/2.5)*(sp>6?.95:.6);
  u.legs[0][0].rotation.x=-s*amp;u.legs[1][0].rotation.x=s*amp;u.legs[0][1].rotation.x=Math.max(0,s)*amp*1.3;u.legs[1][1].rotation.x=Math.max(0,-s)*amp*1.3;
  u.arms[0][0].rotation.x=s*amp*.8;u.arms[1][0].rotation.x=-s*amp*.8;u.arms[0][1].rotation.x=u.arms[1][1].rotation.x=-.25-(sp>6?.6:0);u.hips.position.y=.93+Math.abs(Math.cos(u.ph))*.035*Math.min(1,sp/2)}
 const COATS=[0x1f2a36,0x3a2f2a,0x5a1f24,0x2f3d2a,0x444a52,0x6b4a2f,0x1d1d1d,0x7a6a55,0x2a4a6a,0x8a2a3a,0x5b5f3a,0x9a8a70],HATS=[0x222222,0x8b1e1e,0x2c4a7a,0x6a6a6a,0xd8d0c0,null,null],HAIR=[0x2a1d14,0x4a3424,0x8a6a3a,0x1a1a1a,0xb89a6a,0x6a6a6a],SKIN=[0xe3b896,0xd9a882,0xedc4a4,0xc99674];
 const SUMMER_T=[0xf2f2f2,0x2b5aa8,0xd94a3a,0xf2c94c,0x3a9a5a,0x1d1d1d,0xe88fb0,0x8fc1e8];
-const randPerson=()=>SEASON==='summer'?person({coat:rp(SUMMER_T),pants:rp([0x2e3a4f,0x3a5a8a,0xc9b89a,0x22252a]),hat:null,hair:rp(HAIR),skin:rp(SKIN),f:rr()<.5,scarf:rp(SUMMER_T),k:.92+rr()*.12}):person({coat:rp(COATS),pants:rr()<.5?0x22252a:0x2e3a4f,hat:WINTER?rp(HATS):(rr()<.15?rp(HATS):null),hair:rp(HAIR),skin:rp(SKIN),f:rr()<.45,scarf:rp([0x8b1e1e,0x2c4a7a,0xd8d0c0,0x3a6a3a,0x444]),k:.92+rr()*.12});
+/* у руках: телефон або сумка (видно лише на 3D-тілах) */const p3Prop=()=>{const x=Math.random();return x<.12?{prop:'phone'}:x<.34?{prop:'bag',bagC:[0x2a2622,0x4a3020,0x1c1c1e,0x6a1a1a,0xc9c2b0][Math.floor(Math.random()*5)]}:{}};
+const randPerson=()=>{const g=randPerson0();Object.assign(g.userData.o,p3Prop());return g};const randPerson0=()=>SEASON==='summer'?person({coat:rp(SUMMER_T),pants:rp([0x2e3a4f,0x3a5a8a,0xc9b89a,0x22252a]),hat:null,hair:rp(HAIR),skin:rp(SKIN),f:rr()<.5,scarf:rp(SUMMER_T),k:.92+rr()*.12}):person({coat:rp(COATS),pants:rr()<.5?0x22252a:0x2e3a4f,hat:WINTER?rp(HATS):(rr()<.15?rp(HATS):null),hair:rp(HAIR),skin:rp(SKIN),f:rr()<.45,scarf:rp([0x8b1e1e,0x2c4a7a,0xd8d0c0,0x3a6a3a,0x444]),k:.92+rr()*.12});
 
 // ================= МАШИНЫ =================
 const glassM=LITE?new THREE.MeshPhongMaterial({color:0x223240,shininess:100,specular:0x9ab6cc}):LIN(new THREE.MeshStandardMaterial({color:0x1b2732,metalness:.1,roughness:.12,envMapIntensity:1.1})),chromeM=pbrMat(0xb9c0c6,{metalness:.9,roughness:.25}),blackM=mat(0x121314),
@@ -357,7 +358,7 @@ function say(g,txt,fem){if(!g)return;{const d0=Math.hypot(g.position.x-P.positio
 function bubble(g,txt){if(!g||g.userData.bub)return;const c=document.createElement('canvas');c.width=256;c.height=64;const x=c.getContext('2d');x.font='bold 26px sans-serif';const w=Math.min(250,x.measureText(txt).width+28);x.fillStyle='rgba(255,255,255,.93)';x.beginPath();x.roundRect?x.roundRect((256-w)/2,6,w,44,14):x.rect((256-w)/2,6,w,44);x.fill();x.fillStyle='#1b1e22';x.textAlign='center';x.textBaseline='middle';x.fillText(txt,128,29);
  const t=new THREE.CanvasTexture(c);const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthTest:false,transparent:true}));sp.scale.set(1.9,.48,1);sp.position.y=2.05/(g.scale.y||1);sp.renderOrder=9;g.add(sp);g.userData.bub=sp;setTimeout(()=>{g.remove(sp);t.dispose();sp.material.dispose();g.userData.bub=null},3500)}
 function pedSocial(p,dt){const now=performance.now();if(now-PTK.t>120){const d=Math.hypot(P.position.x-PTK.x,P.position.z-PTK.z);PTK.still=d<.05&&!inCar?PTK.still+(now-PTK.t)/1000:0;PTK.x=P.position.x;PTK.z=P.position.z;PTK.t=now}
- if(p.wait>0){p.wait-=dt;animWalk(p.g,0,dt);if(p.faceP){const a=Math.atan2(P.position.x-p.g.position.x,P.position.z-p.g.position.z);let da=a-p.g.rotation.y;da=Math.atan2(Math.sin(da),Math.cos(da));p.g.rotation.y+=da*Math.min(1,dt*5)}return true}p.faceP=0;
+ if(p.wait>0){p.wait-=dt;animWalk(p.g,0,dt);p.g.userData.talk3=!!p.faceP;if(p.faceP){const a=Math.atan2(P.position.x-p.g.position.x,P.position.z-p.g.position.z);let da=a-p.g.rotation.y;da=Math.atan2(Math.sin(da),Math.cos(da));p.g.rotation.y+=da*Math.min(1,dt*5)}return true}p.faceP=0;
  if(p.goal&&Math.hypot(p.goal.x-p.g.position.x,p.goal.z-p.g.position.z)<9){p.goal=null;p.wait=2+Math.random()*6;return true}
  if(inCar||!p.g.visible||p.free||p.cop||p.crowd)return false;const dx=P.position.x-p.g.position.x,dz=P.position.z-p.g.position.z,d=Math.hypot(dx,dz);if(d>2.4)return false;
  p.sayT=(p.sayT||0)-dt;const fwd=(dx*Math.sin(p.g.rotation.y)+dz*Math.cos(p.g.rotation.y))/(d||1);const H=S.t/60%24;
@@ -394,6 +395,6 @@ let HPV=null;/* превʼю: та сама відеокарта, маленьк
 function heroPrev(){if(!HPV){const sc=new THREE.Scene();sc.add(new THREE.HemisphereLight(0xdde6f0,0x5a5048,.95));const dl=new THREE.DirectionalLight(0xfff4e6,.9);dl.position.set(2,4,3);sc.add(dl);
   const cam=new THREE.PerspectiveCamera(26,.7,.1,20);cam.position.set(0,1.0,4.25);cam.lookAt(0,.96,0);const W=196,H=280;const rt=new THREE.WebGLRenderTarget(W,H);rt.texture.encoding=THREE.sRGBEncoding;
   HPV={sc,cam,rt,W,H,buf:new Uint8Array(W*H*4),g:null,a:.5,t:0}}
- if(HPV.g)HPV.sc.remove(HPV.g);const g=person(heroOpts(HERO,true));scene.remove(g);HPV.sc.add(g);HPV.g=g;heroDraw()}
+ if(HPV.g)HPV.sc.remove(HPV.g);const g=person(heroOpts(HERO,true));scene.remove(g);p3Preview(g);HPV.sc.add(g);HPV.g=g;heroDraw()}
 function heroDraw(){const c=$('hcv');if(!c||!HPV)return;HPV.g.rotation.y=HPV.a;const o=R.getRenderTarget();R.setRenderTarget(HPV.rt);R.setClearColor(0x1a2838,1);R.clear();R.render(HPV.sc,HPV.cam);R.readRenderTargetPixels(HPV.rt,0,0,HPV.W,HPV.H,HPV.buf);R.setRenderTarget(o);
  const q=c.getContext('2d'),im=q.createImageData(HPV.W,HPV.H),W4=HPV.W*4;for(let y=0;y<HPV.H;y++)im.data.set(HPV.buf.subarray((HPV.H-1-y)*W4,(HPV.H-y)*W4),y*W4);q.putImageData(im,0,0)}

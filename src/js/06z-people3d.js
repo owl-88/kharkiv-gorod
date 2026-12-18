@@ -1,0 +1,109 @@
+
+// ================= 3D-ЛЮДИ =================
+/* Тіла: Quaternius «Universal Base Characters» (CC0), рухи: Quaternius «Universal Animation Library» (CC0), див. CREDITS.md.
+ models/people/people.bin вантажиться вже після старту; поки його нема (або в LITE) лишаються прості фігурки.
+ Найближчі до камери люди і гравець отримують тіло з кістками (ближні — детальне, далі — спрощене), решта — прості фігурки. */
+const P3={on:!LITE&&!/nop3/.test(location.search),ready:false,all:[],act:[],free:{m:[[],[]],f:[[],[]]},cap:MOB?8:20,near:MOB?9:14,far:MOB?45:70,t:0,q:new THREE.Quaternion(),q2:new THREE.Quaternion()};
+window.__P3=P3;window.__hero=h=>applyHero(h);window.__p3d={sit:()=>{let b=null,d=1e9;for(const q of BENCHES){const e=Math.hypot(q[0]-P.position.x,q[1]-P.position.z);if(e<d){d=e;b=q}}if(b)sitDown(b);return d},stand:()=>standUp(),punch:()=>punch(),tc:()=>toggleCar(),hero:()=>{heroMenu(()=>{});return new Promise(r=>setTimeout(()=>r(document.getElementById("hcv").toDataURL("image/png")),1500))},car:()=>{const c=CARS.find(c=>c.g.visible);if(!c)return 0;P.position.set(c.g.position.x+2,P.position.y,c.g.position.z);return 1}};
+function p3Reg(g,o){g.userData.o=o;if(P3.on)P3.all.push(g)}
+function p3Load(){if(!P3.on)return;const v=window.__BUILD||'';fetch('models/people/people.bin?v='+v).then(r=>{if(!r.ok)throw new Error(r.status);return r.arrayBuffer()}).then(b=>{
+ const n=new DataView(b).getUint32(0,true),H=JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,n))),o=4+n,A=(T,off,k)=>new T(b,o+off,k);P3.H=H;
+ const geo=(m,sk)=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(A(Float32Array,m.pos,m.n*3),3));g.setAttribute('normal',new THREE.BufferAttribute(A(Int8Array,m.nrm,m.n*3),3,true));
+  g.setAttribute('uv',new THREE.BufferAttribute(A(Uint16Array,m.uv,m.n*2),2,true));if(sk){g.setAttribute('skinIndex',new THREE.BufferAttribute(A(Uint8Array,m.j,m.n*4),4));g.setAttribute('skinWeight',new THREE.BufferAttribute(A(Uint8Array,m.w,m.n*4),4,true));g.userData.z=A(Uint8Array,m.z,m.n);
+  for(const[k,a]of[['sd','sd'],['cd','cd']]){const q=A(Int8Array,m[a],m.n*3),f=new Float32Array(m.n*3);for(let i=0;i<f.length;i++)f[i]=q[i]*.002;g.setAttribute(k,new THREE.BufferAttribute(f,3))}g.setAttribute('sn',new THREE.BufferAttribute(A(Int8Array,m.sn,m.n*3),3,true))}
+  g.setIndex(new THREE.BufferAttribute(A(Uint16Array,m.idx,m.t*3),1));g.computeBoundingSphere();g.boundingSphere.radius*=1.6;return g};
+ P3.body={m:H.body.m.map(m=>geo(m,1)),f:H.body.f.map(m=>geo(m,1))};P3.part={};for(const k in H.parts)P3.part[k]=geo(H.parts[k]);
+ for(const k in H.clips){const c=H.clips[k];c.R=A(Int16Array,c.rot,c.nf*H.anim.length*4);c.Hp=A(Float32Array,c.hip,c.nf*3)}
+ P3.AI=H.anim.map(n=>H.bones.findIndex(b=>b.n===n));P3.FI={};H.bones.forEach((b,i)=>P3.FI[b.n]=i);
+ const L=new THREE.TextureLoader(),tx=(f,s)=>{const t=L.load('models/people/'+f+'?v='+v);t.flipY=false;t.encoding=THREE.sRGBEncoding;if(s)t.wrapS=t.wrapT=THREE.RepeatWrapping;return t};
+ /* одяг: згладжена форма тіла (без «рельєфу м'язів»), куртка падає від грудей, товщина по нормалі */
+ const cmat=t=>{const m=new THREE.MeshLambertMaterial({map:t,vertexColors:true,skinning:true});m.onBeforeCompile=s=>{s.vertexShader='attribute vec3 cm;attribute vec3 sd;attribute vec3 cd;attribute vec3 sn;\nvarying float vCm;\n'+s.vertexShader.replace('#include <beginnormal_vertex>','vec3 p3n=normalize(mix(normal,sn,cm.x));vec3 objectNormal=p3n;').replace('#include <begin_vertex>','#include <begin_vertex>\nvCm=cm.x;transformed+=sd*cm.x+cd*cm.z+p3n*cm.y;');
+  s.fragmentShader='varying float vCm;\n'+s.fragmentShader.replace('#include <map_fragment>','#ifdef USE_MAP\nvec4 texelColor=mapTexelToLinear(texture2D(map,vUv));diffuseColor*=mix(texelColor,vec4(1.),vCm);\n#endif')};m.customProgramCacheKey=()=>'p3body';return m};
+ P3.mat={m:cmat(tx('body_m.jpg')),f:cmat(tx('body_f.jpg'))};
+ const ht=tx('hair.jpg',1);P3.hairM={};P3.hm=c=>P3.hairM[c]||(P3.hairM[c]=LIN(new THREE.MeshLambertMaterial({color:c,map:ht})));P3.eyeM=new THREE.MeshLambertMaterial({map:tx('eye.jpg')});
+ P3.skC={};P3.skM=c=>P3.skC[c]||(P3.skC[c]=LIN(new THREE.MeshLambertMaterial({color:c,skinning:true,side:THREE.DoubleSide})));P3.stoop=new THREE.Quaternion().fromArray(H.stoop);P3.ready=true}).catch(e=>console.warn('people3d:',e))}
+/* поза поверх руху: телефон у правій руці, сумка в лівій */
+const P3A={phone:{upperarm_r:0,lowerarm_r:1,hand_r:2},bag:{upperarm_l:0,lowerarm_l:1,hand_l:2}};
+function p3Rig(sex,lod){const fr=P3.free[sex][lod];if(fr.length)return fr.pop();const H=P3.H,B=sex==='f'?H.bonesF:H.bones;
+ const bones=B.map(b=>{const o=new THREE.Bone();o.position.fromArray(b.t);o.quaternion.fromArray(b.q);return o});B.forEach((b,i)=>{if(b.p>=0)bones[b.p].add(bones[i])});
+ const base=P3.body[sex][lod],g=new THREE.BufferGeometry();for(const k in base.attributes)g.setAttribute(k,base.attributes[k]);g.setIndex(base.index);g.boundingSphere=base.boundingSphere;const n=base.attributes.position.count;
+ g.setAttribute('color',new THREE.BufferAttribute(new Float32Array(n*3),3));g.setAttribute('cm',new THREE.BufferAttribute(new Float32Array(n*3),3));
+ const m=new THREE.SkinnedMesh(g,P3.mat[sex]);m.add(bones[0]);m.updateMatrixWorld(true);m.bind(new THREE.Skeleton(bones));m.castShadow=true;
+ /* голова й кисті: групи з осями як у світі в позі спокою, щоб зачіски й речі стояли рівно */const grp=(b,q)=>{const o=new THREE.Group();o.quaternion.fromArray(q);bones[P3.FI[b]].add(o);return o};
+ const head=grp('Head',H.headQ[sex]),hR=grp('hand_r',H.handQ[sex].r),hL=grp('hand_l',H.handQ[sex].l);
+ const r={sex,lod,m,bones,head,hR,hL,rest:B,cur:null,c:null,t:0,fade:1,fq:new Float32Array(H.anim.length*4),fh:new THREE.Vector3(),key:''};
+ return r}
+/* одяг: зони вершин (0 голова/шия, 1 кисті, 2 тулуб і руки, 3 таз, 4 стегна, 5 гомілки, 6 ступні) → колір і «товщина» */
+function p3Skirt(sex,hem,th){const k=sex+hem+th;P3.SKG=P3.SKG||{};if(P3.SKG[k])return P3.SKG[k];const S=P3.H.skirt[sex],FI=P3.FI,N=20,ys=S.ys.slice(1).filter(y=>y>hem);ys.push(hem);const y0=ys[0],L=y0-hem;
+ const pos=[],nrm=[],si=[],sw=[],idx=[];let rx=0,rf=0,rb=0;
+ ys.forEach((y,j)=>{const i=Math.max(0,S.ys.findIndex(v=>v<=y+1e-4)),R=S.R[Math.min(i,S.R.length-1)];rx=Math.max(rx,R[0]);rf=Math.max(rf,R[1]);rb=Math.max(rb,R[2]);const t=(y0-y)/L,m=th+.012+t*.035;
+  for(let a=0;a<=N;a++){const q=a/N*Math.PI*2,sx=Math.sin(q),cz=Math.cos(q),x=(rx+m)*sx,z=S.cz+(cz>0?rf+m+.01:rb+m)*cz;pos.push(x,y,z);nrm.push(sx,0,cz);
+   const sd=x/(rx+m),wl=t*Math.min(1,Math.max(0,.5+.5*sd)),wr=t*Math.min(1,Math.max(0,.5-.5*sd));si.push(FI.pelvis,FI.thigh_l,FI.thigh_r,0);sw.push(1-t,wl,wr,0)}});
+ for(let j=0;j<ys.length-1;j++)for(let a=0;a<N;a++){const p=j*(N+1)+a,q=p+N+1;idx.push(p,q,p+1,p+1,q,q+1)}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nrm,3));g.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(si,4));g.setAttribute('skinWeight',new THREE.Float32BufferAttribute(sw,4));g.setIndex(idx);g.computeBoundingSphere();g.boundingSphere.radius*=1.6;return P3.SKG[k]=g}
+function p3Dress(r,o){const k=JSON.stringify(o);if(r.key===k)return;r.key=k;const g=r.m.geometry,z=P3.body[r.sex][r.lod].userData.z,p=g.attributes.position.array,C=g.attributes.color.array,M=g.attributes.cm.array,n=p.length/3;
+ const lin=h=>new THREE.Color(h).convertSRGBToLinear(),ref=P3.H.ref[r.sex],sk=lin(o.skin||0xe3b896),skc=[sk.r/ref[0],sk.g/ref[1],sk.b/ref[2]];
+ const coatT=o.coatT||(o.f?'coat':'jacket'),cc=lin(o.coat||0x2c4a7a),pc=lin(o.pants||0x22252a),sc=lin(o.shoe||0x17171a),gc=o.gloves?lin(o.gloves):null,fc=o.scarf?lin(o.scarf):null;
+ const fem=r.sex==='f',hy=fem?P3.H.headF:P3.H.headM,th=coatT==='puffer'?.05:coatT==='tee'?.006:coatT==='coat'?.03:.032,shell=coatT==='tee'?0:1,hem=coatT==='coat'?(fem?.5:.56):coatT==='puffer'?.8:coatT==='tee'?.92:.905;
+ for(let i=0;i<n;i++){const y=p[i*3+1],x=Math.abs(p[i*3]),zi=z[i];let c=null,t=0,sh=0;
+  if(zi===0){if(fc&&y<hy-.025){c=fc;t=.026}else if(y<hy-.085&&coatT!=='tee'){c=cc;t=th}}
+  else if(zi===1){if(gc){c=gc;t=.006}}
+  else if(zi===2){if(coatT==='tee'&&x>.36)c=null;else{c=cc;t=th;sh=shell}}
+  else if(zi===3||zi===4){if(y>hem){c=cc;t=th*(zi===4?1.5:1.1);sh=zi===3?shell:0}else{c=pc;t=.014}}
+  else if(zi===5){if(y>hem){c=cc;t=th*1.6}else{c=pc;t=.012}}
+  else{c=sc;t=.012}
+  if(c){let k=1;if(c===cc&&zi>=3&&coatT!=='tee'&&y<hem+.022)k=.78;/* смуга низу куртки */else if(c===cc&&(zi===2||zi===3)){const zf=p[i*3+2];if(coatT!=='tee'&&x<.011&&zf>.02)k=coatT==='coat'?.8:.45;/* блискавка або застібка */else if(coatT==='puffer'&&zi===2&&x<.3&&(y*9.5)%1<.12)k=.72;/* шви пуховика */}C[i*3]=c.r*k;C[i*3+1]=c.g*k;C[i*3+2]=c.b*k;M[i*3]=1}else{C[i*3]=skc[0];C[i*3+1]=skc[1];C[i*3+2]=skc[2];M[i*3]=0}M[i*3+1]=t;M[i*3+2]=sh}
+ g.attributes.color.needsUpdate=g.attributes.cm.needsUpdate=true;
+ /* поли пальта: окремий конус на тих самих кістках (таз + обидва стегна), щоб пальто не виглядало як комбінезон */
+ if(r.sk){r.m.remove(r.sk);r.sk=null}if(coatT==='coat'){const sg=p3Skirt(r.sex,hem,th),sm=new THREE.SkinnedMesh(sg,P3.skM(o.coat||0x2c4a7a));sm.bind(r.m.skeleton,new THREE.Matrix4());sm.castShadow=true;r.m.add(sm);r.sk=sm}
+ /* голова: брови, очі, зачіска, борода, шапка */const hd=r.head;while(hd.children.length)hd.remove(hd.children[0]);const add=(k,m,s)=>{const e=new THREE.Mesh(P3.part[k],m);if(s){const c=P3.H.parts[k].c;e.scale.setScalar(s);e.position.set(c[0]*(1-s),c[1]*(1-s),c[2]*(1-s))}e.castShadow=r.lod===0;hd.add(e);return e};
+ let hair=o.hair||0x3a2a1e;if(o.age==='o')hair=new THREE.Color(hair).lerp(new THREE.Color(0xb4b4b0),.72).getHex();
+ if(r.lod===0){add(fem?'Eyebrows_Female':'Eyebrows_Regular',P3.hm(hair));add(r.sex+'_eyes',P3.eyeM)}const lo=k=>r.lod&&P3.part[k+'_lo']?k+'_lo':k;
+ const hairS=o.hairS||(fem?'long':'short'),ht=o.hat?(o.hatT||'knit'):null;
+ const hk={short:fem?'Hair_BuzzedFemale':'Hair_SimpleParted',buzz:fem?'Hair_BuzzedFemale':'Hair_Buzzed',long:'Hair_Long',pony:'Hair_Buns',bald:null}[hairS];
+ if(hk&&!(ht&&(hk==='Hair_Buns'||hk==='Hair_SimpleParted')))add(lo(hk),P3.hm(hair));else if(hk==='Hair_Buns'||hk==='Hair_SimpleParted')add(fem?'Hair_BuzzedFemale':'Hair_Buzzed',P3.hm(hair));
+ if(ht){const hm=mat(o.hat),bz=P3.H.parts.Hair_Buzzed,cx=(bz.mn[0]+bz.mx[0])/2,cz=(bz.mn[2]+bz.mx[2])/2,rx=(bz.mx[0]-bz.mn[0])/2,rz=(bz.mx[2]-bz.mn[2])/2,by=P3.H.visor[0]-.016,top=bz.mx[1],hl=hk==='Hair_Long'?1.1:1;
+  const dome=new THREE.Mesh(P3.DOME||(P3.DOME=new THREE.SphereGeometry(1,18,9,0,Math.PI*2,0,Math.PI/2)),hm);dome.castShadow=true;hd.add(dome);
+  if(ht==='knit'){dome.scale.set(rx*1.17*hl,(top-by)*1.2*hl,rz*1.15*hl);dome.position.set(cx,by,cz-.008);const cf=new THREE.Mesh(P3.CUFF||(P3.CUFF=new THREE.CylinderGeometry(1,1.03,1,18,1,true)),hm);cf.scale.set(rx*1.2*hl,.05,rz*1.18*hl);cf.position.set(cx,by+.022,cz-.008);hd.add(cf);const b=new THREE.Mesh(SPH,hm);b.scale.setScalar(.028);b.position.set(cx,by+(top-by)*1.2*hl+.01,cz-.008);hd.add(b)}
+  else{dome.scale.set(rx*1.13,(top-by)*1.06,rz*1.12);dome.position.set(cx,by+.012,cz-.004);const v=new THREE.Mesh(BOX,hm);v.scale.set(.15,.01,.08);v.position.set(cx,by+.016,bz.mx[2]+.04);v.rotation.x=-.12;hd.add(v)}}
+ const bd=o.beard;if(bd&&bd!=='none'&&!fem){const bc=bd==='stub'?new THREE.Color(o.skin||0xe3b896).lerp(new THREE.Color(hair),.5).getHex():hair;if(bd==='must'){const m=new THREE.Mesh(BOX,P3.hm(hair));m.scale.set(.05,.012,.014);const q=P3.H.must;m.position.set(0,q[0],q[1]);hd.add(m)}else add(lo('Hair_Beard'),P3.hm(bc),bd==='stub'?.985:bd==='short'?1:1.04)}
+ /* у руках */for(const h of[r.hR,r.hL])while(h.children.length)h.remove(h.children[0]);r.ov=null;
+ if(o.prop==='phone'){const ph=new THREE.Mesh(BOX,mat(0x151618));ph.scale.set(.14,.012,.07);ph.position.set(-.1,-.02,0);r.hR.add(ph);r.ov='phone'}
+ else if(o.prop==='bag'){const bg=new THREE.Mesh(BOX,mat(o.bagC||0x2a2622));bg.scale.set(.26,.09,.3);bg.position.set(.2,-.02,0);r.hL.add(bg);r.ov='bag'}}
+/* кадр руху: лінійна інтерполяція між кадрами кліпу, плавний перехід 0,25 с між кліпами */
+function p3Play(r,c,rate,once){if(r.c!==c){const H=P3.H;for(let i=0;i<P3.AI.length;i++){const q=r.bones[P3.AI[i]].quaternion;r.fq[i*4]=q.x;r.fq[i*4+1]=q.y;r.fq[i*4+2]=q.z;r.fq[i*4+3]=q.w}r.fh.copy(r.bones[P3.FI.pelvis].position);r.fade=0;r.c=c;r.t=0;r.once=once;
+  const f=H.clips[c].fing;if(f)for(const n in f)r.bones[P3.FI[n]].quaternion.fromArray(f[n])}r.rate=rate}
+function p3Step(r,dt){const H=P3.H,C=H.clips[r.c],nb=H.anim.length;r.t+=dt*(r.rate||1);let ft=r.t*H.fps;const end=C.nf-1;if(r.once){if(ft>=end){ft=end;r.done=1}}else ft=ft%end;
+ const i0=Math.floor(ft),i1=Math.min(i0+1,end),a=ft-i0,R=C.R,q=P3.q,q2=P3.q2;r.fade=Math.min(1,r.fade+dt*4);const w=r.fade,s=1/32767;
+ for(let b=0;b<nb;b++){const o0=(i0*nb+b)*4,o1=(i1*nb+b)*4;q.set(R[o0]*s,R[o0+1]*s,R[o0+2]*s,R[o0+3]*s);q2.set(R[o1]*s,R[o1+1]*s,R[o1+2]*s,R[o1+3]*s);q.slerp(q2,a);
+  const bn=r.bones[P3.AI[b]];if(w<1){q2.set(r.fq[b*4],r.fq[b*4+1],r.fq[b*4+2],r.fq[b*4+3]);q2.slerp(q,w);bn.quaternion.copy(q2)}else bn.quaternion.copy(q)}
+ const hp=C.Hp,pv=r.bones[P3.FI.pelvis].position,sx=r.sex==='f'?P3.H.hipF:1;pv.set(hp[i0*3]+(hp[i1*3]-hp[i0*3])*a,hp[i0*3+1]+(hp[i1*3+1]-hp[i0*3+1])*a,hp[i0*3+2]+(hp[i1*3+2]-hp[i0*3+2])*a).multiplyScalar(sx);if(w<1)pv.lerpVectors(r.fh,pv,w);
+ if(r.ov&&r.c!=='die'&&r.c!=='sit'&&r.c!=='drive'&&r.c!=='sitIn'){const A=P3.H.ov[r.ov];for(const n in A)r.bones[P3.FI[n]].quaternion.fromArray(A[n])}
+ if(r.old){r.bones[P3.FI.spine_02].quaternion.multiply(P3.stoop)}}
+/* що робить людина: сидить, лежить, йде, біжить, стоїть, говорить, б'є */
+function p3Anim(g,r,dt){const u=g.userData,sp=u.sp3||0,H=P3.H;r.m.rotation.x=0;
+ if(u.act3){const a=u.act3;if(r.c!==a.c||a.t===0)p3Play(r,a.c,a.rate||1,1);a.t+=dt;p3Step(r,dt);if(r.done||a.t>a.d){u.act3=null;r.done=0}return}
+ if(g.rotation.x<-1){r.m.rotation.x=-g.rotation.x;r.m.position.y=0;p3Play(r,'die',1,1);p3Step(r,dt);return}
+ if(u.sit){p3Play(r,u.sit3||'sit',1);p3Step(r,dt);return}
+ if(u.drv){p3Play(r,'drive',1);p3Step(r,dt);return}
+ let c='idle',rt=1;if(sp>.15){if(sp<2.4){c='walk';rt=sp/H.clips.walk.v}else if(sp<7.5){c='jog';rt=sp/H.clips.jog.v}else{c='run';rt=sp/H.clips.run.v}}else if(u.talk3)c='talk';
+ p3Play(r,c,Math.max(.6,Math.min(1.8,rt)));p3Step(r,dt)}
+function p3Show(g,r){const u=g.userData;if(u.r3===r)return;for(const c of g.children)if(!c.userData.blob)c.visible=false;g.add(r.m);u.r3=r;r.c=null;r.old=g.userData.o&&g.userData.o.age==='o'}
+function p3Hide(g){const u=g.userData,r=u.r3;if(!r)return;g.remove(r.m);for(const c of g.children)c.visible=true;u.r3=null;P3.free[r.sex][r.lod].push(r)}
+/* кому дати 3D-тіло: гравцю завжди, далі найближчим до камери в межах P3.far */
+function p3Tick(dt){if(!P3.ready)return;if(P.visible&&P.parent===scene&&!P.userData.r3&&!P3.pf){P3.t=0;P3.pf=1}else if(P.userData.r3)P3.pf=0;/* гравець щойно вийшов з авто — 3D-тіло одразу */P3.t-=dt;if(P3.t<=0){P3.t=.35;const cx=cam.position.x,cz=cam.position.z,L=[];
+  P3.all=P3.all.filter(g=>g.parent||g===P);for(const g of P3.all){if(g.userData.st)continue;let vis=g.visible&&g.parent,o=g;while(vis&&o.parent){o=o.parent;if(!o.visible)vis=false}if(!vis||o!==scene){if(g.userData.r3)p3Hide(g);continue}
+   const d=g===P?-1:Math.hypot(g.position.x-cx,g.position.z-cz);if(d<P3.far)L.push([d,g]);else if(g.userData.r3)p3Hide(g)}
+  L.sort((a,b)=>a[0]-b[0]);const keep=new Set();for(let i=0;i<L.length&&i<P3.cap;i++)keep.add(L[i][1]);
+  for(const[d,g]of L){if(!keep.has(g)){if(g.userData.r3)p3Hide(g);continue}const o=g.userData.o||{},sex=(o.sex?o.sex==='f':!!o.f)?'f':'m',lod=d<P3.near?0:1,r=g.userData.r3;
+   if(!r||r.lod!==lod||r.sex!==sex){if(r)p3Hide(g);const n=p3Rig(sex,lod);p3Dress(n,o);p3Show(g,n)}}
+  P3.act=L.filter(([d,g])=>g.userData.r3).map(x=>x[1])}
+ for(const g of P3.act)if(g.userData.r3)p3Anim(g,g.userData.r3,dt);p3Ghosts(dt)}
+/* окремий риг для превʼю в редакторі зовнішності */
+function p3Preview(g){if(!P3.ready)return false;const o=g.userData.o||{},sex=(o.sex?o.sex==='f':!!o.f)?'f':'m',r=p3Rig(sex,0);p3Dress(r,o);for(const c of g.children)if(!c.userData.blob)c.visible=false;g.add(r.m);g.userData.r3p=r;r.old=o.age==='o';p3Play(r,'idle',1);p3Step(r,.4);r.m.updateMatrixWorld(true);return true}
+function p3Act(g,c,d){if(P3.ready)g.userData.act3={c,t:0,d:d||9}}
+/* посадка в машину: гравця вже сховано, на мить біля водійських дверей лишається його 3D-тіло, яке сідає в салон */
+function p3Enter(c){if(!P3.ready)return;const o=P.userData.o||{},sex=(o.sex?o.sex==='f':!!o.f)?'f':'m',r=p3Rig(sex,0);p3Dress(r,o);const g=new THREE.Group();g.add(r.m);g.scale.copy(P.scale);scene.add(g);r.old=o.age==='o';p3Play(r,'sitIn',1.3,1);(P3.gh||(P3.gh=[])).push({g,r,c,t:0})}
+function p3Ghosts(dt){if(!P3.gh)return;for(let i=P3.gh.length-1;i>=0;i--){const q=P3.gh[i],c=q.c.g,a=c.rotation.y,lx=Math.cos(a),lz=-Math.sin(a);q.t+=dt;
+  q.g.position.set(c.position.x+lx*(.95-Math.min(.5,q.t*.6))+Math.sin(a)*.25,c.position.y,c.position.z+lz*(.95-Math.min(.5,q.t*.6))+Math.cos(a)*.25);q.g.rotation.y=Math.atan2(lx,lz);p3Step(q.r,dt);
+  if(q.t>.85||inCar!==q.c){scene.remove(q.g);q.g.remove(q.r.m);P3.free[q.r.sex][0].push(q.r);P3.gh.splice(i,1)}}}
