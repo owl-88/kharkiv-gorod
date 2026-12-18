@@ -1,0 +1,118 @@
+#!/usr/bin/env node
+/* Автотести перед викладкою «Харків. Місто».
+   node tools/test/predeploy.mjs [--repo .] [--baseline tools/test/known.json] [--out /tmp/predeploy] [--quick]
+   Код виходу: 0 — можна викладати, 1 — знайдено порушення (викладку зупинити), 2 — тест не зміг запуститися.
+
+   Що перевіряє:
+     code_errors              синтаксис головного скрипта (node --check), помилки сторінки й консолі під час завантаження і гри
+     floating_objects         предмети, що висять над землею/опорою (інстанси й окремі обʼєкти); будинки — legacy floating
+     ground_holes             дірки в землі (знімок згори, крізь сцену видно фон)
+     wall_holes               дірки в стінах будинків (промінь з тротуару в стіну не влучає)
+     metro_floor_holes        дірки в підлозі станцій метро
+     metro_wall_holes         дірки в стінах метро (з прохідного місця у бік стіни — порожнеча)
+     entrances_unreachable    входи (зони E), біля яких не можна стати або які замкнені
+     paths_through_buildings  пішохідні доріжки OSM крізь суцільні стіни (під піднятими частинами — не рахуються)
+     trees_in_buildings       дерева OSM усередині будинків
+     player_stuck             гравець зʼявляється в перешкоді чи в замкненому просторі (старти, вихід із метро)
+     islands_unfilled         (з check.js) острівці між дорогами без тегу OSM
+     test_broken              сама перевірка впала або контрольний знімок не збігся — результат не можна вважати чистим
+   Попередження (не зупиняють): legacy bumps / buried / onroad з tools/test/check.js.
+
+   Середовище: CHROME — шлях до Chrome/Chromium; THREE_JS — локальний three.min.js r128, якщо cdnjs недоступний;
+   PLAYWRIGHT_CORE — шлях до playwright-core. Прапорці браузера: --use-gl=angle --use-angle=swiftshader. */
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { serve, openGame } from './lib.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
+const flag = k => process.argv.includes(k);
+const repo = path.resolve(arg('--repo', path.join(here, '..', '..')));
+const outDir = path.resolve(arg('--out', path.join(os.tmpdir(), 'predeploy')));
+const baselineFile = arg('--baseline', null);
+fs.mkdirSync(outDir, { recursive: true });
+
+const GATING = ['test_broken', 'code_errors', 'floating_objects', 'floating_buildings', 'ground_holes', 'wall_holes', 'metro_floor_holes', 'metro_wall_holes',
+  'entrances_unreachable', 'paths_through_buildings', 'trees_in_buildings', 'player_stuck', 'islands_unfilled'];
+const NAMES = { test_broken: 'Проверка не сработала', code_errors: 'Ошибки кода', floating_objects: 'Висящие предметы', floating_buildings: 'Висящие дома', ground_holes: 'Дыры в земле',
+  wall_holes: 'Дыры в стенах домов', metro_floor_holes: 'Дыры в полу метро', metro_wall_holes: 'Дыры в стенах метро', entrances_unreachable: 'Недоступные входы',
+  paths_through_buildings: 'Дорожки сквозь дома', trees_in_buildings: 'Деревья в домах', player_stuck: 'Застревание игрока', islands_unfilled: 'Острова без асфальта',
+  bumps: 'Ямы и горбы на дорогах (предупр.)', buried: 'Витрины в земле (предупр.)', onroad: 'Предметы на проезжей части (предупр.)' };
+
+const checks = {}; const info = { repo, started: new Date().toISOString() };
+const put = (k, item) => { (checks[k] = checks[k] || { n: 0, items: [] }); checks[k].n++; checks[k].items.push(item); };
+
+/* ---------- 1. Статика: збірка і синтаксис ---------- */
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'kh-pd-'));
+try {
+  JSON.parse(fs.readFileSync(path.join(repo, 'src/city.json'), 'utf8'));
+} catch (e) { put('code_errors', { where: 'src/city.json', error: 'JSON не читається: ' + e.message }); }
+let built = path.join(tmp, 'index.html');
+try {
+  // збираємо в тимчасову копію, щоб не чіпати index.html і version.json у репозиторії
+  for (const f of ['build.py']) fs.copyFileSync(path.join(repo, f), path.join(tmp, f));
+  fs.mkdirSync(path.join(tmp, 'tools'), { recursive: true }); fs.copyFileSync(path.join(repo, 'tools/modules.py'), path.join(tmp, 'tools/modules.py'));
+  fs.cpSync(path.join(repo, 'src'), path.join(tmp, 'src'), { recursive: true });
+  execFileSync('python3', ['build.py'], { cwd: tmp, stdio: 'pipe' });
+  const html = fs.readFileSync(built, 'utf8');
+  const scripts = [...html.matchAll(/<script(\s[^>]*)?>([\s\S]*?)<\/script>/g)].filter(m => !/\bsrc=|application\/json/.test(m[1] || ''));
+  scripts.forEach((m, i) => {
+    const f = path.join(tmp, `script${i}.js`); fs.writeFileSync(f, m[2]);
+    try { execFileSync(process.execPath, ['--check', f], { stdio: 'pipe' }); }
+    catch (e) { put('code_errors', { where: `скрипт №${i} (${m[2].length} симв.)`, error: String(e.stderr || e.message).split('\n').slice(0, 5).join(' | ') }); }
+  });
+  info.scripts_checked = scripts.length;
+} catch (e) { put('code_errors', { where: 'збірка build.py', error: String(e.stderr || e.message).slice(0, 500) }); }
+
+/* ---------- 2. Гра в браузері ---------- */
+let browserOk = false;
+if (!checks.code_errors) {
+  const { srv, url } = await serve(repo, { '/index.html': built });
+  let g;
+  try {
+    g = await openGame(url, { query: '?check&nostream&nofree&noao' });
+    info.load_s = g.loadSec;
+    await g.page.evaluate(() => { document.querySelectorAll('[data-lp]').forEach(e => e.remove()); begin(null, 'derzh'); });
+    await g.page.waitForTimeout(flag('--quick') ? 5000 : 20000); // гра йде: трафік, пішоходи, lifeTick (fixZones)
+    const legacy = JSON.parse(await g.page.evaluate(fs.readFileSync(path.join(here, 'check.js'), 'utf8')));
+    info.legacy_summary = legacy.summary;
+    for (const q of legacy.floating) put('floating_buildings', { building: q[0], gap_m: q[1], x: q[2], z: q[3] });
+    for (const q of legacy.islandsOpen) put('islands_unfilled', { area_m2: q[0], x: q[1], z: q[2] });
+    for (const k of ['bumps', 'buried', 'onroad']) for (const q of legacy[k]) put(k, q);
+    const nErr = g.errors.length, nCon = g.consoleErrors.length; // помилки гри до початку перевірок
+    const res = JSON.parse(await g.page.evaluate(fs.readFileSync(path.join(here, 'predeploy.page.js'), 'utf8')));
+    info.errors_during_checks = g.errors.slice(nErr).concat(g.consoleErrors.slice(nCon)).slice(0, 5);
+    for (const k in res.checks) for (const it of res.checks[k].items) put(k, it);
+    Object.assign(info, res.info);
+    for (const e of g.errors.slice(0, nErr)) put('code_errors', { where: 'сторінка', error: e.slice(0, 400) });
+    for (const e of g.consoleErrors.slice(0, nCon)) if (!/net::ERR_|Failed to load resource/.test(e)) put('code_errors', { where: 'консоль', error: e });
+    browserOk = true;
+  } catch (e) {
+    info.browser_error = String(e && e.message || e).slice(0, 800);
+  } finally { try { g && await g.browser.close(); } catch (e) {} srv.close(); }
+}
+fs.rmSync(tmp, { recursive: true, force: true });
+
+/* ---------- 3. Висновок ---------- */
+let base = {};
+if (baselineFile) { try { base = JSON.parse(fs.readFileSync(path.resolve(baselineFile), 'utf8')).allow || {}; } catch (e) { console.error('Не прочитано baseline:', e.message); } }
+const rows = []; let fail = false;
+for (const k of [...GATING, 'bumps', 'buried', 'onroad']) {
+  const n = checks[k] ? checks[k].n : 0, allow = base[k] || 0, gate = GATING.includes(k);
+  const bad = gate && n > allow; if (bad) fail = true;
+  rows.push({ k, name: NAMES[k] || k, n, allow, status: !gate ? (n ? 'warn' : 'ok') : bad ? 'FAIL' : 'ok' });
+}
+if (!browserOk && !checks.code_errors) fail = true;
+const report = { ok: !fail && browserOk, rows, info, checks };
+fs.writeFileSync(path.join(outDir, 'report.json'), JSON.stringify(report, null, 1));
+let md = `# Автотесты перед выкладкой\n\n${report.ok ? 'Можно выкладывать.' : 'Выкладка остановлена.'}\n\n| Проверка | Найдено | Допуск | Итог |\n|---|---|---|---|\n`;
+for (const r of rows) md += `| ${r.name} | ${r.n} | ${r.allow} | ${r.status} |\n`;
+if (!browserOk) md += `\nБраузерная часть не выполнена: ${info.browser_error || 'из-за ошибок кода выше'}\n`;
+for (const r of rows) if (r.n) { md += `\n## ${r.name} (${r.n})\n`; for (const it of checks[r.k].items.slice(0, 15)) md += '- ' + JSON.stringify(it) + '\n'; if (r.n > 15) md += `- … ещё ${r.n - 15}, все в report.json\n`; }
+fs.writeFileSync(path.join(outDir, 'report.md'), md);
+console.log(rows.map(r => `${r.status.padEnd(4)} ${String(r.n).padStart(5)}  ${r.name}`).join('\n'));
+console.log(`Звіт: ${path.join(outDir, 'report.md')} · ${report.ok ? 'OK' : 'ЗУПИНЕНО'}`);
+process.exit(report.ok ? 0 : browserOk || checks.code_errors ? 1 : 2);

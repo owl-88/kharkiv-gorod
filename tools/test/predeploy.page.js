@@ -1,0 +1,341 @@
+/* Автотести перед викладкою «Харків. Місто» — частина, що виконується в сторінці гри.
+   Запускає tools/test/predeploy.mjs після завантаження (?check&nostream&nofree&noao) і старту гри.
+   Повертає JSON: {checks:{назва:{n, items:[...]}}, info:{...}}. Нічого в грі не виправляє — лише знаходить.
+   Координати в звітах — x,z гри (метри; x = схід, z = південь). У метро — local_x/local_z від центру станції.
+
+   Увесь код іде одним шматком без пауз (без await між кроками): цикл гри в цей час не працює, тож тимчасові
+   зміни сцени (показ далеких обʼєктів, туман, двосторонні матеріали) не ламають гру й не дають хибних помилок.
+   Наприкінці все повертається як було. */
+(() => {
+  const G = __game, D = G.D, scene = G.scene, P = G.P, Zs = G.Z;
+  const out = {}, info = {}, undo = [];
+  const add = (k, item) => { (out[k] = out[k] || []).push(item); };
+  const r1 = v => Math.round(v * 10) / 10;
+  const T0 = performance.now(), lap = {}; let tl = T0; const mark = k => { const t = performance.now(); lap[k] = Math.round(t - tl); tl = t; };
+  // помилка самого тесту — окремо від помилок гри
+  const step = (name, fn) => { try { fn(); } catch (e) { add('test_broken', { step: name, error: String(e && e.stack || e).slice(0, 400) }); } mark(name); };
+
+  /* ---- будівлі: полігони колізій, щоб відрізнити «будинок» від паркану, лавки, дерева ---- */
+  const BP = new Map(); for (const b of D.b) if (!b.hid) BP.set(b.p, b);
+  const isBuilding = o => o && o !== true && !o.tree && o.name !== 'car' && !o.dead && o.h >= 3 && BP.has(o.p);
+  const inBuilding = (x, z) => { const o = blocked(x, z, 0); return isBuilding(o) ? o : null; };
+  const bName = o => { const b = BP.get(o.p) || o; return b.ad || b.n || ('без адреси, ' + (b.k || 'будинок')); };
+
+  /* ---- досяжність: пошук у ширину по сітці 0,5 м з радіусом гравця 0,35 м (так рухається гравець, 09-loop.js) ---- */
+  const PR = 0.35, ST = 0.5;
+  function reach(x0, z0, { want = 25, maxCells = 8000 } = {}) {
+    if (blocked(x0, z0, PR)) return { ok: false, why: 'start' };
+    const seen = new Set(['0,0']), q = [[0, 0]]; let n = 0;
+    while (q.length) {
+      const [i, j] = q.shift(); const x = x0 + i * ST, z = z0 + j * ST; n++;
+      if (Math.hypot(x - x0, z - z0) >= want || roadDist(x, z) < -1) return { ok: true, n };
+      if (n > maxCells) return { ok: true, n, big: 1 };
+      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const k = (i + di) + ',' + (j + dj); if (seen.has(k)) continue; seen.add(k);
+        if (!blocked(x0 + (i + di) * ST, z0 + (j + dj) * ST, PR)) q.push([i + di, j + dj]);
+      }
+    }
+    return { ok: false, why: 'enclosed', area: Math.round(n * ST * ST) };
+  }
+
+  /* ===== 1. Дерева OSM усередині будинків ===== */
+  step('trees', () => {
+    for (const p of D.pts) if (p.t === 'tree') { const o = inBuilding(p.x, p.z); if (o) add('trees_in_buildings', { x: r1(p.x), z: r1(p.z), building: bName(o) }); }
+  });
+
+  /* ===== 2. Пішохідні доріжки крізь будинки =====
+     Рахуємо лише крізь суцільні стіни (полігон колізії). Доріжки під піднятими частинами OSM (min_height ≥ 2,5 м:
+     проїзди, арки, навіси) — прохід за задумом, вони йдуть в info.paths_under_raised як довідка. */
+  step('paths', () => {
+    const C = 20, gi = new Map();
+    for (const b of D.b) { if (b.hid || b.h < 3) continue; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+      for (const [x, z] of b.p) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+      const bb = [x0, x1, z0, z1];
+      for (let i = Math.floor(x0 / C); i <= Math.floor(x1 / C); i++) for (let j = Math.floor(z0 / C); j <= Math.floor(z1 / C); j++) { const k = i + ',' + j; (gi.get(k) || gi.set(k, []).get(k)).push([b, bb]); } }
+    const fp = (x, z) => { for (const [b, q] of gi.get(Math.floor(x / C) + ',' + Math.floor(z / C)) || []) if (x >= q[0] && x <= q[1] && z >= q[2] && z <= q[3] && pip(x, z, b.p)) return b; return null; };
+    let under = 0; const underEx = [];
+    for (const w of D.paths) {
+      if (w.arch || !['footway', 'pedestrian', 'path', 'steps'].includes(w.t)) continue;
+      let run = 0, best = null, runU = 0, bestU = null;
+      for (let i = 1; i < w.p.length; i++) {
+        const a = w.p[i - 1], b = w.p[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        for (let t = 0.5; t < L; t += 1) {
+          const x = a[0] + (b[0] - a[0]) * t / L, z = a[1] + (b[1] - a[1]) * t / L;
+          if (typeof inArch === 'function' && inArch(x, z)) { run = runU = 0; continue; }
+          const o = inBuilding(x, z);
+          if (o) { run++; if (!best || run > best.len) best = { len: run, x: r1(x), z: r1(z), building: bName(o) }; } else run = 0;
+          const u = !o && fp(x, z);
+          if (u && (u.m || 0) >= 2.5) { runU++; if (!bestU || runU > bestU.len) bestU = { len: runU, x: r1(x), z: r1(z) }; } else runU = 0;
+        }
+      }
+      if (best && best.len >= 3) add('paths_through_buildings', { osm_way: w.id, type: w.t, inside_m: best.len, x: best.x, z: best.z, building: best.building });
+      if (bestU && bestU.len >= 3) { under++; if (underEx.length < 5) underEx.push({ osm_way: w.id, x: bestU.x, z: bestU.z }); }
+    }
+    info.paths_under_raised = { n: under, examples: underEx };
+  });
+
+  /* ===== 3. Недоступні входи: зони E (заклади, під'їзди, метро), біля яких не можна стати або які замкнені =====
+     Спершу fixZones() — так робить сама гра через ~1 с гри (зсуває зони, що потрапили в будинок, до стіни). */
+  step('entrances', () => {
+    if (typeof fixZones === 'function') { fixZones(); info.zones_moved_by_fixZones = window.__fixZ; }
+    for (const zz of Zs) {
+      if (zz.x == null || zz.met || zz.apt || zz.home) continue;
+      const R = zz.metro ? 6.5 : 3.2; let best = null;
+      for (let dx = -R; dx <= R; dx += ST) for (let dz = -R; dz <= R; dz += ST) {
+        const d = Math.hypot(dx, dz); if (d > R) continue;
+        if (!blocked(zz.x + dx, zz.z + dz, PR) && (!best || d < best[2])) best = [zz.x + dx, zz.z + dz, d];
+      }
+      const kind = zz.door ? 'під\'їзд' : zz.metro ? 'метро' : zz.tt ? 'заїзд' : 'заклад';
+      if (!best) { add('entrances_unreachable', { name: zz.name, kind, why: 'нема де стати поруч', x: r1(zz.x), z: r1(zz.z) }); continue; }
+      const r = reach(best[0], best[1]);
+      if (!r.ok) add('entrances_unreachable', { name: zz.name, kind, why: 'замкнений простір ' + r.area + ' м²', x: r1(zz.x), z: r1(zz.z) });
+    }
+  });
+
+  /* ===== 4. Застрягання гравця: місця появи (старти, вихід із метро) мають бути вільні й не замкнені ===== */
+  const spawnCheck = (label, x, z) => {
+    if (blocked(x, z, 0.05)) { add('player_stuck', { where: label, why: 'гравець з\'являється всередині перешкоди', x: r1(x), z: r1(z) }); return; }
+    const r = reach(x, z); if (!r.ok) add('player_stuck', { where: label, why: r.why === 'start' ? 'впритул до стіни, крок неможливий' : 'замкнений простір ' + r.area + ' м²', x: r1(x), z: r1(z) });
+  };
+  const p0 = P.position.clone();
+  step('spawns', () => {
+    const spots = ['derzh', 'nik', 'opera', 'dzerk', 'shev', 'cascade', 'univ', 'burs', 'book', 'zoo', 'ukr'];
+    for (const k of spots) { try { begin(null, k); spawnCheck('старт: ' + k, P.position.x, P.position.z); } catch (e) { add('code_errors', { where: 'begin(' + k + ')', error: String(e && e.message || e) }); } }
+    info.spots = spots.length;
+  });
+
+  /* ---- підготовка сцени до перевірок геометрії ----
+     Гра ховає далекі обʼєкти (SMALLC, SMALLS, CHUNKS — усі з userData.c) — показуємо все на час перевірки.
+     Межі мешів перераховуємо: частина геометрії зсунута після створення, і без цього промені її «не бачать». */
+  scene.updateMatrixWorld(true);
+  const dyn = new Set([P]); for (const c of G.CARS) dyn.add(c.g); for (const p of G.PEDS) dyn.add(p.g);
+  const metG = new Set(Object.values(__met.G || {}));
+  const shown = [];
+  const show = o => { if (!o.visible) { o.visible = true; shown.push(o); } };
+  for (const o of scene.children) if (o.userData && o.userData.c && !dyn.has(o) && !metG.has(o)) show(o);
+  if (window.SMALLC) for (const c of SMALLC.G.values()) for (const o of c.o) show(o);
+  undo.push(() => { for (const o of shown) o.visible = false; });
+  scene.traverse(o => { if (o.isMesh && !o.isInstancedMesh && o.geometry) { o.geometry.computeBoundingSphere(); o.geometry.computeBoundingBox(); } });
+  const sides = new Map(); const DS = o => { const ms = Array.isArray(o.material) ? o.material : [o.material]; for (const m of ms) if (m && !sides.has(m)) { sides.set(m, m.side); m.side = THREE.DoubleSide; } };
+  undo.push(() => { for (const [m, s] of sides) m.side = s; });
+  const BX = new THREE.Box3(), V = new THREE.Vector3(), M4 = new THREE.Matrix4(), M5 = new THREE.Matrix4();
+  const hiddenChain = (o, root) => { let p = o; while (p && p !== root) { if (!p.visible || dyn.has(p) || (root === scene && metG.has(p))) return true; p = p.parent; } return false; };
+  const skipTop = o => dyn.has(o) || o.isLight || o.isCamera || o.isPoints || o.isLine || o.isSprite || metG.has(o) || !o.visible;
+  // опора в точці: земля TH і верх полігонів колізій (дахи, платформи, паркани), що не вище за низ предмета
+  const support = (x, z, bottom) => {
+    let s = TH(x, z); const c = blocked(x, z, 0);
+    if (c && c !== true && c.h != null) { const top = (c.base != null ? c.base : TH(x, z)) + c.h; if (top <= bottom + 0.3 && top > s) s = top; }
+    return s;
+  };
+  // промені: дрібні меші — через індекс рамок; великі злиті меші міста (сотні тисяч трикутників) — через власну сітку трикутників
+  const rc = new THREE.Raycaster();
+  function meshIndex(root, cell, maxSize, filter) {
+    const idx = new Map();
+    root.traverse(o => { if (!o.isMesh || hiddenChain(o, root) || (filter && !filter(o))) return;
+      BX.setFromObject(o); if (BX.isEmpty() || BX.max.x - BX.min.x > maxSize || BX.max.z - BX.min.z > maxSize) return; DS(o);
+      for (let i = Math.floor(BX.min.x / cell); i <= Math.floor(BX.max.x / cell); i++) for (let j = Math.floor(BX.min.z / cell); j <= Math.floor(BX.max.z / cell); j++) { const k = i + ',' + j; (idx.get(k) || idx.set(k, []).get(k)).push(o); } });
+    return (x, z) => idx.get(Math.floor(x / cell) + ',' + Math.floor(z / cell)) || [];
+  }
+  function triGrid(meshes, cell) {
+    const g = new Map(); let nt = 0; const A = new THREE.Vector3();
+    for (const m of meshes) {
+      const pos = m.geometry.attributes.position, ix = m.geometry.index, n = ix ? ix.count : pos.count, Pw = new Float32Array(pos.count * 3);
+      for (let i = 0; i < pos.count; i++) { A.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld); Pw[i * 3] = A.x; Pw[i * 3 + 1] = A.y; Pw[i * 3 + 2] = A.z; }
+      for (let t = 0; t + 2 < n; t += 3) {
+        const a = ix ? ix.getX(t) : t, b = ix ? ix.getX(t + 1) : t + 1, c = ix ? ix.getX(t + 2) : t + 2;
+        const x0 = Math.min(Pw[a * 3], Pw[b * 3], Pw[c * 3]), x1 = Math.max(Pw[a * 3], Pw[b * 3], Pw[c * 3]), z0 = Math.min(Pw[a * 3 + 2], Pw[b * 3 + 2], Pw[c * 3 + 2]), z1 = Math.max(Pw[a * 3 + 2], Pw[b * 3 + 2], Pw[c * 3 + 2]);
+        if (x1 - x0 > 400 || z1 - z0 > 400) continue;
+        const tri = [Pw[a * 3], Pw[a * 3 + 1], Pw[a * 3 + 2], Pw[b * 3], Pw[b * 3 + 1], Pw[b * 3 + 2], Pw[c * 3], Pw[c * 3 + 1], Pw[c * 3 + 2]]; nt++;
+        for (let i = Math.floor(x0 / cell); i <= Math.floor(x1 / cell); i++) for (let j = Math.floor(z0 / cell); j <= Math.floor(z1 / cell); j++) { const k = i + ',' + j; (g.get(k) || g.set(k, []).get(k)).push(tri); }
+      }
+    }
+    const hit = (ox, oy, oz, dx, dy, dz, far) => {
+      const xa = Math.min(ox, ox + dx * far), xb = Math.max(ox, ox + dx * far), za = Math.min(oz, oz + dz * far), zb = Math.max(oz, oz + dz * far); const seen = new Set(); let best = Infinity;
+      for (let i = Math.floor(xa / cell); i <= Math.floor(xb / cell); i++) for (let j = Math.floor(za / cell); j <= Math.floor(zb / cell); j++) for (const t of g.get(i + ',' + j) || []) {
+        if (seen.has(t)) continue; seen.add(t);
+        const e1x = t[3] - t[0], e1y = t[4] - t[1], e1z = t[5] - t[2], e2x = t[6] - t[0], e2y = t[7] - t[1], e2z = t[8] - t[2];
+        const px = dy * e2z - dz * e2y, py = dz * e2x - dx * e2z, pz = dx * e2y - dy * e2x, det = e1x * px + e1y * py + e1z * pz; if (Math.abs(det) < 1e-9) continue; const inv = 1 / det;
+        const sx = ox - t[0], sy = oy - t[1], sz = oz - t[2], u = (sx * px + sy * py + sz * pz) * inv; if (u < 0 || u > 1) continue;
+        const qx = sy * e1z - sz * e1y, qy = sz * e1x - sx * e1z, qz = sx * e1y - sy * e1x, v = (dx * qx + dy * qy + dz * qz) * inv; if (v < 0 || u + v > 1) continue;
+        const d = (e2x * qx + e2y * qy + e2z * qz) * inv; if (d >= 0 && d <= far && d < best) best = d;
+      }
+      return best < Infinity ? best : null;
+    };
+    return { hit, nt };
+  }
+  let look, TG;
+  step('index', () => {
+    look = meshIndex(scene, 25, 600, o => !metG.has(o));
+    const big = []; scene.traverse(o => { if (!o.isMesh || o.isInstancedMesh || hiddenChain(o, scene)) return; BX.setFromObject(o); if (BX.isEmpty()) return;
+      if ((BX.max.x - BX.min.x > 600 || BX.max.z - BX.min.z > 600) && o.geometry.attributes.position.count > 8) big.push(o); });
+    TG = triGrid(big, 10); info.big_mesh_triangles = TG.nt;
+  });
+  const anyHit = (ox, oy, oz, dx, dy, dz, far, exclude) => {
+    if (TG.hit(ox, oy, oz, dx, dy, dz, far) != null) return true;
+    rc.set(V.set(ox, oy, oz), new THREE.Vector3(dx, dy, dz)); rc.far = far;
+    let c = look(ox, oz); if (exclude) c = c.filter(q => !exclude.has(q));
+    return c.length > 0 && rc.intersectObjects(c, false).length > 0;
+  };
+
+  /* ===== 5. Висячі предмети ===== */
+  const eggs = (typeof __eggs === 'function' ? __eggs() : []).map(e => [e[1], e[2]]); // монети-пасхалки висять навмисно
+  const nearEgg = (x, z) => eggs.some(e => Math.hypot(e[0] - x, e[1] - z) < 2);
+  // 5а. Інстанси (дерева, ліхтарі, лавки, урни, знаки…): у «наземній» сімʼї (≥70 % стоять на землі) — ті, що висять ≥0,3 м
+  step('float_inst', () => {
+    const corners = (b, m) => { const r = []; for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) r.push(V.set(x, y, z).applyMatrix4(m).clone()); return r; };
+    let nInst = 0; const imList = []; scene.traverse(o => { if (o.isInstancedMesh && !hiddenChain(o, scene)) imList.push(o); });
+    for (const im of imList) {
+      const g = im.geometry; if (!g.boundingBox) g.computeBoundingBox(); const gb = g.boundingBox; if (gb.max.y - gb.min.y < 0.05) continue;
+      const rows = [];
+      for (let i = 0; i < im.count; i++) {
+        im.getMatrixAt(i, M4); M5.multiplyMatrices(im.matrixWorld, M4);
+        let minY = 1e9, x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+        for (const c of corners(gb, M5)) { minY = Math.min(minY, c.y); x0 = Math.min(x0, c.x); x1 = Math.max(x1, c.x); z0 = Math.min(z0, c.z); z1 = Math.max(z1, c.z); }
+        if (!isFinite(minY) || (x1 - x0) > 30 || (z1 - z0) > 30 || minY < -50 || minY > 300) continue;
+        const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+        // найвища точка землі під предметом: на схилі предмет торкається землі вгорі — це не «висить»
+        const sup = Math.max(support(cx, cz, minY), support(x0, z0, minY), support(x1, z0, minY), support(x0, z1, minY), support(x1, z1, minY));
+        rows.push([minY - sup, cx, cz]); nInst++;
+      }
+      if (rows.length < 5 || rows.filter(r => Math.abs(r[0]) < 0.25).length / rows.length < 0.7) continue;
+      for (const r of rows) if (r[0] > 0.3 && r[0] < 40 && !nearEgg(r[1], r[2])) add('floating_objects', { what: 'однотипний предмет (інстанс)', gap_m: r1(r[0]), x: r1(r[1]), z: r1(r[2]) });
+    }
+    info.instances_checked = nInst;
+  });
+  // 5б. Окремі предмети (до 6 м у плані): низ ≥0,5 м над опорою, поряд нема стіни, стовпа чи іншого предмета, на який він спирається
+  step('float_obj', () => {
+    const objs = [];
+    for (const o of scene.children) { if (skipTop(o) || o.isInstancedMesh) continue; if (o.isGroup && o.position.x === 0 && o.position.z === 0) { for (const c of o.children) if (!skipTop(c) && !c.isInstancedMesh) objs.push(c); } else objs.push(o); }
+    const boxes = [];
+    for (const o of objs) { BX.setFromObject(o); if (!BX.isEmpty()) boxes.push([BX.min.x, BX.min.y, BX.min.z, BX.max.x, BX.max.y, BX.max.z, o]); }
+    scene.traverse(o => { if (!o.isInstancedMesh || hiddenChain(o, scene)) return; const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox();
+      for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, M4); M5.multiplyMatrices(o.matrixWorld, M4); BX.copy(g.boundingBox).applyMatrix4(M5); if (BX.max.x - BX.min.x < 30) boxes.push([BX.min.x, BX.min.y, BX.min.z, BX.max.x, BX.max.y, BX.max.z, null]); } });
+    const C = 10, bi = new Map(); for (const b of boxes) { if (b[3] - b[0] > 30 || b[5] - b[2] > 30) continue; for (let i = Math.floor(b[0] / C); i <= Math.floor(b[3] / C); i++) for (let j = Math.floor(b[2] / C); j <= Math.floor(b[5] / C); j++) { const k = i + ',' + j; (bi.get(k) || bi.set(k, []).get(k)).push(b); } }
+    let n = 0;
+    for (const b of boxes) {
+      const [x0, y0, z0, x1, y1, z1, o] = b; if (!o) continue;
+      if (x1 - x0 > 6 || z1 - z0 > 6 || y1 - y0 < 0.15 || y0 > 300 || y0 < -50) continue;
+      if (Math.max(x1 - x0, y1 - y0, z1 - z0) < 0.3) continue; // лампочки гірлянд між ялинками висять навмисно
+      n++;
+      const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+      const sup = Math.max(support(cx, cz, y0), support(x0, z0, y0), support(x1, z0, y0), support(x0, z1, y0), support(x1, z1, y0)); const gap = y0 - sup;
+      if (!(gap > 0.5 && gap < 40) || nearEgg(cx, cz)) continue;
+      // прилягає до стіни чи перешкоди (полігон колізії в межах 0,6 м сягає вище за низ предмета) — вивіска, балкон, навіс
+      let wall = false; for (const [x, z] of [[cx, cz], [x0, z0], [x1, z0], [x0, z1], [x1, z1]]) { const q = blocked(x, z, 0.6); if (q && q !== true && q.name !== 'car' && !q.tree && ((q.base != null ? q.base : TH(x, z)) + q.h) > y0 - 0.3) { wall = true; break; } } if (wall) continue;
+      // тримається за інший предмет, що сягає нижче (стовп, опора, кронштейн)
+      let held = false; const e = 0.15;
+      for (let i = Math.floor((x0 - e) / C); i <= Math.floor((x1 + e) / C) && !held; i++) for (let j = Math.floor((z0 - e) / C); j <= Math.floor((z1 + e) / C) && !held; j++) for (const q of bi.get(i + ',' + j) || []) {
+        if (q === b || q[0] > x1 + e || q[3] < x0 - e || q[2] > z1 + e || q[5] < z0 - e || q[1] > y1 + e || q[4] < y0 - e) continue; if (q[1] < y0 - 0.05) { held = true; break; } }
+      if (held) continue;
+      // під низом чи збоку впритул — інша геометрія (злитий меш міста, дах, майданчик)
+      const mine = new Set(); o.traverse(q => mine.add(q)); let sup2 = false;
+      for (const [x, z] of [[cx, cz], [x0 + 0.05, z0 + 0.05], [x1 - 0.05, z0 + 0.05], [x0 + 0.05, z1 - 0.05], [x1 - 0.05, z1 - 0.05]]) if (anyHit(x, y0 + 0.05, z, 0, -1, 0, 0.4, mine)) { sup2 = true; break; }
+      if (!sup2) { const ym = (y0 + y1) / 2; for (const [dx, dz, L] of [[1, 0, (x1 - x0) / 2], [-1, 0, (x1 - x0) / 2], [0, 1, (z1 - z0) / 2], [0, -1, (z1 - z0) / 2]]) if (anyHit(cx, ym, cz, dx, 0, dz, L + 0.35, mine)) { sup2 = true; break; } }
+      if (sup2) continue;
+      add('floating_objects', { what: o.name || (o.isGroup ? 'група' : 'меш') + (o.material && o.material.color ? ' #' + o.material.color.getHexString() : ''), size_m: [r1(x1 - x0), r1(y1 - y0), r1(z1 - z0)], gap_m: r1(gap), x: r1(cx), z: r1(cz) });
+    }
+    info.objects_checked = n;
+  });
+
+  /* ===== 6. Дірки в землі: знімок згори (ортокамера), фон пурпуровий — пурпур усередині мапи = дірка =====
+     Контроль: плитка далеко за мапою має бути майже вся пурпурова, а плитка в центрі — ні; інакше перевірка зламана. */
+  step('ground_holes', () => {
+    const R = G.R, HG = D.hgt;
+    const X0 = HG.x0 + 10, Z0 = HG.z0 + 10, X1 = HG.x0 + (HG.nx - 1) * HG.st - 10, Z1 = HG.z0 + (HG.nz - 1) * HG.st - 10;
+    // на знімку лишаємо тільки великі поверхні (земля, дороги, злиті квартали): дрібне могло б прикрити дірку, і так швидше
+    const hidden = []; scene.traverse(o => { if (!o.visible || o === scene) return; if (o.isPoints || o.isSprite || o.isLine || o.isInstancedMesh) { hidden.push(o); return; }
+      if (o.isMesh) { const r = o.geometry.boundingSphere ? o.geometry.boundingSphere.radius : 0; if (r > 3000 || r < 60) hidden.push(o); } });
+    for (const p of G.PEDS) if (p.g.visible) hidden.push(p.g); for (const c of G.CARS) if (c.g.visible) hidden.push(c.g); if (P.visible) hidden.push(P);
+    for (const o of hidden) o.visible = false;
+    const bg = scene.background, fog = scene.fog, fn = fog && fog.near, ff = fog && fog.far, fd = fog && fog.density;
+    scene.background = new THREE.Color(0xff00ff); if (fog) { if (fog.isFogExp2) fog.density = 0; else { fog.near = 1e8; fog.far = 1e9; } }
+    const PX = 0.5, TS = 512, tw = TS * PX; const rt = new THREE.WebGLRenderTarget(TS, TS); const buf = new Uint8Array(TS * TS * 4);
+    const cam = new THREE.OrthographicCamera(-tw / 2, tw / 2, tw / 2, -tw / 2, 1, 3000); cam.up.set(0, 0, -1);
+    const shoot = (tx, tz) => { cam.position.set(tx + tw / 2, 1500, tz + tw / 2); cam.lookAt(tx + tw / 2, 0, tz + tw / 2); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
+      R.setRenderTarget(rt); R.render(scene, cam); R.readRenderTargetPixels(rt, 0, 0, TS, TS, buf); R.setRenderTarget(null); };
+    const isMag = k => buf[k] > 230 && buf[k + 1] < 30 && buf[k + 2] > 230;
+    const share = () => { let m = 0; for (let k = 0; k < buf.length; k += 4) if (isMag(k)) m++; return m / (TS * TS); };
+    const hole = new Set(); let px = 0;
+    try {
+      shoot(X1 + 3000, Z1 + 3000); const far = share(); shoot((X0 + X1) / 2 - tw / 2, (Z0 + Z1) / 2 - tw / 2); const mid = share();
+      info.ground_sanity = { outside_magenta: r1(far * 100) + '%', center_magenta: r1(mid * 100) + '%' };
+      if (far < 0.9 || mid > 0.5) add('test_broken', { step: 'ground_holes', error: 'контрольні знімки не збігаються з очікуваним: ' + JSON.stringify(info.ground_sanity) });
+      else for (let tx = X0; tx < X1; tx += tw) for (let tz = Z0; tz < Z1; tz += tw) {
+        shoot(tx, tz);
+        for (let j = 0; j < TS; j++) for (let i = 0; i < TS; i++) {
+          const k = (j * TS + i) * 4; if (!isMag(k)) continue;
+          const x = tx + (i + .5) * PX, z = tz + tw - (j + .5) * PX; if (x > X1 || z > Z1) continue;
+          hole.add(Math.round(x / PX) + ',' + Math.round(z / PX)); px++;
+        }
+      }
+    } finally {
+      rt.dispose(); scene.background = bg; if (fog) { if (fog.isFogExp2) fog.density = fd; else { fog.near = fn; fog.far = ff; } } for (const o of hidden) o.visible = true;
+    }
+    const seen = new Set();
+    for (const k of hole) { if (seen.has(k)) continue; const st = [k]; seen.add(k); let n = 0, sx = 0, sz = 0;
+      while (st.length) { const c = st.pop(); n++; const [i, j] = c.split(',').map(Number); sx += i; sz += j;
+        for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const kk = (i + a) + ',' + (j + b); if (hole.has(kk) && !seen.has(kk)) { seen.add(kk); st.push(kk); } } }
+      if (n >= 2) add('ground_holes', { area_m2: r1(n * PX * PX), x: r1(sx / n * PX), z: r1(sz / n * PX) }); }
+    info.ground_hole_px = px;
+  });
+
+  /* ===== 7. Дірки в стінах будинків: з тротуару (1 м від стіни) промінь у стіну на трьох висотах у межах самого
+     будинку над землею — хоч один має влучити. Будинок, що на цьому боці весь у землі, — окрема перевірка buried. ===== */
+  step('wall_holes', () => {
+    let n = 0;
+    for (const b of D.b) {
+      if (b.part || b.hid || (b.m || 0) >= 2.5 || b.h < 3) continue;
+      const p = b.p;
+      for (let i = 0; i < p.length; i++) {
+        const A = p[i], C = p[(i + 1) % p.length], L = Math.hypot(C[0] - A[0], C[1] - A[1]); if (L < 3) continue;
+        let nx = (C[1] - A[1]) / L, nz = -(C[0] - A[0]) / L; const mx = (A[0] + C[0]) / 2, mz = (A[1] + C[1]) / 2;
+        if (pip(mx + nx * .3, mz + nz * .3, p)) { nx = -nx; nz = -nz; }
+        const ox = mx + nx, oz = mz + nz; if (blocked(ox, oz, 0)) continue;              // впритул інший будинок чи перешкода
+        if (typeof inArch === 'function' && inArch(mx - nx * .5, mz - nz * .5)) continue; // арка-прохід
+        const po = blocked(mx - nx * .3, mz - nz * .3, 0), bs = po && po !== true && po.base != null ? po.base : baseH(p);
+        const g0 = Math.max(TH(ox, oz), bs), top = bs + b.h; if (top - g0 < 1) continue;
+        n++;
+        let ok = false; for (const y of [g0 + .6, (g0 + top) / 2, top - .4]) if (anyHit(ox, y, oz, -nx, 0, -nz, 2.2)) { ok = true; break; }
+        if (!ok) add('wall_holes', { building: bName(b), x: r1(mx), z: r1(mz), wall_len_m: r1(L) });
+      }
+    }
+    info.walls_checked = n;
+  });
+
+  /* ===== 8. Метро: дірки в підлозі й стінах станцій (вестибюль, ескалатор, зал; |local_z| ≤ 12) =====
+     Підлога: від рівня, на якому гра тримає гравця (MET.fy), униз має бути підлога в межах 0,6 м.
+     Стіна: з прохідної клітинки в бік перешкоди на двох висотах промінь не влучає ні в що за 60 м — і так у ≥2 сусідніх клітинках. */
+  step('metro', () => {
+    const st = [...new Set(Zs.filter(q => q.metro).map(q => q.metro))]; info.metro_stations = st.length;
+    const grp = (L, kind, s, minCells, why) => { const S = new Set(L.map(q => q[0] + ',' + q[1])), seen = new Set(); for (const q of L) { const k0 = q[0] + ',' + q[1]; if (seen.has(k0)) continue; const stk = [k0]; seen.add(k0); let n = 0, sx = 0, sz = 0; while (stk.length) { const c = stk.pop(); const [i, j] = c.split(',').map(Number); n++; sx += i; sz += j; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const kk = (i + a) + ',' + (j + b); if (S.has(kk) && !seen.has(kk)) { seen.add(kk); stk.push(kk); } } } if (n >= minCells) add(kind, { station: s, cells: n, local_x: r1(sx / n), local_z: r1(sz / n), why }); } };
+    for (const s of st) {
+      try { metEnter(s); } catch (e) { add('code_errors', { where: 'metEnter(' + s + ')', error: String(e && e.message || e) }); continue; }
+      const M = __met, Gm = M.G[s]; if (!Gm) continue;
+      scene.updateMatrixWorld(true);
+      const SB = new THREE.Box3(new THREE.Vector3(M.AX - 45, M.y - 5, M.AZ - 20), new THREE.Vector3(M.AX + 95, M.y + 15, M.AZ + 20));
+      const others = new Set(Object.values(M.G).filter(q => q !== Gm));
+      const all = []; scene.traverse(o => { if (!o.isMesh) return; let p = o; while (p && p !== scene) { if (dyn.has(p) || others.has(p)) return; p = p.parent; }
+        if (!o.isInstancedMesh) { o.geometry.computeBoundingSphere(); o.geometry.computeBoundingBox(); } BX.setFromObject(o); if (BX.isEmpty() || !BX.intersectsBox(SB)) return; DS(o); all.push(o); });
+      const castAll = (ox, oy, oz, dx, dy, dz, far) => { rc.set(V.set(ox, oy, oz), new THREE.Vector3(dx, dy, dz)); rc.far = far; return rc.intersectObjects(all, false).length > 0; };
+      const F = [], W = []; let nf = 0;
+      for (let x = M.AX - 40; x <= M.AX + 90; x += 1) for (let z = M.AZ - 12; z <= M.AZ + 12; z += 1) {
+        if (M.blk(x, z, .3)) continue; nf++; const fy = M.y + M.fy(x - M.AX, z - M.AZ);
+        if (!castAll(x, fy + 1, z, 0, -1, 0, 1.6)) F.push([x - M.AX, z - M.AZ]);
+        for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { if (!M.blk(x + dx * .7, z + dz * .7, .3)) continue;
+          if (!castAll(x, fy + .5, z, dx, 0, dz, 60) && !castAll(x, fy + 1.5, z, dx, 0, dz, 60)) W.push([x - M.AX, z - M.AZ]); }
+      }
+      grp(F, 'metro_floor_holes', s, 1, 'під рівнем, на якому гра тримає гравця, нема підлоги (гравець провалюється або висить)');
+      grp(W, 'metro_wall_holes', s, 2, 'з прохідного місця в бік стіни видно порожнечу');
+      info['metro_' + s] = { floor_cells: nf, meshes: all.length };
+      try { metExit(); spawnCheck('вихід із метро «' + s + '»', P.position.x, P.position.z); } catch (e) { add('code_errors', { where: 'metExit(' + s + ')', error: String(e && e.message || e) }); }
+    }
+  });
+
+  // повертаємо сцену й гравця як були
+  for (const f of undo.reverse()) { try { f(); } catch (e) {} }
+  try { if (__met.on) metExit(); P.position.copy(p0); } catch (e) {}
+
+  const checks = {}; for (const k in out) checks[k] = { n: out[k].length, items: out[k] };
+  info.ms = lap; info.total_s = Math.round((performance.now() - T0) / 1000);
+  return JSON.stringify({ checks, info });
+})()
