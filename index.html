@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru">
-<head><script>window.__BUILD="20261218105839"</script>
+<head><script>window.__BUILD="20261218110031"</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Харьков. Город</title>
@@ -1780,7 +1780,7 @@ if(!b.part&&b.n==='Будинок Торгівлі'){houseKit(b,{gf:4.4,wall:'#d
   else if(b.part&&b.c==='#d1b58c'&&b.rc==='#445245'&&b.h>=15){houseKit(b,{gf:7.4,wall:'#d6c29c',trim:'#e6d7b6',base:'#6f544b',rust:'#8a675b',stripe:1,bay:3.4,pil:1,win:'rect',fh:3.7,bands:1})}/* Північний корпус ХНУ (Будинок проєктів) — за фото Wikimedia Commons і moniacs від користувача 16.12: бежеві стіни, великі прямокутні вікна з кроком ~3,4 м, два нижні поверхи — червонувато-бурий рустований граніт */else if(b.part&&inKit(m.cx,m.cz)){}
   else{gen=1;const ex=EXB,gb=(RX)=>{EXB=ex;let low=m0;if(!inG&&m0<1&&b.h>=7&&style!=='modern'){const pt=HG&&EXB!=null?(()=>{/* вітрини — від рівня тротуару вздовж вуличного фасаду, а не від найвищої точки під усім будинком */const fr=b.p.filter(q=>RP&&roadDist(q[0],q[1])<6);const L=fr.length?fr:b.p;return Math.max(0,(fr.length?L.reduce((s2,q)=>s2+TH(q[0],q[1]),0)/L.length:Math.max(...L.map(q=>TH(q[0],q[1]))))-EXB-.05)})():0;if(pt>.35&&pt<b.h-6){extrude(b.p,0,pt,[roofM,PLINTH]);extrude(b.p,pt,pt+4.2,[roofM,facadeMat(style,base,o&&o.shop?'shop':'plain',m.osb)]);low=pt+4.2}else{extrude(b.p,0,4.2,[roofM,facadeMat(style,base,o&&o.shop?'shop':'plain',m.osb)]);low=4.2}}
   extrude(b.p,low,b.h,[inG&&m0>2?mat(0xb4b6b1):roofM,facadeMat(style,base,false,m.osb)]);
-  if(!MOB&&!LITE&&!inG&&!b.part&&m0<1&&b.h>=7&&style!=='modern'&&b.p.length<=40)ornRing(b.p,EXB||0,b.h,low,base);
+  if(!LITE&&!inG&&!b.part&&m0<1&&b.h>=7&&style!=='modern'&&b.p.length<=40){ornRing(b.p,EXB||0,b.h,low,base);winRing(b.p,EXB||0,low,b.h,base,style,!MOB)}
   const area=Math.abs(b.p.reduce((s,q,i)=>{const n=b.p[(i+1)%b.p.length];return s+q[0]*n[1]-n[0]*q[1]},0))/2;const wantRoof=['hipped','gabled','pyramidal','mansard','half-hipped','side_hipped','gambrel'].includes(b.rs)||(!b.rs&&style==='classic'&&!b.part&&b.p.length<=16&&b.h<=24&&area>60);if(wantRoof&&!inG&&area>40){tmpc.set(b.rc&&/^#[0-9a-f]{6}$/i.test(b.rc)?b.rc:rp(['#3d5a4a','#6b3f2e','#6e757c','#5a6670','#7a4a3a']));tmpc.lerp(snowC,WINTER?.62:0);hipRoof(b.p,b.h+(EXB||0),Math.min(5.5,Math.sqrt(area)*.2),m.cx,m.cz,RX,tmpc)}};if(STREAMB){tileAdd(m.cx,m.cz,gb);tileLod(m.cx,m.cz,b.p,ex,m0,b.h,base)}else gb(ROOF)}/* звичайні будинки — будуються по квадратах навколо гравця */
   if(!gen){const area=Math.abs(b.p.reduce((s,q,i)=>{const n=b.p[(i+1)%b.p.length];return s+q[0]*n[1]-n[0]*q[1]},0))/2;
   const wantRoof=['hipped','gabled','pyramidal','mansard','half-hipped','side_hipped','gambrel'].includes(b.rs)||(!b.rs&&style==='classic'&&!b.part&&b.p.length<=16&&b.h<=24&&area>60);
@@ -2129,6 +2129,28 @@ const ORN={pos:[],col:[]};function ornRing(p,y0,h,low,base){let ar=0;for(let i=0
  const Y=y0+h;ring(.32,Y-.42,Y-.12,T);ring(.18,Y-.62,Y-.42,T);/* карниз */
  if(low>=3&&low<h-3)ring(.1,y0+low-.08,y0+low+.14,T);/* поясок над першим поверхом */
  ring(.07,y0-.3,y0+.55,D2)/* цоколь */}
+/* об'ємні вікна звичайних класичних і сталінських будинків: підвіконня (зимою зі снігом), бічні лиштви, над вікнами класики — сандрик; стоять точно над намальованими вікнами фасадної текстури (крок 4 м, поверх 3,3 м) */
+function winRing(p,y0,low,h,base,style,all){if(style==='stalinP')style='stalin';if(style!=='classic'&&style!=='stalin')return;let ar=0;for(let i=0;i<p.length;i++){const q=p[i],n=p[(i+1)%p.length];ar+=q[0]*n[1]-n[0]*q[1]}const sg=ar>0?-1:1;
+ const C=new THREE.Color(base),T=C.clone().lerp(new THREE.Color(0xf4f0e6),.55),F=new THREE.Color(style==='stalin'?0xebe5d9:0xf3eee4),S=WINTER?new THREE.Color(0xf2f5f8):T,U=T.clone().multiplyScalar(.72),P=ORN.pos,K=ORN.col;
+ const q4=(a,b,c,d,col)=>{for(const v of[a,b,c,a,c,d]){P.push(v[0],v[1],v[2]);K.push(col.r,col.g,col.b)}};
+ /* брусок уздовж стіни: s0..s1 по стіні, висота ya..yb, виступ d; лице, верх, низ і торці */
+ const bar=(ax,az,ux,uz,nx,nz,s0,s1,ya,yb,d,cf,ct)=>{const X=(s,o)=>ax+ux*s+nx*o,Z=(s,o)=>az+uz*s+nz*o;
+  const a0=[X(s0,0),0,Z(s0,0)],a1=[X(s1,0),0,Z(s1,0)],b0=[X(s0,d),0,Z(s0,d)],b1=[X(s1,d),0,Z(s1,d)];const at=(v,y)=>[v[0],y,v[2]];
+  q4(at(b0,ya),at(b1,ya),at(b1,yb),at(b0,yb),cf);q4(at(a0,yb),at(b0,yb),at(b1,yb),at(a1,yb),ct);q4(at(a0,ya),at(a1,ya),at(b1,ya),at(b0,ya),U);q4(at(a0,ya),at(b0,ya),at(b0,yb),at(a0,yb),U);q4(at(b1,ya),at(a1,ya),at(a1,yb),at(b1,yb),U)};
+ /* трикутний фронтон над вікном: ширина 2,5 м, основа на ya, вершина на yb */
+ const ped=(ax,az,ux,uz,nx,nz,sc,ya,yb,d,cf,ct)=>{const X=(s,o)=>ax+ux*s+nx*o,Z=(s,o)=>az+uz*s+nz*o;const pt=(s,o,y)=>[X(s,o),y,Z(s,o)];
+  const l0=pt(sc-1.25,d,ya),r0=pt(sc+1.25,d,ya),t0=pt(sc,d,yb),l1=pt(sc-1.25,0,ya),r1=pt(sc+1.25,0,ya),t1=pt(sc,0,yb);
+  for(const v of[l0,r0,t0]){P.push(v[0],v[1],v[2]);K.push(cf.r,cf.g,cf.b)}q4(l1,l0,t0,t1,ct);q4(t1,t0,r0,r1,ct);q4(l1,r1,r0,l0,U)};
+ const fl=[];for(let f=y0+low;f+3.2<=y0+h+.05;f+=3.3)fl.push(f);if(!fl.length)return;
+ for(let i=0;i<p.length;i++){const A=p[i],B=p[(i+1)%p.length],L=Math.hypot(B[0]-A[0],B[1]-A[1]);if(L<3.4)continue;const ux=(B[0]-A[0])/L,uz=(B[1]-A[1])/L;const nx=sg*-uz,nz=sg*ux;
+  const mx=(A[0]+B[0])/2,mz=(A[1]+B[1])/2;if(!all&&!(RP&&roadDist(mx+nx*4,mz+nz*4)<16))continue;/* на телефоні — лише фасади до вулиці */
+  /* u — та сама координата, що в UV стіни (UVG: проєкція на напрям ребра у площині форми x,-z) */
+  const du=ux,dv=-uz,uA=A[0]*du+(-A[1])*dv;let s=((2-uA)%4+4)%4;
+  for(;s<=L-1.6;s+=4){if(s<1.6)continue;for(const f of fl){
+   bar(A[0],A[1],ux,uz,nx,nz,s-1.22,s+1.22,f+.42,f+.53,.17,T,S);/* підвіконня */
+   bar(A[0],A[1],ux,uz,nx,nz,s-1.1,s-.93,f+.56,f+2.75,.06,F,F);bar(A[0],A[1],ux,uz,nx,nz,s+.93,s+1.1,f+.56,f+2.75,.06,F,F);/* лиштви */
+   if(style==='classic'){const ut=(ar>0?1:-1)*(uA+s),bi=Math.floor((((ut%16)+16)%16)/4);/* як у текстурі: через вікно — трикутний фронтон, інакше прямий сандрик */
+    if(bi%2)ped(A[0],A[1],ux,uz,nx,nz,s,f+2.8,f+3.22,.13,T,S);else bar(A[0],A[1],ux,uz,nx,nz,s-1.25,s+1.25,f+2.85,f+3.08,.13,T,S)}}}}}
 function ornFlush(){window.__ornT=ORN.pos.length/9;if(!ORN.pos.length)return;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(ORN.pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(ORN.col,3));g.computeVertexNormals();const m=new THREE.Mesh(g,ROOFMAT);m.castShadow=m.receiveShadow=true;m.userData.dr=1;scene.add(m);ORN.pos=[];ORN.col=[]}
 /* ===== квадрати міста: звичайні будинки будуються лише поблизу гравця (≈200 м квадрати), далекі — прибираються з пам'яті ===== */
 const ROOFMAT=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});const STREAMB=!/[?&]nostream/.test(location.search),TILE=200,TLQ=new Map();let TL_R=MOB||LITE?330:600;
@@ -2140,13 +2162,17 @@ function tileDrop(t){if(!t.objs)return;for(const o of t.objs){scene.remove(o);o.
 /* дальній план: прості обʼєми типових будинків квартала, поки квартал не завантажено детально — далекі будинки видно, памʼяті мало */
 const LODMAT=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
 function tileLod(x,z,p,y,m0,h,c){const k=Math.floor(x/TILE)+','+Math.floor(z/TILE);let t=TLQ.get(k);if(!t){t={k,cx:(Math.floor(x/TILE)+.5)*TILE,cz:(Math.floor(z/TILE)+.5)*TILE,fns:[],objs:null};TLQ.set(k,t)}(t.ld||(t.ld=[])).push([p,(y||0)+(m0||0),(y||0)+h,c])}
-function lodBuildAll(){const top=new THREE.Color(WINTER?0xdfe4e8:0x7d8288),wc=new THREE.Color();for(const t of TLQ.values()){if(!t.ld)continue;const P=[],N=[],C=[];
- for(const[p0,y0,y1,c]of t.ld){let p=p0;let ar=0;for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length];ar+=a[0]*b[1]-b[0]*a[1]}if(ar<0)p=p.slice().reverse();wc.set(c||'#c8c0b0');const lo=y0-1.2;
-  for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length];let nx=b[1]-a[1],nz=-(b[0]-a[0]);const L=Math.hypot(nx,nz)||1;nx/=L;nz/=L;
-   const v=[[a[0],lo,a[1]],[b[0],lo,b[1]],[b[0],y1,b[1]],[a[0],lo,a[1]],[b[0],y1,b[1]],[a[0],y1,a[1]]];for(const q of v){P.push(...q);N.push(-nx,0,-nz);const k=q[1]===lo?.62:.92;C.push(wc.r*k,wc.g*k,wc.b*k)}}
-  const tri=THREE.ShapeUtils.triangulateShape(p.map(q=>new THREE.Vector2(q[0],q[1])),[]);for(const f of tri)for(const j of f){P.push(p[j][0],y1,p[j][1]);N.push(0,1,0);C.push(top.r,top.g,top.b)}}
- const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));g.setAttribute('color',new THREE.Float32BufferAttribute(C,3));
- const m=new THREE.Mesh(g,LODMAT);m.userData.dr=1;m.receiveShadow=!MOB;scene.add(m);t.lm=m;m.visible=!t.objs;delete t.ld}}
+/* дальній план: на стінах — ряди вікон з тим самим кроком, що й у ближніх фасадах (4 м × поверх 3,3 м), щоб далекі квартали не були суцільними сірими брилами; дахи — окремим матеріалом без текстури */
+const LODWT=canvasTex(64,64,(g,w,h)=>{g.fillStyle='#fff';g.fillRect(0,0,w,h);g.fillStyle='#e8e8e8';g.fillRect(0,h-3,w,3);g.fillStyle='#6c737b';g.fillRect(14,14,36,37);g.fillStyle='#868d95';g.fillRect(14,14,36,9)});LODWT.wrapS=LODWT.wrapT=THREE.RepeatWrapping;
+const LODWM=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide,map:LODWT});
+function lodBuildAll(){const top=new THREE.Color(WINTER?0xdfe4e8:0x7d8288),wc=new THREE.Color();for(const t of TLQ.values()){if(!t.ld)continue;const P=[],N=[],C=[],UV=[],RP_=[],RN=[],RC=[];
+  for(const[p0,y0,y1,c]of t.ld){let p=p0;let ar=0;for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length];ar+=a[0]*b[1]-b[0]*a[1]}if(ar<0)p=p.slice().reverse();wc.set(c||'#c8c0b0');const lo=y0-1.2,fb=y0+4.2;
+   for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length];let nx=b[1]-a[1],nz=-(b[0]-a[0]);const L=Math.hypot(nx,nz)||1;nx/=L;nz/=L;const dx=(b[0]-a[0])/L,dz=(b[1]-a[1])/L,ua=(a[0]*dx-a[1]*dz)/4+.5;
+    const v=[[a[0],lo,a[1],0],[b[0],lo,b[1],1],[b[0],y1,b[1],1],[a[0],lo,a[1],0],[b[0],y1,b[1],1],[a[0],y1,a[1],0]];for(const q of v){P.push(q[0],q[1],q[2]);N.push(-nx,0,-nz);const k=q[1]===lo?.62:.92;C.push(wc.r*k,wc.g*k,wc.b*k);UV.push(ua+q[3]*L/4,(q[1]-fb)/3.3)}}
+   const tri=THREE.ShapeUtils.triangulateShape(p.map(q=>new THREE.Vector2(q[0],q[1])),[]);for(const f of tri)for(const j of f){RP_.push(p[j][0],y1,p[j][1]);RN.push(0,1,0);RC.push(top.r,top.g,top.b)}}
+  const nw=P.length/3;for(let i=0;i<RP_.length/3;i++){P.push(RP_[i*3],RP_[i*3+1],RP_[i*3+2]);N.push(0,1,0);C.push(RC[i*3],RC[i*3+1],RC[i*3+2]);UV.push(0,0)}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));g.setAttribute('color',new THREE.Float32BufferAttribute(C,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(UV,2));g.addGroup(0,nw,0);g.addGroup(nw,P.length/3-nw,1);
+  const m=new THREE.Mesh(g,[LODWM,LODMAT]);m.userData.dr=1;m.receiveShadow=!MOB;scene.add(m);t.lm=m;m.visible=!t.objs;delete t.ld}}
 function tileTick(force){if(!STREAMB||!TLQ.size)return;const px=window.__fc?window.__fc[0]:(P?P.position.x:cam.position.x),pz=window.__fc?window.__fc[2]:(P?P.position.z:cam.position.z);let best=null,bd=1e9,n=0;
  for(const t of TLQ.values()){const d=Math.hypot(t.cx-px,t.cz-pz);if(t.objs&&d>TL_R+TILE*.9)tileDrop(t);else if(!t.objs&&d<TL_R&&d<bd){bd=d;best=t}}
  if(best){tileBuild(best);if(force)tileTick(true)}}
