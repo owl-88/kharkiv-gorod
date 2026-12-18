@@ -27,8 +27,8 @@
 ```
 src/index.html      — исходник игры (~630 КБ, один <script>), здесь вся логика
 src/city.json       — данные карты (~3,7 МБ): дома, дороги, дорожки, площади, точки, рельеф, маршруты
-build.py            — склейка: src/index.html + src/city.json → index.html (city.json встраивается)
-index.html          — собранная игра (её отдаёт GitHub Pages). Руками не править.
+build.py            — склейка: src/index.html → index.html; src/city.json → city.json рядом (рельеф разностями hgt.dd, игра качает его параллельно с кодом)
+index.html, city.json — собранная игра и карта (их отдаёт GitHub Pages). Руками не править.
 photos/             — служебные фото-образцы (используются только как образец)
 lib/                — kharkiv-world-pack.js / -ext.js (данные мест, квестов)
 tools/              — конвертеры и проверки (ниже)
