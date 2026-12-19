@@ -76,7 +76,7 @@ try {
 /* ---------- 2. Гра в браузері ---------- */
 let browserOk = false;
 if (!checks.code_errors) {
-  const { srv, url } = await serve(repo, { '/index.html': built });
+  const { srv, url } = await serve(repo, { '/index.html': built, '/city.json': path.join(tmp, 'city.json') }) /* карта — свіжа збірка з src/city.json, не стара копія в корені */;
   let g;
   try {
     g = await openGame(url, { query: '?check&nostream&nofree&noao' });
