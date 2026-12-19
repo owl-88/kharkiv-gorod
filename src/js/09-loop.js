@@ -407,8 +407,26 @@ function fireSquare(){const cx=-16.5,cz=1470.8,R=2.45;const y0=TH(cx,cz);const g
 function noIndoor(list){const ind=(x,z)=>{const o=blocked(x,z,0);return o&&o!==true&&!o.tree&&o.h>=3&&o.name!=='car'};const out=[];for(const w of list){if(w.arch||!w.r){out.push(w);continue}let cur=[0];const flush=()=>{if(cur.length>1)out.push(Object.assign({},w,{p:cur.map(k=>w.p[k]),r:cur.map(k=>w.r[k])}));cur=[]};
  for(let i=1;i<w.p.length;i++){const a=w.p[i-1],b=w.p[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]);let n=0;for(let t=.5;t<L;t+=1)if(ind(a[0]+(b[0]-a[0])*t/L,a[1]+(b[1]-a[1])*t/L))n++;if(n>=3){flush();cur=[i]}else{if(!cur.length)cur=[i-1];cur.push(i)}}flush()}window.__noIndoor=list.length+'>'+out.length;return out}
 /* 2) входи в заклади (зони E), що опинились усередині будинку далі ніж 3 м від стіни — до них не підійти; переносимо точку до найближчого вільного місця біля фасаду */
-function fixZones(){if(fixZones.done)return;fixZones.done=1;let n=0;for(const z of Z){if(z.x==null||z.met||z.metro)continue;let ok=!blocked(z.x,z.z,.3);for(let r=.5;r<=3&&!ok;r+=.5)for(let a=0;a<16&&!ok;a++)if(!blocked(z.x+Math.sin(a/16*6.283)*r,z.z+Math.cos(a/16*6.283)*r,.3))ok=true;if(ok)continue;
-  let best=null;for(let r=3.5;r<=35&&!best;r+=.5)for(let a=0;a<32;a++){const x=z.x+Math.sin(a/32*6.283)*r,zz=z.z+Math.cos(a/32*6.283)*r;if(!blocked(x,zz,.4)&&roadDist(x,zz)>-.3){best=[x,zz];break}}if(best){const dx=best[0]-z.x,dz=best[1]-z.z,L=Math.hypot(dx,dz);z.x=best[0]-dx/L*1.2;z.z=best[1]-dz/L*1.2;n++}}window.__fixZ=n}
+/* Зони входів (заклади, під'їзди): біля кожної має бути місце для гравця (радіус 0,35 м, як у 09-loop), звідки можна
+   вийти на 25 м або до дороги. Раніше перевірялося лише «не в стіні» з радіусом 0,3 м — автотест 18.12 знайшов 22 входи,
+   до яких не підійти (вузька щілина, замкнений двір, край мапи). Тепер така зона переїжджає до найближчого досяжного місця.
+   Робота ділиться на шматки по кілька мс (fixZones(ms)), щоб не було ривка; без аргументу — усе одразу (автотести). */
+const FZ={ST:.5,PR:.35,bad:new Set(),off:null};
+function zoneReach(x0,z0,cache){const ST=FZ.ST,PR=FZ.PR;if(blocked(x0,z0,PR))return false;const seen=new Set([0]),q=[0,0],vis=[];let h=0,n=0;
+ while(h<q.length){const i=q[h++],j=q[h++],x=x0+i*ST,z=z0+j*ST;if(cache){const k=Math.round(x/ST)+','+Math.round(z/ST);if(FZ.bad.has(k))return false;vis.push(k)}
+  if(++n>4000||Math.hypot(x-x0,z-z0)>=25||roadDist(x,z)<-1)return true;
+  for(let d=0;d<4;d++){const a=i+(d===0?1:d===1?-1:0),b=j+(d===2?1:d===3?-1:0),k=a*100003+b;if(seen.has(k))continue;seen.add(k);if(!blocked(x0+a*ST,z0+b*ST,PR))q.push(a,b)}}
+ if(cache)for(const k of vis)FZ.bad.add(k);return false}
+function fixZone1(z){if(z.x==null||z.met||z.metro)return 0;
+ if(!FZ.off){FZ.off=[];for(let dx=-3.2;dx<=3.2;dx+=FZ.ST)for(let dz=-3.2;dz<=3.2;dz+=FZ.ST){const d=Math.hypot(dx,dz);if(d<=3.2)FZ.off.push([dx,dz,d])}FZ.off.sort((a,b)=>a[2]-b[2])}
+ /* найближче вільне місце біля входу — туди гравець і підходить */
+ for(const[dx,dz]of FZ.off)if(!blocked(z.x+dx,z.z+dz,FZ.PR)){if(zoneReach(z.x+dx,z.z+dz,false))return 0;break}
+ const S=FZ.ST;let best=null;for(let r=.5;r<=35&&!best;r+=.5)for(let a=0;a<32;a++){const x=Math.round((z.x+Math.sin(a/32*6.283)*r)/S)*S,zz=Math.round((z.z+Math.cos(a/32*6.283)*r)/S)*S;
+  if(!blocked(x,zz,.4)&&roadDist(x,zz)>-.3&&zoneReach(x,zz,true)){best=[x,zz];break}}
+ if(!best){z.gone=1;return 0}/* вхід за межею мапи (будинок на краю): підійти нікуди — прибираємо */z.x=best[0];z.z=best[1];return 1}
+function fixZones(ms){if(fixZones.done)return;const t0=performance.now();fixZones.i=fixZones.i||0;fixZones.n=fixZones.n||0;
+ while(fixZones.i<Z.length){fixZones.n+=fixZone1(Z[fixZones.i++]);if(ms&&performance.now()-t0>ms){if(!fixZones.tm){fixZones.tm=1;setTimeout(()=>{fixZones.tm=0;fixZones(ms)},30)}return}}
+ fixZones.done=1;let g=0;for(let i=Z.length-1;i>=0;i--)if(Z[i].gone){Z.splice(i,1);g++}window.__fixZ=fixZones.n;window.__fixZgone=g}
 
 function onionParts(){for(const b of(window.__ONI||[])){let cx=0,cz=0;for(const q of b.p){cx+=q[0];cz+=q[1]}cx/=b.p.length;cz/=b.p.length;let r=0;for(const q of b.p)r=Math.max(r,Math.hypot(q[0]-cx,q[1]-cz));const H=b.h-b.m,k=H/26.9;
  /* профіль: гранчаста глава (за силуетом дзвіниці на фото) — розширення над барабаном, звуження в шийку, далі тонкий шпиль з хрестом */
