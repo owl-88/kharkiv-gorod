@@ -1,0 +1,172 @@
+// ================= ЛОГІКА Й ФІЗИКА РУХУ НПС І МАШИН (користувач 18–19.12) =================
+/* Прохожі: маршрут до мети шукається по графу доріжок (A*), а не «на кожній розвилці туди, що ближче» — раніше люди, які не могли
+   дійти до мети, ходили туди-сюди біля неї й збивались у великі натовпи й ланцюжки. Дійшовши, людина або заходить усередину (кав'ярня,
+   магазин, під'їзд, метро) і зникає на якийсь час, або йде далі. Дорогу переходять, коли світлофор для машин червоний і жодна машина
+   не наближається; на переході поспішають, перед машиною, що летить, — біжать. Збита людина відлітає від удару, падає й встає.
+   Машини міста: кузов їде за точкою на смузі з передбаченням (pure pursuit) з обмеженням кута керма й бічного прискорення —
+   плавно входить у поворот замість стрибка на нову смугу; на гальмуванні кузов «клює», у повороті нахиляється. Після удару машина
+   відлітає й крутиться за імпульсом, потім водій зупиняється, сигналить і повертається в смугу. */
+const PN={A:null,grid:null,xs:new Map()};window.__pn=PN;PN.dbg=()=>({route:pnRoute,near:pnNear,goal:pnGoal,build:pnBuild,ct:pnFootCt});
+function pnBuild(){if(PN.A||!PATHG)return PN.A;const A=new Map(),grid=new Map(),G=PATHG;
+ G.list.forEach(w=>{if(!w.r||w.p.length<2)return;for(let i=0;i<w.p.length;i++){const id=w.r[i];let n=A.get(id);if(!n){n={x:w.p[i][0],z:w.p[i][1],e:[]};A.set(id,n);const k=gk(Math.floor(n.x/20),Math.floor(n.z/20));let c=grid.get(k);if(!c)grid.set(k,c=[]);c.push(id)}
+  for(const j of[i-1,i+1]){if(j<0||j>=w.p.length)continue;const a=w.p[i],b=w.p[j];let L=Math.hypot(b[0]-a[0],b[1]-a[1]);/* перехід через проїжджу частину «дорожчий» — маршрут без зайвих переходів */if(RP&&roadDist((a[0]+b[0])/2,(a[1]+b[1])/2)<-.8)L=L*1.6+6;n.e.push([w.r[j],L])}}});
+ /* зв'язні частини мережі: мету шукаємо лише там, куди можна дійти */const comp=new Map();let ci=0;for(const id of A.keys()){if(comp.has(id))continue;const Q=[id];comp.set(id,ci);while(Q.length){const c=Q.pop();for(const[m]of A.get(c).e)if(!comp.has(m)){comp.set(m,ci);Q.push(m)}}ci++}PN.comp=comp;
+ PN.A=A;PN.grid=grid;return A}
+function pnNear(x,z,R){const A=pnBuild();if(!A)return null;let best=null,bd=R*R;const r=Math.ceil(R/20),i0=Math.floor(x/20),j0=Math.floor(z/20);
+ for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++){const c=PN.grid.get(gk(i0+i,j0+j));if(!c)continue;for(const id of c){const n=A.get(id),d=(n.x-x)**2+(n.z-z)**2;if(d<bd){bd=d;best=id}}}return best}
+/* A* по вузлах доріжок; обмеження кількості кроків — щоб один пошук не гальмував кадр */
+function pnRoute(from,to){const A=pnBuild();if(!A||from==null||to==null)return null;if(from===to)return[from];const T=A.get(to);if(!T)return null;
+ const g=new Map([[from,0]]),par=new Map(),H=[],h=id=>{const n=A.get(id);return Math.hypot(n.x-T.x,n.z-T.z)};
+ const push=(id,f)=>{H.push([f,id]);let i=H.length-1;while(i>0){const p=(i-1)>>1;if(H[p][0]<=H[i][0])break;[H[p],H[i]]=[H[i],H[p]];i=p}};
+ const pop=()=>{const top=H[0],last=H.pop();if(H.length){H[0]=last;let i=0;for(;;){const l=2*i+1,r=l+1;let m=i;if(l<H.length&&H[l][0]<H[m][0])m=l;if(r<H.length&&H[r][0]<H[m][0])m=r;if(m===i)break;[H[m],H[i]]=[H[i],H[m]];i=m}}return top};
+ push(from,h(from));let k=0;const closed=new Set();
+ while(H.length&&k++<9000){const[,id]=pop();if(id===to){const out=[to];let c=to;while(par.has(c)){c=par.get(c);out.push(c)}return out.reverse()}if(closed.has(id))continue;closed.add(id);
+  const n=A.get(id),gi=g.get(id);for(const[nb,L]of n.e){const ng=gi+L;if(ng<(g.has(nb)?g.get(nb):1e18)){g.set(nb,ng);par.set(nb,id);push(nb,ng+h(nb))}}}
+ return null}
+/* нова мета: заклад, під'їзд або метро за 40–350 м, до якого справді є шлях доріжками */
+function pnGoal(p,cur){const x=p.g.position.x,z=p.g.position.z;let C=[];
+ if(ALERT.on){let b=null,bd=1e9;for(const q of Z)if(q.metro){const d=Math.hypot(q.x-x,q.z-z);if(d<bd){bd=d;b=q}}if(b&&bd<700)C=[b]}
+ if(!C.length)for(const q of Z){if(q.x==null)continue;const d=Math.hypot(q.x-x,q.z-z);if(d>40&&d<350)C.push(q)}
+ pnBuild();const cc=PN.comp.get(cur);for(let t=0;t<6&&C.length;t++){const qi=Math.floor(Math.random()*C.length),q=C[qi];const to=q.pn!==undefined?q.pn:(q.pn=pnNear(q.x,q.z,30));if(to==null||PN.comp.get(to)!==cc){C.splice(qi,1);t--;continue}const rt=pnRoute(cur,to);if(!rt||rt.length<2)continue;const n=PN.A.get(to);
+  return{x:n.x,z:n.z,q,metro:q.metro?1:0,rt,rk:0,t:0}}
+ return null}
+/* вибір на розвилці: наступний вузол маршруту; якщо маршруту нема — інколи навмання (люди гуляють) */
+function pnChoose(p,f){const w=PATHG.list[p.w],cur=w.r[p.i+p.d];
+ if((!p.goal||!p.goal.rt||(ALERT.on&&!p.goal.metro)||(p.goal.t||0)>240)&&!(p.gcool>performance.now())){p.goal=pnGoal(p,cur);if(!p.goal)p.gcool=performance.now()+2e4/* не шукати знову одразу */}
+ const G=p.goal;if(G&&G.rt){let k=G.rt.indexOf(cur,G.rk);if(k<0){/* зійшов з маршруту (обходив когось) — перебудувати */const rt=pnRoute(cur,G.rt[G.rt.length-1]);if(rt){G.rt=rt;k=0}else{p.goal=null;k=-1}}
+  if(k>=0){G.rk=k;const nx=G.rt[k+1];if(nx!=null){const o=f.find(o=>PATHG.list[o[0]].r[o[1]+o[2]]===nx);if(o)return o}}}
+ /* без мети: не розвертатися без потреби, обирати продовження приблизно прямо */
+ if(f.length>1){const a=w.p[p.i],b=w.p[p.i+p.d];const ux=b[0]-a[0],uz=b[1]-a[1],ul=Math.hypot(ux,uz)||1;let best=null,bs=-9;for(const o of f){const ww=PATHG.list[o[0]],q0=ww.p[o[1]],q1=ww.p[o[1]+o[2]];if(!q1)continue;const vx=q1[0]-q0[0],vz=q1[1]-q0[1],vl=Math.hypot(vx,vz)||1;const s=(ux*vx+uz*vz)/(ul*vl)+Math.random()*1.2;if(s>bs){bs=s;best=o}}if(best)return best}
+ return f[Math.floor(Math.random()*f.length)]}
+/* прийшов до мети: заходить усередину (зникає на 15–75 с) або коротко зупиняється й іде далі */
+function pnArrive(p){const q=p.goal&&p.goal.q;p.goal=null;if(q&&(q.metro||q.door||q.acts||q.a)&&Math.random()<.65&&!p.cop){p.inb=15+Math.random()*60;p.g.visible=false;return true}
+ if(Math.random()<.45){p.wait=1+Math.random()*3;return true}return false}
+/* ---------- перехід дороги ---------- */
+function pnSegRoad(p){const k=p.w*65536+p.i*2+(p.d>0?1:0);let v=PN.xs.get(k);if(v===undefined){const w=PATHG.list[p.w],a=w.p[p.i],b=w.p[p.i+p.d];v=!!(a&&b&&RP&&(roadDist((a[0]+b[0])/2,(a[1]+b[1])/2)<-.8||roadDist(a[0]+(b[0]-a[0])*.3,a[1]+(b[1]-a[1])*.3)<-.8||roadDist(a[0]+(b[0]-a[0])*.7,a[1]+(b[1]-a[1])*.7)<-.8));PN.xs.set(k,v)}return v}
+function pnCanCross(p,a,b){const mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2,cx=b[0]-a[0],cz=b[1]-a[1],cl=Math.hypot(cx,cz)||1;let sig=false;
+ for(const s of SGN){if(Math.abs(s.x-mx)>22||Math.abs(s.z-mz)>22)continue;if(Math.abs((cx*s.dx+cz*s.dz)/cl)>.55)continue;/* світлофор вулиці, яку перетинаємо */sig=true;if((s.st||'G')!=='R')return[false,true]}
+ const chk=(o,sp)=>{if(sp<1.2)return false;const th=o.rotation.y,fx=Math.sin(th),fz=Math.cos(th),dx=mx-o.position.x,dz=mz-o.position.z,al=dx*fx+dz*fz,lt=Math.abs(dx*fz-dz*fx);return al>-2&&al<sp*4.5+7&&lt<cl/2+3};
+ for(const c of CARS){if(!c.g.visible)continue;if(Math.abs(c.g.position.x-mx)>80||Math.abs(c.g.position.z-mz)>80)continue;if(chk(c.g,Math.abs(c.vx!=null&&c===inCar?c.vx:c.sp||0)))return[false,sig]}
+ for(const c of TRAMS)if(chk(c.g,c.sp||0))return[false,sig];return[true,sig]}
+/* ---------- збиття: людина відлітає від удару ---------- */
+function pedHit(p,c,sp,fx,fz){if(p.down>0||p.inb>0)return;const dx=p.g.position.x-c.g.position.x,dz=p.g.position.z-c.g.position.z;const lat=dx*fz-dz*fx,side=lat>0?1:-1;
+ if(sp<3.5){/* легкий поштовх: людина відступає вбік, не падає */p.off=(p.off||0)+side*.6;p.wait=.8;p.panic=4;if(p.g.userData)p3Act(p.g,'hitC',1.5);return}
+ p.down=4+Math.random()*3;p.fly={vx:fx*sp*.55-fz*side*sp*.15,vz:fz*sp*.55+fx*side*sp*.15,vy:Math.min(6.5,1+sp*.22),y:0,rx:0};p.xing=p.xw=0;p.goal=null;CAMSH=Math.max(CAMSH,c===inCar?.25:.08);
+ if(c===inCar){addWanted(1)}else if(c.drv){c.stun=Math.max(c.stun||0,4);setTimeout(()=>{try{say(c.g,'Гей, обережно!',0)}catch(e){}},700)}}
+function pnDown(p,dt){const f=p.fly,g=p.g;p.down-=dt;
+ if(f){const nx=g.position.x+f.vx*dt,nz=g.position.z+f.vz*dt;if(!blocked(nx,nz,.25)){g.position.x=nx;g.position.z=nz}else{f.vx*=-.25;f.vz*=-.25}
+  f.vy-=G9*dt;f.y=Math.max(0,f.y+f.vy*dt);const air=f.y>0.01;if(!air){f.vy=Math.max(0,-f.vy*.25);if(f.vy<.6)f.vy=0;const k=Math.max(0,1-dt*(f.y>0?0:7));f.vx*=k;f.vz*=k}
+  f.rx=Math.max(-1.45,f.rx-dt*(air?5:9));g.rotation.x=f.rx;p.fy=f.y;if(!air&&Math.hypot(f.vx,f.vz)<.1&&f.vy===0){p.fy=0}}
+ else g.rotation.x=-1.4;
+ if(p.down<=0){p.down=0;p.fly=null;p.fy=0;g.rotation.x=0;p.panic=6;p.wait=.6;if(p3Act)p3Act(g,'pick',1.2)}}
+/* ---------- машини міста: кузов за точкою на смузі ---------- */
+function pnLane(c,s){const G=ROADG;let w=G.list[c.w],i=c.i,d=c.d;let a=w.p[i],b=w.p[i+d];if(!a||!b)return null;let L=Math.hypot(b[0]-a[0],b[1]-a[1])||1;
+ if(s>L&&c.nx){const ww=G.list[c.nx[0]],a2=ww&&ww.p[c.nx[1]],b2=ww&&ww.p[c.nx[1]+c.nx[2]];if(a2&&b2){s-=L;w=ww;a=a2;b=b2;L=Math.hypot(b[0]-a[0],b[1]-a[1])||1}}
+ s=Math.max(0,Math.min(L,s));const ux=(b[0]-a[0])/L,uz=(b[1]-a[1])/L,off=w.o?0:Math.min(w.w/4,3.3);return[a[0]+ux*s-uz*off,a[1]+uz*s+ux*off,ux,uz]}
+function pnCarFollow(c,dt){const g=c.g,v=c.sp||0;
+ /* після удару: ковзання й обертання за імпульсом, тертя шин μ·g */
+ if(c.kv){g.position.x+=c.kv[0]*dt;g.position.z+=c.kv[1]*dt;g.rotation.y+=(c.kw||0)*dt;const s=Math.hypot(c.kv[0],c.kv[1]),dv=GRIP*G9*dt;if(s<=dv){c.kv=null}else{c.kv[0]*=1-dv/s;c.kv[1]*=1-dv/s}c.kw=(c.kw||0)*Math.max(0,1-dt*2.5);if(!c.kv&&Math.abs(c.kw)<.05)c.kw=0;
+  if(!c.kv){/* прив'язати рух по смузі до місця, де кузов зупинився */const w=ROADG.list[c.w],a=w.p[c.i],b=w.p[c.i+c.d];if(a&&b){const L=Math.hypot(b[0]-a[0],b[1]-a[1])||1;c.s=Math.max(0,Math.min(L-.1,((g.position.x-a[0])*(b[0]-a[0])+(g.position.z-a[1])*(b[1]-a[1]))/L))}}return}
+ const A=pnLane(c,c.s);if(!A)return;const La=Math.max(4,v*.85+2.5),T=pnLane(c,c.s+La)||A;
+ const ex=A[0]-g.position.x,ez=A[1]-g.position.z;if(ex*ex+ez*ez>64||c.place0){/* щойно з'явилась / телепорт — одразу на смугу */c.place0=0;g.position.x=A[0];g.position.z=A[1];g.rotation.y=Math.atan2(A[2],A[3]);return}
+ const hd=g.rotation.y,fx=Math.sin(hd),fz=Math.cos(hd);let da=Math.atan2(T[0]-g.position.x,T[1]-g.position.z)-hd;da=Math.atan2(Math.sin(da),Math.cos(da));
+ const wb=Math.max(2.3,(c.L||4.2)*.6),wmax=Math.min(Math.max(v,.3)/wb*Math.tan(.6),4.2/Math.max(v,1))+.02;let w=Math.max(-wmax,Math.min(wmax,2*Math.max(v,.6)*Math.sin(da)/La));
+ if(v<.05)w=0;g.rotation.y=hd+w*dt;const al=ex*fx+ez*fz,vb=Math.max(0,v+Math.max(-2,Math.min(2,al*1.2)));const lt=ex*fz-ez*fx;
+ g.position.x+=Math.sin(g.rotation.y)*vb*dt+fz*lt*Math.min(1,dt*.8);g.position.z+=Math.cos(g.rotation.y)*vb*dt-fx*lt*Math.min(1,dt*.8);
+ /* кузов: «клює» на гальмуванні, присідає на розгоні, нахиляється в повороті */const acc=(v-(c.pv==null?v:c.pv))/Math.max(dt,1e-3);c.pv=v;c.pitchD=(c.pitchD||0)+(Math.max(-.045,Math.min(.045,-acc*.006))-(c.pitchD||0))*Math.min(1,dt*5);
+ c.roll=(c.roll||0)+(Math.max(-.06,Math.min(.06,v*w*.011))-(c.roll||0))*Math.min(1,dt*5)}
+/* удар по машині міста (від машини гравця): імпульс, обертання, водій гальмує й сигналить */
+function pnCarKick(o,nx,nz,imp,px,pz){if(!o.ai||o.cop)return;const k=Math.min(7,imp*.45);o.kv=[(o.kv?o.kv[0]:0)-nx*k,(o.kv?o.kv[1]:0)-nz*k];
+ const rx=px-o.g.position.x,rz=pz-o.g.position.z;/* момент від точки удару: r × F */o.kw=(o.kw||0)+Math.max(-2.5,Math.min(2.5,(rx*(-nz)-rz*(-nx))*k*.12/((o.L||4.2)*.5)));o.sp=0;o.stun=Math.max(o.stun||0,2.5+imp*.15);
+ if(imp>3&&o.drv){o.hkc=0;setTimeout(()=>{try{aiHonk(o);if(Math.random()<.5)say(o.g,['Гей, обережно!','Ну ж бо, проходьте!'][Math.random()<.7?0:1],0)}catch(e){}},600)}}
+/* машина міста зачепила людину на смузі */
+function pnCarPeds(c){if((c.sp||0)<2)return;const x=c.g.position.x,z=c.g.position.z,th=c.g.rotation.y,fx=Math.sin(th),fz=Math.cos(th),hl=(c.L||4.2)/2+.25,hw=(c.W||1.8)/2+.25;
+ for(const p of PEDS){if(p.down>0||!p.g.visible)continue;const dx=p.g.position.x-x,dz=p.g.position.z-z;if(Math.abs(dx)>6||Math.abs(dz)>6)continue;const al=dx*fx+dz*fz,lt=dx*fz-dz*fx;if(al>0&&al<hl&&Math.abs(lt)<hw)pedHit(p,c,c.sp,fx,fz)}}
+/* гравця збила машина: відлітає по ходу машини */
+function pnKnockMove(dt){const u=P.userData,k=u.kv;if(!k)return;const nx=P.position.x+k[0]*dt,nz=P.position.z+k[1]*dt;if(!blocked(nx,P.position.z,.3))P.position.x=nx;else k[0]*=-.2;if(!blocked(P.position.x,nz,.3))P.position.z=nz;else k[1]*=-.2;
+ const s=Math.hypot(k[0],k[1]),dv=7*dt;if(s<=dv)u.kv=null;else{k[0]*=1-dv/s;k[1]*=1-dv/s}}
+function pnKnockP(c,sp){const th=c.g.rotation.y,fx=Math.sin(th),fz=Math.cos(th),dx=P.position.x-c.g.position.x,dz=P.position.z-c.g.position.z,side=(dx*fz-dz*fx)>0?1:-1;const v=Math.min(9,sp*.6);P.userData.kv=[fx*v-fz*side*v*.25,fz*v+fx*side*v*.25];CAMSH=Math.max(CAMSH,.3)}
+/* урни та інші дрібні збивні предмети: гравець не заходить усередину (раніше можна було стати в урну й застрягнути) */
+function pnSmallBlock(x,z,r){const cx=Math.floor(x/KNC),cz=Math.floor(z/KNC);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const L=KNG.get(gk(cx+i,cz+j));if(!L)continue;for(const o of L){if(o.st)continue;if(Math.hypot(o.x-x,o.z-z)<o.r+r)return o}}const U=window.__urnG;if(U)for(const p of U){if(Math.abs(p.x-x)<1&&Math.abs(p.z-z)<1&&Math.hypot(p.x-x,p.z-z)<.27+r)return{x:p.x,z:p.z,r:.27}}return null}
+function pnPushOut(r){if(inCar)return;for(let k=0;k<2;k++){const o=pnSmallBlock(P.position.x,P.position.z,r);if(!o)return;const dx=P.position.x-o.x,dz=P.position.z-o.z,d=Math.hypot(dx,dz)||1e-3,need=o.r+r-d+.01;const ux=d>1e-3?dx/d:1,uz=d>1e-3?dz/d:0;
+ const nx=P.position.x+ux*need,nz=P.position.z+uz*need;if(!blocked(nx,nz,.05)){P.position.x=nx;P.position.z=nz}else return}}
+/* ---------- кроки героя в такт ногам ---------- */
+/* моменти, коли стопа торкається землі, рахуємо один раз для кожного кліпу за самою анімацією (пряма кінематика скелета героя) */
+function pnFootCt(r,c){const H=P3.H,C=H.clips[c];if(!C)return[];if(C.ct)return C.ct;const fi=['foot_l','foot_r'].map(n=>P3.FI[n]).filter(i=>i!=null);if(!fi.length)return C.ct=[];
+ const sv=[r.c,r.t,r.rate,r.once,r.fade],end=C.nf-1,Y=fi.map(()=>[]),v=new THREE.Vector3();
+ for(let f=0;f<end;f++){r.c=c;r.t=f/H.fps;r.rate=1;r.once=0;r.fade=1;p3Step(r,0);r.m.updateMatrixWorld(true);fi.forEach((b,k)=>{r.bones[b].getWorldPosition(v);Y[k].push(v.y)})}
+ [r.c,r.t,r.rate,r.once,r.fade]=sv;if(r.c)p3Step(r,0);
+ const ct=[];for(const y of Y){const mn=Math.min(...y),mx=Math.max(...y),th=mn+(mx-mn)*.18;for(let f=0;f<end;f++){const a=y[(f-1+end)%end],b=y[f];if(a>th&&b<=th)ct.push(f-1+(a-th)/(a-b||1))}}
+ return C.ct=ct.map(x=>(x+end)%end).sort((a,b)=>a-b)}
+const PST={ft:null,c:null,ph:null};
+function pnStepTick(dt,snow){const u=P.userData,r=u.r3;
+ if(r&&P3.H&&(r.c==='walk'||r.c==='jog'||r.c==='run')&&(u.v||0)>.3){const C=P3.H.clips[r.c],end=C.nf-1,ft=(r.t*P3.H.fps)%end,ct=pnFootCt(r,r.c);
+  if(PST.c===r.c&&PST.ft!=null&&ct.length){const a=PST.ft,b=ft;for(const x of ct){if((a<=b&&x>a&&x<=b)||(a>b&&(x>a||x<=b))){stepSnd(snow,r.c!=='walk');break}}}PST.c=r.c;PST.ft=ft;PST.ph=null;return true}
+ PST.c=null;PST.ft=null;
+ if(!r&&(u.v||0)>.3&&u.ph!=null){/* прості фігурки (LITE): крок, коли нога в крайньому положенні */const s=Math.sign(Math.cos(u.ph));if(PST.ph!=null&&s!==PST.ph)stepSnd(snow,(u.v||0)>3);PST.ph=s;return true}
+ PST.ph=null;return (u.v||0)<=.3}
+/* ---------- зв'язність мережі доріжок ---------- */
+/* тротуари, згенеровані вздовж доріг, і доріжки OSM були окремими шматками без спільних вузлів: людина доходила до кінця тротуару
+   й розверталась назад — так виникали ланцюжки й натовпи на тротуарах. Додаємо короткі сполучні ланки: між вузлами різних доріжок,
+   що лежать поруч (до 3 м), і від кінця кожної доріжки до найближчої іншої (до 15 м; через широку дорогу — лише біля переходу) */
+function pnLinks(list){const out=list.slice(),C=8,G=new Map(),deg=new Map();
+ list.forEach((w,wi)=>{if(!w.r)return;w.r.forEach((id,i)=>{deg.set(id,(deg.get(id)||0)+1);const k=gk(Math.floor(w.p[i][0]/C),Math.floor(w.p[i][1]/C));let c=G.get(k);if(!c)G.set(k,c=[]);c.push([w.p[i][0],w.p[i][1],id,wi])})});
+ const CX=[],SX=[];for(const q of D.pts||[]){if(q.t==='cross')CX.push(q);else if(q.t==='signal')SX.push(q)}const nearX=(x,z)=>CX.some(q=>Math.abs(q.x-x)<9&&Math.abs(q.z-z)<9)||SX.some(q=>Math.abs(q.x-x)<22&&Math.abs(q.z-z)<22)/* перехрестя зі світлофором */;
+ const seen=new Set(),add=(a,b)=>{const key=a[2]<b[2]?a[2]+'|'+b[2]:b[2]+'|'+a[2];if(seen.has(key)||a[2]===b[2])return;seen.add(key);out.push({p:[[a[0],a[1]],[b[0],b[1]]],r:[a[2],b[2]],t:'link'})};
+ const onRoad=(a,b)=>{const L=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(2,Math.ceil(L/1.5));let r=0,bad=false;for(let k=1;k<n;k++){const x=a[0]+(b[0]-a[0])*k/n,z=a[1]+(b[1]-a[1])*k/n;if(roadDist(x,z)<-.4)r+=L/n;if(typeof inFill==='function'&&inFill(x,z))r+=L/n;try{if(blocked(x,z,.15))bad=true}catch(e){}}return bad?1e9:r};
+ const ST={ends:0,cand:0,blk:0,wide:0,ok:0};window.__pnLS=ST;list.forEach((w,wi)=>{if(!w.r)return;w.r.forEach((id,i)=>{const x=w.p[i][0],z=w.p[i][1],end=(i===0||i===w.p.length-1)&&deg.get(id)===1;const R=end?42:3;if(end)ST.ends++;const cs=[];const cx=Math.floor(x/C),cz=Math.floor(z/C),rr=Math.ceil(R/C);
+  for(let a=-rr;a<=rr;a++)for(let b=-rr;b<=rr;b++){const L=G.get(gk(cx+a,cz+b));if(!L)continue;for(const q of L){if(q[3]===wi||q[2]===id)continue;const d=Math.hypot(q[0]-x,q[1]-z);if(d>R)continue;
+   if(!end){if(onRoad([x,z],q)<.5)cs.push([d,q]);continue}
+   ST.cand++;const rd=onRoad([x,z],q);if(rd>=1e9){ST.blk++;continue}if(d>22&&rd>2)continue;/* довга ланка — лише площею чи сквером, не вздовж дороги */if(rd>(nearX((x+q[0])/2,(z+q[1])/2)?20:13)){ST.wide++;continue}cs.push([d+rd*1.5+(deg.get(q[2])===1?0:2),q])}}
+  cs.sort((a,b)=>a[0]-b[0]);const used=new Set();let n=0;for(const[,q]of cs){if(used.has(q[3]))continue;used.add(q[3]);add([x,z,id],q);if(++n>=(end?3:1))break}if(end&&n)ST.ok++})});
+ /* переходи OSM і перехрестя зі світлофором: з'єднати тротуари по різні боки дороги (до 4 ланок на точку, найкоротші в різних напрямках) */
+ for(const c of CX.concat(SX)){const R=c.t==='signal'?24:14,L=[];const cx=Math.floor(c.x/C),cz=Math.floor(c.z/C),rr=Math.ceil(R/C);for(let a=-rr;a<=rr;a++)for(let b=-rr;b<=rr;b++){const Q=G.get(gk(cx+a,cz+b));if(Q)for(const q of Q)if(Math.hypot(q[0]-c.x,q[1]-c.z)<R)L.push(q)}
+  const pairs=[];for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){const p=L[i],q=L[j];if(p[3]===q[3])continue;const d=Math.hypot(q[0]-p[0],q[1]-p[1]);if(d<6||d>28)continue;const[sd]=segD(c.x,c.z,p[0],p[1],q[0],q[1]);if(sd>(c.t==='signal'?14:6))continue;pairs.push([d,p,q])}
+  pairs.sort((a,b)=>a[0]-b[0]);const dirs=[];let n=0;for(const[d,p,q]of pairs){if(n>=4)break;const ux=(q[0]-p[0])/d,uz=(q[1]-p[1])/d;if(dirs.some(v=>Math.abs(v[0]*ux+v[1]*uz)>.85&&Math.hypot(v[2]-(p[0]+q[0])/2,v[3]-(p[1]+q[1])/2)<8))continue;const rd=onRoad([p[0],p[1]],[q[0],q[1]]);if(rd>=1e9||rd<2||rd>22)continue;add(p,q);dirs.push([ux,uz,(p[0]+q[0])/2,(p[1]+q[1])/2]);n++}}
+ window.__pnL=out.length-list.length;return out}
+/* ---------- пасажири метро (користувач 19.12: «мають рухатися логічно і не проходити крізь них») ----------
+   Рух як у справжніх пасажирів: від дверей вестибюля через турнікети на ескалатор униз (ліва стрічка), з ескалатора — між пілонами на
+   платформу, там чекають потяг обличчям до колії; коли потяг стоїть — сідають. З потяга, що прибув, виходять люди й ідуть до ескалатора
+   (права стрічка вгору), через турнікети до виходу. На ескалаторі стоять (стрічка їде 0,75 м/с). Люди обходять одне одного й героя,
+   а герой не проходить крізь них: кожен пасажир — перешкода для руху й камери. Координати — у системі станції (як MET.R/MET.C). */
+const MPX={L:null,G:null,n0:0,gaps:null,ph:{}};window.__mpx=MPX;
+const mpY=x=>x<=-16?7:x>=0?0:-x*7/16;
+function mpGaps(){if(MPX.gaps)return MPX.gaps;const B=MET.C.slice(0,MPX.n0).filter(c=>c[0]>0&&Math.abs(c[1])>2.5&&Math.abs(c[1])<7),out=[];
+ for(let x=7;x<=74;x+=.5){if(B.every(c=>Math.abs(x-c[0])>c[2]+.55))out.push(x)}/* середини вільних проміжків */const g=[];let run=[];for(const x of out){if(run.length&&x-run[run.length-1]>.6){g.push((run[0]+run[run.length-1])/2);run=[]}run.push(x)}if(run.length)g.push((run[0]+run[run.length-1])/2);return MPX.gaps=g.length?g:[10,30,50,70]}
+const mpGap=x=>{const g=mpGaps();let b=g[0];for(const v of g)if(Math.abs(v-x)<Math.abs(b-x))b=v;return b};
+const mpTurn=()=>[-4.5,-3,-1.5,0,1.5,3,4.5][Math.floor(Math.random()*7)];/* проходи між турнікетами */
+function mpRoute(a,kind){const sd=Math.random()<.5?-1:1,r=Math.random;a.sd=sd;a.wp=[];a.ride=0;
+ if(kind==='in'){const tz=mpTurn(),wx=8+r()*62,gx=mpGap(wx);a.x=-33.2;a.z=(r()-.5)*8;a.wp=[[-24,tz],[-20.5,tz],[-16.6,-1.75,1],[.6,-1.75],[3,(r()-.5)*3],[gx,sd*3.2],[gx,sd*6.2],[wx,sd*(6.6+r()*1.6)]];a.then='wait'}
+ else{const x0=8+r()*62,gx=mpGap(x0),tz=mpTurn();a.x=x0;a.z=sd*8.7;a.wp=[[gx,sd*6.2],[gx,sd*3.2],[2.5,1.75],[.4,1.75,1],[-16.6,1.75],[-20.5,tz],[-24,tz],[-33.3,(r()-.5)*8]];a.then='gone'}
+ a.g.visible=true;a.st='walk';a.t=0}
+function metPaxInit(G){const n=MOB?11:18,L=[];MPX.G=G;MPX.n0=MET.C.length;MPX.gaps=null;MPX.ph={};
+ for(let k=0;k<n;k++){const g=randPerson();G.add(g);const a={g,sp:1.15+Math.random()*.35,st:'gone',t:Math.random()*20,x:0,z:0,wp:[]};
+  if(k<2){/* двоє розмовляють у залі */a.st='talk';a.x=20+k*.9;a.z=k?.4:-.4;g.userData.talk3=true}
+  else if(k<n*.55){mpRoute(a,'in');/* на старті — уже хто де: на платформі чекають */a.st='wait';a.wp=[];a.x=8+Math.random()*62;a.z=a.sd*(6.6+Math.random()*1.6)}
+  else if(k<n*.75){mpRoute(a,'in');const s=Math.floor(Math.random()*3);a.wp.splice(0,s)}
+  else{a.st='gone';a.t=Math.random()*25;g.visible=false}
+  g.position.set(a.x,mpY(a.x),a.z);L.push(a)}MPX.L=L}
+function metPaxTick(dt){const L=MPX.L;if(!L||!MPX.G||!MPX.G.visible)return;MET.C.length=MPX.n0;const hx=P.position.x-MET.AX,hz=P.position.z-MET.AZ;
+ /* потяг прибув і став (фаза 8..30 с): частина людей виходить */for(const sd of[-1,1]){const t=metPhase(sd),dw=t>=8&&t<30;if(dw&&!MPX.ph[sd]){let k=1+Math.floor(Math.random()*3);for(const a of L){if(k<=0)break;if(a.st==='gone'&&a.t<=0){mpRoute(a,'out');a.sd=sd;a.z=sd*8.7;a.wp[0][1]=sd*6.2;a.wp[1][1]=sd*3.2;k--}}}MPX.ph[sd]=dw}
+ for(const a of L){const g=a.g,u=g.userData;
+  if(a.st==='gone'){a.t-=dt;if(a.t<=0&&Math.random()<dt*.15){mpRoute(a,'in')}continue}
+  if(a.st==='talk'){animWalk(g,0,dt);continue}
+  if(a.st==='wait'){animWalk(g,0,dt);const ty=a.sd>0?0:Math.PI;let da=ty-g.rotation.y;da=Math.atan2(Math.sin(da),Math.cos(da));g.rotation.y+=da*Math.min(1,dt*3);
+   const t=metPhase(a.sd);if(t>=9&&t<27&&Math.random()<dt*.6){a.st='walk';a.wp=[[a.x,a.sd*8.7]];a.then='board'}continue}
+  /* ідемо до наступної точки */const w=a.wp[0];if(!w){if(a.then==='wait'){a.st='wait'}else{a.st='gone';a.t=6+Math.random()*20;g.visible=false}continue}
+  const onEsc=a.x>-16.8&&a.x<.5&&Math.abs(a.z)>1&&Math.abs(a.z)<2.5&&a.ride;let vx=w[0]-a.x,vz=w[1]-a.z;const d=Math.hypot(vx,vz);
+  if(d<.25){a.wp.shift();a.ride=w[2]?1:0;if(a.then==='board'&&!a.wp.length){a.st='gone';a.t=15+Math.random()*25;g.visible=false}continue}
+  let sp=onEsc?.75:a.sp;vx/=d;vz/=d;
+  if(!onEsc){/* обходимо інших і героя: бічне зміщення від сусідів попереду, зупинка, якщо шлях перекрито */let sx=0,sz=0,stop=false;
+   const near=(ox,oz,R)=>{const dx=ox-a.x,dz=oz-a.z,dd=Math.hypot(dx,dz);if(dd>R||dd<1e-3)return;const ah=dx*vx+dz*vz;if(ah>0&&ah<R){const lt=dx*-vz+dz*vx;const s=lt>0?-1:1;sx+=-vz*s*(R-dd);sz+=vx*s*(R-dd);if(dd<.75&&ah>.3)stop=true}if(dd<.55){sx-=dx/dd*(.55-dd)*3;sz-=dz/dd*(.55-dd)*3}};
+   for(const b of L)if(b!==a&&b.g.visible&&b.st!=='gone')near(b.x,b.z,1.4);if(!inCar)near(hx,hz,1.8);
+   vx+=sx*1.2;vz+=sz*1.2;const l=Math.hypot(vx,vz)||1;vx/=l;vz/=l;if(stop)sp*=.25}
+  const nx=a.x+vx*sp*dt,nz=a.z+vz*sp*dt;/* не входити в стіни станції */if(onEsc||!__met.blk(MET.AX+nx,MET.AZ+nz,.22)){a.x=nx;a.z=nz}else if(!__met.blk(MET.AX+a.x,MET.AZ+nz,.22))a.z=nz;else if(!__met.blk(MET.AX+nx,MET.AZ+a.z,.22))a.x=nx;else{a.x+=(w[0]-a.x)*.02;a.z+=(w[1]-a.z)*.02}
+  g.position.set(a.x,mpY(a.x),a.z);const ry=Math.atan2(vx,vz);let da=ry-g.rotation.y;da=Math.atan2(Math.sin(da),Math.cos(da));g.rotation.y+=da*Math.min(1,dt*8);animWalk(g,onEsc?0:sp,dt)}
+ /* пасажири — перешкоди для героя (і для камери від першої особи) */MET.C.length=MPX.n0;for(const a of L)if(a.g.visible&&a.st!=='gone')MET.C.push([a.x,a.z,.24,.24])}
+/* ---------- лавочка: таз героя — на сидінні, спина біля спинки (користувач 19.12: «сидить максимально криво») ----------
+   Кліп сидіння 3D-тіла зсуває таз на ~0,33 м назад від точки опори, тож герой «сідав» на спинку. Підганяємо положення героя так,
+   щоб таз був над серединою сидіння (трохи ближче до спинки) і по центру довжини лавки. */
+const PSV=new THREE.Vector3();
+function pnSitFix(){const u=P.userData,b=u.sit,r=u.r3;if(!b||!r||r.c!=='sit'||r.fade<1)return;r.bones[P3.FI.pelvis].getWorldPosition(PSV);const th=b[2],fx=Math.sin(th),fz=Math.cos(th);
+ const ex=b[0]-fx*.06-PSV.x,ez=b[1]-fz*.06-PSV.z;if(Math.abs(ex)+Math.abs(ez)<.005||Math.hypot(ex,ez)>1.2)return;P.position.x+=ex*.5;P.position.z+=ez*.5}

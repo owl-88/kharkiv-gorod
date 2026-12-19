@@ -842,7 +842,7 @@ function streetLife(){
   const[r0,r1,ry]=G.roof;const sg=new THREE.BoxGeometry(M.W*.82,.1,Math.abs(r1-r0)*.9);sg.translate(0,ry+.07,(r0+r1)/2);const hg=new THREE.BoxGeometry(M.W*.86,.06,1);hg.translate(0,M.body.find(q=>q[0]>1)[1]+.04,M.L/2-.6);if(WINTER)P.snow=set(new THREE.InstancedMesh(mergeG([sg,hg]),mat(0xf4f7fa),L.length));
   const wl=new THREE.CylinderGeometry(M.wr,M.wr,.24,10);wl.rotateZ(Math.PI/2);const wg=mergeG(M.wx.flatMap(wz=>[-1,1].map(s=>{const t=wl.clone();t.translate(s*(M.W/2-.14),M.wr,wz);return t})));P.wheels=set(new THREE.InstancedMesh(wg,blackM,L.length));PK[k]=P}
  // урны
- const BNall=D.pts.filter(p=>p.t==='bin'&&!blocked(p.x,p.z,.3));const BNg=window.inSH?BNall.filter(p=>inSH(p.x,p.z)):[];const BN=BNall.filter(p=>!BNg.includes(p));
+ const BNall=D.pts.filter(p=>p.t==='bin'&&!blocked(p.x,p.z,.3));const BNg=window.inSH?BNall.filter(p=>inSH(p.x,p.z)):[];const BN=BNall.filter(p=>!BNg.includes(p));window.__urnG=BNg;
  // урны сада: мятно-бирюзовые, с крышкой (как на фото аллей)
  if(BNg.length){const mm=mat(0x63c7ae);inst(CYL8,mm,BNg,(p,o)=>{o.position.set(p.x,.42,p.z);o.scale.set(.24,.8,.24)});inst(CYL8,mat(0x2f6f5c),BNg,(p,o)=>{o.position.set(p.x,.86,p.z);o.scale.set(.27,.08,.27)});inst(CYL8,mat(0x2f6f5c),BNg,(p,o)=>{o.position.set(p.x,.05,p.z);o.scale.set(.27,.1,.27)})}{const a=inst(CYL8,mat(0x34383c),BN,(p,o)=>{o.position.set(p.x,.36,p.z);o.scale.set(.2,.72,.2)}),b2=inst(CYL8,mat(0x6d7379),BN,(p,o)=>{o.position.set(p.x,.74,p.z);o.scale.set(.23,.05,.23)}),c2=inst(CYL8,mat(0x1d1f21),BN,(p,o)=>{o.position.set(p.x,.02,p.z);o.scale.set(.16,.04,.16)});BN.forEach((p,i)=>knockReg(p.x,p.z,[a,b2,c2],i,.25))}
  // киоски

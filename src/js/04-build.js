@@ -241,7 +241,7 @@ if(!b.part&&b.n==='Будинок Торгівлі'){houseKit(b,{gf:4.4,wall:'#d
  for(const p of D.pts)if(p.t==='metro'&&Math.hypot(p.x-355,p.z-1362.5)>20&&!(p.n==='Держпром'&&Math.hypot(p.x-156.6,p.z+279.9)<3))metroEntrance(p);derzhPortal();// на площі перед «Нікольським» входу в метро немає (точка OSM помилкова)
  // остановки
  for(const p of D.pts)if(p.t==='stop')busStop(p);
- ROADG=graph(D.roads.filter(r=>r.t!=='service'&&!r.arch));PATHG=graph(noIndoor(safePaths(D.paths.filter(p=>['footway','pedestrian','path'].includes(p.t)&&!(MEDIAN.length&&p.p.filter(q=>inMedian(q[0],q[1])).length>p.p.length*.5)).concat(sidewalkWays()))));window.__PATHG=PATHG;window.__rd=roadDist;// пішоходи не ходять уздовж середини майдану Конституції
+ ROADG=graph(D.roads.filter(r=>r.t!=='service'&&!r.arch));PATHG=graph(pnLinks(noIndoor(safePaths(D.paths.filter(p=>['footway','pedestrian','path'].includes(p.t)&&!(MEDIAN.length&&p.p.filter(q=>inMedian(q[0],q[1])).length>p.p.length*.5)).concat(sidewalkWays())))));window.__PATHG=PATHG;window.__rd=roadDist;// пішоходи не ходять уздовж середини майдану Конституції
  museumYard();onionParts();uspDomes();fireSquare();sweeterFronts();streetLife();today();
   /* написи не дзеркалять: усі двобічні площини з намальованою на canvas текстурою (вивіски, банери, написи) — дві однобічні площини спиною одна до одної, кожна читається правильно */
   {const L=[];scene.traverse(o=>{if(o.isMesh&&!o.isInstancedMesh&&o.geometry&&o.geometry.type==='PlaneGeometry'&&o.material&&!Array.isArray(o.material)&&o.material.side===THREE.DoubleSide&&o.material.map&&o.material.map.image&&o.material.map.image.getContext)L.push(o)});

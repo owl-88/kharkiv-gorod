@@ -86,7 +86,7 @@ function p3Anim(g,r,dt){const u=g.userData,sp=u.sp3||0,H=P3.H;r.m.rotation.x=0;
  if(g.rotation.x<-1){r.m.rotation.x=-g.rotation.x;r.m.position.y=0;p3Play(r,'die',1,1);p3Step(r,dt);return}
  if(u.sit){p3Play(r,u.sit3||'sit',1);p3Step(r,dt);return}
  if(u.drv){p3Play(r,'drive',1);p3Step(r,dt);return}
- let c='idle',rt=1;if(sp>.15){if(sp<2.4){c='walk';rt=sp/H.clips.walk.v}else if(sp<7.5){c='jog';rt=sp/H.clips.jog.v}else{c='run';rt=sp/H.clips.run.v}}else if(u.talk3)c='talk';
+ let c='idle',rt=1;if(sp>.15){if(sp<2.4){c='walk';rt=sp/H.clips.walk.v}else if(sp<7.5){c='jog';rt=sp/H.clips.jog.v}else{c='run';rt=sp/H.clips.run.v}if(c!=='walk')rt*=u.cad||1}else if(u.talk3)c='talk';
  p3Play(r,c,Math.max(.6,Math.min(1.8,rt)));p3Step(r,dt)}
 function p3Show(g,r){const u=g.userData;if(u.r3===r)return;for(const c of g.children)if(!c.userData.blob)c.visible=false;g.add(r.m);u.r3=r;r.c=null;r.old=g.userData.o&&g.userData.o.age==='o'}
 function p3Hide(g){const u=g.userData,r=u.r3;if(!r)return;g.remove(r.m);for(const c of g.children)c.visible=true;u.r3=null;P3.free[r.sex][r.lod].push(r)}
