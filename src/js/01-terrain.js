@@ -120,5 +120,8 @@ function medianFill(){const M=new THREE.MeshLambertMaterial({map:asphT,side:THRE
     if(cg&&cg.w===wg)cg.p.push(m);else{const last=cg&&cg.p[cg.p.length-1];if(cg&&cg.p.length>1)gapL.push([cg.p,cg.w,0]);cg={w:wg,p:last?[last,m]:[m]}}}else flush()}}
   flush();if(out.length){ribbon(out,.09,M,9,false,4);MEDIAN.push(...gapL)}}}
 /* суцільний асфальт на місці «острівців» між лініями доріг, де в OSM нічого немає (D.fill — з tools/fill.py) */
-function fillIslands(){const F=D.fill;if(!F||!F.length||!HG)return;const P=[],U=[],h=1.02;for(const[x,z]of F){const c=[[x-h,z-h],[x+h,z-h],[x+h,z+h],[x-h,z-h],[x+h,z+h],[x-h,z+h]];for(const[px,pz]of c){P.push(px,TH(px,pz)+.086,pz);U.push(.26+((px*.37+pz*.11)%1+1)%1*.08,(px+pz)/9)/* лише чистий асфальт текстури, без розмітки */}}
+function fillIslands(){const F=D.fill||[];if(!(F.length||D.isl&&D.isl.length)||!HG)return;const P=[],U=[],h=1.02;
+ /* острівці безпеки OSM (D.isl) — це фарба на асфальті: під штриховкою теж асфальт, а не сніг (автотест 18.12) */
+ for(const o of D.isl||[]){const q=o.p.length>3&&o.p[0][0]===o.p[o.p.length-1][0]&&o.p[0][1]===o.p[o.p.length-1][1]?o.p.slice(0,-1):o.p;if(q.length<3)continue;const tri=THREE.ShapeUtils.triangulateShape(q.map(v=>new THREE.Vector2(v[0],v[1])),[]);for(const f of tri)for(const k of f){const[px,pz]=q[k];P.push(px,TH(px,pz)+.086,pz);U.push(.26+((px*.37+pz*.11)%1+1)%1*.08,(px+pz)/9)}}
+ for(const[x,z]of F){const c=[[x-h,z-h],[x+h,z-h],[x+h,z+h],[x-h,z-h],[x+h,z+h],[x-h,z+h]];for(const[px,pz]of c){P.push(px,TH(px,pz)+.086,pz);U.push(.26+((px*.37+pz*.11)%1+1)%1*.08,(px+pz)/9)/* лише чистий асфальт текстури, без розмітки */}}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.computeVertexNormals();const m=new THREE.Mesh(g,M_road);m.receiveShadow=true;m.userData.dr=1;scene.add(m)}

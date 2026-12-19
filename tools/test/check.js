@@ -28,6 +28,7 @@
   if(!open&&n>=1){const x=x0+sx/n*C,z=z0+sz/n*C;const cs=new Set(cells);const cell=(px,pz)=>{const i=Math.floor((px-x0)/C),j=Math.floor((pz-z0)/C);return cs.has(j*NX+i)};
    /* справжній острівець — якщо в OSM там є щось: газон, сквер, дерево, ліхтар, лавка, пам'ятник */let osm='';for(const a of D.areas){if(a.t==='parking')continue;for(const q of a.p)if(cell(q[0],q[1])){osm=a.t;break}if(osm)break}
    if(!osm)for(const q of D.pts)if(cell(q.x,q.z)){osm=q.t||q.a;break}
+   /* острівець безпеки OSM (D.isl): штриховка фарбою на асфальті (fillIslands) */if(!osm)for(const o of D.isl||[]){if(cells.some(c=>pip(x0+(c%NX)*C+C/2,z0+((c/NX)|0)*C+C/2,o.p))){osm='traffic_island';break}}
    out.islands.push([+(n*C*C).toFixed(0),+x.toFixed(1),+z.toFixed(1),osm,osm?null:cells.map(c=>[+(x0+(c%NX)*C+C/2).toFixed(1),+(z0+((c/NX)|0)*C+C/2).toFixed(1)])])}}
  const FS=new Set((D.fill||[]).map(q=>q[0]+','+q[1]));out.islandsOpen=out.islands.filter(i=>!i[3]&&!(i[4]||[]).every(q=>FS.has(q[0]+','+q[1])));
  out.summary={islands_unfilled:out.islandsOpen.length,floating:out.floating.length,buried:out.buried.length,bumps:out.bumps.length,onroad:out.onroad.length,islands:out.islands.length};
