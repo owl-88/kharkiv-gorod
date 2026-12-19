@@ -4,7 +4,7 @@
  models/people/people.bin вантажиться вже після старту; поки його нема (або в LITE) лишаються прості фігурки.
  Найближчі до камери люди і гравець отримують тіло з кістками (ближні — детальне, далі — спрощене), решта — прості фігурки. */
 const P3={on:!LITE&&!/nop3/.test(location.search),ready:false,all:[],act:[],free:{m:[[],[]],f:[[],[]]},cap:MOB?8:20,near:MOB?9:14,far:MOB?45:70,t:0,q:new THREE.Quaternion(),q2:new THREE.Quaternion()};
-window.__P3=P3;window.__hero=h=>applyHero(h);window.__p3d={sit:()=>{let b=null,d=1e9;for(const q of BENCHES){const e=Math.hypot(q[0]-P.position.x,q[1]-P.position.z);if(e<d){d=e;b=q}}if(b)sitDown(b);return d},stand:()=>standUp(),punch:()=>punch(),tc:()=>toggleCar(),hero:()=>{heroMenu(()=>{});return new Promise(r=>setTimeout(()=>r(document.getElementById("hcv").toDataURL("image/png")),1500))},car:()=>{const c=CARS.find(c=>c.g.visible);if(!c)return 0;P.position.set(c.g.position.x+2,P.position.y,c.g.position.z);return 1}};
+window.__P3=P3;window.__hero=h=>applyHero(h);window.__p3d={sit:()=>{let b=null,d=1e9;for(const q of BENCHES){const e=Math.hypot(q[0]-P.position.x,q[1]-P.position.z);if(e<d){d=e;b=q}}if(b)sitDown(b);return d},stand:()=>standUp(),punch:()=>punch(),tc:()=>toggleCar(),met:n=>{metEnter(n);return MET.on},hero:()=>{heroMenu(()=>{});return new Promise(r=>setTimeout(()=>r(document.getElementById("hcv").toDataURL("image/png")),1500))},car:()=>{const c=CARS.find(c=>c.g.visible);if(!c)return 0;P.position.set(c.g.position.x+2,P.position.y,c.g.position.z);return 1}};
 function p3Reg(g,o){g.userData.o=o;if(P3.on)P3.all.push(g)}
 function p3Load(){if(!P3.on)return;const v=window.__BUILD||'';fetch('models/people/people.bin?v='+v).then(r=>{if(!r.ok)throw new Error(r.status);return r.arrayBuffer()}).then(b=>{
  const n=new DataView(b).getUint32(0,true),H=JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,n))),o=4+n,A=(T,off,k)=>new T(b,o+off,k);P3.H=H;
@@ -93,7 +93,7 @@ function p3Hide(g){const u=g.userData,r=u.r3;if(!r)return;g.remove(r.m);for(cons
 /* кому дати 3D-тіло: гравцю завжди, далі найближчим до камери в межах P3.far */
 function p3Tick(dt){if(!P3.ready)return;if(P.visible&&P.parent===scene&&!P.userData.r3&&!P3.pf){P3.t=0;P3.pf=1}else if(P.userData.r3)P3.pf=0;/* гравець щойно вийшов з авто — 3D-тіло одразу */P3.t-=dt;if(P3.t<=0){P3.t=.35;const cx=cam.position.x,cz=cam.position.z,L=[];
   P3.all=P3.all.filter(g=>g.parent||g===P);for(const g of P3.all){if(g.userData.st)continue;let vis=g.visible&&g.parent,o=g;while(vis&&o.parent){o=o.parent;if(!o.visible)vis=false}if(!vis||o!==scene){if(g.userData.r3)p3Hide(g);continue}
-   const d=g===P?-1:Math.hypot(g.position.x-cx,g.position.z-cz);if(d<P3.far)L.push([d,g]);else if(g.userData.r3)p3Hide(g)}
+   const wp=g.parent===scene?g.position:g.getWorldPosition(P3.wv||(P3.wv=new THREE.Vector3()));/* люди в метро — діти групи станції, тож беремо світові координати */const d=g===P?-1:Math.hypot(wp.x-cx,wp.z-cz,(wp.y-cam.position.y)*.5);if(d<P3.far)L.push([d,g]);else if(g.userData.r3)p3Hide(g)}
   L.sort((a,b)=>a[0]-b[0]);const keep=new Set();for(let i=0;i<L.length&&i<P3.cap;i++)keep.add(L[i][1]);
   for(const[d,g]of L){if(!keep.has(g)){if(g.userData.r3)p3Hide(g);continue}const o=g.userData.o||{},sex=(o.sex?o.sex==='f':!!o.f)?'f':'m',lod=d<P3.near?0:1,r=g.userData.r3;
    if(!r||r.lod!==lod||r.sex!==sex){if(r)p3Hide(g);const n=p3Rig(sex,lod);p3Dress(n,o);p3Show(g,n)}}
