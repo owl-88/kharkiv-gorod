@@ -173,7 +173,9 @@
   const anyHit = (ox, oy, oz, dx, dy, dz, far, exclude) => {
     if (TG.hit(ox, oy, oz, dx, dy, dz, far) != null) return true;
     rc.set(V.set(ox, oy, oz), new THREE.Vector3(dx, dy, dz)); rc.far = far;
-    let c = look(ox, oz); if (exclude) c = c.filter(q => !exclude.has(q));
+    // промінь може перейти в сусідню клітинку індексу — беремо меші обох кінців (інакше стіна на межі клітинки «зникає»)
+    let c = look(ox, oz); { const hl = Math.hypot(dx, dz) * far, S = new Set(c); for (let s = 10; s < hl + 10; s += 10) { const u = Math.min(s, hl) / (hl || 1); for (const q of look(ox + dx * far * u, oz + dz * far * u)) S.add(q); } if (S.size > c.length) c = [...S]; }
+    if (exclude) c = c.filter(q => !exclude.has(q));
     return c.length > 0 && rc.intersectObjects(c, false).length > 0;
   };
 
@@ -292,7 +294,8 @@
         if (pip(mx + nx * .3, mz + nz * .3, p)) { nx = -nx; nz = -nz; }
         const ox = mx + nx, oz = mz + nz; if (blocked(ox, oz, 0)) continue;              // впритул інший будинок чи перешкода
         if (typeof inArch === 'function' && inArch(mx - nx * .5, mz - nz * .5)) continue; // арка-прохід
-        const po = blocked(mx - nx * .3, mz - nz * .3, 0), bs = po && po !== true && po.base != null ? po.base : baseH(p);
+        const po = blocked(mx - nx * .3, mz - nz * .3, 0); if (!po) continue;           // контур без колізії (гра будує власну модель) — не стіна
+        const bs = po && po !== true && po.base != null ? po.base : baseH(p);
         const g0 = Math.max(TH(ox, oz), bs), top = bs + b.h; if (top - g0 < 1) continue;
         n++;
         let ok = false; for (const y of [g0 + .6, (g0 + top) / 2, top - .4]) if (anyHit(ox, y, oz, -nx, 0, -nz, 2.2)) { ok = true; break; }
