@@ -211,3 +211,13 @@ window.__pnDens=()=>{const M=new Map();for(const p of PEDS){if(p.free||p.crowd||
 function pnBigWay(w){pnBuild();const id=w.r&&w.r[0];const c=PN.comp.get(id);return c!=null&&PN.csz[c]>=60}
 /* людина виходить із будинку лише туди, де не людно; інакше лишається всередині ще трохи (щоб не з'являлась і не зникала на очах) */
 function pnInbEnd(p){if(PN.cell&&!p.cop&&PN.cell(pnCellK(p.g.position.x,p.g.position.z))>=pnCap()){p.inb=8+Math.random()*12;return}p.inb=0;p.wait=.4}
+/* ---------- зіткнення машин за прямокутниками кузовів ----------
+ Раніше машини перевіряли кругом радіусом 0,6 від середньої довжини: біля трамвая (15 м) це ~6 м, біля автобуса ~3,6 м —
+ машина «влучала» в порожнечу сусідньої смуги і різко зупинялась (користувач 19.12: «може різко припинити їзду»).
+ Тепер — перетин двох повернутих прямокутників (довжина × ширина кузова), нормаль — уздовж найменшого перекриття. */
+function pnOBB(ax,az,ah,aL,aW,o){const bx=o.g.position.x,bz=o.g.position.z,bh=o.g.rotation.y,bL=(o.L||4.2)*.48,bW=(o.W||1.8)*.46,hL=aL*.48,hW=aW*.46;
+ const dx=ax-bx,dz=az-bz;if(Math.abs(dx)>hL+hW+bL+bW||Math.abs(dz)>hL+hW+bL+bW)return null;
+ const A=[[Math.sin(ah),Math.cos(ah)],[Math.cos(ah),-Math.sin(ah)],[Math.sin(bh),Math.cos(bh)],[Math.cos(bh),-Math.sin(bh)]];let best=1e9,bn=null;
+ for(const[x,z]of A){const pa=hL*Math.abs(x*A[0][0]+z*A[0][1])+hW*Math.abs(x*A[1][0]+z*A[1][1]),pb=bL*Math.abs(x*A[2][0]+z*A[2][1])+bW*Math.abs(x*A[3][0]+z*A[3][1]),d=dx*x+dz*z,ov=pa+pb-Math.abs(d);
+  if(ov<=0)return null;if(ov<best){best=ov;bn=d>=0?[x,z]:[-x,-z]}}return{n:bn,d:best}}
+window.__obb=(a,b)=>pnOBB(a.g.position.x,a.g.position.z,a.g.rotation.y,a.L||4.2,a.W||1.8,b);
