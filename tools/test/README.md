@@ -19,6 +19,10 @@ node tools/test/predeploy.mjs --out /tmp/predeploy
   `npm i @sparticuz/chromium` (розпакувати бінарник і передати шлях у `CHROME`).
 - Якщо мережа не пускає на cdnjs: `npm i three@0.128.0` і `THREE_JS=.../node_modules/three/build/three.min.js`.
 
+## Логіка сенсорного керування (без браузера)
+
+`node tools/test/touch-logic.cjs` — плаваючий джойстик, камера свайпом, кнопка дії, камера за спиною, кнопка «ВИЙТИ» далеко від педалей. Секунди, браузер не потрібен.
+
 ## Що перевіряється
 
 | Ключ у звіті | Що це | Як шукаємо |
