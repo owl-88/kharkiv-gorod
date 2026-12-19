@@ -15,6 +15,7 @@
      trees_in_buildings       дерева OSM усередині будинків
      player_stuck             гравець зʼявляється в перешкоді чи в замкненому просторі (старти, вихід із метро)
      islands_unfilled         (з check.js) острівці між дорогами без тегу OSM
+     car_collision            машина зупиняється поруч із трамваєм чи автобусом у сусідній смузі (або проїжджає крізь кузов)
      test_broken              сама перевірка впала або контрольний знімок не збігся — результат не можна вважати чистим
    Попередження (не зупиняють): legacy bumps / buried / onroad з tools/test/check.js.
 
@@ -36,10 +37,10 @@ const baselineFile = arg('--baseline', null);
 fs.mkdirSync(outDir, { recursive: true });
 
 const GATING = ['test_broken', 'code_errors', 'floating_objects', 'floating_buildings', 'ground_holes', 'wall_holes', 'metro_floor_holes', 'metro_wall_holes',
-  'entrances_unreachable', 'paths_through_buildings', 'trees_in_buildings', 'player_stuck', 'islands_unfilled'];
+  'entrances_unreachable', 'paths_through_buildings', 'trees_in_buildings', 'player_stuck', 'islands_unfilled', 'car_collision'];
 const NAMES = { test_broken: 'Проверка не сработала', code_errors: 'Ошибки кода', floating_objects: 'Висящие предметы', floating_buildings: 'Висящие дома', ground_holes: 'Дыры в земле',
   wall_holes: 'Дыры в стенах домов', metro_floor_holes: 'Дыры в полу метро', metro_wall_holes: 'Дыры в стенах метро', entrances_unreachable: 'Недоступные входы',
-  paths_through_buildings: 'Дорожки сквозь дома', trees_in_buildings: 'Деревья в домах', player_stuck: 'Застревание игрока', islands_unfilled: 'Острова без асфальта',
+  paths_through_buildings: 'Дорожки сквозь дома', trees_in_buildings: 'Деревья в домах', player_stuck: 'Застревание игрока', islands_unfilled: 'Острова без асфальта', car_collision: 'Машины встают без столкновения',
   bumps: 'Ямы и горбы на дорогах (предупр.)', buried: 'Витрины в земле (предупр.)', onroad: 'Предметы на проезжей части (предупр.)' };
 
 const checks = {}; const info = { repo, started: new Date().toISOString() };

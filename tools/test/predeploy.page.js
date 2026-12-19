@@ -331,6 +331,41 @@
     }
   });
 
+  /* ===== 6. Машини: проїзд поруч із трамваєм і автобусом у сусідній смузі не зупиняє машину, а наїзд ззаду — зупиняє =====
+     (користувач 19.12: «машина може різко припинити їзду» — раніше зіткнення рахувалось кругом ~6 м біля трамвая) */
+  step('car_collision', () => {
+    const CS = G.CARS, me = CS.find(c => c.ai && !c.cop && c.kind !== 'tram' && c.kind !== 'bus' && (c.L || 0) < 5);
+    if (!me) { add('test_broken', { step: 'car_collision', error: 'нема легкової машини' }); return; }
+    const saved = CS.map(c => [c, c.g.position.clone(), c.g.rotation.y, c.sp, c.g.visible]); const keys = ['kv', 'kw', 'stun', 'place0'], ks = keys.map(k => me[k]);
+    const drive = (o, side, dist) => { /* ставимо машину паралельно o: side — зсув убік (м), dist — зсув уздовж від центру o; їдемо вперед 12 м/с 2 с */
+      const h = o.g.rotation.y, fx = Math.sin(h), fz = Math.cos(h), rx = Math.cos(h), rz = -Math.sin(h);
+      const x0 = o.g.position.x + rx * side + fx * dist, z0 = o.g.position.z + rz * side + fz * dist;
+      for (let k = 0; k <= 40; k++) { const t = k / 40 * 30; if (blocked(x0 + fx * t, z0 + fz * t, (me.W || 1.8) / 2 + .35)) return null; }
+      me.g.position.set(x0, me.g.position.y, z0); me.g.rotation.y = h; let stops = 0, go = 0;
+      for (let i = 0; i < 120; i++) { me.sp = 12; if (moveCar(me, 1 / 60)) go++; else stops++; }
+      return { stops, moved: r1(Math.hypot(me.g.position.x - x0, me.g.position.z - z0)), x: r1(x0), z: r1(z0) };
+    };
+    try {
+      let n = 0;
+      for (const kind of ['tram', 'bus']) {
+        const o = CS.find(c => c.kind === kind && c.g.visible) || CS.find(c => c.kind === kind); if (!o) continue;
+        o.g.visible = true; for (const c of CS) if (c !== o && c !== me) c.g.visible = false; me.g.visible = true;
+        const gap = ((o.W || 2.5) + (me.W || 1.8)) / 2 + .8; /* сусідня смуга: між бортами 0,8 м */
+        let side = null; for (const sd of [gap, -gap]) { const r = drive(o, sd, -((o.L || 15) / 2 + 3)); if (r) { side = sd; n++;
+          if (r.stops) add('car_collision', { where: 'поруч із ' + (kind === 'tram' ? 'трамваєм' : 'автобусом'), why: 'машина в сусідній смузі зупиняється без дотику (' + r.stops + ' з 120 кроків, проїхала ' + r.moved + ' м)', x: r.x, z: r.z });
+          break; } }
+        if (side == null) continue;
+        /* контроль: наїзд ззаду має зупиняти */
+        const h = o.g.rotation.y, fx = Math.sin(h), fz = Math.cos(h), back = (o.L || 15) / 2 + (me.L || 4.2) / 2 + 1;
+        me.g.position.set(o.g.position.x - fx * back, me.g.position.y, o.g.position.z - fz * back); me.g.rotation.y = h; let hit = false;
+        for (let i = 0; i < 60 && !hit; i++) { me.sp = 12; if (!moveCar(me, 1 / 60)) hit = true; }
+        if (!hit) add('car_collision', { where: 'позаду ' + (kind === 'tram' ? 'трамвая' : 'автобуса'), why: 'машина проїжджає крізь кузов', x: r1(o.g.position.x), z: r1(o.g.position.z) });
+      }
+      info.car_collision = { pairs: n };
+      if (!n) add('test_broken', { step: 'car_collision', error: 'не знайшлося вільного місця поруч із трамваєм чи автобусом' });
+    } finally { for (const [c, p, ry, sp, v] of saved) { c.g.position.copy(p); c.g.rotation.y = ry; c.sp = sp; c.g.visible = v; } keys.forEach((k, i) => me[k] = ks[i]); }
+  });
+
   // повертаємо сцену й гравця як були
   for (const f of undo.reverse()) { try { f(); } catch (e) {} }
   try { if (__met.on) metExit(); P.position.copy(p0); } catch (e) {}

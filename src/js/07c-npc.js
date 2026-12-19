@@ -170,3 +170,13 @@ function metPaxTick(dt){const L=MPX.L;if(!L||!MPX.G||!MPX.G.visible)return;MET.C
 const PSV=new THREE.Vector3();
 function pnSitFix(){const u=P.userData,b=u.sit,r=u.r3;if(!b||!r||r.c!=='sit'||r.fade<1)return;r.bones[P3.FI.pelvis].getWorldPosition(PSV);const th=b[2],fx=Math.sin(th),fz=Math.cos(th);
  const ex=b[0]-fx*.06-PSV.x,ez=b[1]-fz*.06-PSV.z;if(Math.abs(ex)+Math.abs(ez)<.005||Math.hypot(ex,ez)>1.2)return;P.position.x+=ex*.5;P.position.z+=ez*.5}
+/* ---------- зіткнення машин за прямокутниками кузовів ----------
+ Раніше машини перевіряли кругом радіусом 0,6 від середньої довжини: біля трамвая (15 м) це ~6 м, біля автобуса ~3,6 м —
+ машина «влучала» в порожнечу сусідньої смуги і різко зупинялась (користувач 19.12: «може різко припинити їзду»).
+ Тепер — перетин двох повернутих прямокутників (довжина × ширина кузова), нормаль — уздовж найменшого перекриття. */
+function pnOBB(ax,az,ah,aL,aW,o){const bx=o.g.position.x,bz=o.g.position.z,bh=o.g.rotation.y,bL=(o.L||4.2)*.48,bW=(o.W||1.8)*.46,hL=aL*.48,hW=aW*.46;
+ const dx=ax-bx,dz=az-bz;if(Math.abs(dx)>hL+hW+bL+bW||Math.abs(dz)>hL+hW+bL+bW)return null;
+ const A=[[Math.sin(ah),Math.cos(ah)],[Math.cos(ah),-Math.sin(ah)],[Math.sin(bh),Math.cos(bh)],[Math.cos(bh),-Math.sin(bh)]];let best=1e9,bn=null;
+ for(const[x,z]of A){const pa=hL*Math.abs(x*A[0][0]+z*A[0][1])+hW*Math.abs(x*A[1][0]+z*A[1][1]),pb=bL*Math.abs(x*A[2][0]+z*A[2][1])+bW*Math.abs(x*A[3][0]+z*A[3][1]),d=dx*x+dz*z,ov=pa+pb-Math.abs(d);
+  if(ov<=0)return null;if(ov<best){best=ov;bn=d>=0?[x,z]:[-x,-z]}}return{n:bn,d:best}}
+window.__obb=(a,b)=>pnOBB(a.g.position.x,a.g.position.z,a.g.rotation.y,a.L||4.2,a.W||1.8,b);
