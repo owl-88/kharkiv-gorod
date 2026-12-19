@@ -802,7 +802,9 @@ function doorSpot(p,cx,cz){let best=null,bd=1e9;for(let i=0;i<p.length;i++){cons
 const DM=new THREE.Object3D();
 function inst(geo,m,list,fn){const im=new THREE.InstancedMesh(geo,m,Math.max(1,list.length));list.forEach((q,i)=>{DM.rotation.set(0,0,0,'XYZ');DM.position.set(0,0,0);DM.scale.set(1,1,1);fn(q,DM,i);DM.updateMatrix();im.setMatrixAt(i,DM.matrix)});if(!list.length)im.count=0;im.castShadow=im.receiveShadow=true;scene.add(im);return im}
 function placeDoors(list){DOORL=list;inst(BOX,mat(0x4a3426),list,(d,o)=>{o.rotation.y=d.a;o.position.set(d.x,1.2+(d.yb!=null&&HG?d.yb-TH(d.x,d.z):0),d.z);o.scale.set(1.5,2.4,.12)});
- inst(BOX,mat(0x55606a),list,(d,o)=>{o.rotation.y=d.a;o.position.set(d.x+d.nx*.6,2.75,d.z+d.nz*.6);o.scale.set(2.3,.1,1.2)});inst(BOX,mat(0x8a8f94),list,(d,o)=>{o.rotation.y=d.a;o.position.set(d.x+d.nx*.7,.12,d.z+d.nz*.7);o.scale.set(2.3,.24,1.4)})}
+ inst(BOX,mat(0x55606a),list.filter(d=>!d.kit),(d,o)=>{o.rotation.y=d.a;o.position.set(d.x+d.nx*.6,2.75,d.z+d.nz*.6);o.scale.set(2.3,.1,1.2)});
+ /* звичайні класичні будинки: портал входу з набору Quaternius (CC0) — пілястри, карнизик, бічні вітражі й фрамуга; замість козирка */{const KD=list.filter(d=>d.kit);if(KD.length){const kg=a=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(a,3));g.computeVertexNormals();return g};
+  const put=(d,o)=>{const g=d.yb!=null&&HG?d.yb-TH(d.x,d.z):0;o.rotation.y=d.a;o.position.set(d.x-d.nx*.07,Math.min(0,g),d.z-d.nz*.07);if(g>0)o.scale.y=(3+g)/3};/* дім вище землі біля входу — пілястри доходять до тротуару */inst(kg(KIT.d),mat(0xe4ddd0),KD,put);inst(kg(KIT.g),mat(0x2f3a42),KD,put);window.__kitDoors=KD}}inst(BOX,mat(0x8a8f94),list,(d,o)=>{o.rotation.y=d.a;o.position.set(d.x+d.nx*.7,.12,d.z+d.nz*.7);o.scale.set(2.3,.24,1.4)})}
 let PK=null;
 function streetLife(){
  const deg=new Map();for(const w of D.roads)for(const id of(w.r||[]))deg.set(id,(deg.get(id)||0)+1);const junc=[];for(const w of D.roads)(w.r||[]).forEach((id,i)=>{if(deg.get(id)>1)junc.push(w.p[i])});

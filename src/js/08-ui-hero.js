@@ -286,7 +286,7 @@ const CREDITS={photos:[
  ['Карта: дома, дороги, магазины, заборы, часы работы','© участники OpenStreetMap','ODbL 1.0','https://www.openstreetmap.org/copyright'],
  ['Рельеф','Copernicus DEM GLO-30, © DLR e.V. 2010–2014 и © Airbus Defence and Space GmbH 2014–2018, предоставлено в рамках программы Copernicus (ЕС/ЕКА)','Copernicus DEM licence','https://spacedata.copernicus.eu/collections/copernicus-digital-elevation-model'],
  ['Факты о местах (описания, даты)','Википедия (статьи о Держпроме, соборах, площадях)','CC BY-SA 4.0','https://uk.wikipedia.org/'],
- ['3D-модели людей (тела, волосы)','Quaternius, «Universal Base Characters»','CC0 1.0','https://quaternius.com/packs/universalbasecharacters.html'],
+ ['3D-модели людей (тела, волосы)','Quaternius, «Universal Base Characters»','CC0 1.0','https://quaternius.com/packs/universalbasecharacters.html'],['Детали фасадов типовых домов (карнизы, наличники, порталы входов, рамы витрин)','Quaternius, «Downtown City MegaKit»','CC0 1.0','https://quaternius.com/packs/downtowncitymegakit.html'],
  ['Движения людей (ходьба, бег, сидение, удары и др.)','Quaternius, «Universal Animation Library»','CC0 1.0','https://quaternius.com/packs/universalanimationlibrary.html'],
  ['Цены в магазинах и такси','оценка по средним ценам в Харькове, не официальные данные','—','']]};
 function creditsMenu(){const P=CREDITS.photos.map(([w,f,a,l,u])=>`<b>${esc(w)}</b><br><small>${esc(f)} — ${esc(a)}, ${esc(l)}, Wikimedia Commons<br><a href="${u}" target="_blank" rel="noopener">${esc(u.replace('https://',''))}</a></small>`).join('<br>');
