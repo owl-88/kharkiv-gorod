@@ -23,7 +23,8 @@ function c3Merge(list){const pos=[],nor=[],uv=[],idx=[];let base=0;for(const g o
 const C3BM={};function c3Paint(M,col){const k=col;if(C3BM[k])return C3BM[k];const BMK=LITE?THREE.MeshPhongMaterial:THREE.MeshStandardMaterial;
  return C3BM[k]=LIN(new BMK(LITE?{color:col,map:M.bodyMap,shininess:70,specular:0x777777}:{color:col,map:M.bodyMap,metalness:.45,roughness:.28,envMapIntensity:1}))}
 /* місця ліхтарів на справжній моделі (метри, рамка машини): стоп-сигнали, поворотники, номери */
-const C3LT={tesla:{brk:[.62,.9,-2.25,.3,.08],ind:[[.72,.78,2.08],[.7,.92,-2.2]],plate:[[.47,2.355],[.743,-2.315]]}};
+const C3LT={tesla:{brk:[.62,.9,-2.25,.3,.08],ind:[[.72,.78,2.08],[.7,.92,-2.2]],plate:[[.47,2.355],[.743,-2.315]],
+ /* сніг на припаркованих: [ширина, товщина, довжина, y, z, нахил] — дах, капот (похилий), кришка багажника; висоти зняті з моделі */snow:[[1.02,.07,1.25,1.44,-.5,0],[1.2,.06,.7,.89,1.6,.18],[.95,.05,.38,1.16,-2,0]]}};
 function c3Apply(c){if(!C3.ready||c.c3||!C3.K[c.kind]||!c.proc)return;const M=C3.m[c.kind],LT=C3LT[c.kind],g=c.g;c.c3=1;
  for(const m of c.proc)if(m.material!==BLOBM)m.visible=false;/* проста форма лишається в групі прихованою (на неї ніхто не посилається) */
  const add=(geo,mt,sh)=>{const m=new THREE.Mesh(geo,mt);if(sh)m.castShadow=true;m.receiveShadow=true;g.add(m);return m};
@@ -38,4 +39,5 @@ function c3Parked(){if(typeof PK==='undefined'||!PK)return;for(const k in C3.K){
  const bm=c3Paint(M,0xffffff).clone();bm.userData.lin=1;const body=mk(M.body,bm,1);if(P.body.instanceColor){body.instanceColor=P.body.instanceColor.clone()}
  const N={body,det:mk(M.det,M.detM,1),glass:mk(M.glass,M.glassM),lit:mk(M.lit,HLM),wheels:mk(M.wheels,M.whM,1)};
  const pg=c3Merge(LT.plate.map(([y,z])=>{const b=new THREE.BoxGeometry(.52,.12,.01);b.translate(0,y,z);return b}));N.plate=mk(pg,plateM);
- for(const kk of['body','glass','wheels'])if(P[kk]){scene.remove(P[kk]);delete P[kk]}if(P.snow){N.snow=P.snow;delete P.snow}Object.assign(P,N);P.c3=1}}
+ for(const kk of['body','glass','wheels'])if(P[kk]){scene.remove(P[kk]);delete P[kk]}if(P.snow){N.snow=P.snow;delete P.snow}
+ if(N.snow&&LT.snow){const old=N.snow.geometry;N.snow.geometry=c3Merge(LT.snow.map(([w,t,l,y,z,rx])=>{const g=new THREE.BoxGeometry(w,t,l);g.rotateX(rx);g.translate(0,y,z);return g}));old.dispose()}/* старий сніг був під просту форму й висів над капотом */Object.assign(P,N);P.c3=1}}
