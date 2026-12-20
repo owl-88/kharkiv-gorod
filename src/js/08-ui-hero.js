@@ -293,6 +293,7 @@ const CREDITS={photos:[
  ['Рельеф','Copernicus DEM GLO-30, © DLR e.V. 2010–2014 и © Airbus Defence and Space GmbH 2014–2018, предоставлено в рамках программы Copernicus (ЕС/ЕКА)','Copernicus DEM licence','https://spacedata.copernicus.eu/collections/copernicus-digital-elevation-model'],
  ['Факты о местах (описания, даты)','Википедия (статьи о Держпроме, соборах, площадях)','CC BY-SA 4.0','https://uk.wikipedia.org/'],
  ['3D-модели людей (тела, волосы)','Quaternius, «Universal Base Characters»','CC0 1.0','https://quaternius.com/packs/universalbasecharacters.html'],['Детали фасадов типовых домов (карнизы, наличники, порталы входов, рамы витрин)','Quaternius, «Downtown City MegaKit»','CC0 1.0','https://quaternius.com/packs/downtowncitymegakit.html'],
+ ['3D-модель машины Tesla Model 3 (кузов, стёкла, фары, колёса, текстуры)','Cyberbotics, Webots (projects/vehicles/protos/tesla)','CC BY 4.0','https://github.com/cyberbotics/webots/tree/master/projects/vehicles/protos/tesla'],
  ['Движения людей (ходьба, бег, сидение, удары и др.)','Quaternius, «Universal Animation Library»','CC0 1.0','https://quaternius.com/packs/universalanimationlibrary.html'],
  ['Цены в магазинах и такси','оценка по средним ценам в Харькове, не официальные данные','—','']]};
 function creditsMenu(){const P=CREDITS.photos.map(([w,f,a,l,u])=>`<b>${esc(w)}</b><br><small>${esc(f)} — ${esc(a)}, ${esc(l)}, Wikimedia Commons<br><a href="${u}" target="_blank" rel="noopener">${esc(u.replace('https://',''))}</a></small>`).join('<br>');
@@ -331,6 +332,7 @@ const GRIP=WINTER?.58:.85,G9=9.81;
 // приводом (ВАЗ — задній, Lanos/Таврія/інші — передній), ABS, ручником (блокує задні колеса — занос), аеро- та опором кочення, ухилом; зимою — слизько
 const CPAR={vaz:{m:1030,a:1.2,b:1.22,h:.55,Iz:1450,rw:.29,T:116,rpmT:3400,fd:4.1,drv:'r',CdA:.75},lanos:{m:1090,a:1.05,b:1.47,h:.55,Iz:1550,rw:.29,T:130,rpmT:3400,fd:3.94,drv:'f',CdA:.68},
  tavria:{m:790,a:.98,b:1.34,h:.52,Iz:1050,rw:.27,T:94,rpmT:3500,fd:3.87,drv:'f',CdA:.66},sedan:{m:1400,a:1.25,b:1.45,h:.55,Iz:2300,rw:.31,T:190,rpmT:4000,fd:3.7,drv:'f',CdA:.65},
+ tesla:{m:1760,a:1.42,b:1.46,h:.5,Iz:2700,rw:.35,T:340,rpmT:3800,fd:3.3,drv:'r',CdA:.53},/* Tesla Model 3 RWD: 1760 кг, база 2,94 м, низький центр ваги */
  police:{m:1450,a:1.25,b:1.45,h:.55,Iz:2400,rw:.31,T:240,rpmT:4200,fd:3.6,drv:'r',CdA:.68},bus:{m:11000,a:2.6,b:3.2,h:1.1,Iz:60000,rw:.5,T:1050,rpmT:1600,fd:5.2,drv:'r',CdA:6.5,bus:1},bus12:{m:16500,a:3.35,b:2.85,h:1.15,Iz:150000,rw:.5,T:1150,rpmT:1600,fd:5.6,drv:'r',CdA:7.2,bus:1},troll:{m:17000,a:3.35,b:2.85,h:1.15,Iz:155000,rw:.5,T:1500,rpmT:1600,fd:5.6,drv:'r',CdA:7.2,bus:1}};
 const GEARS=[3.67,2.1,1.36,1.0,.82],GEARS_BUS=[6.0,3.4,2.0,1.36,1.0];
 function engT(P,rpm){const x=rpm/P.rpmT;return P.T*Math.max(.35,1-.45*(x-1)*(x-1))*(rpm>6400?0:1)}
