@@ -10,7 +10,7 @@ const PN={A:null,grid:null,xs:new Map()};window.__pn=PN;PN.dbg=()=>({route:pnRou
 function pnBuild(){if(PN.A||!PATHG)return PN.A;const A=new Map(),grid=new Map(),G=PATHG;
  G.list.forEach(w=>{if(!w.r||w.p.length<2)return;for(let i=0;i<w.p.length;i++){const id=w.r[i];let n=A.get(id);if(!n){n={x:w.p[i][0],z:w.p[i][1],e:[]};A.set(id,n);const k=gk(Math.floor(n.x/20),Math.floor(n.z/20));let c=grid.get(k);if(!c)grid.set(k,c=[]);c.push(id)}
   for(const j of[i-1,i+1]){if(j<0||j>=w.p.length)continue;const a=w.p[i],b=w.p[j];let L=Math.hypot(b[0]-a[0],b[1]-a[1]);/* перехід через проїжджу частину «дорожчий» — маршрут без зайвих переходів */if(RP&&roadDist((a[0]+b[0])/2,(a[1]+b[1])/2)<-.8)L=L*1.6+6;n.e.push([w.r[j],L])}}});
- /* зв'язні частини мережі: мету шукаємо лише там, куди можна дійти */const comp=new Map();let ci=0;for(const id of A.keys()){if(comp.has(id))continue;const Q=[id];comp.set(id,ci);while(Q.length){const c=Q.pop();for(const[m]of A.get(c).e)if(!comp.has(m)){comp.set(m,ci);Q.push(m)}}ci++}PN.comp=comp;
+ /* зв'язні частини мережі: мету шукаємо лише там, куди можна дійти */const comp=new Map();let ci=0;for(const id of A.keys()){if(comp.has(id))continue;const Q=[id];comp.set(id,ci);while(Q.length){const c=Q.pop();for(const[m]of A.get(c).e)if(!comp.has(m)){comp.set(m,ci);Q.push(m)}}ci++}PN.comp=comp;{const n=new Array(ci).fill(0);for(const v of comp.values())n[v]++;PN.csz=n}
  PN.A=A;PN.grid=grid;return A}
 function pnNear(x,z,R){const A=pnBuild();if(!A)return null;let best=null,bd=R*R;const r=Math.ceil(R/20),i0=Math.floor(x/20),j0=Math.floor(z/20);
  for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++){const c=PN.grid.get(gk(i0+i,j0+j));if(!c)continue;for(const id of c){const n=A.get(id),d=(n.x-x)**2+(n.z-z)**2;if(d<bd){bd=d;best=id}}}return best}
@@ -26,9 +26,10 @@ function pnRoute(from,to){const A=pnBuild();if(!A||from==null||to==null)return n
 /* нова мета: заклад, під'їзд або метро за 40–350 м, до якого справді є шлях доріжками */
 function pnGoal(p,cur){const x=p.g.position.x,z=p.g.position.z;let C=[];
  if(ALERT.on){let b=null,bd=1e9;for(const q of Z)if(q.metro){const d=Math.hypot(q.x-x,q.z-z);if(d<bd){bd=d;b=q}}if(b&&bd<700)C=[b]}
- if(!C.length)for(const q of Z){if(q.x==null)continue;const d=Math.hypot(q.x-x,q.z-z);if(d>40&&d<350)C.push(q)}
+ if(!C.length){/* до одного закладу йде не більше трьох людей одночасно, інакше всі, хто поруч, вишиковуються в колону до нього (користувач 19.12: «перебор по количеству нпс в одном месте») */const gc=pnGoalCount();for(const q of Z){if(q.x==null||(gc.get(q)||0)>=3)continue;const d=Math.hypot(q.x-x,q.z-z);if(d>40&&d<350)C.push(q)}
+  /* частіше — просто прогулянка до випадкової точки мережі в будь-якому напрямку: люди розходяться в різні боки */if(!C.length||Math.random()<.55){const g=pnWander(x,z,cur);if(g)return g}}
  pnBuild();const cc=PN.comp.get(cur);for(let t=0;t<6&&C.length;t++){const qi=Math.floor(Math.random()*C.length),q=C[qi];const to=q.pn!==undefined?q.pn:(q.pn=pnNear(q.x,q.z,30));if(to==null||PN.comp.get(to)!==cc){C.splice(qi,1);t--;continue}const rt=pnRoute(cur,to);if(!rt||rt.length<2)continue;const n=PN.A.get(to);
-  return{x:n.x,z:n.z,q,metro:q.metro?1:0,rt,rk:0,t:0}}
+  {const gc=pnGoalCount();gc.set(q,(gc.get(q)||0)+1)}/* одразу враховуємо, щоб сусіди не обрали той самий заклад */return{x:n.x,z:n.z,q,metro:q.metro?1:0,rt,rk:0,t:0}}
  return null}
 /* вибір на розвилці: наступний вузол маршруту; якщо маршруту нема — інколи навмання (люди гуляють) */
 function pnChoose(p,f){const w=PATHG.list[p.w],cur=w.r[p.i+p.d];
@@ -53,7 +54,7 @@ function pedHit(p,c,sp,fx,fz){if(p.down>0||p.inb>0)return;const dx=p.g.position.
  if(sp<3.5){/* легкий поштовх: людина відступає вбік, не падає */p.off=(p.off||0)+side*.6;p.wait=.8;p.panic=4;if(p.g.userData)p3Act(p.g,'hitC',1.5);return}
  p.down=4+Math.random()*3;p.fly={vx:fx*sp*.55-fz*side*sp*.15,vz:fz*sp*.55+fx*side*sp*.15,vy:Math.min(6.5,1+sp*.22),y:0,rx:0};p.xing=p.xw=0;p.goal=null;CAMSH=Math.max(CAMSH,c===inCar?.25:.08);
  if(c===inCar){addWanted(1)}else if(c.drv){c.stun=Math.max(c.stun||0,4);setTimeout(()=>{try{say(c.g,'Гей, обережно!',0)}catch(e){}},700)}}
-function pnDown(p,dt){const f=p.fly,g=p.g;p.down-=dt;
+function pnDown(p,dt){const f=p.fly,g=p.g;p.down-=dt;/* лежить нерухомо: без цього 3D-тіло лишалось у кроці й «повзло» по тротуару */animWalk(g,0,dt);p.ex=p.ez=0;p.dg=null;
  if(f){const nx=g.position.x+f.vx*dt,nz=g.position.z+f.vz*dt;if(!blocked(nx,nz,.25)){g.position.x=nx;g.position.z=nz}else{f.vx*=-.25;f.vz*=-.25}
   f.vy-=G9*dt;f.y=Math.max(0,f.y+f.vy*dt);const air=f.y>0.01;if(!air){f.vy=Math.max(0,-f.vy*.25);if(f.vy<.6)f.vy=0;const k=Math.max(0,1-dt*(f.y>0?0:7));f.vx*=k;f.vz*=k}
   f.rx=Math.max(-1.45,f.rx-dt*(air?5:9));g.rotation.x=f.rx;p.fy=f.y;if(!air&&Math.hypot(f.vx,f.vz)<.1&&f.vy===0){p.fy=0}}
@@ -114,11 +115,12 @@ function pnLinks(list){const out=list.slice(),C=8,G=new Map(),deg=new Map();
  const CX=[],SX=[];for(const q of D.pts||[]){if(q.t==='cross')CX.push(q);else if(q.t==='signal')SX.push(q)}const nearX=(x,z)=>CX.some(q=>Math.abs(q.x-x)<9&&Math.abs(q.z-z)<9)||SX.some(q=>Math.abs(q.x-x)<22&&Math.abs(q.z-z)<22)/* перехрестя зі світлофором */;
  const seen=new Set(),add=(a,b)=>{const key=a[2]<b[2]?a[2]+'|'+b[2]:b[2]+'|'+a[2];if(seen.has(key)||a[2]===b[2])return;seen.add(key);out.push({p:[[a[0],a[1]],[b[0],b[1]]],r:[a[2],b[2]],t:'link'})};
  const onRoad=(a,b)=>{const L=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(2,Math.ceil(L/1.5));let r=0,bad=false;for(let k=1;k<n;k++){const x=a[0]+(b[0]-a[0])*k/n,z=a[1]+(b[1]-a[1])*k/n;if(roadDist(x,z)<-.4)r+=L/n;if(typeof inFill==='function'&&inFill(x,z))r+=L/n;try{if(blocked(x,z,.15))bad=true}catch(e){}}return bad?1e9:r};
- const ST={ends:0,cand:0,blk:0,wide:0,ok:0};window.__pnLS=ST;list.forEach((w,wi)=>{if(!w.r)return;w.r.forEach((id,i)=>{const x=w.p[i][0],z=w.p[i][1],end=(i===0||i===w.p.length-1)&&deg.get(id)===1;const R=end?42:3;if(end)ST.ends++;const cs=[];const cx=Math.floor(x/C),cz=Math.floor(z/C),rr=Math.ceil(R/C);
+ const ST={ends:0,cand:0,blk:0,wide:0,ok:0,det:0};const detour=(a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz)||1,nx=-dz/L,nz=dx/L,mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2;let best=null;for(const o of[1.5,-1.5,3,-3,4.5,-4.5]){const m=[mx+nx*o,mz+nz*o];const r=onRoad(a,m)+onRoad(m,b);if(r<=8&&(!best||r+Math.abs(o)*.3<best[1]))best=[m,r+Math.abs(o)*.3]}return best};window.__pnLS=ST;list.forEach((w,wi)=>{if(!w.r)return;w.r.forEach((id,i)=>{const x=w.p[i][0],z=w.p[i][1],end=(i===0||i===w.p.length-1)&&deg.get(id)===1;const R=end?42:3;if(end)ST.ends++;const cs=[],dts=[];const cx=Math.floor(x/C),cz=Math.floor(z/C),rr=Math.ceil(R/C);
   for(let a=-rr;a<=rr;a++)for(let b=-rr;b<=rr;b++){const L=G.get(gk(cx+a,cz+b));if(!L)continue;for(const q of L){if(q[3]===wi||q[2]===id)continue;const d=Math.hypot(q[0]-x,q[1]-z);if(d>R)continue;
    if(!end){if(onRoad([x,z],q)<.5)cs.push([d,q]);continue}
-   ST.cand++;const rd=onRoad([x,z],q);if(rd>=1e9){ST.blk++;continue}if(d>22&&rd>2)continue;/* довга ланка — лише площею чи сквером, не вздовж дороги */if(rd>(nearX((x+q[0])/2,(z+q[1])/2)?20:13)){ST.wide++;continue}cs.push([d+rd*1.5+(deg.get(q[2])===1?0:2),q])}}
-  cs.sort((a,b)=>a[0]-b[0]);const used=new Set();let n=0;for(const[,q]of cs){if(used.has(q[3]))continue;used.add(q[3]);add([x,z,id],q);if(++n>=(end?3:1))break}if(end&&n)ST.ok++})});
+   ST.cand++;const rd=onRoad([x,z],q);if(rd>=1e9){ST.blk++;if(d<=30){const m=detour([x,z],q);if(m)dts.push([d+m[1]*1.5+4,q,m[0]])}continue}if(d>22&&rd>2)continue;/* довга ланка — лише площею чи сквером, не вздовж дороги */if(rd>(nearX((x+q[0])/2,(z+q[1])/2)?20:13)){ST.wide++;continue}cs.push([d+rd*1.5+(deg.get(q[2])===1?0:2),q])}}
+  cs.sort((a,b)=>a[0]-b[0]);const used=new Set();let n=0;for(const[,q]of cs){if(used.has(q[3]))continue;used.add(q[3]);add([x,z,id],q);if(++n>=(end?3:1))break}if(end&&n)ST.ok++;
+  /* тротуар розірваний виступом будинку чи огорожею: обходимо збоку (через точку, зсунуту до 4,5 м від прямої), інакше вулиця розпадається на острівці, де люди ходять туди-сюди купкою (Університетська, 19.12) */if(end&&!n&&dts.length){dts.sort((a,b)=>a[0]-b[0]);const[,q,m]=dts[0];const key=id+'|'+q[2];if(!seen.has(key)){seen.add(key);out.push({p:[[x,z],m,[q[0],q[1]]],r:[id,'dt'+(ST.det++),q[2]],t:'link'})}}})});
  /* переходи OSM і перехрестя зі світлофором: з'єднати тротуари по різні боки дороги (до 4 ланок на точку, найкоротші в різних напрямках) */
  for(const c of CX.concat(SX)){const R=c.t==='signal'?24:14,L=[];const cx=Math.floor(c.x/C),cz=Math.floor(c.z/C),rr=Math.ceil(R/C);for(let a=-rr;a<=rr;a++)for(let b=-rr;b<=rr;b++){const Q=G.get(gk(cx+a,cz+b));if(Q)for(const q of Q)if(Math.hypot(q[0]-c.x,q[1]-c.z)<R)L.push(q)}
   const pairs=[];for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){const p=L[i],q=L[j];if(p[3]===q[3])continue;const d=Math.hypot(q[0]-p[0],q[1]-p[1]);if(d<6||d>28)continue;const[sd]=segD(c.x,c.z,p[0],p[1],q[0],q[1]);if(sd>(c.t==='signal'?14:6))continue;pairs.push([d,p,q])}
@@ -170,3 +172,42 @@ function metPaxTick(dt){const L=MPX.L;if(!L||!MPX.G||!MPX.G.visible)return;MET.C
 const PSV=new THREE.Vector3();
 function pnSitFix(){const u=P.userData,b=u.sit,r=u.r3;if(!b||!r||r.c!=='sit'||r.fade<1)return;r.bones[P3.FI.pelvis].getWorldPosition(PSV);const th=b[2],fx=Math.sin(th),fz=Math.cos(th);
  const ex=b[0]-fx*.06-PSV.x,ez=b[1]-fz*.06-PSV.z;if(Math.abs(ex)+Math.abs(ez)<.005||Math.hypot(ex,ez)>1.2)return;P.position.x+=ex*.5;P.position.z+=ez*.5}
+
+/* ---------- юрба біля переходу ---------- */
+/* скільки людей уже чекає біля того самого краю (у радіусі 3,5 м) */
+function pnQueue(p){const x=p.g.position.x,z=p.g.position.z;let n=0;for(const q of PEDS){if(q===p||!(q.xwt>0)||!q.g.visible)continue;if(Math.abs(q.g.position.x-x)<3.5&&Math.abs(q.g.position.z-z)<3.5)n++}return n}
+/* розвернутись на місці й піти іншою дорогою: ціль скидаємо, нову оберемо на розвилці */
+function pnTurnBack(p){const L=p.L||1;p.i=p.i+p.d;p.d=-p.d;p.s=Math.max(0,L-p.s);p.goal=null;p.gcool=performance.now()+12e3;p.xwt=0;p.xw=0;p.xu=0;pedPlace(p)}
+/* місце очікування: трохи позаду від краю й убік, щоб люди не стояли в одній точці й не вишиковувались у ланцюжок */
+function pnWaitSpot(p){const w=PATHG.list[p.w],a=w.p[p.i],b=w.p[p.i+p.d];if(!a||!b)return;const dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz)||1,ux=dx/L,uz=dz/L,bk=p.xb||0,sd=p.xo||0;
+ const x=p.g.position.x-ux*bk-uz*sd,z=p.g.position.z-uz*bk+ux*sd;if(!blocked(x,z,.2)){p.g.position.x=x;p.g.position.z=z}}
+/* ---------- люди відскакують від машини, що їде на них тротуаром ---------- */
+function pnDodgeTick(p,dt){if(p.dg){const st=Math.min(dt,p.dg.t),nx=p.g.position.x+p.dg.vx*st,nz=p.g.position.z+p.dg.vz*st;if(!blocked(nx,nz,.25)){p.ex=(p.ex||0)+p.dg.vx*st;p.ez=(p.ez||0)+p.dg.vz*st}p.dg.t-=dt;if(p.dg.t<=0)p.dg=null;return}
+ if(p.ex||p.ez){/* потім спокійно повертаються на свою лінію тротуару */const d=Math.hypot(p.ex,p.ez),k=d>1e-3?Math.max(0,d-.7*dt)/d:0;p.ex*=k;p.ez*=k;if(d<.02)p.ex=p.ez=0}}
+/* машина гравця (або будь-яка, що їде тротуаром): хто бачить її попереду — встигає відскочити вбік; хто не встиг — буде збитий */
+function pnDodgeCar(c,x,z){const sp=Math.abs(c.sp||0);if(sp<3)return;const h=c.g.rotation.y,sg=c.sp>0?1:-1,fx=Math.sin(h)*sg,fz=Math.cos(h)*sg,hl=(c.L||4.2)/2,hw=(c.W||1.8)/2,reach=hl+Math.min(14,sp*.9+2);
+ for(const p of PEDS){if(p.down>0||p.inb>0||p.dg||!p.g.visible||p.free||p.chase)continue;const dx=p.g.position.x-x,dz=p.g.position.z-z;if(Math.abs(dx)>reach||Math.abs(dz)>reach)continue;const al=dx*fx+dz*fz,lt=dx*fz-dz*fx;
+  if(al<hl||al>reach||Math.abs(lt)>hw+1)continue;if(p.dgk===c&&p.dgT>performance.now())continue;p.dgk=c;p.dgT=performance.now()+3000;if(Math.random()<.2)continue;/* дехто не встигає */
+  const side=Math.abs(lt)>.25?Math.sign(lt):(Math.random()<.5?-1:1),v=4.5+Math.random()*1.5;p.dg={vx:fz*side*v,vz:-fx*side*v,t:Math.min(.7,(hw+1.3-Math.abs(lt)*side*side)/v+.15)};p.panic=Math.max(p.panic||0,5);p.wait=0;if(p.g.userData&&p3Act)try{p3Act(p.g,'hitC',.8)}catch(e){}}}
+/* скільки людей зараз іде до кожного закладу (перераховуємо раз на 2 с) */
+function pnGoalCount(){const now=performance.now();if(PN.gcm&&now-PN.gct<2000&&(PN.gcn=(PN.gcn||0)+1)<400)return PN.gcm;PN.gcn=0;const m=new Map();for(const p of PEDS){const q=p.goal&&p.goal.q;if(q)m.set(q,(m.get(q)||0)+1)}PN.gcm=m;PN.gct=now;return m}
+/* ціль-прогулянка: випадковий вузол тієї ж мережі за 60–300 м у випадковому напрямку */
+function pnWander(x,z,cur){pnBuild();const cc=PN.comp.get(cur);if(cc==null)return null;if(!PN.cn){PN.cn=[];for(const[id,c]of PN.comp)(PN.cn[c]||(PN.cn[c]=[])).push(id)}const N=PN.cn[cc];for(let t=0;t<10;t++){const to=N[Math.floor(Math.random()*N.length)],m=PN.A.get(to),d=Math.hypot(m.x-x,m.z-z);if(to===cur||d<40||d>300)continue;const rt=pnRoute(cur,to);if(!rt||rt.length<2)continue;const n=PN.A.get(to);return{x:n.x,z:n.z,q:null,metro:0,rt,rk:0,t:0}}return null}
+/* ---------- жорстка межа щільності ----------
+ Гра тримає всіх перехожих у межах ~220 м від гравця; там, де тротуарів мало, вони збивались у колони по 50 людей.
+ Раз на секунду рахуємо людей у клітинках 25×25 м; зайві (понад MOB?6:9) «заходять у будинки» (ховаються на 30–90 с),
+ але лише ті, кого гравець зараз не бачить зблизька: за кадром або далі 45 м від камери. */
+const PNC=20;function pnCap(){return MOB?4:6}
+function pnDensity(){const cap=pnCap(),M=new Map(),cx=cam.position.x,cz=cam.position.z;
+ const F=pnDensity.F||(pnDensity.F=new THREE.Frustum()),Mx=pnDensity.M||(pnDensity.M=new THREE.Matrix4()),V=pnDensity.V||(pnDensity.V=new THREE.Vector3());cam.updateMatrixWorld();Mx.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);F.setFromProjectionMatrix(Mx);
+ for(const p of PEDS){if(p.free||p.crowd||p.cop||p.chase||p.inb>0||p.down>0||p.w==null)continue;const k=pnCellK(p.g.position.x,p.g.position.z);let L=M.get(k);if(!L)M.set(k,L=[]);L.push(p)}
+ const sc=p=>{const d=Math.hypot(p.g.position.x-cx,p.g.position.z-cz);V.set(p.g.position.x,(p.g.position.y||0)+1,p.g.position.z);return((!p.g.visible||!F.containsPoint(V))?1e4:0)+d};
+ let hid=0;for(const L of M.values()){if(L.length<=cap)continue;/* спершу ховаємо тих, кого не видно, потім найдальших від камери */
+  L.sort((a,b)=>sc(b)-sc(a));for(let i=0;i<L.length-cap;i++){const p=L[i];if(sc(p)<45)continue;p.inb=30+Math.random()*60;p.g.visible=false;p.goal=null;p.xwt=0;hid++}}
+ PN.dens={cells:M.size,hid};PN.cell=k=>{const L=M.get(k);return L?L.length:0};return hid}
+const pnCellK=(x,z)=>Math.floor(x/PNC)*65536+Math.floor(z/PNC);
+window.__pnDens=()=>{const M=new Map();for(const p of PEDS){if(p.free||p.crowd||p.cop||p.inb>0||p.w==null)continue;const k=Math.floor(p.g.position.x/PNC)+','+Math.floor(p.g.position.z/PNC);M.set(k,(M.get(k)||0)+1)}return{cap:pnCap(),max:Math.max(0,...M.values()),last:PN.dens}};
+/* чи лежить доріжка у великій частині мережі (≥60 вузлів): у маленьких острівцях доріжок люди лише ходять туди-сюди купкою, тож туди їх не ставимо */
+function pnBigWay(w){pnBuild();const id=w.r&&w.r[0];const c=PN.comp.get(id);return c!=null&&PN.csz[c]>=60}
+/* людина виходить із будинку лише туди, де не людно; інакше лишається всередині ще трохи (щоб не з'являлась і не зникала на очах) */
+function pnInbEnd(p){if(PN.cell&&!p.cop&&PN.cell(pnCellK(p.g.position.x,p.g.position.z))>=pnCap()){p.inb=8+Math.random()*12;return}p.inb=0;p.wait=.4}

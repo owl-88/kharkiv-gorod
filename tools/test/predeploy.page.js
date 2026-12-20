@@ -331,6 +331,35 @@
     }
   });
 
+  /* ===== 6. Перехожі: (а) не збиваються в юрби й колони — 2 хв гри біля краю карти (Університетська) і в центрі (Держпром);
+     (б) збиті машиною лежать нерухомо (без кроку ногами) і встають. Користувач 19.12: «толпы нпс все еще ходят», «перебор по количеству нпс в одном месте» ===== */
+  step('pedestrians', () => {
+    const PEDS = G.PEDS, pp = P.position.clone();
+    const sim = (sec) => { const dt = .1; for (let k = 0; k < sec * 10; k++) { if (k % 4 === 0) PEDS.forEach(p => { p.g.visible = Math.abs(p.g.position.x - P.position.x) < 150 && Math.abs(p.g.position.z - P.position.z) < 150 && !(p.inb > 0); });
+      for (const p of PEDS) { if (p.free) continue; if (p.g.visible) pedTick(p, dt); else if (p.inb > 0) { p.inb -= dt; if (p.inb <= 0) pnInbEnd(p); } else if (p.down > 0) pnDown(p, dt); else { p.s += p.sp * dt; if (p.s >= p.L) pedTick(p, dt); } }
+      lifeTick(dt); } };
+    const live = () => PEDS.filter(p => p.g.visible && !p.free && !p.crowd && !p.cop && !(p.inb > 0));
+    const spots = []; const u = D.roads.find(r => (r.n || r.name || '') === 'Університетська вулиця');
+    if (u) spots.push(['Університетська вулиця (край карти)', u.p.reduce((b, q) => Math.abs(q[1] - 1500) < Math.abs(b[1] - 1500) ? q : b)]);
+    const dz = Zs.find(q => q.metro && /Держпром/.test(q.name || '')); if (dz) spots.push(['метро «Держпром»', [dz.x + 6, dz.z]]);
+    const res = {};
+    for (const [name, m] of spots) { P.position.set(m[0], P.position.y, m[1]); let worst = 0, at = null, vis = 0;
+      for (let r = 0; r < 4; r++) { sim(30); const V = live(); vis = V.length;
+        for (const p of V) { let n = 0; for (const q of V) if (Math.abs(q.g.position.x - p.g.position.x) < 10 && Math.hypot(q.g.position.x - p.g.position.x, q.g.position.z - p.g.position.z) < 10) n++; if (n > worst) { worst = n; at = p; } } }
+      res[name] = { max_in_10m: worst, visible: vis };
+      if (worst > 10) add('ped_crowds', { where: name, why: worst + ' людей у колі радіусом 10 м (допустимо до 10)', x: r1(at.g.position.x), z: r1(at.g.position.z) }); }
+    info.pedestrians = res;
+    /* збиті */
+    const c = G.CARS.find(c => c.ai && !c.cop && c.kind !== 'tram'); const V = live().filter(p => !p.down).slice(0, 6);
+    if (c && V.length) { const h = c.g.rotation.y; V.forEach(p => pedHit(p, c, 16, Math.sin(h), Math.cos(h)));
+      for (let i = 0; i < 20; i++) V.forEach(p => { if (p.down > 0) pnDown(p, .05); });
+      V.forEach(p => { if (p.down > 0 && (p.g.userData.sp3 || 0) > .05) add('ped_down', { why: 'збитий лежить і переставляє ноги («повзе»)', x: r1(p.g.position.x), z: r1(p.g.position.z) }); });
+      for (let i = 0; i < 300; i++) V.forEach(p => { if (p.down > 0) pnDown(p, .05); });
+      V.forEach(p => { if (p.down > 0 || p.fly || Math.abs(p.g.rotation.x) > .01) add('ped_down', { why: 'збитий не встає за 16 с', x: r1(p.g.position.x), z: r1(p.g.position.z) }); });
+    } else add('test_broken', { step: 'pedestrians', error: 'нема машини чи перехожих для перевірки збитих' });
+    P.position.copy(pp);
+  });
+
   // повертаємо сцену й гравця як були
   for (const f of undo.reverse()) { try { f(); } catch (e) {} }
   try { if (__met.on) metExit(); P.position.copy(p0); } catch (e) {}
