@@ -7,7 +7,7 @@ function El(rect){const L={};return{style:{},offsetWidth:112,classList:{s:new Se
  addEventListener(t,f){(L[t]=L[t]||[]).push(f)},fire(t,e){(L[t]||[]).forEach(f=>f(e))},querySelector(){return this.i||(this.i={style:{}})},
  getBoundingClientRect(){const m=/translate\(([-\d.]+)px,([-\d.]+)px\)/.exec(this.style.transform||'');const dx=m?+m[1]:0,dy=m?+m[2]:0;return{left:rect[0]+dx,top:rect[1]+dy,width:112,height:112}}}}
 const W=393,H=700;const J=El([24,H-24-112]);const cv=El([0,0]);
-const ctx={TOUCHDEV:true,innerWidth:W,innerHeight:H,inCar:null,ADM:{free:false},SET:{cam:1},camYaw:0,camPitch:.3,cv,getComputedStyle:()=>({display:'block'}),$:id=>id==='joy'?J:null};
+const pitchC=v=>Math.max(-.7,Math.min(1.3,v));const ctx={pitchC,TOUCHDEV:true,innerWidth:W,innerHeight:H,inCar:null,ADM:{free:false},SET:{cam:1},camYaw:0,camPitch:.3,cv,getComputedStyle:()=>({display:'block'}),$:id=>id==='joy'?J:null};
 const fn=new Function(...Object.keys(ctx),code+';return {joy,get camYaw(){return camYaw},get tdrag(){return tdrag}}');
 const g=fn(...Object.values(ctx));const T=(id,x,y)=>({identifier:id,clientX:x,clientY:y});const ev=(...t)=>({changedTouches:t,preventDefault(){}});
 let ok=0,bad=0;const chk=(c,m)=>{c?ok++:(bad++,console.log('FAIL',m))};
@@ -64,3 +64,19 @@ console.log(`кнопка дії й камера: ok ${ok}, fail ${bad}`);if(bad
 { // «ВИЙТИ» з машини не має стояти внизу поруч із ГАЗ / ГАЛЬМО / РУЧНИК (19.12: зачіпали на ходу — машина різко зупинялась)
 const t=fs.readFileSync(path.join(__dirname,'..','..','src','index.tpl.html'),'utf8');const okTop=/#tbF\{top:/.test(t)&&!/#tbF[^{]*\{[^}]*bottom:calc\(/.test(t)&&!/id="tbF" style="[^"]*bottom/.test(t);
 console.log(`кнопка ВИЙТИ вгорі: ${okTop?'ok':'FAIL'}`);if(!okTop)process.exitCode=1}
+
+// 4) нахил камери (20.12.2026): можна опустити камеру нижче героя й подивитися вгору; камера не йде під землю
+{const s=fs.readFileSync(path.join(R,'08-ui-hero.js'),'utf8'),L=fs.readFileSync(path.join(R,'09-loop.js'),'utf8');ok=0;bad=0;
+ const a=s.indexOf('const PITCH_LO'),b=s.indexOf("cv.addEventListener('mousedown'");const env=new Function(s.slice(a,b)+';return{PITCH_LO,PITCH_HI,pitchC,camOrbit}')();
+ chk(env.PITCH_LO<=-.6,`можна дивитися знизу: ${env.PITCH_LO}`);chk(env.PITCH_HI>=1.2,`можна дивитися згори: ${env.PITCH_HI}`);chk(env.pitchC(-5)===env.PITCH_LO&&env.pitchC(5)===env.PITCH_HI,'межі тримаються');
+ chk(!/Math\.max\(\.04,Math\.min\(1\.2,camPitch/.test(s),'старої межі .04…1.2 ніде нема (миша, перетягування, дотик)');chk((s.match(/camPitch=pitchC\(/g)||[]).length===3,'миша, перетягування й дотик — через pitchC');
+ chk(/camOrbit\(tp,camYaw,camPitch,dist,TH,inCar\?/.test(L)&&/cam\.lookAt\(tp\.x,camLY,tp\.z\)/.test(L),'цикл бере камеру з camOrbit');
+ const tp={x:0,y:0,z:0},flat=()=>0,hill=(x,z)=>x*.3;
+ // звичайний нахил — як раніше
+ {const[cx,cy,cz,ly]=env.camOrbit(tp,0,.3,6,flat);chk(Math.abs(Math.hypot(cx,cz)-6*Math.cos(.3))<1e-9&&Math.abs(cy-(1.7+6*Math.sin(.3)))<1e-9&&ly===1.6,'нахил .3 як раніше')}
+ // знизу: камера над землею, нижче голови, ближче, погляд угору
+ for(const g of[flat,hill])for(const p of[-.1,-.4,-.7])for(const yaw of[0,1.5,3,4.5]){const[cx,cy,cz,ly]=env.camOrbit(tp,yaw,p,6,g);const up=Math.atan2(ly-cy,Math.hypot(cx,cz));
+  chk(cy>=g(cx,cz)+.6-1e-9||Math.hypot(cx,cz)<=1.1*Math.cos(p)+1e-9,`над землею p=${p} yaw=${yaw}: y=${cy.toFixed(2)} земля=${g(cx,cz).toFixed(2)}`);chk(cy<1.7,`нижче голови p=${p}`);chk(up>0,`дивиться вгору p=${p}`)}
+ {const[,cy,,ly]=env.camOrbit(tp,0,-.7,6,flat),[cx2,cy2,cz2]=env.camOrbit(tp,0,-.7,6,flat);const up=Math.atan2(ly-cy2,Math.hypot(cx2,cz2));chk(up>.6,`знизу видно високо вгору: ${(up*57.3).toFixed(0)}°`)}
+ {const[cx,,cz]=env.camOrbit(tp,0,-.7,11,flat,4.2*.6+1);chk(Math.hypot(cx,cz)>=(4.2*.6+1)*Math.cos(.7)-1e-9,'у машині камера знизу лишається за кузовом')}
+ console.log(`нахил камери: ok ${ok}, fail ${bad}`);if(bad)process.exitCode=1}
