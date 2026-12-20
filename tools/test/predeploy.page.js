@@ -425,6 +425,55 @@
         if (!why || nearX(x, z)) continue; len += L / (n + 1); const key = Math.floor(x / 25) + ',' + Math.floor(z / 25); if (!cells.has(key)) cells.set(key, { why, x: r1(x), z: r1(z), n: 0 }); cells.get(key).n++; } } });
     info.ped_on_road = { metres: Math.round(len), cells: cells.size };
     for (const c of cells.values()) if (c.n >= 3) add('ped_on_road', { why: 'маршрут перехожих іде: ' + c.why, x: c.x, z: c.z }); });
+  /* ---- нахлест покриттів доріг: два різні покриття (асфальт, бруківка, латки, розмітка) на одній висоті з однаковим зсувом глибини — мерехтять одне крізь одне (скриншот 19.12: асфальтові плями на бруківці Сумської) ---- */
+  step('road_overlap', () => {
+    scene.updateMatrixWorld(true); const L = [];
+    scene.traverse(o => { if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return; const m = o.material; if (Array.isArray(m) || !m.polygonOffset || m.transparent) return; /* прозорі наліпки (розмітка) лежать одна на одній навмисно */ const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const s = g.boundingSphere.clone().applyMatrix4(o.matrixWorld); if (s.radius > 600) return; L.push([o, s]); });
+    const rc = new THREE.Raycaster(), dn = new THREE.Vector3(0, -1, 0), seen = new Set(); let n = 0;
+    const probe = (x, z, what) => { const k = Math.round(x / 3) + ',' + Math.round(z / 3); if (seen.has(k)) return; seen.add(k); n++;
+      const y = TH(x, z) + 2; rc.set(new THREE.Vector3(x, y, z), dn); rc.far = 3;
+      const h = rc.intersectObjects(L.filter(([o, s]) => Math.abs(s.center.x - x) < s.radius + 1 && Math.abs(s.center.z - z) < s.radius + 1 && Math.hypot(s.center.x - x, s.center.z - z) < s.radius + 1).map(a => a[0]), false);
+      for (let i = 0; i + 1 < h.length; i++) { const A = h[i], B = h[i + 1], ma = A.object.material, mb = B.object.material;
+        if (ma === mb || Math.abs(A.distance - B.distance) > .012) continue;
+        if (ma.polygonOffsetFactor !== mb.polygonOffsetFactor || ma.polygonOffsetUnits !== mb.polygonOffsetUnits) continue;
+        add('road_overlap', { where: what, why: 'два покриття на одній висоті (різниця ' + Math.round(Math.abs(A.distance - B.distance) * 1000) + ' мм) — мерехтять', x: r1(x), z: r1(z) }); return; } };
+    for (const r of D.roads) { const nm = r.n || r.name || r.t; const w = r.w || 6;
+      for (const q of [r.p[0], r.p[r.p.length - 1]]) probe(q[0], q[1], nm + ' (кінець)');
+      if (r.s === 'sett') for (let i = 1; i < r.p.length; i++) { const [ax, az] = r.p[i - 1], [bx, bz] = r.p[i]; const d = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / (d || 1), uz = (bz - az) / (d || 1);
+        for (let t = 0; t < d; t += 5) for (const o of [-w / 3, 0, w / 3]) probe(ax + ux * t - uz * o, az + uz * t + ux * o, nm); } }
+    for (const c of D.fill || []) probe(c[0] + 1, c[1] + 1, 'латка асфальту');
+    info.road_overlap = { points: n };
+  });
+  /* ---- мости й сходи: кінці стикуються з землею, під ногами нема сходинки вище 0,3 м, крізь настил нічого не стирчить (скриншот 19.12: міст у саду Шевченка висів над схилом, плитка доріжки йшла крізь настил) ---- */
+  step('bridges', () => {
+    const B = window.__BRG; if (!B) { add('test_broken', { step: 'bridges', error: 'нема даних мосту (__BRG)' }); return; }
+    const W = (lx, lz) => [B.cx + lx * Math.cos(B.ang) + lz * Math.sin(B.ang), B.cz - lx * Math.sin(B.ang) + lz * Math.cos(B.ang)];
+    const feet = (x, z) => TH(x, z) + groundH(x, z); /* groundH — висота над рельєфом */
+    const za = -(B.L / 2 + B.a * B.T + 1.5), zb = B.L / 2 + B.b * B.T + 1.5; let worst = 0;
+    for (const lx of [-1.2, 0, 1.2]) { let prev = null;
+      for (let lz = za; lz <= zb; lz += .1) { const [x, z] = W(lx, lz), h = feet(x, z);
+        if (prev != null && Math.abs(h - prev) > .3) { add('bridges', { where: 'міст у саду Шевченка', why: 'перепад під ногами ' + r1(Math.abs(h - prev) * 100) / 100 + ' м', x: r1(x), z: r1(z) }); break; }
+        worst = Math.max(worst, prev == null ? 0 : Math.abs(h - prev)); prev = h; } }
+    // на настилі перша поверхня згори — сам настил
+    scene.updateMatrixWorld(true); const near = []; scene.traverse(o => { if (!o.isMesh || !o.geometry) return; const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const s = g.boundingSphere.clone().applyMatrix4(o.matrixWorld); if (s.radius < 400 && Math.hypot(s.center.x - B.cx, s.center.z - B.cz) < s.radius + B.L) near.push(o); });
+    const rc = new THREE.Raycaster(), dn = new THREE.Vector3(0, -1, 0);
+    for (let lz = -B.L / 2 + .5; lz < B.L / 2; lz += 1) for (const lx of [-1, 0, 1]) { const [x, z] = W(lx, lz); rc.set(new THREE.Vector3(x, B.y + .9, z), dn); rc.far = 2; const h = rc.intersectObjects(near, false)[0];
+      if (h && h.point.y > B.y + .015) add('bridges', { where: 'настил мосту', why: 'над настилом стирчить поверхня на ' + Math.round((h.point.y - B.y) * 100) + ' см', x: r1(x), z: r1(z) }); }
+    info.bridges = { steps: [B.a, B.b], max_step_m: Math.round(worst * 100) / 100 };
+  });
+  /* ---- машини поза дорогами: машини на старті й «ваша машина» мають стояти на проїжджій частині (скриншот 19.12: зелена машина в парку під мостом) ---- */
+  step('cars_off_road', () => {
+    const off = c => roadDist(c.g.position.x, c.g.position.z);
+    for (const c of G.CARS) { if (c.kind === 'tram' || c === window.inCar) continue; const d = off(c);
+      if (d > 1.5) add('cars_off_road', { what: c.mine ? 'ваша машина' : (c.cop ? 'поліція' : c.ai ? 'машина з рухом' : 'стоїть'), why: 'за ' + r1(d) + ' м від краю дороги', x: r1(c.g.position.x), z: r1(c.g.position.z) }); }
+    // «ваша машина» з'являється біля гравця: перевіряємо старт у парку, біля мосту й у центрі
+    const S = G.S, had = S.myCar, mc = G.CARS.find(c => c.mine), pos = mc && mc.g.position.clone();
+    S.myCar = had || 'test'; const spots = [['біля мосту в саду Шевченка', 164, 179], ['майдан Свободи', 300, 0], ['край карти', -300, 400]];
+    for (const [w, x, z] of spots) { myCarSpawn(x, z); const c = G.CARS.find(c => c.mine); if (!c) { add('test_broken', { step: 'cars_off_road', error: 'myCarSpawn не створила машину' }); break; }
+      const d = off(c); if (d > 0) add('cars_off_road', { what: 'ваша машина, старт: ' + w, why: 'з\'явилась за ' + r1(d) + ' м від проїжджої частини', x: r1(c.g.position.x), z: r1(c.g.position.z) }); }
+    const c = G.CARS.find(c => c.mine);
+    if (!had) { if (c) { scene.remove(c.g); G.CARS.splice(G.CARS.indexOf(c), 1); } S.myCar = had; } else if (pos) myCarSpawn(pos.x, pos.z);
+  });
 
   // повертаємо сцену й гравця як були
   for (const f of undo.reverse()) { try { f(); } catch (e) {} }

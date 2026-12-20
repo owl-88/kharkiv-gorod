@@ -262,7 +262,7 @@ if(!b.part&&b.n==='Будинок Торгівлі'){houseKit(b,{gf:4.4,wall:'#d
    window.__smallN=n;window.SMALLC={G,R:MOB||LITE?140:260,t:0}}
 }
 // ================= ДЗЕРКАЛЬНИЙ СТРУМІНЬ =================
-const HZ_=[];function groundH(x,z){const ls=lakeStep(x,z);if(ls>0)return ls;for(const h of HZ_){const dx=x-h.x,dz=z-h.z,lim=h.r||14;if(Math.abs(dx)>lim||Math.abs(dz)>lim)continue;const u=dx*h.ca-dz*h.sa,v=dx*h.sa+dz*h.ca;const y=h.f(u,v);if(y>0)return y}return 0}
+/* висота під ногами над рельєфом. Сходи басейнів каскаду й міст над ними: береться вища поверхня — раніше сходи басейнів перебивали міст, і на краях мосту гравець провалювався крізь настил на сходи під ним (автотест bridges, 20.12) */const HZ_=[];function groundH(x,z){const ls=lakeStep(x,z);for(const h of HZ_){const dx=x-h.x,dz=z-h.z,lim=h.r||14;if(Math.abs(dx)>lim||Math.abs(dz)>lim)continue;const u=dx*h.ca-dz*h.sa,v=dx*h.sa+dz*h.ca;const y=h.f(u,v);if(y>0)return Math.max(y,ls)}return ls>0?ls:0}
 function mirrorStream(x,z){let pool=null,pa=0;for(const a of D.areas){if(a.t!=='water')continue;const cx=a.p.reduce((s,q)=>s+q[0],0)/a.p.length,cz=a.p.reduce((s,q)=>s+q[1],0)/a.p.length;const d=Math.hypot(cx-x,cz-z);if(d>70||d<3)continue;const ar=Math.abs(a.p.reduce((s,q,i)=>{const n=a.p[(i+1)%a.p.length];return s+q[0]*n[1]-n[0]*q[1]},0))/2;if(ar>pa){pa=ar;pool={a,cx,cz}}}
  const ang=pool?Math.atan2(pool.cx-x,pool.cz-z):0;const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ang;scene.add(g);
  const W=mat(0xf7f5ef),G1=mat(0x8d8f8c),G2=mat(0x6f7270),ice=WINTER?mat(0xdbe8ef):new THREE.MeshPhongMaterial({color:0x4f93b5,shininess:120,specular:0xffffff});
