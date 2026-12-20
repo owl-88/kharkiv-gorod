@@ -229,7 +229,7 @@ function buildLake(){if(!LK)return;const W=WINTER;
  // бассейн не проходной (борт), ступени — проходные
  for(const q of LK.pools)for(const r of q.floor){const o=addPoly(r[0],1.2,null);o.tree=1}
  // мост: чугунный, зелёный, с узорными решётками (по фото 2020–2021)
- {const[a,b]=LK.bridge,q=lakePool((a[0]+b[0])/2);const L=Math.hypot(b[0]-a[0],b[1]-a[1]),ang=Math.atan2(b[0]-a[0],b[1]-a[1]),cx=(a[0]+b[0])/2,cz=(a[1]+b[1])/2,y=q.land;
+ {const[a,b]=LK.bridge,q=lakePool((a[0]+b[0])/2);const L=Math.hypot(b[0]-a[0],b[1]-a[1]),ang=Math.atan2(b[0]-a[0],b[1]-a[1]),cx=(a[0]+b[0])/2,cz=(a[1]+b[1])/2,y=q.land+.06;/* настил на 6 см вище берегової плитки: на рівні берега плитка й настил мерехтіли одне крізь одне */
   const G=new THREE.Group();G.position.set(cx,0,cz);G.rotation.y=ang;G.userData.dr=1;scene.add(G);const grn=pbrMat(0x2f4a3b,{metalness:.55,roughness:.5});
   mesh(BOX,granD,0,y-.12,0,3.2,.24,L,G);mesh(BOX,grn,0,y-.42,0,2.9,.36,L-1,G);
   const barT=canvasTex(256,64,(g,w,h)=>{g.clearRect(0,0,w,h);g.strokeStyle='#fff';g.lineWidth=3;g.strokeRect(2,4,w-4,h-8);for(let x=0;x<w;x+=32){g.beginPath();g.ellipse(x+16,h/2,12,20,0,0,7);g.stroke();g.beginPath();g.moveTo(x,4);g.lineTo(x,h-4);g.stroke()}},true);
@@ -237,8 +237,14 @@ function buildLake(){if(!LK)return;const W=WINTER;
   for(const sx of[-1.5,1.5]){const pl=new THREE.Mesh(new THREE.PlaneGeometry(L,1.1),rm);pl.position.set(sx,y+.55,0);pl.rotation.y=Math.PI/2;pl.material.map.repeat.set(L/1.6,1);pl.material.map.wrapS=THREE.RepeatWrapping;G.add(pl);mesh(BOX,grn,sx,y+1.12,0,.08,.06,L,G);
    /* ліхтарі на стовпах перил: класичні скляні ліхтарі з ковпаком (фото dumka від користувача) */for(const zz of[-L/2+.3,0,L/2-.3]){mesh(CYL8,grn,sx,y+1.8,zz,.09,3.6,.09,G);mesh(CYL8,grn,sx,y+.6,zz,.16,1.2,.16,G);const lm=LIN(new THREE.MeshLambertMaterial({color:0xfff2d0,emissive:0xffe3a0,emissiveIntensity:.6}));mesh(CYL8,lm,sx,y+3.85,zz,.2,.5,.2,G);mesh(CYL8,grn,sx,y+4.15,zz,.26,.1,.26,G);mesh(CYL8,grn,sx,y+4.27,zz,.05,.22,.05,G)}}
   /* гранітні тумби на в'їздах моста */{const gt=mat(0xa9a7a2);for(const sx of[-1.9,1.9])for(const zz of[-L/2-.4,L/2+.4]){mesh(BOX,gt,sx,y+.4,zz,.9,.8,.9,G);const c=new THREE.Mesh(new THREE.CylinderGeometry(.45,.45,.9,16,1,false,0,Math.PI),gt);c.rotation.z=Math.PI/2;c.rotation.y=Math.PI/2;c.position.set(sx,y+.8,zz);G.add(c)}}
+  /* сходи з настилу до землі: берег біля кінця моста спадає (північний кінець висів на ~0,5 м над схилом, плитка доріжки проходила крізь настил — скриншот користувача 19.12). Сходинка 16 см, проступ 28 см, поки не дійдемо до землі; під тумбами — гранітний цоколь до землі */
+  const BST={H:.16,T:.28,a:0,b:0,R:0};{const gt=mat(0xa9a7a2);const wTH=(lx,lz)=>TH(cx+lx*Math.cos(ang)+lz*Math.sin(ang),cz-lx*Math.sin(ang)+lz*Math.cos(ang));
+   for(const sg of[-1,1]){let n=0;for(let k=1;k<=14;k++){const lz=sg*(L/2+(k-.5)*BST.T),top=y-k*BST.H;const g=Math.max(wTH(-1.6,lz),wTH(0,lz),wTH(1.6,lz)),gl=Math.min(wTH(-1.6,lz),wTH(0,lz),wTH(1.6,lz));if(y-(k-1)*BST.H-g<.09)break;const bot=gl-.3;mesh(BOX,granD,0,(top+bot)/2,lz,3.2,top-bot,BST.T+.01,G).userData.dr=1;n=k}
+    if(sg<0)BST.a=n;else BST.b=n;for(const sx of[-1.9,1.9]){const lz=sg*(L/2+.4),g=Math.min(wTH(sx-.45,lz-.45),wTH(sx+.45,lz+.45),wTH(sx,lz));if(y-g>.05)mesh(BOX,gt,sx,(y+g-.2)/2,lz,.9,y-g+.2,.9,G)}}
+   BST.R=Math.max(BST.a,BST.b)*BST.T+1;window.__BRG={cx,cz,ang,L,y,a:BST.a,b:BST.b,T:BST.T,H:BST.H}}
   // настил моста — проходной
-  HZ_.push({x:cx,z:cz,ca:Math.cos(-ang),sa:Math.sin(-ang),f:(u,v)=>Math.abs(u)<1.5&&Math.abs(v)<L/2?y-TH(cx+u*Math.cos(ang)+v*Math.sin(ang),cz-u*Math.sin(ang)+v*Math.cos(ang)):0})}
+  /* висота під ногами: настил і сходи. Поворот — той самий, що в групи моста (раніше знак кута був протилежний, і на кінцях моста опора під ногами зміщувалась на кілька метрів убік) */
+  HZ_.push({x:cx,z:cz,r:L/2+BST.R,ca:Math.cos(ang),sa:Math.sin(ang),f:(u,v)=>{if(Math.abs(u)>=1.5)return 0;const X=cx+u*Math.cos(ang)+v*Math.sin(ang),Z=cz-u*Math.sin(ang)+v*Math.cos(ang);const av=Math.abs(v);if(av<L/2)return y-TH(X,Z);const n=v<0?BST.a:BST.b,k=Math.ceil((av-L/2)/BST.T);if(k<1||k>n)return 0;return Math.max(0,y-k*BST.H-TH(X,Z))}})}
  // бетонные вазоны с деревьями на ступенях (по фото: по 4 с каждой стороны)
  const pp=LK.p;const onBand=(x,side)=>{let best=null,bd=1e9;for(let i=0;i<pp.length;i++){const A=pp[i],B=pp[(i+1)%pp.length];if(Math.abs(B[0]-A[0])<5)continue;if(!(x>=Math.min(A[0],B[0])&&x<=Math.max(A[0],B[0])))continue;const t=(x-A[0])/(B[0]-A[0]),z=A[1]+(B[1]-A[1])*t;if(side<0?z<bd:z>-bd){bd=side<0?z:-z;best=[x,z]}}return best};
  const bowl=mat(0x9c9a94),bark=mat(0x4a3a2c);/* висоти абсолютні — не піднімати вдруге (вазони висіли в повітрі) */const meshD=(...a)=>{const o=mesh(...a);o.userData.dr=1;return o};
