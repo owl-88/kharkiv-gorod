@@ -60,6 +60,13 @@ function pnDown(p,dt){const f=p.fly,g=p.g;p.down-=dt;/* лежить нерух�
   f.rx=Math.max(-1.45,f.rx-dt*(air?5:9));g.rotation.x=f.rx;p.fy=f.y;if(!air&&Math.hypot(f.vx,f.vz)<.1&&f.vy===0){p.fy=0}}
  else g.rotation.x=-1.4;
  if(p.down<=0){p.down=0;p.fly=null;p.fy=0;g.rotation.x=0;p.panic=6;p.wait=.6;if(p3Act)p3Act(g,'pick',1.2)}}
+/* хода прохожого: на розгоні корпус трохи вперед, у повороті — нахил у бік повороту; зупинка за кілька кадрів, а не миттєво */
+function pnLean(p,dt){const g=p.g,v=p.v||0,k=Math.min(1,dt*5),acc=(v-(p.v0||0))/(dt||.016);p.v0=v;const tp=Math.max(-.05,Math.min(.12,v*.025+acc*.02)),tr=Math.max(-.1,Math.min(.1,-(p.yr||0)*v*.03));g.rotation.x+=(tp-g.rotation.x)*k;g.rotation.z+=(tr-g.rotation.z)*k}
+function pnStop(p,dt){p.v=(p.v||0)*Math.max(0,1-dt*8);p.v0=p.v;animWalk(p.g,p.v<.2?0:p.v,dt);const k=Math.min(1,dt*5);p.g.rotation.x-=p.g.rotation.x*k;p.g.rotation.z-=p.g.rotation.z*k}
+/* контактна тінь лежачого: пласка на землі під тулубом, а не стоїть «диском» разом із тілом */
+function pnBlob(g){const b=g.userData.blob;if(!b)return;const a=g.rotation.x;if(!a&&!b.rotation.x)return;b.rotation.x=-a;if(a){const X=pnBlob.X||(pnBlob.X=new THREE.Vector3(1,0,0)),v=pnBlob.v||(pnBlob.v=new THREE.Vector3());v.set(0,.9,0).applyAxisAngle(X,a);v.set(0,.03,v.z).applyAxisAngle(X,-a);b.position.copy(v)}else b.position.set(0,.03,0)}
+/* наскільки підняти лежачого над поверхністю: 3D-тіло міряє себе по кістках (p3Lift), проста фігурка лежить на п'ятах — +9 см */
+function pnLift(g){const u=g.userData;return u.r3?(u.lift3||0):(g.rotation.x<-1?.09:0)}
 /* ---------- машини міста: кузов за точкою на смузі ---------- */
 function pnLane(c,s){const G=ROADG;let w=G.list[c.w],i=c.i,d=c.d;let a=w.p[i],b=w.p[i+d];if(!a||!b)return null;let L=Math.hypot(b[0]-a[0],b[1]-a[1])||1;
  if(s>L&&c.nx){const ww=G.list[c.nx[0]],a2=ww&&ww.p[c.nx[1]],b2=ww&&ww.p[c.nx[1]+c.nx[2]];if(a2&&b2){s-=L;w=ww;a=a2;b=b2;L=Math.hypot(b[0]-a[0],b[1]-a[1])||1}}
@@ -114,7 +121,7 @@ function pnLinks(list){const out=list.slice(),C=8,G=new Map(),deg=new Map();
  list.forEach((w,wi)=>{if(!w.r)return;w.r.forEach((id,i)=>{deg.set(id,(deg.get(id)||0)+1);const k=gk(Math.floor(w.p[i][0]/C),Math.floor(w.p[i][1]/C));let c=G.get(k);if(!c)G.set(k,c=[]);c.push([w.p[i][0],w.p[i][1],id,wi])})});
  const CX=[],SX=[];for(const q of D.pts||[]){if(q.t==='cross')CX.push(q);else if(q.t==='signal')SX.push(q)}const nearX=(x,z)=>CX.some(q=>Math.abs(q.x-x)<9&&Math.abs(q.z-z)<9)||SX.some(q=>Math.abs(q.x-x)<22&&Math.abs(q.z-z)<22)/* перехрестя зі світлофором */;
  const seen=new Set(),add=(a,b)=>{const key=a[2]<b[2]?a[2]+'|'+b[2]:b[2]+'|'+a[2];if(seen.has(key)||a[2]===b[2])return;seen.add(key);out.push({p:[[a[0],a[1]],[b[0],b[1]]],r:[a[2],b[2]],t:'link'})};
- const onRoad=(a,b)=>{const L=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(2,Math.ceil(L/1.5));let r=0,bad=false;for(let k=1;k<n;k++){const x=a[0]+(b[0]-a[0])*k/n,z=a[1]+(b[1]-a[1])*k/n;if(roadDist(x,z)<-.4)r+=L/n;if(typeof inFill==='function'&&inFill(x,z))r+=L/n;try{if(blocked(x,z,.15))bad=true}catch(e){}}return bad?1e9:r};
+ const onRoad=(a,b)=>{const L=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(2,Math.ceil(L/1.5));let r=0,bad=false;for(let k=1;k<n;k++){const x=a[0]+(b[0]-a[0])*k/n,z=a[1]+(b[1]-a[1])*k/n;if(roadDist(x,z)<-.4)r+=L/n;if(typeof inFill==='function'&&inFill(x,z))r+=L/n;else if(typeof inSett==='function'&&(inSett(x,z)||inPark(x,z)))r+=L/n;try{if(blocked(x,z,.15))bad=true}catch(e){}}return bad?1e9:r};
  const ST={ends:0,cand:0,blk:0,wide:0,ok:0,det:0};const detour=(a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz)||1,nx=-dz/L,nz=dx/L,mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2;let best=null;for(const o of[1.5,-1.5,3,-3,4.5,-4.5]){const m=[mx+nx*o,mz+nz*o];const r=onRoad(a,m)+onRoad(m,b);if(r<=8&&(!best||r+Math.abs(o)*.3<best[1]))best=[m,r+Math.abs(o)*.3]}return best};window.__pnLS=ST;list.forEach((w,wi)=>{if(!w.r)return;w.r.forEach((id,i)=>{const x=w.p[i][0],z=w.p[i][1],end=(i===0||i===w.p.length-1)&&deg.get(id)===1;const R=end?42:3;if(end)ST.ends++;const cs=[],dts=[];const cx=Math.floor(x/C),cz=Math.floor(z/C),rr=Math.ceil(R/C);
   for(let a=-rr;a<=rr;a++)for(let b=-rr;b<=rr;b++){const L=G.get(gk(cx+a,cz+b));if(!L)continue;for(const q of L){if(q[3]===wi||q[2]===id)continue;const d=Math.hypot(q[0]-x,q[1]-z);if(d>R)continue;
    if(!end){if(onRoad([x,z],q)<.5)cs.push([d,q]);continue}
@@ -204,6 +211,12 @@ function pnDensity(){const cap=pnCap(),M=new Map(),cx=cam.position.x,cz=cam.posi
  const sc=p=>{const d=Math.hypot(p.g.position.x-cx,p.g.position.z-cz);V.set(p.g.position.x,(p.g.position.y||0)+1,p.g.position.z);return((!p.g.visible||!F.containsPoint(V))?1e4:0)+d};
  let hid=0;for(const L of M.values()){if(L.length<=cap)continue;/* спершу ховаємо тих, кого не видно, потім найдальших від камери */
   L.sort((a,b)=>sc(b)-sc(a));for(let i=0;i<L.length-cap;i++){const p=L[i];if(sc(p)<45)continue;p.inb=30+Math.random()*60;p.g.visible=false;p.goal=null;p.xwt=0;hid++}}
+ /* клітинки 20×20 м не ловлять купку на їхньому стику (до 4 клітинок по 6): рахуємо сусідів у колі 10 м. Де там понад 8 людей —
+  тих, кого не видно чи хто далеко, ховаємо, а з видимих розвертаються ті, хто йде в саму купку (користувач 20.12, автотест: 11–12 біля «Держпрому») */
+ const N=new Map(),A=[],now=performance.now();for(const L of M.values())for(const p of L){if(p.inb>0)continue;A.push(p);const k=Math.floor(p.g.position.x/10)*65536+Math.floor(p.g.position.z/10);(N.get(k)||N.set(k,[]).get(k)).push(p)}
+ for(const p of A){if(p.inb>0)continue;const x=p.g.position.x,z=p.g.position.z,i0=Math.floor(x/10),j0=Math.floor(z/10);let n=0,mx=0,mz=0;for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const L=N.get((i0+i)*65536+j0+j);if(L)for(const q of L){if(q===p||q.inb>0)continue;const dx=q.g.position.x-x,dz=q.g.position.z-z;if(dx*dx+dz*dz<100){n++;mx+=dx;mz+=dz}}}
+  if(n<8)continue;if(sc(p)>=45){p.inb=30+Math.random()*60;p.g.visible=false;p.goal=null;p.xwt=0;hid++;continue}
+  if(p.xwt>0||p.wait>0||p.tbT>now)continue;const w=PATHG.list[p.w],a=w&&w.p[p.i],b=w&&w.p[p.i+p.d];if(!a||!b)continue;if((b[0]-a[0])*mx+(b[1]-a[1])*mz>0){pnTurnBack(p);p.tbT=now+15e3}}
  PN.dens={cells:M.size,hid};PN.cell=k=>{const L=M.get(k);return L?L.length:0};return hid}
 const pnCellK=(x,z)=>Math.floor(x/PNC)*65536+Math.floor(z/PNC);
 window.__pnDens=()=>{const M=new Map();for(const p of PEDS){if(p.free||p.crowd||p.cop||p.inb>0||p.w==null)continue;const k=Math.floor(p.g.position.x/PNC)+','+Math.floor(p.g.position.z/PNC);M.set(k,(M.get(k)||0)+1)}return{cap:pnCap(),max:Math.max(0,...M.values()),last:PN.dens}};

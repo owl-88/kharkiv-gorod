@@ -18,6 +18,9 @@
      ped_crowds               понад 10 перехожих у колі 10 м після 2 хв гри (край карти й центр)
      ped_down                 збитий машиною «повзе» або не встає
      car_collision            машина зупиняється поруч із трамваєм чи автобусом у сусідній смузі (або проїжджає крізь кузов)
+     ped_overlap              двоє перехожих стоять одне в одному (ближче 0,35 м)
+     ped_sink                 лежачий перехожий провалюється під тротуар
+     ped_on_road              маршрут перехожих іде бруківкою дороги, смугою дороги чи парковкою (не на переході)
      test_broken              сама перевірка впала або контрольний знімок не збігся — результат не можна вважати чистим
    Попередження (не зупиняють): legacy bumps / buried / onroad з tools/test/check.js.
 
@@ -39,10 +42,10 @@ const baselineFile = arg('--baseline', null);
 fs.mkdirSync(outDir, { recursive: true });
 
 const GATING = ['test_broken', 'code_errors', 'floating_objects', 'floating_buildings', 'ground_holes', 'wall_holes', 'metro_floor_holes', 'metro_wall_holes',
-  'entrances_unreachable', 'paths_through_buildings', 'trees_in_buildings', 'player_stuck', 'islands_unfilled', 'ped_crowds', 'ped_down', 'car_collision'];
+  'entrances_unreachable', 'paths_through_buildings', 'trees_in_buildings', 'player_stuck', 'islands_unfilled', 'ped_crowds', 'ped_down', 'car_collision', 'ped_overlap', 'ped_sink', 'ped_on_road'];
 const NAMES = { test_broken: 'Проверка не сработала', code_errors: 'Ошибки кода', floating_objects: 'Висящие предметы', floating_buildings: 'Висящие дома', ground_holes: 'Дыры в земле',
   wall_holes: 'Дыры в стенах домов', metro_floor_holes: 'Дыры в полу метро', metro_wall_holes: 'Дыры в стенах метро', entrances_unreachable: 'Недоступные входы',
-  paths_through_buildings: 'Дорожки сквозь дома', trees_in_buildings: 'Деревья в домах', player_stuck: 'Застревание игрока', islands_unfilled: 'Острова без асфальта', ped_crowds: 'Толпы прохожих', ped_down: 'Сбитые не встают', car_collision: 'Машины встают без столкновения',
+  paths_through_buildings: 'Дорожки сквозь дома', trees_in_buildings: 'Деревья в домах', player_stuck: 'Застревание игрока', islands_unfilled: 'Острова без асфальта', ped_crowds: 'Толпы прохожих', ped_down: 'Сбитые не встают', car_collision: 'Машины встают без столкновения', ped_overlap: 'Прохожие друг в друге', ped_sink: 'Лежачие под землёй', ped_on_road: 'Прохожие на дороге',
   bumps: 'Ямы и горбы на дорогах (предупр.)', buried: 'Витрины в земле (предупр.)', onroad: 'Предметы на проезжей части (предупр.)' };
 
 const checks = {}; const info = { repo, started: new Date().toISOString() };
@@ -85,6 +88,8 @@ if (!checks.code_errors) {
     for (const q of legacy.floating) put('floating_buildings', { building: q[0], gap_m: q[1], x: q[2], z: q[3] });
     for (const q of legacy.islandsOpen) put('islands_unfilled', { area_m2: q[0], x: q[1], z: q[2] });
     for (const k of ['bumps', 'buried', 'onroad']) for (const q of legacy[k]) put(k, q);
+    // 3D-тіла перехожих (models/people) вантажаться після старту — чекаємо їх для перевірки лежачих (ped_sink)
+    await g.page.waitForFunction('!window.__P3||!__P3.on||__P3.ready', null, { timeout: 120000, polling: 1000 }).catch(() => {});
     const nErr = g.errors.length, nCon = g.consoleErrors.length; // помилки гри до початку перевірок
     const res = JSON.parse(await g.page.evaluate(fs.readFileSync(path.join(here, 'predeploy.page.js'), 'utf8')));
     info.errors_during_checks = g.errors.slice(nErr).concat(g.consoleErrors.slice(nCon)).slice(0, 5);

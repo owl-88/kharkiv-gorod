@@ -81,15 +81,19 @@ function p3Step(r,dt){const H=P3.H,C=H.clips[r.c],nb=H.anim.length;r.t+=dt*(r.ra
  if(r.ov&&r.c!=='die'&&r.c!=='sit'&&r.c!=='drive'&&r.c!=='sitIn'){const A=P3.H.ov[r.ov];for(const n in A)r.bones[P3.FI[n]].quaternion.fromArray(A[n])}
  if(r.old){r.bones[P3.FI.spine_02].quaternion.multiply(P3.stoop)}}
 /* що робить людина: сидить, лежить, йде, біжить, стоїть, говорить, б'є */
-function p3Anim(g,r,dt){const u=g.userData,sp=u.sp3||0,H=P3.H;r.m.rotation.x=0;
+function p3Anim(g,r,dt){const u=g.userData,sp=u.sp3||0,H=P3.H,lift=u.lift3||0;r.m.rotation.x=0;u.lift3=0;
  if(u.act3){const a=u.act3;if(r.c!==a.c||a.t===0)p3Play(r,a.c,a.rate||1,1);a.t+=dt;p3Step(r,dt);if(r.done||a.t>a.d){u.act3=null;r.done=0}return}
- if(g.rotation.x<-1){r.m.rotation.x=-g.rotation.x;r.m.position.y=0;p3Play(r,'die',1,1);p3Step(r,dt);return}
+ if(g.rotation.x<-1){r.m.rotation.x=-g.rotation.x;r.m.position.y=0;p3Play(r,'die',1,1);p3Step(r,dt);p3Lift(g,r,lift);return}
  if(u.sit){p3Play(r,u.sit3||'sit',1);p3Step(r,dt);return}
  if(u.drv){p3Play(r,'drive',1);p3Step(r,dt);return}
- let c='idle',rt=1;if(sp>.15){if(sp<2.4){c='walk';rt=sp/H.clips.walk.v}else if(sp<7.5){c='jog';rt=sp/H.clips.jog.v}else{c='run';rt=sp/H.clips.run.v}if(c!=='walk')rt*=u.cad||1}else if(u.talk3)c='talk';
+ let c='idle',rt=1;if(sp>.15){if(sp<2.4){c='walk';rt=sp/H.clips.walk.v;if(g!==P)rt*=u.cw||(u.cw=.93+Math.random()*.14)/* кожен перехожий — свій темп кроку */}else if(sp<7.5){c='jog';rt=sp/H.clips.jog.v}else{c='run';rt=sp/H.clips.run.v}if(c!=='walk')rt*=u.cad||1}else if(u.talk3)c='talk';
  p3Play(r,c,Math.max(.6,Math.min(1.8,rt)));p3Step(r,dt)}
+/* лежачий (користувач 20.12: «куди NPC провалився?»): поза падіння клала спину, руку й ногу на 15–35 см під бруківку, а на схилі голова йшла ще нижче.
+ Піднімаємо тіло так, щоб кожна кістка з товщиною тіла навколо неї була над поверхнею саме під нею (тротуар і рельєф) */
+const P3LB=[['pelvis',.14],['spine_01',.13],['spine_02',.13],['spine_03',.13],['neck_01',.07],['Head',.11],['upperarm_l',.06],['upperarm_r',.06],['lowerarm_l',.05],['lowerarm_r',.05],['hand_l',.04],['hand_r',.04],['thigh_l',.09],['thigh_r',.09],['calf_l',.06],['calf_r',.06],['foot_l',.05],['foot_r',.05],['ball_l',.03],['ball_r',.03]];
+function p3Lift(g,r,cur){if(g.parent!==scene||!HG)return;r.m.updateMatrixWorld(true);const v=P3.lv||(P3.lv=new THREE.Vector3());let need=0;for(const[k,c]of P3LB){const i=P3.FI[k];if(i==null||!r.bones[i])continue;r.bones[i].getWorldPosition(v);const n=TH(v.x,v.z)+walkH(v.x,v.z)+c-(v.y-cur);if(n>need)need=n}g.userData.lift3=Math.min(.6,need)}
 function p3Show(g,r){const u=g.userData;if(u.r3===r)return;for(const c of g.children)if(!c.userData.blob)c.visible=false;g.add(r.m);u.r3=r;r.c=null;r.old=g.userData.o&&g.userData.o.age==='o'}
-function p3Hide(g){const u=g.userData,r=u.r3;if(!r)return;g.remove(r.m);for(const c of g.children)c.visible=true;u.r3=null;P3.free[r.sex][r.lod].push(r)}
+function p3Hide(g){const u=g.userData,r=u.r3;u.lift3=0;if(!r)return;g.remove(r.m);for(const c of g.children)c.visible=true;u.r3=null;P3.free[r.sex][r.lod].push(r)}
 /* кому дати 3D-тіло: гравцю завжди, далі найближчим до камери в межах P3.far */
 function p3Tick(dt){if(!P3.ready)return;if(P.visible&&P.parent===scene&&!P.userData.r3&&!P3.pf){P3.t=0;P3.pf=1}else if(P.userData.r3)P3.pf=0;/* гравець щойно вийшов з авто — 3D-тіло одразу */P3.t-=dt;if(P3.t<=0){P3.t=.35;const cx=cam.position.x,cz=cam.position.z,L=[];
   P3.all=P3.all.filter(g=>g.parent||g===P);for(const g of P3.all){if(g.userData.st)continue;let vis=g.visible&&g.parent,o=g;while(vis&&o.parent){o=o.parent;if(!o.visible)vis=false}if(!vis||o!==scene){if(g.userData.r3)p3Hide(g);continue}

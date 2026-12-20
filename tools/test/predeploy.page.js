@@ -337,16 +337,18 @@
     const PEDS = G.PEDS, pp = P.position.clone();
     const sim = (sec) => { const dt = .1; for (let k = 0; k < sec * 10; k++) { if (k % 4 === 0) PEDS.forEach(p => { p.g.visible = Math.abs(p.g.position.x - P.position.x) < 150 && Math.abs(p.g.position.z - P.position.z) < 150 && !(p.inb > 0); });
       for (const p of PEDS) { if (p.free) continue; if (p.g.visible) pedTick(p, dt); else if (p.inb > 0) { p.inb -= dt; if (p.inb <= 0) pnInbEnd(p); } else if (p.down > 0) pnDown(p, dt); else { p.s += p.sp * dt; if (p.s >= p.L) pedTick(p, dt); } }
-      lifeTick(dt); } };
+      pedSeparate(dt); lifeTick(dt); } };
     const live = () => PEDS.filter(p => p.g.visible && !p.free && !p.crowd && !p.cop && !(p.inb > 0));
     const spots = []; const u = D.roads.find(r => (r.n || r.name || '') === 'Університетська вулиця');
     if (u) spots.push(['Університетська вулиця (край карти)', u.p.reduce((b, q) => Math.abs(q[1] - 1500) < Math.abs(b[1] - 1500) ? q : b)]);
     const dz = Zs.find(q => q.metro && /Держпром/.test(q.name || '')); if (dz) spots.push(['метро «Держпром»', [dz.x + 6, dz.z]]);
     const res = {};
-    for (const [name, m] of spots) { P.position.set(m[0], P.position.y, m[1]); let worst = 0, at = null, vis = 0;
+    for (const [name, m] of spots) { P.position.set(m[0], P.position.y, m[1]); let worst = 0, at = null, vis = 0, over = 0;
       for (let r = 0; r < 4; r++) { sim(30); const V = live(); vis = V.length;
-        for (const p of V) { let n = 0; for (const q of V) if (Math.abs(q.g.position.x - p.g.position.x) < 10 && Math.hypot(q.g.position.x - p.g.position.x, q.g.position.z - p.g.position.z) < 10) n++; if (n > worst) { worst = n; at = p; } } }
-      res[name] = { max_in_10m: worst, visible: vis };
+        for (const p of V) { let n = 0; for (const q of V) if (Math.abs(q.g.position.x - p.g.position.x) < 10 && Math.hypot(q.g.position.x - p.g.position.x, q.g.position.z - p.g.position.z) < 10) n++; if (n > worst) { worst = n; at = p; } }
+        /* (в) двоє стоять одне в одному (користувач 20.12, фото з майдану Свободи) */
+        const S = V.filter(p => !(p.down > 0)); for (let i = 0; i < S.length; i++) for (let j = i + 1; j < S.length; j++) { const a = S[i].g.position, b = S[j].g.position; const d = Math.hypot(a.x - b.x, a.z - b.z); if (d < .35) { over++; if (over <= 5) add('ped_overlap', { where: name, why: 'двоє перехожих одне в одному (' + Math.round(d * 100) / 100 + ' м між центрами, допустимо від 0,35)', x: r1(a.x), z: r1(a.z) }); } } }
+      res[name] = { max_in_10m: worst, visible: vis, overlaps: over };
       if (worst > 10) add('ped_crowds', { where: name, why: worst + ' людей у колі радіусом 10 м (допустимо до 10)', x: r1(at.g.position.x), z: r1(at.g.position.z) }); }
     info.pedestrians = res;
     /* збиті */
@@ -357,6 +359,19 @@
       for (let i = 0; i < 300; i++) V.forEach(p => { if (p.down > 0) pnDown(p, .05); });
       V.forEach(p => { if (p.down > 0 || p.fly || Math.abs(p.g.rotation.x) > .01) add('ped_down', { why: 'збитий не встає за 16 с', x: r1(p.g.position.x), z: r1(p.g.position.z) }); });
     } else add('test_broken', { step: 'pedestrians', error: 'нема машини чи перехожих для перевірки збитих' });
+    /* (г) лежачий не провалюється під бруківку (користувач 20.12: «куди NPC провалився?»): після удару кулаком і машиною — 3D-тіло (кістки з товщиною тіла)
+       і проста фігурка (вершини) не нижче поверхні тротуару під ними */
+    { const K = live().filter(p => !p.down).sort((a, b) => Math.hypot(a.g.position.x - P.position.x, a.g.position.z - P.position.z) - Math.hypot(b.g.position.x - P.position.x, b.g.position.z - P.position.z)).slice(0, 8);
+      const surf = (x, z) => TH(x, z) + walkH(x, z), v = new THREE.Vector3(); G.cam.position.set(P.position.x, P.position.y + 3, P.position.z);
+      if (c && K.length) { const h = c.g.rotation.y; K.forEach((p, i) => { if (i % 2) p.down = 4; else pedHit(p, c, 14, Math.sin(h), Math.cos(h)); });
+        for (let f = 0; f < 40; f++) { for (const p of K) { if (p.down > 0) pnDown(p, .05); p.g.position.y = surf(p.g.position.x, p.g.position.z) + (p.fy || 0) + pnLift(p.g); pnBlob(p.g); } if (typeof __P3 !== 'undefined' && __P3.ready) { __P3.t = 0; p3Tick(.05); } }
+        let n3 = 0, ns = 0;
+        for (const p of K) { if (!(p.down > 0)) continue; const g = p.g; g.updateMatrixWorld(true); const r = g.userData.r3; let worst = 1e9, what = '';
+          if (r) { n3++; for (const [nm, cl] of P3LB) { const i = __P3.FI[nm]; if (i == null || !r.bones[i]) continue; r.bones[i].getWorldPosition(v); const d = v.y - cl * .5 - surf(v.x, v.z); if (d < worst) { worst = d; what = nm; } } }
+          else { ns++; g.traverse(m => { if (!m.isMesh || !m.visible || m.userData.blob) return; const pos = m.geometry.attributes.position; for (let i = 0; i < pos.count; i += Math.max(1, Math.floor(pos.count / 20))) { v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld); const d = v.y - surf(v.x, v.z); if (d < worst) { worst = d; what = 'фігурка'; } } }); }
+          if (worst < -.03) add('ped_sink', { why: 'лежачий ' + (r ? '(3D-тіло, ' + what + ')' : '(проста фігурка)') + ' на ' + Math.round(-worst * 100) + ' см під поверхнею', x: r1(g.position.x), z: r1(g.position.z) }); }
+        info.ped_sink = { body3d: n3, simple: ns };
+        for (let i = 0; i < 300; i++) K.forEach(p => { if (p.down > 0) pnDown(p, .05); }); } }
     P.position.copy(pp);
   });
 
@@ -394,6 +409,16 @@
       if (!n) add('test_broken', { step: 'car_collision', error: 'не знайшлося вільного місця поруч із трамваєм чи автобусом' });
     } finally { for (const [c, p, ry, sp, v] of saved) { c.g.position.copy(p); c.g.rotation.y = ry; c.sp = sp; c.g.visible = v; } keys.forEach((k, i) => me[k] = ks[i]); }
   });
+  /* ===== 6а. Маршрути перехожих не йдуть проїжджою частиною: бруківка дороги (OSM area:highway, surface=sett), смуги доріг і (для тротуарів, які гра будує сама) парковки.
+     Переходи (точки OSM crossing) не рахуємо. Користувач 20.12: «нпс идут прямо по дороге, это дорога и парковочные места вдоль дороги» ===== */
+  step('ped_on_road', () => { const PG = __PATHG, cells = new Map(); let len = 0;
+    const CX = (D.pts || []).filter(q => q.t === 'cross'), nearX = (x, z) => CX.some(q => Math.abs(q.x - x) < 6 && Math.abs(q.z - z) < 6);
+    PG.list.forEach(w => { if (!w.r || w.cx) return; const sw = w.t !== 'link' && String(w.r[0]).startsWith('sw'); for (let i = 1; i < w.p.length; i++) { const a = w.p[i - 1], b = w.p[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / 1.5));
+      for (let k = 0; k <= n; k++) { const x = a[0] + (b[0] - a[0]) * k / n, z = a[1] + (b[1] - a[1]) * k / n; let why = null;
+        if (inSett(x, z)) why = 'бруківка проїжджої частини'; else if (sw && inPark(x, z)) why = 'парковка'; else if (sw && roadDist(x, z) < -.4) why = 'смуга дороги';
+        if (!why || nearX(x, z)) continue; len += L / (n + 1); const key = Math.floor(x / 25) + ',' + Math.floor(z / 25); if (!cells.has(key)) cells.set(key, { why, x: r1(x), z: r1(z), n: 0 }); cells.get(key).n++; } } });
+    info.ped_on_road = { metres: Math.round(len), cells: cells.size };
+    for (const c of cells.values()) if (c.n >= 3) add('ped_on_road', { why: 'маршрут перехожих іде: ' + c.why, x: c.x, z: c.z }); });
 
   // повертаємо сцену й гравця як були
   for (const f of undo.reverse()) { try { f(); } catch (e) {} }
