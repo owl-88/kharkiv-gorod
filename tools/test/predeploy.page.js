@@ -237,6 +237,28 @@
     info.objects_checked = n;
   });
 
+  // 5в. Висить здалеку: дрібні частини (до ~8 м), які гра ховає за відстанню (SMALLC), не мають бути єдиною опорою для того, що лишається видимим.
+  //     Так верх дзвіниці Успенського собору висів у небі, коли гравець відходив (скрін користувача 19.12).
+  step('float_far', () => {
+    const SC = window.SMALLC; if (!SC || !SC.G) { info.far_checked = 0; return; }
+    const H = new Set(), vis = []; for (const c of SC.G.values()) for (const o of c.o) { o.traverse(q => H.add(q)); vis.push([o, o.visible]); o.visible = true; }
+    const hid = [], keep = [];
+    const put = o => { BX.setFromObject(o); if (BX.isEmpty()) return; const b = [BX.min.x, BX.min.y, BX.min.z, BX.max.x, BX.max.y, BX.max.z, o]; (H.has(o) ? hid : keep).push(b); };
+    for (const o of scene.children) { if (skipTop(o) || o.isInstancedMesh) continue; if (o.isGroup && !H.has(o)) { for (const c of o.children) if (!skipTop(c) && !c.isInstancedMesh) put(c); } else put(o); }
+    const C = 10, idx = L => { const m = new Map(); for (const b of L) { if (b[3] - b[0] > 60 || b[5] - b[2] > 60) continue; for (let i = Math.floor(b[0] / C); i <= Math.floor(b[3] / C); i++) for (let j = Math.floor(b[2] / C); j <= Math.floor(b[5] / C); j++) { const k = i + ',' + j; (m.get(k) || m.set(k, []).get(k)).push(b); } } return m; };
+    const IH = idx(hid), IK = idx(keep), e = 0.1;
+    const near = (I, b, f) => { for (let i = Math.floor(b[0] / C); i <= Math.floor(b[3] / C); i++) for (let j = Math.floor(b[2] / C); j <= Math.floor(b[5] / C); j++) for (const q of I.get(i + ',' + j) || []) { if (q === b || q[0] > b[3] - e || q[3] < b[0] + e || q[2] > b[5] - e || q[5] < b[2] + e) continue; if (f(q)) return q; } return null; };
+    let n = 0;
+    for (const b of keep) {
+      const [x0, y0, z0, x1, , z1, o] = b; if (x1 - x0 > 30 || z1 - z0 > 30) continue;
+      const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; if (y0 - TH(cx, cz) < 2) continue; n++;
+      const sh = near(IH, b, q => q[4] > y0 - 0.6 && q[1] < y0 - 0.05); if (!sh) continue;
+      if (near(IK, b, q => q[6] !== o && q[4] > y0 - 0.6 && q[1] < y0 - 0.05)) continue;
+      add('floating_far', { what: o.name || (o.isGroup ? 'група' : 'меш') + (o.material && o.material.color ? ' #' + o.material.color.getHexString() : ''), height_m: r1(y0 - TH(cx, cz)), x: r1(cx), z: r1(cz) });
+    }
+    for (const [o, v] of vis) o.visible = v; info.far_checked = n;
+  });
+
   /* ===== 6. Дірки в землі: знімок згори (ортокамера), фон пурпуровий — пурпур усередині мапи = дірка =====
      Контроль: плитка далеко за мапою має бути майже вся пурпурова, а плитка в центрі — ні; інакше перевірка зламана. */
   step('ground_holes', () => {

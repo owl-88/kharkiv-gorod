@@ -6,6 +6,7 @@
    Що перевіряє:
      code_errors              синтаксис головного скрипта (node --check), помилки сторінки й консолі під час завантаження і гри
      floating_objects         предмети, що висять над землею/опорою (інстанси й окремі обʼєкти); будинки — legacy floating
+     floating_far             те, що лишається видимим здалеку, але стоїть лише на дрібних частинах, які гра ховає за відстанню
      ground_holes             дірки в землі (знімок згори, крізь сцену видно фон)
      wall_holes               дірки в стінах будинків (промінь з тротуару в стіну не влучає)
      metro_floor_holes        дірки в підлозі станцій метро
@@ -35,9 +36,9 @@ const outDir = path.resolve(arg('--out', path.join(os.tmpdir(), 'predeploy')));
 const baselineFile = arg('--baseline', null);
 fs.mkdirSync(outDir, { recursive: true });
 
-const GATING = ['test_broken', 'code_errors', 'floating_objects', 'floating_buildings', 'ground_holes', 'wall_holes', 'metro_floor_holes', 'metro_wall_holes',
+const GATING = ['test_broken', 'code_errors', 'floating_objects', 'floating_far', 'floating_buildings', 'ground_holes', 'wall_holes', 'metro_floor_holes', 'metro_wall_holes',
   'entrances_unreachable', 'paths_through_buildings', 'trees_in_buildings', 'player_stuck', 'islands_unfilled'];
-const NAMES = { test_broken: 'Проверка не сработала', code_errors: 'Ошибки кода', floating_objects: 'Висящие предметы', floating_buildings: 'Висящие дома', ground_holes: 'Дыры в земле',
+const NAMES = { test_broken: 'Проверка не сработала', code_errors: 'Ошибки кода', floating_objects: 'Висящие предметы', floating_far: 'Висят издали (опора прячется по расстоянию)', floating_buildings: 'Висящие дома', ground_holes: 'Дыры в земле',
   wall_holes: 'Дыры в стенах домов', metro_floor_holes: 'Дыры в полу метро', metro_wall_holes: 'Дыры в стенах метро', entrances_unreachable: 'Недоступные входы',
   paths_through_buildings: 'Дорожки сквозь дома', trees_in_buildings: 'Деревья в домах', player_stuck: 'Застревание игрока', islands_unfilled: 'Острова без асфальта',
   bumps: 'Ямы и горбы на дорогах (предупр.)', buried: 'Витрины в земле (предупр.)', onroad: 'Предметы на проезжей части (предупр.)' };
