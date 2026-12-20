@@ -68,7 +68,9 @@ const ROOFMAT=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.Double
 function tileAdd(x,z,fn){const k=Math.floor(x/TILE)+','+Math.floor(z/TILE);let t=TLQ.get(k);if(!t){t={k,cx:(Math.floor(x/TILE)+.5)*TILE,cz:(Math.floor(z/TILE)+.5)*TILE,fns:[],objs:null};TLQ.set(k,t)}t.fns.push(fn)}
 function tileBuild(t){const n0=scene.children.length;const RX={pos:[],col:[]};const sv=EXB;for(const f of t.fns)f(RX);EXB=sv;
  if(RX.pos.length){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(RX.pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(RX.col,3));g.computeVertexNormals();const mm=new THREE.Mesh(g,ROOFMAT);mm.castShadow=mm.receiveShadow=true;mm.userData.dr=1;scene.add(mm)}
- ornFlush();t.objs=scene.children.slice(n0);for(const o of t.objs)o.userData.tile=t.k;if(t.lm)t.lm.visible=false}
+ ornFlush();t.objs=scene.children.slice(n0);for(const o of t.objs)o.userData.tile=t.k;if(t.lm)t.lm.visible=false;tileSup(t)}
+/* квадрат видно до TL_R (330/600 м), а дрібне SMALLS ховається вже за 200/280 м: якщо дах, навіс чи ярус квадрата стоїть на дрібних колонах — ці колони більше не ховаються (інакше навіс висить у повітрі). Автотест float_far, потоковий режим */
+function tileSup(t){if(typeof SMALLS==='undefined'||!SMALLS.length)return;const x0=t.cx-TILE*.5-20,x1=t.cx+TILE*.5+20,z0=t.cz-TILE*.5-20,z1=t.cz+TILE*.5+20;const L=SMALLS.filter(o=>{const c=o.userData.c;return c&&c.x>x0&&c.x<x1&&c.z>z0&&c.z<z1});if(!L.length)return;const un=supKeep(L,null,t.objs);if(!un.size)return;for(let i=SMALLS.length-1;i>=0;i--)if(un.has(SMALLS[i])){SMALLS[i].visible=true;delete SMALLS[i].userData.c;SMALLS.splice(i,1)}}
 function tileDrop(t){if(!t.objs)return;for(const o of t.objs){scene.remove(o);o.traverse(q=>{if(q.geometry&&q.geometry!==BOX)q.geometry.dispose()})}t.objs=null;if(t.lm)t.lm.visible=true}
 /* дальній план: прості обʼєми типових будинків квартала, поки квартал не завантажено детально — далекі будинки видно, памʼяті мало */
 const LODMAT=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});

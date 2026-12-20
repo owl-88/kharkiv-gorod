@@ -36,9 +36,9 @@ const outDir = path.resolve(arg('--out', path.join(os.tmpdir(), 'predeploy')));
 const baselineFile = arg('--baseline', null);
 fs.mkdirSync(outDir, { recursive: true });
 
-const GATING = ['test_broken', 'code_errors', 'floating_objects', 'floating_far', 'floating_buildings', 'ground_holes', 'wall_holes', 'metro_floor_holes', 'metro_wall_holes',
+const GATING = ['test_broken', 'code_errors', 'floating_objects', 'floating_far', 'cam_in_person', 'floating_buildings', 'ground_holes', 'wall_holes', 'metro_floor_holes', 'metro_wall_holes',
   'entrances_unreachable', 'paths_through_buildings', 'trees_in_buildings', 'player_stuck', 'islands_unfilled'];
-const NAMES = { test_broken: 'Проверка не сработала', code_errors: 'Ошибки кода', floating_objects: 'Висящие предметы', floating_far: 'Висят издали (опора прячется по расстоянию)', floating_buildings: 'Висящие дома', ground_holes: 'Дыры в земле',
+const NAMES = { test_broken: 'Проверка не сработала', code_errors: 'Ошибки кода', floating_objects: 'Висящие предметы', floating_far: 'Висят издали (опора прячется по расстоянию)', cam_in_person: 'Камера внутри человека (метро, вплотную)', floating_buildings: 'Висящие дома', ground_holes: 'Дыры в земле',
   wall_holes: 'Дыры в стенах домов', metro_floor_holes: 'Дыры в полу метро', metro_wall_holes: 'Дыры в стенах метро', entrances_unreachable: 'Недоступные входы',
   paths_through_buildings: 'Дорожки сквозь дома', trees_in_buildings: 'Деревья в домах', player_stuck: 'Застревание игрока', islands_unfilled: 'Острова без асфальта',
   bumps: 'Ямы и горбы на дорогах (предупр.)', buried: 'Витрины в земле (предупр.)', onroad: 'Предметы на проезжей части (предупр.)' };
@@ -91,6 +91,15 @@ if (!checks.code_errors) {
     for (const e of g.errors.slice(0, nErr)) put('code_errors', { where: 'сторінка', error: e.slice(0, 400) });
     for (const e of g.consoleErrors.slice(0, nCon)) if (!/net::ERR_|Failed to load resource/.test(e)) put('code_errors', { where: 'консоль', error: e });
     browserOk = true;
+    // потоковий режим (як у грі): будівлі не злиті, дрібні частини ховаються за відстанню — «висять здалеку» перевіряємо ще й тут
+    await g.browser.close(); g = null;
+    g = await openGame(url, { query: '?check&nofree&noao' });
+    await g.page.evaluate(() => { document.querySelectorAll('[data-lp]').forEach(e => e.remove()); begin(null, 'derzh'); window.__only = ['float_far']; });
+    await g.page.waitForTimeout(5000);
+    const rs = JSON.parse(await g.page.evaluate(fs.readFileSync(path.join(here, 'predeploy.page.js'), 'utf8')));
+    for (const it of (rs.checks.floating_far || { items: [] }).items) put('floating_far', Object.assign({ mode: 'потоковий' }, it));
+    for (const it of (rs.checks.test_broken || { items: [] }).items) put('test_broken', it);
+    info.far_checked_stream = rs.info.far_checked;
   } catch (e) {
     info.browser_error = String(e && e.message || e).slice(0, 800);
   } finally { try { g && await g.browser.close(); } catch (e) {} srv.close(); }

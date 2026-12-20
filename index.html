@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru">
-<head><script>window.__BUILD="20261220104702";window.__CITY="city.json?v=ad1628fcb0";window.__CITYN=3185121</script><link rel="preload" href="city.json?v=ad1628fcb0" as="fetch" crossorigin="anonymous">
+<head><script>window.__BUILD="20261220115244";window.__CITY="city.json?v=ad1628fcb0";window.__CITYN=3185121</script><link rel="preload" href="city.json?v=ad1628fcb0" as="fetch" crossorigin="anonymous">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Харьков. Город</title>
@@ -2061,7 +2061,8 @@ function chunkInstanced(){const skip=new Set();for(const P of Object.values(PK||
   scene.remove(im)}}
 let LIM_BIG=LITE?300:420,LIM_SMALL=LITE?120:170;
 const SMALLS=[];function collectSmall(){const dyn=new Set();for(const c of CARS)dyn.add(c.g);for(const p of PEDS)dyn.add(p.g);dyn.add(P);dyn.add(sky);const B=new THREE.Box3(),S2=new THREE.Sphere();
- for(const o of scene.children){if(dyn.has(o)||o.isInstancedMesh||o.isLight||o===snow||CHUNKS.includes(o))continue;B.setFromObject(o);if(B.isEmpty())continue;B.getBoundingSphere(S2);if(S2.radius<7){o.userData.c=S2.center.clone();SMALLS.push(o)}}}
+ for(const o of scene.children){if(dyn.has(o)||o.isInstancedMesh||o.isLight||o===snow||CHUNKS.includes(o))continue;B.setFromObject(o);if(B.isEmpty())continue;B.getBoundingSphere(S2);if(S2.radius<7){/* високо над землею (яруси дзвіниці, шпилі) — не ховати: інакше верх висить у небі */if(S2.center.y-S2.radius-(HG?TH(S2.center.x,S2.center.z):0)>14)continue;o.userData.c=S2.center.clone();SMALLS.push(o)}}
+  /* опори видимого — теж не ховати (автотест float_far у потоковому режимі) */const un=supKeep(SMALLS,dyn);for(let i=SMALLS.length-1;i>=0;i--)if(un.has(SMALLS[i])){delete SMALLS[i].userData.c;SMALLS.splice(i,1)}window.SMALLS=SMALLS;window.__smallsKeep=un.size}
 let smT=0;function cullSmall(){const cp=cam.position;for(const o of SMALLS){const c=o.userData.c;o.visible=Math.abs(c.x-cp.x)+Math.abs(c.z-cp.z)<(LITE?200:280)}}
 function cullChunks(){if(++smT%10===0&&SMALLS.length)cullSmall();PM.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);FR.setFromProjectionMatrix(PM);const cp=cam.position;
  for(const n of CHUNKS){const d=Math.hypot(n.userData.c.x-cp.x,n.userData.c.z-cp.z)-n.userData.r;if(d>n.userData.far){n.visible=false;continue}SPHt.center.copy(n.userData.c);SPHt.radius=n.userData.r+12;n.visible=d<40||FR.intersectsSphere(SPHt)}}
@@ -2123,11 +2124,14 @@ function hotelKharkiv(b,cx,cz,o){const H=b.h,G=5.2;const gT=canvasTex(512,128,(g
 // всё, что поставлено «на ноль» (деревья, фонари, лавочки, памятники, остановки, вывески…), ставим на рельеф
 /* пам'ять: після завантаження на відеокарту статичні вершини й полотна текстур у JS більше не потрібні — звільняємо (iPhone вивантажував вкладку) */
 /* опора не ховається раніше за те, що на ній стоїть: якщо видиме здалеку (балка, дах, ярус дзвіниці) спирається лише на дрібні частини, що ховаються за відстанню, — ці частини теж лишаються видимими. Після посадки на рельєф (liftScene), бо висоти тоді остаточні. Автотест float_far */
-function smallFix(){if(!window.SMALLC)return;const H=new Map(),hid=[],keep=[],B=new THREE.Box3(),gy=(o,x,z)=>HG?TH(x,z):0;const G=SMALLC.G;for(const c of G.values())for(const o of c.o){B.setFromObject(o);H.set(o,c);hid.push([B.min.x,B.min.y,B.min.z,B.max.x,B.max.y,B.max.z,o])}
-    for(const o of scene.children){if(SMALLC.dyn.has(o)||o.userData.dyn||o.isInstancedMesh||o.isLight||o.isPoints||o.isSprite||o.isLine)continue;const L=o.isGroup&&!H.has(o)?o.children:[o];for(const q of L){if(H.has(q)||q.isInstancedMesh)continue;B.setFromObject(q);if(B.isEmpty()||B.max.x-B.min.x>30||B.max.z-B.min.z>30)continue;const cx=(B.min.x+B.max.x)/2,cz=(B.min.z+B.max.z)/2;if(B.min.y-gy(o,cx,cz)<2)continue;keep.push([B.min.x,B.min.y,B.min.z,B.max.x,B.max.y,B.max.z,q])}}
+/* hidL — об'єкти, що ховаються за відстанню; вертає ті з них, що мусять лишатися видимими (опори видимого, ланцюжком) */
+function supKeep(hidL,dyn,keepL){const H=new Set(hidL),hid=[],keep=[],B=new THREE.Box3(),gy=(x,z)=>HG?TH(x,z):0;for(const o of hidL){B.setFromObject(o);if(!B.isEmpty())hid.push([B.min.x,B.min.y,B.min.z,B.max.x,B.max.y,B.max.z,o])}
+    for(const o of keepL||scene.children){if(dyn&&dyn.has(o)||o.userData.dyn||o.isInstancedMesh||o.isLight||o.isPoints||o.isSprite||o.isLine)continue;const L=o.isGroup&&!H.has(o)?o.children:[o];for(const q of L){if(H.has(q)||q.isInstancedMesh)continue;B.setFromObject(q);if(B.isEmpty()||B.max.x-B.min.x>30||B.max.z-B.min.z>30)continue;const cx=(B.min.x+B.max.x)/2,cz=(B.min.z+B.max.z)/2;if(B.min.y-gy(cx,cz)<2)continue;keep.push([B.min.x,B.min.y,B.min.z,B.max.x,B.max.y,B.max.z,q])}}
     const C=10,I=new Map();for(const b of hid)for(let i=Math.floor(b[0]/C);i<=Math.floor(b[3]/C);i++)for(let j=Math.floor(b[2]/C);j<=Math.floor(b[5]/C);j++){const k=i+','+j;(I.get(k)||I.set(k,[]).get(k)).push(b)}
-    /* ланцюжок: відкрита опора сама може стояти на схованій (поверхи один на одному) */const e=.1,un=new Set();let st=keep;while(st.length){const nx=[];for(const b of st){if(b[1]-gy(null,(b[0]+b[3])/2,(b[2]+b[5])/2)<2)continue;for(let i=Math.floor(b[0]/C);i<=Math.floor(b[3]/C);i++)for(let j=Math.floor(b[2]/C);j<=Math.floor(b[5]/C);j++)for(const q of I.get(i+','+j)||[]){if(un.has(q[6])||q[0]>b[3]-e||q[3]<b[0]+e||q[2]>b[5]-e||q[5]<b[2]+e)continue;if(q[4]>b[1]-.6&&q[1]<b[1]-.05){un.add(q[6]);nx.push(q)}}}st=nx}
-    for(const o of un){const c=H.get(o),i=c.o.indexOf(o);if(i>=0)c.o.splice(i,1)}window.__smallKeep=un.size}
+    /* ланцюжок: відкрита опора сама може стояти на схованій (поверхи один на одному) */const e=.1,un=new Set();let st=keep;while(st.length){const nx=[];for(const b of st){if(b[1]-gy((b[0]+b[3])/2,(b[2]+b[5])/2)<2)continue;for(let i=Math.floor(b[0]/C);i<=Math.floor(b[3]/C);i++)for(let j=Math.floor(b[2]/C);j<=Math.floor(b[5]/C);j++)for(const q of I.get(i+','+j)||[]){if(un.has(q[6])||q[0]>b[3]-e||q[3]<b[0]+e||q[2]>b[5]-e||q[5]<b[2]+e)continue;if(q[4]>b[1]-.6&&q[1]<b[1]-.05){un.add(q[6]);nx.push(q)}}}st=nx}
+    return un}
+function smallFix(){if(!window.SMALLC)return;const L=[],cell=new Map();for(const c of SMALLC.G.values())for(const o of c.o){L.push(o);cell.set(o,c)}const un=supKeep(L,SMALLC.dyn);
+    for(const o of un){const c=cell.get(o),i=c.o.indexOf(o);if(i>=0)c.o.splice(i,1)}window.__smallKeep=un.size}
 /*@@MOD:05-stream@@*/
 function freeStatic(){if(/[?&]nofree/.test(location.search))return;const dyn=new Set(),dg=new Set(),dt=new Set();const mark=o=>o&&o.traverse(q=>{dyn.add(q);if(q.geometry)dg.add(q.geometry);const ms=Array.isArray(q.material)?q.material:[q.material];for(const m of ms)if(m)for(const k of['map','normalMap','emissiveMap','alphaMap'])if(m[k])dt.add(m[k])});
  for(const c of CARS)mark(c.g);for(const p of PEDS)mark(p.g);mark(P);mark(sky);mark(snow);for(const c of(window.COPS||[]))mark(c.g);
@@ -2198,7 +2202,9 @@ const ROOFMAT=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.Double
 function tileAdd(x,z,fn){const k=Math.floor(x/TILE)+','+Math.floor(z/TILE);let t=TLQ.get(k);if(!t){t={k,cx:(Math.floor(x/TILE)+.5)*TILE,cz:(Math.floor(z/TILE)+.5)*TILE,fns:[],objs:null};TLQ.set(k,t)}t.fns.push(fn)}
 function tileBuild(t){const n0=scene.children.length;const RX={pos:[],col:[]};const sv=EXB;for(const f of t.fns)f(RX);EXB=sv;
  if(RX.pos.length){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(RX.pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(RX.col,3));g.computeVertexNormals();const mm=new THREE.Mesh(g,ROOFMAT);mm.castShadow=mm.receiveShadow=true;mm.userData.dr=1;scene.add(mm)}
- ornFlush();t.objs=scene.children.slice(n0);for(const o of t.objs)o.userData.tile=t.k;if(t.lm)t.lm.visible=false}
+ ornFlush();t.objs=scene.children.slice(n0);for(const o of t.objs)o.userData.tile=t.k;if(t.lm)t.lm.visible=false;tileSup(t)}
+/* квадрат видно до TL_R (330/600 м), а дрібне SMALLS ховається вже за 200/280 м: якщо дах, навіс чи ярус квадрата стоїть на дрібних колонах — ці колони більше не ховаються (інакше навіс висить у повітрі). Автотест float_far, потоковий режим */
+function tileSup(t){if(typeof SMALLS==='undefined'||!SMALLS.length)return;const x0=t.cx-TILE*.5-20,x1=t.cx+TILE*.5+20,z0=t.cz-TILE*.5-20,z1=t.cz+TILE*.5+20;const L=SMALLS.filter(o=>{const c=o.userData.c;return c&&c.x>x0&&c.x<x1&&c.z>z0&&c.z<z1});if(!L.length)return;const un=supKeep(L,null,t.objs);if(!un.size)return;for(let i=SMALLS.length-1;i>=0;i--)if(un.has(SMALLS[i])){SMALLS[i].visible=true;delete SMALLS[i].userData.c;SMALLS.splice(i,1)}}
 function tileDrop(t){if(!t.objs)return;for(const o of t.objs){scene.remove(o);o.traverse(q=>{if(q.geometry&&q.geometry!==BOX)q.geometry.dispose()})}t.objs=null;if(t.lm)t.lm.visible=true}
 /* дальній план: прості обʼєми типових будинків квартала, поки квартал не завантажено детально — далекі будинки видно, памʼяті мало */
 const LODMAT=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
@@ -3192,20 +3198,30 @@ function p3Load(){if(!P3.on)return;const v=window.__BUILD||'';fetch('models/peop
  P3.AI=H.anim.map(n=>H.bones.findIndex(b=>b.n===n));P3.FI={};H.bones.forEach((b,i)=>P3.FI[b.n]=i);
  const L=new THREE.TextureLoader(),tx=(f,s)=>{const t=L.load('models/people/'+f+'?v='+v);t.flipY=false;t.encoding=THREE.sRGBEncoding;if(s)t.wrapS=t.wrapT=THREE.RepeatWrapping;return t};
  /* одяг: згладжена форма тіла (без «рельєфу м'язів»), куртка падає від грудей, товщина по нормалі */
- const cmat=t=>{const m=new THREE.MeshLambertMaterial({map:t,vertexColors:true,skinning:true});m.onBeforeCompile=s=>{s.vertexShader='attribute vec3 cm;attribute vec3 sd;attribute vec3 cd;attribute vec3 sn;attribute vec3 cf;\nvarying float vCm;varying vec3 vCf;varying vec3 vP;varying float vDs;\n'+s.vertexShader.replace('#include <beginnormal_vertex>','vec3 p3n=normalize(mix(normal,sn,cm.x));vec3 objectNormal=p3n;').replace('#include <begin_vertex>','#include <begin_vertex>\nvCm=cm.x;vCf=cf;vP=position;transformed+=sd*cm.x+cd*cm.z+p3n*cm.y;').replace('#include <project_vertex>','#include <project_vertex>\nvDs=-mvPosition.z;');
-  s.fragmentShader='varying float vCm;varying vec3 vCf;varying vec3 vP;varying float vDs;\n'+s.fragmentShader.replace('#include <map_fragment>','#ifdef USE_MAP\nvec4 texelColor=mapTexelToLinear(texture2D(map,vUv));diffuseColor*=mix(texelColor,vec4(1.),vCm);\n#endif\n'+P3FAB)};m.customProgramCacheKey=()=>'p3body';return m};
- P3.mat={m:cmat(tx('body_m.jpg')),f:cmat(tx('body_f.jpg'))};
+ const cmat=t=>{const m=new THREE.MeshLambertMaterial({map:t,skinning:true}),U=m.userData.u={uCoat:{value:new THREE.Color()},uPants:{value:new THREE.Color()},uShoe:{value:new THREE.Color()},uGlove:{value:new THREE.Color()},uCol:{value:new THREE.Color()},uSkin:{value:new THREE.Color(1,1,1)},uA:{value:new THREE.Vector4(9,9,-9,0)},uB:{value:new THREE.Vector4()},uC:{value:new THREE.Vector4()}};m.onBeforeCompile=s=>{Object.assign(s.uniforms,U);s.vertexShader='attribute vec3 cm;attribute vec3 sd;attribute vec3 cd;attribute vec3 sn;attribute vec3 cf;\nvarying float vCm;varying vec3 vCf;varying vec3 vP;varying float vDs;\n'+s.vertexShader.replace('#include <beginnormal_vertex>','vec3 p3n=normalize(mix(normal,sn,cm.x));vec3 objectNormal=p3n;').replace('#include <begin_vertex>','#include <begin_vertex>\nvCm=cm.x;vCf=cf;vP=position;transformed+=sd*cm.x+cd*cm.z+p3n*cm.y;').replace('#include <project_vertex>','#include <project_vertex>\nvDs=-mvPosition.z;');
+  s.fragmentShader='varying float vCm;varying vec3 vCf;varying vec3 vP;varying float vDs;uniform vec3 uCoat,uPants,uShoe,uGlove,uCol,uSkin;uniform vec4 uA,uB,uC;\n'+s.fragmentShader.replace('#include <map_fragment>',P3CLS+P3FAB)};m.customProgramCacheKey=()=>'p3body';return m};
+ P3.tex={m:tx('body_m.jpg'),f:tx('body_f.jpg')};P3.cmat=cmat;
  const ht=tx('hair.jpg',1);P3.hairM={};P3.hm=c=>P3.hairM[c]||(P3.hairM[c]=LIN(new THREE.MeshLambertMaterial({color:c,map:ht})));P3.eyeM=new THREE.MeshLambertMaterial({map:tx('eye.jpg')});
  P3.rmC={};P3.rm=c=>P3.rmC[c]||(P3.rmC[c]=LIN(new THREE.MeshLambertMaterial({color:c})));P3.skC={};P3.skM=c=>P3.skC[c]||(P3.skC[c]=LIN(new THREE.MeshLambertMaterial({color:c,skinning:true,side:THREE.DoubleSide})));P3.stoop=new THREE.Quaternion().fromArray(H.stoop);P3.ready=true}).catch(e=>console.warn('people3d:',e))}
 /* фактура тканин у шейдері (координати тіла в позі спокою, тож візерунок «пришитий» до одягу): cf.x — тканина (1 куртка, 2 пуховик, 3 пальто, 4 штани, 5 взуття, 6 шарф), cf.y — низ куртки (для кишень) або біла підошва; дрібний візерунок згасає з відстанню, щоб не мерехтів */
-const P3FAB=`if(vCf.x>.5){vec3 q=vP;float ax=abs(q.x),k=1.,fa=clamp(1.-vDs/9.,0.,1.);float nz=fract(sin(dot(floor(q*230.),vec3(12.9898,78.233,37.719)))*43758.5453);
- if(vCf.x<1.5)k=1.+fa*(.06*nz-.03);
- else if(vCf.x<2.5){float b=fract(q.y*8.5+.25);k=.8+.26*sin(3.14159*b)+fa*(.04*nz-.02);}
- else if(vCf.x<3.5)k=1.+fa*(.12*nz-.06);
- else if(vCf.x<4.5){k=1.+fa*(.09*step(.5,fract((q.y+ax)*90.))-.045+.04*nz);}
- else if(vCf.x<5.5){if(vCf.y>.5&&q.y<.028)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.78,.78,.76),.9);else if(q.y<.016)k=.6;}
- else if(vCf.x<6.5)k=1.+fa*.12*(step(.5,fract(q.x*70.))-.5);
- if(vCf.x<3.5&&q.z>.02&&vCf.y>.1){float py=vCf.y+.05;if(ax>.075&&ax<.17&&q.y>py&&q.y<py+.135){k*=.86;if(q.y>py+.112)k*=.72;}}
+/* межі одягу рахуються для кожної точки за положенням у позі спокою, а не змішуються між вершинами (раніше — білі манжети і рвані краї) */
+const P3CLS=`vec4 texelColor=mapTexelToLinear(texture2D(map,vUv));vec3 cc=uCoat;float fab=uB.x,fy=uB.z,cl=1.,ay=abs(vP.x);
+if(ay>uA.x){if(uB.y>.5){cc=uGlove;fab=0.;fy=0.;}else cl=0.;}
+else if(ay>uA.y)cl=0.;
+else if(vCf.z>.5){if(vP.y>uA.z)cl=0.;else{cc=uCol;fab=uC.x;fy=0.;}}
+else if(vP.y<uC.z){cc=uShoe;fab=5.;fy=uB.w;}
+else if(vP.y<uA.w){cc=uPants;fab=4.;fy=0.;}
+else{float kk=1.;if(uC.y!=1.){if(vP.y<uA.w+.022)kk=.78;else if(ay<.011&&vP.z>.02&&vP.y>.894)kk=uC.y==2.?.8:.45;if(uC.y==0.&&ay>uC.w-.05)kk*=.8;}cc*=kk;}
+diffuseColor.rgb*=mix(texelColor.rgb*uSkin,cc,cl);
+`;
+const P3FAB=`if(fab>.5&&cl>.5){vec3 q=vP;float ax=abs(q.x),k=1.,fa=clamp(1.-vDs/9.,0.,1.);float nz=fract(sin(dot(floor(q*230.),vec3(12.9898,78.233,37.719)))*43758.5453);
+ if(fab<1.5)k=1.+fa*(.06*nz-.03);
+ else if(fab<2.5){float b=fract(q.y*8.5+.25);k=.8+.26*sin(3.14159*b)+fa*(.04*nz-.02);}
+ else if(fab<3.5)k=1.+fa*(.12*nz-.06);
+ else if(fab<4.5){k=1.+fa*(.09*step(.5,fract((q.y+ax)*90.))-.045+.04*nz);}
+ else if(fab<5.5){if(fy>.5&&q.y<.028)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.78,.78,.76),.9);else if(q.y<.016)k=.6;}
+ else if(fab<6.5)k=1.+fa*.12*(step(.5,fract(q.x*70.))-.5);
+ if(fab<3.5&&q.z>.02&&fy>.1){float py=fy+.05;if(ax>.075&&ax<.17&&q.y>py&&q.y<py+.135){k*=.86;if(q.y>py+.112)k*=.72;}}
  diffuseColor.rgb*=k;}`;
 /* поза поверх руху: телефон у правій руці, сумка в лівій */
 const P3A={phone:{upperarm_r:0,lowerarm_r:1,hand_r:2},bag:{upperarm_l:0,lowerarm_l:1,hand_l:2}};
@@ -3213,7 +3229,7 @@ function p3Rig(sex,lod){const fr=P3.free[sex][lod];if(fr.length)return fr.pop();
  const bones=B.map(b=>{const o=new THREE.Bone();o.position.fromArray(b.t);o.quaternion.fromArray(b.q);return o});B.forEach((b,i)=>{if(b.p>=0)bones[b.p].add(bones[i])});
  const base=P3.body[sex][lod],g=new THREE.BufferGeometry();for(const k in base.attributes)g.setAttribute(k,base.attributes[k]);g.setIndex(base.index);g.boundingSphere=base.boundingSphere;const n=base.attributes.position.count;
  g.setAttribute('color',new THREE.BufferAttribute(new Float32Array(n*3),3));g.setAttribute('cm',new THREE.BufferAttribute(new Float32Array(n*3),3));g.setAttribute('cf',new THREE.BufferAttribute(new Float32Array(n*3),3));
- const m=new THREE.SkinnedMesh(g,P3.mat[sex]);m.add(bones[0]);m.updateMatrixWorld(true);m.bind(new THREE.Skeleton(bones));m.castShadow=true;
+ const m=new THREE.SkinnedMesh(g,P3.cmat(P3.tex[sex]));m.add(bones[0]);m.updateMatrixWorld(true);m.bind(new THREE.Skeleton(bones));m.castShadow=true;
  /* голова й кисті: групи з осями як у світі в позі спокою, щоб зачіски й речі стояли рівно */const grp=(b,q)=>{const o=new THREE.Group();o.quaternion.fromArray(q);bones[P3.FI[b]].add(o);return o};
  const head=grp('Head',H.headQ[sex]),hR=grp('hand_r',H.handQ[sex].r),hL=grp('hand_l',H.handQ[sex].l);
  /* верх спини в координатах тіла в позі спокою: капюшон і кінці шарфа */const chest=new THREE.Group();{const sb=bones[P3.FI.spine_03];sb.updateMatrixWorld(true);new THREE.Matrix4().copy(sb.matrixWorld).invert().decompose(chest.position,chest.quaternion,chest.scale);sb.add(chest)}
@@ -3240,6 +3256,9 @@ function p3Dress(r,o){const k=JSON.stringify(o);if(r.key===k)return;r.key=k;cons
   else if(zi===5){if(y>hem){c=cc;t=th*1.6;fb=fab;fy=pky}else{c=pc;t=.012;fb=4}}
   else{c=sc;t=.012;fb=5;fy=wh}
   if(c){let k=1;if(c===cc&&zi>=3&&coatT!=='tee'&&y<hem+.022)k=.78;/* смуга низу куртки */else if(c===cc&&(zi===2||zi===3)){const zf=p[i*3+2];if(coatT!=='tee'&&x<.011&&zf>.02)k=coatT==='coat'?.8:.45;/* блискавка або застібка */}if(c===cc&&zi===2&&coatT!=='tee'&&coatT!=='coat'&&x>xc-.05)k*=.8;/* трикотажні манжети рукавів */C[i*3]=c.r*k;C[i*3+1]=c.g*k;C[i*3+2]=c.b*k;M[i*3]=1}else{C[i*3]=skc[0];C[i*3+1]=skc[1];C[i*3+2]=skc[2];M[i*3]=0}M[i*3+1]=t;M[i*3+2]=sh;F[i*3]=fb;F[i*3+1]=fy}
+ {const U=r.m.material.userData.u,S=(a,c)=>a.value.setRGB(c.r,c.g,c.b);S(U.uCoat,cc);S(U.uPants,pc);S(U.uShoe,sc);if(gc)S(U.uGlove,gc);S(U.uCol,fc||cc);U.uSkin.value.setRGB(skc[0],skc[1],skc[2]);
+  U.uA.value.set(xc-.004,coatT==='tee'?.36:xc-.004,fc?hy-.025:col?hy-col:-9,hem);U.uB.value.set(fab,gc?1:0,pky,wh);U.uC.value.set(fc?6:fab,coatT==='tee'?1:coatT==='coat'?2:0,.09,xc)}
+ for(let i=0;i<n;i++)F[i*3+2]=z[i]===0?1:0;
  g.attributes.color.needsUpdate=g.attributes.cm.needsUpdate=g.attributes.cf.needsUpdate=true;
  /* капюшон на спині (куртка, пуховик) і кінці шарфа на грудях — на кістці верху спини */{const ch=r.chest;while(ch.children.length)ch.remove(ch.children[0]);const ny=hy-(fem?.075:.09);
   if(o.hood&&(coatT==='jacket'||coatT==='puffer')){const hd2=new THREE.Mesh(P3.DOME||(P3.DOME=new THREE.SphereGeometry(1,18,9,0,Math.PI*2,0,Math.PI/2)),P3.rm(o.coat||0x2c4a7a));hd2.scale.set(.13,.15,.075);hd2.rotation.x=Math.PI*.62;hd2.position.set(0,ny-.06,-(fem?.15:.165)-th);hd2.castShadow=r.lod===0;ch.add(hd2)}
@@ -3279,7 +3298,7 @@ function p3Anim(g,r,dt){const u=g.userData,sp=u.sp3||0,H=P3.H;r.m.rotation.x=0;
  let c='idle',rt=1;if(sp>.15){if(sp<2.4){c='walk';rt=sp/H.clips.walk.v}else if(sp<7.5){c='jog';rt=sp/H.clips.jog.v}else{c='run';rt=sp/H.clips.run.v}if(c!=='walk')rt*=u.cad||1}else if(u.talk3)c='talk';
  p3Play(r,c,Math.max(.6,Math.min(1.8,rt)));p3Step(r,dt)}
 function p3Show(g,r){const u=g.userData;if(u.r3===r)return;for(const c of g.children)if(!c.userData.blob)c.visible=false;g.add(r.m);u.r3=r;r.c=null;r.old=g.userData.o&&g.userData.o.age==='o'}
-function p3Hide(g){const u=g.userData,r=u.r3;if(!r)return;g.remove(r.m);for(const c of g.children)c.visible=true;u.r3=null;P3.free[r.sex][r.lod].push(r)}
+function p3Hide(g){const u=g.userData,r=u.r3;if(!r)return;g.remove(r.m);r.m.visible=true;for(const c of g.children)c.visible=true;u.r3=null;P3.free[r.sex][r.lod].push(r)}
 /* кому дати 3D-тіло: гравцю завжди, далі найближчим до камери в межах P3.far */
 function p3Tick(dt){if(!P3.ready)return;if(P.visible&&P.parent===scene&&!P.userData.r3&&!P3.pf){P3.t=0;P3.pf=1}else if(P.userData.r3)P3.pf=0;/* гравець щойно вийшов з авто — 3D-тіло одразу */P3.t-=dt;if(P3.t<=0){P3.t=.35;const cx=cam.position.x,cz=cam.position.z,L=[];
   P3.all=P3.all.filter(g=>g.parent||g===P);for(const g of P3.all){if(g.userData.st)continue;let vis=g.visible&&g.parent,o=g;while(vis&&o.parent){o=o.parent;if(!o.visible)vis=false}if(!vis||o!==scene){if(g.userData.r3)p3Hide(g);continue}
@@ -3297,6 +3316,8 @@ function p3Enter(c){if(!P3.ready)return;const o=P.userData.o||{},sex=(o.sex?o.se
 function p3Ghosts(dt){if(!P3.gh)return;for(let i=P3.gh.length-1;i>=0;i--){const q=P3.gh[i],c=q.c.g,a=c.rotation.y,lx=Math.cos(a),lz=-Math.sin(a);q.t+=dt;
   q.g.position.set(c.position.x+lx*(.95-Math.min(.5,q.t*.6))+Math.sin(a)*.25,c.position.y,c.position.z+lz*(.95-Math.min(.5,q.t*.6))+Math.cos(a)*.25);q.g.rotation.y=Math.atan2(lx,lz);p3Step(q.r,dt);
   if(q.t>.85||inCar!==q.c){scene.remove(q.g);q.g.remove(q.r.m);P3.free[q.r.sex][0].push(q.r);P3.gh.splice(i,1)}}}
+/* людина впритул до камери не малюється: у метро від першої особи пасажир, що стоїть упритул до героя, опинявся навколо камери — «камера в шапці» (скрін користувача 19.12). Героя це не стосується. Автотест cam_in_person */
+function p3NearCam(){const c=cam.position,v=P3.wv2||(P3.wv2=new THREE.Vector3());let n=0;for(const g of P3.all){const r=g.userData.r3;if(!r||g===P)continue;g.getWorldPosition(v);const dy=c.y-v.y,s=g.scale.y*(g.parent&&g.parent.scale?g.parent.scale.y:1),near=Math.hypot(v.x-c.x,v.z-c.z)<.7&&dy>-.3&&dy<2.2*s;if(r.m.visible===near)r.m.visible=!near;if(near)n++}P3.nearN=n}
 /*@@MOD:07-people-vehicles@@*/
 function person(o){o=o||{};const G=pgeo();const g=new THREE.Group();const add=(par,geo,c,x,y,z,sx,sy,sz)=>{const m=new THREE.Mesh(geo,mat(c));m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=true;par.add(m);return m};
  const coat=o.coat||0x2c4a7a,pants=o.pants||0x22252a,skin=o.skin||0xe3b896,shoe=o.shoe||0x17171a,fem=o.sex?o.sex==='f':!!o.f,old=o.age==='o';g.__fem=fem;let hair=o.hair||0x3a2a1e;if(old)hair=new THREE.Color(hair).lerp(new THREE.Color(0xb4b4b0),.72).getHex();/* літні — сиве волосся */
@@ -4453,7 +4474,7 @@ function step(dt,now){
  for(let k=1;k<=8;k++){const f=k/8;const o=blocked(tp.x+(cx-tp.x)*f,tp.z+(cz-tp.z)*f,.2);if(o&&o!==true&&!o.tree&&(o.base||0)+o.h>cy-1){const ff=Math.max(.45,(k-1)/8+.02);cx=tp.x+(cx-tp.x)*ff;cz=tp.z+(cz-tp.z)*ff;cy=tp.y+1.7+(cy-tp.y-1.7)*ff+(1-ff)*2.6;/* біля стіни камера не впирається в потилицю — трохи піднімається */break}}
  /* у квартирі/метро близька площина відсікання 5 см (а не 50): інакше біля стіни камера «прорізала» її і було видно небо */{const nr=((APT.on||MET.on)&&!inCar)?.05:.5;if(cam.near!==nr){cam.near=nr;cam.updateProjectionMatrix()}}
  if(admFreeTick(dt)){}else if((APT.on||MET.on)&&!inCar){/* у квартирі — вигляд від першої особи (кімнати тісні для камери з-за спини) */P.visible=false;{/* ширший кут огляду в квартирі: на вертикальному екрані телефону інакше видно лише смужку кімнати */const f=Math.max(70,Math.min(100,2*Math.atan(Math.tan(.8)/cam.aspect)*57.3));if(Math.abs(cam.fov-f)>.1){cam.fov=f;cam.updateProjectionMatrix()}}cx=tp.x+Math.sin(camYaw)*.15;cz=tp.z+Math.cos(camYaw)*.15;cy=tp.y+1.62;cam.position.set(cx,cy,cz);cam.lookAt(tp.x-Math.sin(camYaw)*3,tp.y+1.62-Math.sin(camPitch)*2.2,tp.z-Math.cos(camYaw)*3)}else{
- if(CAMSH>0){/* поштовх камери при ударі */CAMSH=Math.max(0,CAMSH-dt*2.5);cx+=(Math.random()-.5)*CAMSH;cy+=(Math.random()-.5)*CAMSH*.6;cz+=(Math.random()-.5)*CAMSH}cam.position.set(cx,Math.max(TH(cx,cz)+.6,cy),cz);cam.lookAt(tp.x,tp.y+1.6,tp.z)}sky.position.copy(cam.position);sun.position.set(tp.x+SUNDIR.x*300,tp.y+SUNDIR.y*300,tp.z+SUNDIR.z*300);sun.target.position.set(tp.x,0,tp.z);
+ if(CAMSH>0){/* поштовх камери при ударі */CAMSH=Math.max(0,CAMSH-dt*2.5);cx+=(Math.random()-.5)*CAMSH;cy+=(Math.random()-.5)*CAMSH*.6;cz+=(Math.random()-.5)*CAMSH}cam.position.set(cx,Math.max(TH(cx,cz)+.6,cy),cz);cam.lookAt(tp.x,tp.y+1.6,tp.z)}if(typeof p3NearCam==='function')p3NearCam();sky.position.copy(cam.position);sun.position.set(tp.x+SUNDIR.x*300,tp.y+SUNDIR.y*300,tp.z+SUNDIR.z*300);sun.target.position.set(tp.x,0,tp.z);
  snow.position.set(tp.x,tp.y,tp.z);snow.visible=WINTER&&!APT.on&&!MET.on&&!ADM.noSnow&&!(NIK.poly&&pip(cam.position.x,cam.position.z,NIK.poly)&&cam.position.y<(NIK.yG||0)+(NIK.H||17)+1);if(snow.visible){const a=snowGeo.attributes.position.array;for(let i=0;i<a.length;i+=3){a[i+1]-=dt*3;if(a[i+1]<0)a[i+1]=50}snowGeo.attributes.position.needsUpdate=true}
  const z=!inCar&&nearest(Z,3.2,q=>q);let zt='';if(z)zt=`<b>${esc(z.name)}</b><br>E — ${z.metro?'спуститься в метро':z.door?'позвонить в домофон':'выбрать'}`;else if(!inCar){const c=nearest(CARS,4,c=>c.g.position);if(c&&c.kind!=='police'&&c.kind!=='tram')zt=`<b>${c.name}</b><br>F — ${c.ai?'угнать':'сесть'}`;else{const q=nearest(PARKED,3.6,q=>({x:q[0],z:q[1]}));if(q)zt=`<b>${q[4]}</b> (припаркован)<br>F — вскрыть и угнать`}}
  if(!zt&&!inCar&&!P.userData.sit&&BENCHES.length&&nearBench(1.6))zt='<b>Лавочка</b><br>E — сесть';if(!zt&&TAXI&&!inCar&&TAXI.phase==='wait'&&Math.hypot(TAXI.c.g.position.x-P.position.x,TAXI.c.g.position.z-P.position.z)<7)zt='<b>Ваше такси</b><br>E — сесть';if(TOUCHDEV&&zt)zt=zt.replace(/<br>[EF] — [^<]*$/,'');if(zt!==step.zt){step.zt=zt;$('zone').style.display=zt?'block':'none';if(zt)$('zone').innerHTML=zt}
