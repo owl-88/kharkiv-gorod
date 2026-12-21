@@ -13,7 +13,7 @@
   const r1 = v => Math.round(v * 10) / 10;
   const T0 = performance.now(), lap = {}; let tl = T0; const mark = k => { const t = performance.now(); lap[k] = Math.round(t - tl); tl = t; };
   // помилка самого тесту — окремо від помилок гри
-  const step = (name, fn) => { try { fn(); } catch (e) { add('test_broken', { step: name, error: String(e && e.stack || e).slice(0, 400) }); } mark(name); };
+  const step = (name, fn) => { if (window.__only && !window.__only.includes(name)) return; try { fn(); } catch (e) { add('test_broken', { step: name, error: String(e && e.stack || e).slice(0, 400) }); } mark(name); };
 
   /* ---- будівлі: полігони колізій, щоб відрізнити «будинок» від паркану, лавки, дерева ---- */
   const BP = new Map(); for (const b of D.b) if (!b.hid) BP.set(b.p, b);
@@ -237,6 +237,48 @@
       add('floating_objects', { what: o.name || (o.isGroup ? 'група' : 'меш') + (o.material && o.material.color ? ' #' + o.material.color.getHexString() : ''), size_m: [r1(x1 - x0), r1(y1 - y0), r1(z1 - z0)], gap_m: r1(gap), x: r1(cx), z: r1(cz) });
     }
     info.objects_checked = n;
+  });
+
+  // 5в. Висить здалеку: дрібні частини (до ~8 м), які гра ховає за відстанню (SMALLC), не мають бути єдиною опорою для того, що лишається видимим.
+  //     Так верх дзвіниці Успенського собору висів у небі, коли гравець відходив (скрін користувача 19.12).
+  /* ===== Камера всередині людини: у метро від першої особи пасажир упритул до героя опинявся навколо камери («камера в шапці», скрін 19.12).
+     Ставимо камеру в голову перехожого з 3D-тілом — тіло має не малюватися; відводимо на 3 м — знову видно. Героя не ховаємо ніколи. */
+  step('cam_in_person', () => {
+    if (typeof p3NearCam !== 'function') { add('cam_in_person', { error: 'немає p3NearCam' }); return; }
+    const P3x = window.__P3 || {}; const L = (P3x.all || []).filter(g => g !== P && g.userData.r3 && g.visible && g.parent);
+    info.cam_person_checked = Math.min(L.length, 5); if (!L.length) return;
+    const c0 = G.cam.position.clone(), v = new THREE.Vector3();
+    try {
+      for (const g of L.slice(0, 5)) {
+        g.getWorldPosition(v); G.cam.position.set(v.x + 0.1, v.y + 1.6, v.z); p3NearCam();
+        if (g.userData.r3.m.visible) add('cam_in_person', { what: 'камера в голові людини — тіло видно', x: r1(v.x), z: r1(v.z) });
+        G.cam.position.set(v.x + 3, v.y + 1.6, v.z); p3NearCam();
+        if (!g.userData.r3.m.visible) add('cam_in_person', { what: 'людину не видно за 3 м від камери', x: r1(v.x), z: r1(v.z) });
+      }
+      if (P.userData.r3) { P.getWorldPosition(v); G.cam.position.set(v.x, v.y + 1.6, v.z); p3NearCam(); if (!P.userData.r3.m.visible) add('cam_in_person', { what: 'сховано героя' }); }
+    } finally { G.cam.position.copy(c0); p3NearCam(); }
+  });
+
+  step('float_far', () => {
+    const SC = window.SMALLC; if (!SC || !SC.G) { info.far_checked = 0; return; }
+    // що ховається за відстанню: клітинки SMALLC і дрібне SMALLS (у потоковому режимі там окремі частини будівель)
+    const H = new Set(), vis = [], hideL = []; for (const c of SC.G.values()) for (const o of c.o) hideL.push(o); for (const o of window.SMALLS || []) hideL.push(o);
+    for (const o of hideL) { o.traverse(q => H.add(q)); vis.push([o, o.visible]); o.visible = true; }
+    const hid = [], keep = [];
+    const put = o => { BX.setFromObject(o); if (BX.isEmpty()) return; const b = [BX.min.x, BX.min.y, BX.min.z, BX.max.x, BX.max.y, BX.max.z, o]; (H.has(o) ? hid : keep).push(b); };
+    for (const o of scene.children) { if (skipTop(o) || o.isInstancedMesh) continue; if (o.isGroup && !H.has(o)) { for (const c of o.children) if (!skipTop(c) && !c.isInstancedMesh) put(c); } else put(o); }
+    const C = 10, idx = L => { const m = new Map(); for (const b of L) { if (b[3] - b[0] > 60 || b[5] - b[2] > 60) continue; for (let i = Math.floor(b[0] / C); i <= Math.floor(b[3] / C); i++) for (let j = Math.floor(b[2] / C); j <= Math.floor(b[5] / C); j++) { const k = i + ',' + j; (m.get(k) || m.set(k, []).get(k)).push(b); } } return m; };
+    const IH = idx(hid), IK = idx(keep), e = 0.1;
+    const near = (I, b, f) => { for (let i = Math.floor(b[0] / C); i <= Math.floor(b[3] / C); i++) for (let j = Math.floor(b[2] / C); j <= Math.floor(b[5] / C); j++) for (const q of I.get(i + ',' + j) || []) { if (q === b || q[0] > b[3] - e || q[3] < b[0] + e || q[2] > b[5] - e || q[5] < b[2] + e) continue; if (f(q)) return q; } return null; };
+    let n = 0;
+    for (const b of keep) {
+      const [x0, y0, z0, x1, , z1, o] = b; if (x1 - x0 > 30 || z1 - z0 > 30) continue;
+      const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; if (y0 - TH(cx, cz) < 2) continue; n++;
+      const sh = near(IH, b, q => q[4] > y0 - 0.6 && q[1] < y0 - 0.05); if (!sh) continue;
+      if (near(IK, b, q => q[6] !== o && q[4] > y0 - 0.6 && q[1] < y0 - 0.05)) continue;
+      add('floating_far', { what: o.name || (o.isGroup ? 'група' : 'меш') + (o.material && o.material.color ? ' #' + o.material.color.getHexString() : ''), height_m: r1(y0 - TH(cx, cz)), x: r1(cx), z: r1(cz) });
+    }
+    for (const [o, v] of vis) o.visible = v; info.far_checked = n;
   });
 
   /* ===== 6. Дірки в землі: знімок згори (ортокамера), фон пурпуровий — пурпур усередині мапи = дірка =====
