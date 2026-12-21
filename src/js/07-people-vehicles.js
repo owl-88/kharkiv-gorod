@@ -1,7 +1,7 @@
 
 function person(o){o=o||{};const G=pgeo();const g=new THREE.Group();const add=(par,geo,c,x,y,z,sx,sy,sz)=>{const m=new THREE.Mesh(geo,mat(c));m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=true;par.add(m);return m};
  const coat=o.coat||0x2c4a7a,pants=o.pants||0x22252a,skin=o.skin||0xe3b896,shoe=o.shoe||0x17171a,fem=o.sex?o.sex==='f':!!o.f,old=o.age==='o';g.__fem=fem;let hair=o.hair||0x3a2a1e;if(old)hair=new THREE.Color(hair).lerp(new THREE.Color(0xb4b4b0),.72).getHex();/* літні — сиве волосся */
- const coatT=o.coatT||(o.f?'coat':'jacket'),hairS=o.hairS||(o.f?'long':'short'),puf=coatT==='puffer'?1.13:1,tee=coatT==='tee',sleeve=tee?skin:coat;
+ const coatT0=o.coatT||(o.f?'coat':'jacket'),coatT={parka:'coat',longpuffer:'coat',bomber:'jacket',track:'jacket'}[coatT0]||coatT0,hairS=o.hairS||(o.f?'long':'short'),puf=coatT0==='puffer'||coatT0==='longpuffer'?1.13:1,tee=coatT==='tee',sleeve=tee?skin:coat;
  const hips=new THREE.Group();hips.position.y=.93;g.add(hips);const legs=[];
  [-1,1].forEach(s=>{const th=new THREE.Group();th.position.set(s*(fem?.088:.095),0,0);hips.add(th);add(th,G.limb,pants,0,-.23,0,.078,.46,.082);add(th,G.ball,pants,0,-.46,0,.07,.07,.072);const kn=new THREE.Group();kn.position.y=-.46;th.add(kn);add(kn,G.limb,pants,0,-.2,0,.066,.4,.068);
   add(kn,G.shoe,shoe,0,-.44,.045,.065,.085,.135);add(kn,G.limb,shoe,0,-.4,0,.068,.08,.068);legs.push([th,kn])});
@@ -32,10 +32,25 @@ function animWalk(g,sp,dt){const u=g.userData;u.sp3=sp;u.ph+=sp*dt*2.3;const s=M
 const COATS=[0x1f2a36,0x3a2f2a,0x5a1f24,0x2f3d2a,0x444a52,0x6b4a2f,0x1d1d1d,0x7a6a55,0x2a4a6a,0x8a2a3a,0x5b5f3a,0x9a8a70],HATS=[0x222222,0x8b1e1e,0x2c4a7a,0x6a6a6a,0xd8d0c0,null,null],HAIR=[0x2a1d14,0x4a3424,0x8a6a3a,0x1a1a1a,0xb89a6a,0x6a6a6a],SKIN=[0xe3b896,0xd9a882,0xedc4a4,0xc99674];
 const SUMMER_T=[0xf2f2f2,0x2b5aa8,0xd94a3a,0xf2c94c,0x3a9a5a,0x1d1d1d,0xe88fb0,0x8fc1e8];
 /* у руках: телефон або сумка (видно лише на 3D-тілах) *//* зимовий одяг перехожих для 3D-тіл: фасон (пальто, куртка, пуховик), капюшон, взуття з білою підошвою, рукавички */
-const p3Wear=f=>{const x=Math.random(),cold=SEASON!=='summer';if(!cold)return{};const coatT=f?(x<.45?'coat':x<.8?'puffer':'jacket'):(x<.45?'jacket':x<.8?'puffer':'coat'),sn=Math.random()<.22;
- return{coatT,hood:coatT!=='coat'&&Math.random()<.45,shoe:sn?0xe6e6e2:[0x17171a,0x17171a,0x2a1d16,0x3a2618,0x4a4d52][Math.floor(Math.random()*5)],sole:sn||Math.random()<.15,gloves:WINTER&&Math.random()<.35?[0x1c1c1e,0x3a2a20,0x5a1f24][Math.floor(Math.random()*3)]:null}};
+/* зимові образи, схожі на те, що носять у Харкові: крій і кольори популярних марок, без логотипів і написів */
+const pk=a=>a[Math.floor(Math.random()*a.length)],BLK=0x17181b;
+const W_PANTS=[0x34465e,0x27303f,0x1c1d20,0x1c1d20,0x55575c,0x2e3a4f],W_SHOE=[[BLK,0],[BLK,0],[0x2a1d16,0],[0xb5884a,0],[0xe6e6e2,1],[0x8e9094,1],[0x1c1c1e,1]];
+const W_LOOK={
+ nuptse:f=>{const c=pk([BLK,0xd9a520,0xa31f1f,0x2b4a9a,0x2f6a4a,0x6a6e72]);return{coatT:'puffer',coat:c,yoke:c===BLK?null:BLK,hood:Math.random()<.5}},
+ parka:f=>({coatT:'parka',coat:pk([BLK,0x1f2a40,0x4a4a32,0x7a1a1e,0x5e5a48]),fur:pk([0x7a6a58,0x5a4a3a,0x8a8278])}),
+ bomber:f=>({coatT:'bomber',coat:pk([0x4a5236,BLK,0x1f2a40,0x3a3a3c])}),
+ track:f=>{const c=pk([BLK,0x1f2a40,0x3a3c40,0x22252a]);return{coatT:'track',coat:c,band:pk([0xd8d8d6,0x8a8c90,0xa31f1f,0x2b4a9a]),hood:Math.random()<.6,pants:pk([0x55575c,BLK,0x22252a]),shoe:0xe6e6e2,sole:true}},
+ jacket:f=>({coatT:'jacket'}),
+ puffer:f=>({coatT:'puffer',coat:pk([BLK,0x1f2a40,0x3a3c40,0x5a1f24,0x2f3d2a])}),
+ coat:f=>({coatT:'coat',coat:pk([0xa07850,0x6a6a6a,BLK,0x1f2a40,0xc2ae8e,0x5a1f24])}),
+ longpuffer:f=>({coatT:'longpuffer',coat:pk([BLK,BLK,0xc8b89a,0x5e5a48,0x8a8a8a,0xd8d4cc])})};
+const W_M=['nuptse','nuptse','parka','parka','bomber','track','track','jacket','jacket','puffer','coat'],W_F=['longpuffer','longpuffer','longpuffer','coat','coat','nuptse','parka','puffer','jacket','track'];
+const p3Wear=f=>{if(SEASON==='summer')return{};const L=W_LOOK[pk(f?W_F:W_M)](f),sh=pk(W_SHOE),r={pants:pk(W_PANTS),shoe:sh[0],sole:!!sh[1],gloves:WINTER&&Math.random()<.35?pk([0x1c1c1e,0x3a2a20,0x5a1f24]):null};
+ if(L.coatT!=='parka'&&L.hood===undefined)L.hood=L.coatT!=='coat'&&L.coatT!=='longpuffer'&&L.coatT!=='bomber'&&Math.random()<.4;
+ /* шапки: з помпоном, без помпона (як у робочих марок), іноді без шапки */if(Math.random()<.4){r.hatT='knit';r.pom=0;r.hat=pk([0xb06a20,BLK,0x55575c,0x1f2a40,0x5a1f24])}
+ return Object.assign(r,L)};
 const p3Prop=()=>{const x=Math.random();return x<.12?{prop:'phone'}:x<.34?{prop:'bag',bagC:[0x2a2622,0x4a3020,0x1c1c1e,0x6a1a1a,0xc9c2b0][Math.floor(Math.random()*5)]}:{}};
-const randPerson=()=>{const g=randPerson0(),o=g.userData.o;Object.assign(o,p3Prop(),p3Wear(!!o.f));return g};const randPerson0=()=>SEASON==='summer'?person({coat:rp(SUMMER_T),pants:rp([0x2e3a4f,0x3a5a8a,0xc9b89a,0x22252a]),hat:null,hair:rp(HAIR),skin:rp(SKIN),f:rr()<.5,scarf:rp(SUMMER_T),k:.92+rr()*.12}):person({coat:rp(COATS),pants:rp([0x22252a,0x22252a,0x2e3a4f,0x3c4a66,0x4a4d52,0x2f2a26]),hat:WINTER?rp(HATS):(rr()<.15?rp(HATS):null),hair:rp(HAIR),skin:rp(SKIN),f:rr()<.45,scarf:rp([0x8b1e1e,0x2c4a7a,0xd8d0c0,0x3a6a3a,0x444]),k:.92+rr()*.12});
+const randPerson=()=>{const g=randPerson0();Object.assign(g.userData.o,p3Prop());return g};const randPerson0=()=>{const f=rr()<.45;return SEASON==='summer'?person({coat:rp(SUMMER_T),pants:rp([0x2e3a4f,0x3a5a8a,0xc9b89a,0x22252a]),hat:null,hair:rp(HAIR),skin:rp(SKIN),f,scarf:rp(SUMMER_T),k:.92+rr()*.12}):person(Object.assign({coat:rp(COATS),pants:rp([0x22252a,0x22252a,0x2e3a4f,0x3c4a66,0x4a4d52,0x2f2a26]),hat:WINTER?rp(HATS):(rr()<.15?rp(HATS):null),hair:rp(HAIR),skin:rp(SKIN),f,scarf:rp([0x8b1e1e,0x2c4a7a,0xd8d0c0,0x3a6a3a,0x444]),k:.92+rr()*.12},p3Wear(f)))};
 
 // ================= МАШИНЫ =================
 const glassM=LITE?new THREE.MeshPhongMaterial({color:0x223240,shininess:100,specular:0x9ab6cc}):LIN(new THREE.MeshStandardMaterial({color:0x1b2732,metalness:.1,roughness:.12,envMapIntensity:1.1})),chromeM=pbrMat(0xb9c0c6,{metalness:.9,roughness:.25}),blackM=mat(0x121314),

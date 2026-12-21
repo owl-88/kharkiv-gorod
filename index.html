@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru">
-<head><script>window.__BUILD="20261220115244";window.__CITY="city.json?v=ad1628fcb0";window.__CITYN=3185121</script><link rel="preload" href="city.json?v=ad1628fcb0" as="fetch" crossorigin="anonymous">
+<head><script>window.__BUILD="20261221104128";window.__CITY="city.json?v=ad1628fcb0";window.__CITYN=3185121</script><link rel="preload" href="city.json?v=ad1628fcb0" as="fetch" crossorigin="anonymous">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Харьков. Город</title>
@@ -3198,8 +3198,8 @@ function p3Load(){if(!P3.on)return;const v=window.__BUILD||'';fetch('models/peop
  P3.AI=H.anim.map(n=>H.bones.findIndex(b=>b.n===n));P3.FI={};H.bones.forEach((b,i)=>P3.FI[b.n]=i);
  const L=new THREE.TextureLoader(),tx=(f,s)=>{const t=L.load('models/people/'+f+'?v='+v);t.flipY=false;t.encoding=THREE.sRGBEncoding;if(s)t.wrapS=t.wrapT=THREE.RepeatWrapping;return t};
  /* одяг: згладжена форма тіла (без «рельєфу м'язів»), куртка падає від грудей, товщина по нормалі */
- const cmat=t=>{const m=new THREE.MeshLambertMaterial({map:t,skinning:true}),U=m.userData.u={uCoat:{value:new THREE.Color()},uPants:{value:new THREE.Color()},uShoe:{value:new THREE.Color()},uGlove:{value:new THREE.Color()},uCol:{value:new THREE.Color()},uSkin:{value:new THREE.Color(1,1,1)},uA:{value:new THREE.Vector4(9,9,-9,0)},uB:{value:new THREE.Vector4()},uC:{value:new THREE.Vector4()}};m.onBeforeCompile=s=>{Object.assign(s.uniforms,U);s.vertexShader='attribute vec3 cm;attribute vec3 sd;attribute vec3 cd;attribute vec3 sn;attribute vec3 cf;\nvarying float vCm;varying vec3 vCf;varying vec3 vP;varying float vDs;\n'+s.vertexShader.replace('#include <beginnormal_vertex>','vec3 p3n=normalize(mix(normal,sn,cm.x));vec3 objectNormal=p3n;').replace('#include <begin_vertex>','#include <begin_vertex>\nvCm=cm.x;vCf=cf;vP=position;transformed+=sd*cm.x+cd*cm.z+p3n*cm.y;').replace('#include <project_vertex>','#include <project_vertex>\nvDs=-mvPosition.z;');
-  s.fragmentShader='varying float vCm;varying vec3 vCf;varying vec3 vP;varying float vDs;uniform vec3 uCoat,uPants,uShoe,uGlove,uCol,uSkin;uniform vec4 uA,uB,uC;\n'+s.fragmentShader.replace('#include <map_fragment>',P3CLS+P3FAB)};m.customProgramCacheKey=()=>'p3body';return m};
+ const cmat=t=>{const m=new THREE.MeshLambertMaterial({map:t,skinning:true}),U=m.userData.u={uCoat:{value:new THREE.Color()},uPants:{value:new THREE.Color()},uShoe:{value:new THREE.Color()},uGlove:{value:new THREE.Color()},uCol:{value:new THREE.Color()},uSkin:{value:new THREE.Color(1,1,1)},uA:{value:new THREE.Vector4(9,9,-9,0)},uB:{value:new THREE.Vector4()},uC:{value:new THREE.Vector4()},uYoke:{value:new THREE.Color()},uBand:{value:new THREE.Color()},uY:{value:new THREE.Vector4(9,-9,-9,9)}};m.onBeforeCompile=s=>{Object.assign(s.uniforms,U);s.vertexShader='attribute vec3 cm;attribute vec3 sd;attribute vec3 cd;attribute vec3 sn;attribute vec3 cf;\nvarying float vCm;varying vec3 vCf;varying vec3 vP;varying float vDs;\n'+s.vertexShader.replace('#include <beginnormal_vertex>','vec3 p3n=normalize(mix(normal,sn,cm.x));vec3 objectNormal=p3n;').replace('#include <begin_vertex>','#include <begin_vertex>\nvCm=cm.x;vCf=cf;vP=position;transformed+=sd*cm.x+cd*cm.z+p3n*cm.y;').replace('#include <project_vertex>','#include <project_vertex>\nvDs=-mvPosition.z;');
+  s.fragmentShader='varying float vCm;varying vec3 vCf;varying vec3 vP;varying float vDs;uniform vec3 uCoat,uPants,uShoe,uGlove,uCol,uSkin,uYoke,uBand;uniform vec4 uA,uB,uC,uY;\n'+s.fragmentShader.replace('#include <map_fragment>',P3CLS+P3FAB)};m.customProgramCacheKey=()=>'p3body';return m};
  P3.tex={m:tx('body_m.jpg'),f:tx('body_f.jpg')};P3.cmat=cmat;
  const ht=tx('hair.jpg',1);P3.hairM={};P3.hm=c=>P3.hairM[c]||(P3.hairM[c]=LIN(new THREE.MeshLambertMaterial({color:c,map:ht})));P3.eyeM=new THREE.MeshLambertMaterial({map:tx('eye.jpg')});
  P3.rmC={};P3.rm=c=>P3.rmC[c]||(P3.rmC[c]=LIN(new THREE.MeshLambertMaterial({color:c})));P3.skC={};P3.skM=c=>P3.skC[c]||(P3.skC[c]=LIN(new THREE.MeshLambertMaterial({color:c,skinning:true,side:THREE.DoubleSide})));P3.stoop=new THREE.Quaternion().fromArray(H.stoop);P3.ready=true}).catch(e=>console.warn('people3d:',e))}
@@ -3211,7 +3211,9 @@ else if(ay>uA.y)cl=0.;
 else if(vCf.z>.5){if(vP.y>uA.z)cl=0.;else{cc=uCol;fab=uC.x;fy=0.;}}
 else if(vP.y<uC.z){cc=uShoe;fab=5.;fy=uB.w;}
 else if(vP.y<uA.w){cc=uPants;fab=4.;fy=0.;}
-else{float kk=1.;if(uC.y!=1.){if(vP.y<uA.w+.022)kk=.78;else if(ay<.011&&vP.z>.02&&vP.y>.894)kk=uC.y==2.?.8:.45;if(uC.y==0.&&ay>uC.w-.05)kk*=.8;}cc*=kk;}
+else{float kk=1.;/* кокетка на плечах і верху рукавів, смуга на грудях спортивної куртки */
+if((ay<.24&&vP.y>uY.x)||(ay>=.24&&ay<.46&&vP.y>uY.w))cc=uYoke;else if(ay<.24&&vP.y>uY.y&&vP.y<uY.z)cc=uBand;
+if(uC.y!=1.){float hb=uC.y==3.?.045:.022;if(vP.y<uA.w+hb)kk=uC.y==3.?.68:.78;else if(ay<.011&&vP.z>.02&&vP.y>.894)kk=uC.y==2.?.8:.45;if(uC.y!=2.&&ay>uC.w-.05)kk*=.8;}cc*=kk;}
 diffuseColor.rgb*=mix(texelColor.rgb*uSkin,cc,cl);
 `;
 const P3FAB=`if(fab>.5&&cl>.5){vec3 q=vP;float ax=abs(q.x),k=1.,fa=clamp(1.-vDs/9.,0.,1.);float nz=fract(sin(dot(floor(q*230.),vec3(12.9898,78.233,37.719)))*43758.5453);
@@ -3246,8 +3248,11 @@ function p3Skirt(sex,hem,th){const k=sex+hem+th;P3.SKG=P3.SKG||{};if(P3.SKG[k])r
 function p3Dress(r,o){const k=JSON.stringify(o);if(r.key===k)return;r.key=k;const g=r.m.geometry,z=P3.body[r.sex][r.lod].userData.z,p=g.attributes.position.array,C=g.attributes.color.array,M=g.attributes.cm.array,n=p.length/3;
  const lin=h=>new THREE.Color(h).convertSRGBToLinear(),ref=P3.H.ref[r.sex],sk=lin(o.skin||0xe3b896),skc=[sk.r/ref[0],sk.g/ref[1],sk.b/ref[2]];
  const coatT=o.coatT||(o.f?'coat':'jacket'),cc=lin(o.coat||0x2c4a7a),pc=lin(o.pants||0x22252a),sc=lin(o.shoe||0x17171a),gc=o.gloves?lin(o.gloves):null,fc=o.scarf?lin(o.scarf):null;
- const fem=r.sex==='f',hy=fem?P3.H.headF:P3.H.headM,th=coatT==='puffer'?.05:coatT==='tee'?.006:coatT==='coat'?.03:.032,shell=coatT==='tee'?0:1,hem=coatT==='coat'?(fem?.5:.56):coatT==='puffer'?.8:coatT==='tee'?.92:.905;
- const F=g.attributes.cf.array,fab=coatT==='puffer'?2:coatT==='coat'?3:coatT==='tee'?0:1,col=coatT==='puffer'?.03:coatT==='tee'?0:.045,xc=P3.body[r.sex][r.lod].userData.xc||(P3.body[r.sex][r.lod].userData.xc=(()=>{let a=0;for(let i=0;i<n;i++)if(z[i]===2)a=Math.max(a,Math.abs(p[i*3]));return a})()),wh=o.sole?1:0,pky=coatT==='coat'?(fem?.77:.8):hem;/* кишені: у пальта — на стегнах, у куртки й пуховика — над низом */
+ const fem=r.sex==='f',hy=fem?P3.H.headF:P3.H.headM,lg=fem?.5:.56;
+ /* види верхнього одягу: товщина, низ, тканина, комір, тип краю (0 манжети на резинці, 1 футболка, 2 пальто, 3 бомбер), поли окремим конусом */
+ const TT={jacket:[.032,.905,1,.045,0],puffer:[.05,.8,2,.03,0],coat:[.03,lg,3,.045,2,1],tee:[.006,.92,0,0,1],parka:[.04,fem?.7:.74,1,.055,0,1],longpuffer:[.05,lg,2,.035,0,1],bomber:[.03,fem?.97:1,1,.03,3],track:[.016,.93,0,.04,0]},T=TT[coatT]||TT.jacket;
+ const th=T[0],shell=coatT==='tee'?0:1,hem=T[1],skirt=!!T[5];
+ const F=g.attributes.cf.array,fab=T[2],col=T[3],xc=P3.body[r.sex][r.lod].userData.xc||(P3.body[r.sex][r.lod].userData.xc=(()=>{let a=0;for(let i=0;i<n;i++)if(z[i]===2)a=Math.max(a,Math.abs(p[i*3]));return a})()),wh=o.sole?1:0,pky=coatT==='coat'||coatT==='longpuffer'?(fem?.77:.8):coatT==='parka'?hem+.05:hem;/* кишені: у пальта — на стегнах, у куртки й пуховика — над низом */
  for(let i=0;i<n;i++){const y=p[i*3+1],x=Math.abs(p[i*3]),zi=z[i];let c=null,t=0,sh=0,fb=0,fy=0;
   if(zi===0){if(fc&&y<hy-.025){c=fc;t=.026;fb=6}else if(col&&y<hy-col){c=cc;t=th+.014;fb=fab}/* комір: стійка над курткою, у пуховика вища */}
   else if(zi===1){if(gc){c=gc;t=.006}}
@@ -3257,24 +3262,27 @@ function p3Dress(r,o){const k=JSON.stringify(o);if(r.key===k)return;r.key=k;cons
   else{c=sc;t=.012;fb=5;fy=wh}
   if(c){let k=1;if(c===cc&&zi>=3&&coatT!=='tee'&&y<hem+.022)k=.78;/* смуга низу куртки */else if(c===cc&&(zi===2||zi===3)){const zf=p[i*3+2];if(coatT!=='tee'&&x<.011&&zf>.02)k=coatT==='coat'?.8:.45;/* блискавка або застібка */}if(c===cc&&zi===2&&coatT!=='tee'&&coatT!=='coat'&&x>xc-.05)k*=.8;/* трикотажні манжети рукавів */C[i*3]=c.r*k;C[i*3+1]=c.g*k;C[i*3+2]=c.b*k;M[i*3]=1}else{C[i*3]=skc[0];C[i*3+1]=skc[1];C[i*3+2]=skc[2];M[i*3]=0}M[i*3+1]=t;M[i*3+2]=sh;F[i*3]=fb;F[i*3+1]=fy}
  {const U=r.m.material.userData.u,S=(a,c)=>a.value.setRGB(c.r,c.g,c.b);S(U.uCoat,cc);S(U.uPants,pc);S(U.uShoe,sc);if(gc)S(U.uGlove,gc);S(U.uCol,fc||cc);U.uSkin.value.setRGB(skc[0],skc[1],skc[2]);
-  U.uA.value.set(xc-.004,coatT==='tee'?.36:xc-.004,fc?hy-.025:col?hy-col:-9,hem);U.uB.value.set(fab,gc?1:0,pky,wh);U.uC.value.set(fc?6:fab,coatT==='tee'?1:coatT==='coat'?2:0,.09,xc)}
+  U.uA.value.set(xc-.004,coatT==='tee'?.36:xc-.004,fc?hy-.025:col?hy-col:-9,hem);U.uB.value.set(fab,gc?1:0,pky,wh);U.uC.value.set(fc?6:fab,T[4],.09,xc);S(U.uYoke,o.yoke?lin(o.yoke):cc);S(U.uBand,o.band?lin(o.band):cc);U.uY.value.set(o.yoke?hy-.27:9,o.band?hy-.36:-9,o.band?hy-.29:-9,o.yoke?hy-.18:9)}
  for(let i=0;i<n;i++)F[i*3+2]=z[i]===0?1:0;
  g.attributes.color.needsUpdate=g.attributes.cm.needsUpdate=g.attributes.cf.needsUpdate=true;
  /* капюшон на спині (куртка, пуховик) і кінці шарфа на грудях — на кістці верху спини */{const ch=r.chest;while(ch.children.length)ch.remove(ch.children[0]);const ny=hy-(fem?.075:.09);
-  if(o.hood&&(coatT==='jacket'||coatT==='puffer')){const hd2=new THREE.Mesh(P3.DOME||(P3.DOME=new THREE.SphereGeometry(1,18,9,0,Math.PI*2,0,Math.PI/2)),P3.rm(o.coat||0x2c4a7a));hd2.scale.set(.13,.15,.075);hd2.rotation.x=Math.PI*.62;hd2.position.set(0,ny-.06,-(fem?.15:.165)-th);hd2.castShadow=r.lod===0;ch.add(hd2)}
-  if(fc&&r.lod===0){const sm=P3.rm(o.scarf);for(const[dx,L,a]of[[.03,.22,.05],[-.022,.17,-.08]]){const e=new THREE.Mesh(BOX,sm);e.scale.set(.055,L,.014);e.position.set(dx,ny-.04-L/2,.12+th+.012);e.rotation.z=a;e.rotation.x=-.25;ch.add(e)}}}
+  if((o.hood&&(coatT==='jacket'||coatT==='puffer'||coatT==='track'))||coatT==='parka'){const hd2=new THREE.Mesh(P3.DOME||(P3.DOME=new THREE.SphereGeometry(1,18,9,0,Math.PI*2,0,Math.PI/2)),P3.rm(o.yoke||o.coat||0x2c4a7a));hd2.scale.set(.13,.15,.075);hd2.rotation.x=Math.PI*.62;hd2.position.set(0,ny-.06,-(fem?.15:.165)-th);hd2.castShadow=r.lod===0;ch.add(hd2);
+   if(coatT==='parka'){/* хутряна облямівка капюшона */const fr=new THREE.Mesh(P3.FUR||(P3.FUR=new THREE.TorusGeometry(1,.2,6,20)),P3.rm(o.fur||0x7a6a58));fr.rotation.x=Math.PI/2;hd2.add(fr)}}
+  if(fc&&r.lod===0&&coatT!=='tee'){const sm=P3.rm(new THREE.Color(o.scarf).multiplyScalar(.82).getHex());for(const[dx,L,a]of[[.03,.22,.05],[-.022,.17,-.08]]){const e=new THREE.Mesh(P3.SCYL||(P3.SCYL=new THREE.CylinderGeometry(1,.92,1,8)),sm);e.scale.set(.017,L*.85,.006);e.position.set(dx*.8,ny-.04-L*.42,.118+th+.006);e.rotation.z=a*.6;e.rotation.x=-.12;ch.add(e)}}}
  /* поли пальта: окремий конус на тих самих кістках (таз + обидва стегна), щоб пальто не виглядало як комбінезон */
- if(r.sk){r.m.remove(r.sk);r.sk=null}if(coatT==='coat'){const sg=p3Skirt(r.sex,hem,th),sm=new THREE.SkinnedMesh(sg,P3.skM(o.coat||0x2c4a7a));sm.bind(r.m.skeleton,new THREE.Matrix4());sm.castShadow=true;r.m.add(sm);r.sk=sm}
+ if(r.sk){r.m.remove(r.sk);r.sk=null}if(skirt){const sg=p3Skirt(r.sex,hem,th),sm=new THREE.SkinnedMesh(sg,P3.skM(o.coat||0x2c4a7a));sm.bind(r.m.skeleton,new THREE.Matrix4());sm.castShadow=true;r.m.add(sm);r.sk=sm}
  /* голова: брови, очі, зачіска, борода, шапка */const hd=r.head;while(hd.children.length)hd.remove(hd.children[0]);const add=(k,m,s)=>{const e=new THREE.Mesh(P3.part[k],m);if(s){const c=P3.H.parts[k].c;e.scale.setScalar(s);e.position.set(c[0]*(1-s),c[1]*(1-s),c[2]*(1-s))}e.castShadow=r.lod===0;hd.add(e);return e};
  let hair=o.hair||0x3a2a1e;if(o.age==='o')hair=new THREE.Color(hair).lerp(new THREE.Color(0xb4b4b0),.72).getHex();
  if(r.lod===0){add(fem?'Eyebrows_Female':'Eyebrows_Regular',P3.hm(hair));add(r.sex+'_eyes',P3.eyeM)}const lo=k=>r.lod&&P3.part[k+'_lo']?k+'_lo':k;
  const hairS=o.hairS||(fem?'long':'short'),ht=o.hat?(o.hatT||'knit'):null;
  const hk={short:fem?'Hair_BuzzedFemale':'Hair_SimpleParted',buzz:fem?'Hair_BuzzedFemale':'Hair_Buzzed',long:'Hair_Long',pony:'Hair_Buns',bald:null}[hairS];
- if(hk&&!(ht&&(hk==='Hair_Buns'||hk==='Hair_SimpleParted')))add(lo(hk),P3.hm(hair));else if(hk==='Hair_Buns'||hk==='Hair_SimpleParted')add(fem?'Hair_BuzzedFemale':'Hair_Buzzed',P3.hm(hair));
+ let hkA=null;if(hk&&!(ht&&(hk==='Hair_Buns'||hk==='Hair_SimpleParted'))){hkA=lo(hk);add(hkA,P3.hm(hair))}else if(hk==='Hair_Buns'||hk==='Hair_SimpleParted'){hkA=fem?'Hair_BuzzedFemale':'Hair_Buzzed';add(hkA,P3.hm(hair))}
  if(ht){const hm=mat(o.hat),bz=P3.H.parts.Hair_Buzzed,cx=(bz.mn[0]+bz.mx[0])/2,cz=(bz.mn[2]+bz.mx[2])/2,rx=(bz.mx[0]-bz.mn[0])/2,rz=(bz.mx[2]-bz.mn[2])/2,by=P3.H.visor[0]-.016,top=bz.mx[1],hl=hk==='Hair_Long'?1.1:1;
   const dome=new THREE.Mesh(P3.DOME||(P3.DOME=new THREE.SphereGeometry(1,18,9,0,Math.PI*2,0,Math.PI/2)),hm);dome.castShadow=true;hd.add(dome);
-  if(ht==='knit'){dome.scale.set(rx*1.17*hl,(top-by)*1.2*hl,rz*1.15*hl);dome.position.set(cx,by,cz-.008);const cf=new THREE.Mesh(P3.CUFF||(P3.CUFF=new THREE.CylinderGeometry(1,1.03,1,18,1,true)),hm);cf.scale.set(rx*1.2*hl,.05,rz*1.18*hl);cf.position.set(cx,by+.022,cz-.008);hd.add(cf);const b=new THREE.Mesh(SPH,hm);b.scale.setScalar(.028);b.position.set(cx,by+(top-by)*1.2*hl+.01,cz-.008);hd.add(b)}
-  else{dome.scale.set(rx*1.13,(top-by)*1.06,rz*1.12);dome.position.set(cx,by+.012,cz-.004);const v=new THREE.Mesh(BOX,hm);v.scale.set(.15,.01,.08);v.position.set(cx,by+.016,bz.mx[2]+.04);v.rotation.x=-.12;hd.add(v)}}
+  /* шапка рівно накриває зачіску: найдальша точка волосся над краєм шапки має бути всередині купола */
+  const fit=(sx,sy,sz,oy,oz)=>{if(!hkA)return 1;const key=hkA+ht+sx.toFixed(3)+sy.toFixed(3);P3.FIT=P3.FIT||{};if(P3.FIT[key])return P3.FIT[key];const a=P3.part[hkA].attributes.position.array;let m=1;for(let i=0;i<a.length;i+=3){const y=a[i+1]-by-oy;if(y<.004)continue;const q=Math.hypot((a[i]-cx)/sx,y/sy,(a[i+2]-cz-oz)/sz);if(q>m)m=q}return P3.FIT[key]=m*1.015};
+  if(ht==='knit'){const pom=o.pom!==0,hh=pom?1.2:1.3,k=fit(rx*1.17*hl,(top-by)*hh*hl,rz*1.15*hl,0,-.008),k2=Math.min(k,1.25);dome.scale.set(rx*1.17*hl*k2,(top-by)*hh*hl*k2,rz*1.15*hl*k2);dome.position.set(cx,by,cz-.008);const cf=new THREE.Mesh(P3.CUFF||(P3.CUFF=new THREE.CylinderGeometry(1,1.03,1,18,1,true)),hm);cf.scale.set(rx*1.2*hl*k2,pom?.05:.058,rz*1.18*hl*k2);cf.position.set(cx,by+(pom?.022:.026),cz-.008);hd.add(cf);if(pom){const b=new THREE.Mesh(SPH,hm);b.scale.setScalar(.028);b.position.set(cx,by+(top-by)*hh*hl*k2+.01,cz-.008);hd.add(b)}}
+  else{const k=Math.min(fit(rx*1.13,(top-by)*1.06,rz*1.12,.012,-.004),1.2);dome.scale.set(rx*1.13*k,(top-by)*1.06*k,rz*1.12*k);dome.position.set(cx,by+.012,cz-.004);const v=new THREE.Mesh(BOX,hm);v.scale.set(.15,.01,.08);v.position.set(cx,by+.016,bz.mx[2]+.04);v.rotation.x=-.12;hd.add(v)}}
  const bd=o.beard;if(bd&&bd!=='none'&&!fem){const bc=bd==='stub'?new THREE.Color(o.skin||0xe3b896).lerp(new THREE.Color(hair),.5).getHex():hair;if(bd==='must'){const m=new THREE.Mesh(BOX,P3.hm(hair));m.scale.set(.05,.012,.014);const q=P3.H.must;m.position.set(0,q[0],q[1]);hd.add(m)}else add(lo('Hair_Beard'),P3.hm(bc),bd==='stub'?.985:bd==='short'?1:1.04)}
  /* у руках */for(const h of[r.hR,r.hL])while(h.children.length)h.remove(h.children[0]);r.ov=null;
  if(o.prop==='phone'){const ph=new THREE.Mesh(BOX,mat(0x151618));ph.scale.set(.14,.012,.07);ph.position.set(-.1,-.02,0);r.hR.add(ph);r.ov='phone'}
@@ -3321,7 +3329,7 @@ function p3NearCam(){const c=cam.position,v=P3.wv2||(P3.wv2=new THREE.Vector3())
 /*@@MOD:07-people-vehicles@@*/
 function person(o){o=o||{};const G=pgeo();const g=new THREE.Group();const add=(par,geo,c,x,y,z,sx,sy,sz)=>{const m=new THREE.Mesh(geo,mat(c));m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=true;par.add(m);return m};
  const coat=o.coat||0x2c4a7a,pants=o.pants||0x22252a,skin=o.skin||0xe3b896,shoe=o.shoe||0x17171a,fem=o.sex?o.sex==='f':!!o.f,old=o.age==='o';g.__fem=fem;let hair=o.hair||0x3a2a1e;if(old)hair=new THREE.Color(hair).lerp(new THREE.Color(0xb4b4b0),.72).getHex();/* літні — сиве волосся */
- const coatT=o.coatT||(o.f?'coat':'jacket'),hairS=o.hairS||(o.f?'long':'short'),puf=coatT==='puffer'?1.13:1,tee=coatT==='tee',sleeve=tee?skin:coat;
+ const coatT0=o.coatT||(o.f?'coat':'jacket'),coatT={parka:'coat',longpuffer:'coat',bomber:'jacket',track:'jacket'}[coatT0]||coatT0,hairS=o.hairS||(o.f?'long':'short'),puf=coatT0==='puffer'||coatT0==='longpuffer'?1.13:1,tee=coatT==='tee',sleeve=tee?skin:coat;
  const hips=new THREE.Group();hips.position.y=.93;g.add(hips);const legs=[];
  [-1,1].forEach(s=>{const th=new THREE.Group();th.position.set(s*(fem?.088:.095),0,0);hips.add(th);add(th,G.limb,pants,0,-.23,0,.078,.46,.082);add(th,G.ball,pants,0,-.46,0,.07,.07,.072);const kn=new THREE.Group();kn.position.y=-.46;th.add(kn);add(kn,G.limb,pants,0,-.2,0,.066,.4,.068);
   add(kn,G.shoe,shoe,0,-.44,.045,.065,.085,.135);add(kn,G.limb,shoe,0,-.4,0,.068,.08,.068);legs.push([th,kn])});
@@ -3352,10 +3360,25 @@ function animWalk(g,sp,dt){const u=g.userData;u.sp3=sp;u.ph+=sp*dt*2.3;const s=M
 const COATS=[0x1f2a36,0x3a2f2a,0x5a1f24,0x2f3d2a,0x444a52,0x6b4a2f,0x1d1d1d,0x7a6a55,0x2a4a6a,0x8a2a3a,0x5b5f3a,0x9a8a70],HATS=[0x222222,0x8b1e1e,0x2c4a7a,0x6a6a6a,0xd8d0c0,null,null],HAIR=[0x2a1d14,0x4a3424,0x8a6a3a,0x1a1a1a,0xb89a6a,0x6a6a6a],SKIN=[0xe3b896,0xd9a882,0xedc4a4,0xc99674];
 const SUMMER_T=[0xf2f2f2,0x2b5aa8,0xd94a3a,0xf2c94c,0x3a9a5a,0x1d1d1d,0xe88fb0,0x8fc1e8];
 /* у руках: телефон або сумка (видно лише на 3D-тілах) *//* зимовий одяг перехожих для 3D-тіл: фасон (пальто, куртка, пуховик), капюшон, взуття з білою підошвою, рукавички */
-const p3Wear=f=>{const x=Math.random(),cold=SEASON!=='summer';if(!cold)return{};const coatT=f?(x<.45?'coat':x<.8?'puffer':'jacket'):(x<.45?'jacket':x<.8?'puffer':'coat'),sn=Math.random()<.22;
- return{coatT,hood:coatT!=='coat'&&Math.random()<.45,shoe:sn?0xe6e6e2:[0x17171a,0x17171a,0x2a1d16,0x3a2618,0x4a4d52][Math.floor(Math.random()*5)],sole:sn||Math.random()<.15,gloves:WINTER&&Math.random()<.35?[0x1c1c1e,0x3a2a20,0x5a1f24][Math.floor(Math.random()*3)]:null}};
+/* зимові образи, схожі на те, що носять у Харкові: крій і кольори популярних марок, без логотипів і написів */
+const pk=a=>a[Math.floor(Math.random()*a.length)],BLK=0x17181b;
+const W_PANTS=[0x34465e,0x27303f,0x1c1d20,0x1c1d20,0x55575c,0x2e3a4f],W_SHOE=[[BLK,0],[BLK,0],[0x2a1d16,0],[0xb5884a,0],[0xe6e6e2,1],[0x8e9094,1],[0x1c1c1e,1]];
+const W_LOOK={
+ nuptse:f=>{const c=pk([BLK,0xd9a520,0xa31f1f,0x2b4a9a,0x2f6a4a,0x6a6e72]);return{coatT:'puffer',coat:c,yoke:c===BLK?null:BLK,hood:Math.random()<.5}},
+ parka:f=>({coatT:'parka',coat:pk([BLK,0x1f2a40,0x4a4a32,0x7a1a1e,0x5e5a48]),fur:pk([0x7a6a58,0x5a4a3a,0x8a8278])}),
+ bomber:f=>({coatT:'bomber',coat:pk([0x4a5236,BLK,0x1f2a40,0x3a3a3c])}),
+ track:f=>{const c=pk([BLK,0x1f2a40,0x3a3c40,0x22252a]);return{coatT:'track',coat:c,band:pk([0xd8d8d6,0x8a8c90,0xa31f1f,0x2b4a9a]),hood:Math.random()<.6,pants:pk([0x55575c,BLK,0x22252a]),shoe:0xe6e6e2,sole:true}},
+ jacket:f=>({coatT:'jacket'}),
+ puffer:f=>({coatT:'puffer',coat:pk([BLK,0x1f2a40,0x3a3c40,0x5a1f24,0x2f3d2a])}),
+ coat:f=>({coatT:'coat',coat:pk([0xa07850,0x6a6a6a,BLK,0x1f2a40,0xc2ae8e,0x5a1f24])}),
+ longpuffer:f=>({coatT:'longpuffer',coat:pk([BLK,BLK,0xc8b89a,0x5e5a48,0x8a8a8a,0xd8d4cc])})};
+const W_M=['nuptse','nuptse','parka','parka','bomber','track','track','jacket','jacket','puffer','coat'],W_F=['longpuffer','longpuffer','longpuffer','coat','coat','nuptse','parka','puffer','jacket','track'];
+const p3Wear=f=>{if(SEASON==='summer')return{};const L=W_LOOK[pk(f?W_F:W_M)](f),sh=pk(W_SHOE),r={pants:pk(W_PANTS),shoe:sh[0],sole:!!sh[1],gloves:WINTER&&Math.random()<.35?pk([0x1c1c1e,0x3a2a20,0x5a1f24]):null};
+ if(L.coatT!=='parka'&&L.hood===undefined)L.hood=L.coatT!=='coat'&&L.coatT!=='longpuffer'&&L.coatT!=='bomber'&&Math.random()<.4;
+ /* шапки: з помпоном, без помпона (як у робочих марок), іноді без шапки */if(Math.random()<.4){r.hatT='knit';r.pom=0;r.hat=pk([0xb06a20,BLK,0x55575c,0x1f2a40,0x5a1f24])}
+ return Object.assign(r,L)};
 const p3Prop=()=>{const x=Math.random();return x<.12?{prop:'phone'}:x<.34?{prop:'bag',bagC:[0x2a2622,0x4a3020,0x1c1c1e,0x6a1a1a,0xc9c2b0][Math.floor(Math.random()*5)]}:{}};
-const randPerson=()=>{const g=randPerson0(),o=g.userData.o;Object.assign(o,p3Prop(),p3Wear(!!o.f));return g};const randPerson0=()=>SEASON==='summer'?person({coat:rp(SUMMER_T),pants:rp([0x2e3a4f,0x3a5a8a,0xc9b89a,0x22252a]),hat:null,hair:rp(HAIR),skin:rp(SKIN),f:rr()<.5,scarf:rp(SUMMER_T),k:.92+rr()*.12}):person({coat:rp(COATS),pants:rp([0x22252a,0x22252a,0x2e3a4f,0x3c4a66,0x4a4d52,0x2f2a26]),hat:WINTER?rp(HATS):(rr()<.15?rp(HATS):null),hair:rp(HAIR),skin:rp(SKIN),f:rr()<.45,scarf:rp([0x8b1e1e,0x2c4a7a,0xd8d0c0,0x3a6a3a,0x444]),k:.92+rr()*.12});
+const randPerson=()=>{const g=randPerson0();Object.assign(g.userData.o,p3Prop());return g};const randPerson0=()=>{const f=rr()<.45;return SEASON==='summer'?person({coat:rp(SUMMER_T),pants:rp([0x2e3a4f,0x3a5a8a,0xc9b89a,0x22252a]),hat:null,hair:rp(HAIR),skin:rp(SKIN),f,scarf:rp(SUMMER_T),k:.92+rr()*.12}):person(Object.assign({coat:rp(COATS),pants:rp([0x22252a,0x22252a,0x2e3a4f,0x3c4a66,0x4a4d52,0x2f2a26]),hat:WINTER?rp(HATS):(rr()<.15?rp(HATS):null),hair:rp(HAIR),skin:rp(SKIN),f,scarf:rp([0x8b1e1e,0x2c4a7a,0xd8d0c0,0x3a6a3a,0x444]),k:.92+rr()*.12},p3Wear(f)))};
 
 // ================= МАШИНЫ =================
 const glassM=LITE?new THREE.MeshPhongMaterial({color:0x223240,shininess:100,specular:0x9ab6cc}):LIN(new THREE.MeshStandardMaterial({color:0x1b2732,metalness:.1,roughness:.12,envMapIntensity:1.1})),chromeM=pbrMat(0xb9c0c6,{metalness:.9,roughness:.25}),blackM=mat(0x121314),
