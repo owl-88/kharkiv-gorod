@@ -457,6 +457,77 @@
       if (!n) add('test_broken', { step: 'car_collision', error: 'не знайшлося вільного місця поруч із трамваєм чи автобусом' });
     } finally { for (const [c, p, ry, sp, v] of saved) { c.g.position.copy(p); c.g.rotation.y = ry; c.sp = sp; c.g.visible = v; } keys.forEach((k, i) => me[k] = ks[i]); }
   });
+  /* ===== 7а. Колеса крутяться на пройдений шлях, передні повертають у бік повороту (користувач 21.12: «Колеса на машине не крутятся при движении»).
+     Перевіряємо справжній wheelsTick (07d) на машині трафіку, на машині з процедурною моделлю й на машині «гравця» з фізикою carPhys (кермо c.steer). ===== */
+  step('car_wheels', () => {
+    const CS = G.CARS, cp = G.cam.position.clone(), pick = f => CS.find(c => c.wh && c.wh.length && c.kind !== 'tram' && c.kind !== 'bus' && f(c));
+    const cars = [['машина трафіку (Тесла)', pick(c => c.c3)], ['машина трафіку (проста модель)', pick(c => !c.c3)]].filter(q => q[1]);
+    if (!cars.length) { add('test_broken', { step: 'car_wheels', error: 'нема машин з колесами (c.wh)' }); return; }
+    const keys = ['wlx', 'wlz', 'wlh', 'wa', 'wst', 'wds', 'wdh', 'wdt', 'wtg', 'ai', 'vx', 'steer'];
+    for (const [nm, c] of cars) {
+      const p0 = c.g.position.clone(), h0 = c.g.rotation.y, sv = keys.map(k => c[k]), vis = c.g.visible;
+      try {
+        c.g.visible = true; G.cam.position.set(p0.x + 5, p0.y + 3, p0.z + 5); keys.forEach(k => { if (k !== 'ai') c[k] = undefined }); c.vx = undefined;
+        const tk = window.__wheelsTick, fw = h => [Math.sin(h), Math.cos(h)], go = (n, ds, dh) => { for (let i = 0; i < n; i++) { const [fx, fz] = fw(c.g.rotation.y); c.g.position.x += fx * ds; c.g.position.z += fz * ds; c.g.rotation.y += dh; tk(1 / 30) } };
+        const dA = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)); /* кут колеса береться за модулем 2π */
+        tk(1 / 30); const a0 = c.wh[0].sp.rotation.x; go(10, .05, 0);
+        const turned = dA(a0, c.wh[0].sp.rotation.x), want = .5 / (c.wr || .33);
+        if (Math.abs(turned - want) > .05 * want) add('car_wheels', { car: nm, why: `за 0,5 м колесо мало обернутись на ${r1(want)} рад, а обернулось на ${r1(turned)}`, x: r1(p0.x), z: r1(p0.z) });
+        if (c.wh.some(w => Math.abs(w.sp.rotation.x - c.wh[0].sp.rotation.x) > 1e-6)) add('car_wheels', { car: nm, why: 'колеса крутяться не однаково' });
+        go(40, .05, .004); const fl = c.wh.filter(w => w.f), rr = c.wh.filter(w => !w.f), sL = fl.length ? fl[0].pv.rotation.y : 0;
+        if (!(sL > .05)) add('car_wheels', { car: nm, why: `поворот ліворуч за ходом (курс росте): передні колеса мали повернути в той бік, кут ${sL.toFixed(3)}` });
+        if (rr.some(w => Math.abs(w.pv.rotation.y) > 1e-6)) add('car_wheels', { car: nm, why: 'задні колеса повертають' });
+        go(60, .05, -.004); const sR = fl.length ? fl[0].pv.rotation.y : 0;
+        if (!(sR < -.05)) add('car_wheels', { car: nm, why: `поворот у другий бік: кут передніх ${sR.toFixed(3)}` });
+        const b0 = c.wh[0].sp.rotation.x; go(10, -.05, 0); const back = dA(b0, c.wh[0].sp.rotation.x);
+        if (!(back < -.5 * want)) add('car_wheels', { car: nm, why: 'задній хід: колеса не крутяться назад' });
+        const f0 = c.wh[0].sp.rotation.x; G.cam.position.set(p0.x + 400, p0.y, p0.z + 400); go(5, .05, 0); /* далеко від камери колеса не крутимо (економія), але кут накопичується */
+        G.cam.position.set(p0.x + 5, p0.y + 3, p0.z + 5); go(1, 0, 0); if (Math.abs(dA(f0, c.wh[0].sp.rotation.x) - .25 / (c.wr || .33)) > .02) add('car_wheels', { car: nm, why: 'після віддалення камери колеса не наздогнали пройдений шлях' });
+      } finally { c.g.position.copy(p0); c.g.rotation.y = h0; keys.forEach((k, i) => c[k] = sv[i]); c.g.visible = vis; }
+    }
+    /* машина гравця: фізика carPhys з кермом — передні колеса дивляться туди, куди повертає кузов */
+    const me = pick(c => c.c3) || cars[0][1], p0 = me.g.position.clone(), h0 = me.g.rotation.y, sv = keys.map(k => me[k]);
+    try {
+      keys.forEach(k => { if (k !== 'ai') me[k] = undefined }); me.ai = false; me.vx = null; G.cam.position.set(p0.x + 5, p0.y + 3, p0.z + 5);
+      for (const str of [1, -1]) { me.g.position.copy(p0); me.g.rotation.y = h0; me.vx = null; me.steer = 0; me.wlx = undefined;
+        for (let i = 0; i < 60; i++) { window.__cp(me, 1, 0, 1 / 60); window.__wheelsTick(1 / 60) }
+        const y0 = me.g.rotation.y; for (let i = 0; i < 50; i++) { window.__cp(me, .6, str, 1 / 60); window.__wheelsTick(1 / 60) }
+        const dh = me.g.rotation.y - y0, fa = me.wh.find(w => w.f).pv.rotation.y;
+        if (!(Math.abs(dh) > .02 && Math.sign(dh) === Math.sign(fa) && Math.abs(fa) > .03)) add('car_wheels', { car: 'машина гравця', why: `кермо ${str > 0 ? 'праворуч' : 'ліворуч'}: курс змінився на ${dh.toFixed(3)}, передні колеса ${fa.toFixed(3)} — мають бути в той самий бік` }); }
+    } finally { me.g.position.copy(p0); me.g.rotation.y = h0; keys.forEach((k, i) => me[k] = sv[i]); }
+    G.cam.position.copy(cp); info.car_wheels = { cars: cars.map(q => q[0]) };
+  });
+  /* ===== 7б. Пошкодження при аварії (користувач 21.12: «машина должна быть повреждена при аварии»): удар мне кузов біля місця удару пропорційно силі,
+     сильний б'є скло й фари, слабкий нічого не робить, інші машини тієї ж моделі не змінюються, подія kh:crash іде звуку. ===== */
+  step('car_damage', () => {
+    const CS = G.CARS, cs = CS.filter(c => c.c3 && c.c3m && !c.dm && c.kind !== 'tram' && c.kind !== 'bus');
+    if (!window.__C3 || !__C3.on) { info.car_damage = { skipped: 'справжні моделі вимкнені' }; return; }
+    if (cs.length < 2) { add('test_broken', { step: 'car_damage', error: 'нема двох неушкоджених Тесл' }); return; }
+    const [c, o] = cs, ev = []; const on = e => ev.push(e.detail); window.addEventListener('kh:crash', on);
+    const P0 = o.c3m.body.geometry.attributes.position.array.slice(0, 3000), B0 = c.c3m.body.geometry.attributes.position.array.slice();
+    try {
+      const h = c.g.rotation.y, nF = [-Math.sin(h), -Math.cos(h)]; /* нормаль перешкоди спереду: удар носом */
+      window.__carCrash(c, nF, 1.2, true); if (ev.length || c.dm) add('car_damage', { why: 'дуже слабкий дотик (1,2) дає вм\'ятину чи подію' });
+      c.crT = 0; window.__carCrash(c, nF, 14, true);
+      const A = c.c3m.body.geometry.attributes.position.array; let maxF = 0, maxB = 0; const L = c.L || 4.7;
+      for (let i = 0; i < A.length; i += 3) { const d = Math.hypot(A[i] - B0[i], A[i + 1] - B0[i + 1], A[i + 2] - B0[i + 2]); if (B0[i + 2] > L / 2 - .6) maxF = Math.max(maxF, d); if (B0[i + 2] < 0) maxB = Math.max(maxB, d) }
+      if (maxF < .05) add('car_damage', { why: `сильний удар носом: перед кузова зсунувся лише на ${maxF.toFixed(3)} м` });
+      if (maxB > .01) add('car_damage', { why: `удар носом пом'яв задню половину (${maxB.toFixed(3)} м)` });
+      { const N = c.c3m.body.geometry.attributes.normal; let bad = 0; for (let i = 0; i < N.count; i++) { const l = Math.hypot(N.array[i * 3], N.array[i * 3 + 1], N.array[i * 3 + 2]); if (!(l > .5 && l < 1.5)) bad++ }
+        if (bad > N.count * .01) add('car_damage', { why: `після удару ${bad} з ${N.count} нормалей кузова зламані — машина чорніє` }); }
+      if (!c.hlOff) add('car_damage', { why: 'фари після сильного удару носом світять' });
+      if (c.c3m.glass.material === o.c3m.glass.material) add('car_damage', { why: 'скло після сильного удару ціле' });
+      const e = ev[ev.length - 1];
+      if (!e) add('car_damage', { why: 'немає події kh:crash для звуку' });
+      else { if (e.car !== c || !(e.imp > 13) || e.glass !== true || typeof e.x !== 'number' || Math.hypot(e.x - c.g.position.x, e.z - c.g.position.z) > L / 2 + .3) add('car_damage', { why: 'подія kh:crash з хибними даними', detail: JSON.stringify({ imp: e.imp, glass: e.glass, x: e.x, z: e.z }) });
+        const dx = e.x - c.g.position.x, dz = e.z - c.g.position.z; if (dx * Math.sin(h) + dz * Math.cos(h) < L / 2 - .5) add('car_damage', { why: 'місце удару в події не спереду машини' }); }
+      const Q = o.c3m.body.geometry.attributes.position.array; for (let i = 0; i < P0.length; i++) if (Q[i] !== P0[i]) { add('car_damage', { why: 'удар по одній машині пом\'яв іншу тієї ж моделі (спільна геометрія)' }); break; }
+      /* пошкодження накопичуються: ще удари в той самий бік — дим */
+      for (let k = 0; k < 2; k++) { c.crT = 0; window.__carCrash(c, nF, 14, true) } if (!c.smoke) add('car_damage', { why: 'після трьох сильних ударів носом немає диму' });
+      if (ev.length > 1 && ev[ev.length - 1].glass) add('car_damage', { why: 'подія каже «розбилось скло» вдруге, хоча воно вже розбите' });
+      info.car_damage = { front_dent_m: +maxF.toFixed(3), events: ev.length };
+    } finally { window.removeEventListener('kh:crash', on); }
+  });
   /* ===== 6а. Маршрути перехожих не йдуть проїжджою частиною: бруківка дороги (OSM area:highway, surface=sett), смуги доріг і (для тротуарів, які гра будує сама) парковки.
      Переходи (точки OSM crossing) не рахуємо. Користувач 20.12: «нпс идут прямо по дороге, это дорога и парковочные места вдоль дороги» ===== */
   step('ped_on_road', () => { const PG = __PATHG, cells = new Map(); let len = 0;
