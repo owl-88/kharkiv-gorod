@@ -23,6 +23,7 @@
      ped_sink                 лежачий перехожий провалюється під тротуар
      ped_on_road              маршрут перехожих іде бруківкою дороги, смугою дороги чи парковкою (не на переході)
      car_wheels               колеса не крутяться на пройдений шлях або передні не повертають туди, куди їде машина (трафік і машина гравця)
+     dvory                    двори (07e-dvory.js): лавка, бабуся, прилавок, продавець чи кіт у будинку, на дорозі чи парковці; прилавок не на тротуарі або на лінії руху перехожих
      car_damage               удар не мне кузов біля місця удару, мне чужі машини, не б'є скло й фари або не шле подію kh:crash (Тесла)
      test_broken              сама перевірка впала або контрольний знімок не збігся — результат не можна вважати чистим
    Попередження (не зупиняють): legacy bumps / buried / onroad з tools/test/check.js.
@@ -45,11 +46,11 @@ const baselineFile = arg('--baseline', null);
 fs.mkdirSync(outDir, { recursive: true });
 
 const GATING = ['test_broken', 'code_errors', 'floating_objects', 'floating_far', 'cam_in_person', 'floating_buildings', 'ground_holes', 'wall_holes', 'metro_floor_holes', 'metro_wall_holes',
-  'entrances_unreachable', 'paths_through_buildings', 'trees_in_buildings', 'player_stuck', 'islands_unfilled', 'ped_crowds', 'ped_down', 'road_overlap', 'bridges', 'cars_off_road', 'car_collision', 'ped_overlap', 'ped_sink', 'ped_on_road', 'car_wheels', 'car_damage'];
+  'entrances_unreachable', 'paths_through_buildings', 'trees_in_buildings', 'player_stuck', 'islands_unfilled', 'ped_crowds', 'ped_down', 'road_overlap', 'bridges', 'cars_off_road', 'car_collision', 'ped_overlap', 'ped_sink', 'ped_on_road', 'car_wheels', 'car_damage', 'dvory'];
 const NAMES = { road_overlap: 'Нахлёст покрытий дорог (мерцание)', bridges: 'Мосты: стык с землёй и настил', cars_off_road: 'Машины вне дорог', test_broken: 'Проверка не сработала', code_errors: 'Ошибки кода', floating_objects: 'Висящие предметы', floating_far: 'Висят издали (опора прячется по расстоянию)', cam_in_person: 'Камера внутри человека (метро, вплотную)', floating_buildings: 'Висящие дома', ground_holes: 'Дыры в земле',
   wall_holes: 'Дыры в стенах домов', metro_floor_holes: 'Дыры в полу метро', metro_wall_holes: 'Дыры в стенах метро', entrances_unreachable: 'Недоступные входы',
   paths_through_buildings: 'Дорожки сквозь дома', trees_in_buildings: 'Деревья в домах', player_stuck: 'Застревание игрока', islands_unfilled: 'Острова без асфальта', ped_crowds: 'Толпы прохожих', ped_down: 'Сбитые не встают', car_collision: 'Машины встают без столкновения', ped_overlap: 'Прохожие друг в друге', ped_sink: 'Лежачие под землёй', ped_on_road: 'Прохожие на дороге',
-  car_wheels: 'Колёса машин не крутятся', car_damage: 'Повреждения машин при аварии', bumps: 'Ямы и горбы на дорогах (предупр.)', buried: 'Витрины в земле (предупр.)', onroad: 'Предметы на проезжей части (предупр.)' };
+  car_wheels: 'Колёса машин не крутятся', car_damage: 'Повреждения машин при аварии', dvory: 'Дворы: лавки, прилавки, коты не на месте', bumps: 'Ямы и горбы на дорогах (предупр.)', buried: 'Витрины в земле (предупр.)', onroad: 'Предметы на проезжей части (предупр.)' };
 
 const checks = {}; const info = { repo, started: new Date().toISOString() };
 const put = (k, item) => { (checks[k] = checks[k] || { n: 0, items: [] }); checks[k].n++; checks[k].items.push(item); };
