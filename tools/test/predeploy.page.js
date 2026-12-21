@@ -364,13 +364,16 @@
     { const K = live().filter(p => !p.down).sort((a, b) => Math.hypot(a.g.position.x - P.position.x, a.g.position.z - P.position.z) - Math.hypot(b.g.position.x - P.position.x, b.g.position.z - P.position.z)).slice(0, 8);
       const surf = (x, z) => TH(x, z) + walkH(x, z), v = new THREE.Vector3(); G.cam.position.set(P.position.x, P.position.y + 3, P.position.z);
       if (c && K.length) { const h = c.g.rotation.y; K.forEach((p, i) => { if (i % 2) p.down = 4; else pedHit(p, c, 14, Math.sin(h), Math.cos(h)); });
-        for (let f = 0; f < 40; f++) { for (const p of K) { if (p.down > 0) pnDown(p, .05); p.g.position.y = surf(p.g.position.x, p.g.position.z) + (p.fy || 0) + pnLift(p.g); pnBlob(p.g); } if (typeof __P3 !== 'undefined' && __P3.ready) { __P3.t = 0; p3Tick(.05); } }
-        let n3 = 0, ns = 0;
-        for (const p of K) { if (!(p.down > 0)) continue; const g = p.g; g.updateMatrixWorld(true); const r = g.userData.r3; let worst = 1e9, what = '';
-          if (r) { n3++; for (const [nm, cl] of P3LB) { const i = __P3.FI[nm]; if (i == null || !r.bones[i]) continue; r.bones[i].getWorldPosition(v); const d = v.y - cl * .5 - surf(v.x, v.z); if (d < worst) { worst = d; what = nm; } } }
+        /* кожного лежачого міряємо окремо: камера над ним, щоб гра дала йому 3D-тіло (воно вмикається лише ближче 70 м від камери) */
+        const P3ok = typeof __P3 !== 'undefined' && __P3.on && __P3.ready; let n3 = 0, ns = 0;
+        for (const p of K) { if (P3ok) { G.cam.position.set(p.g.position.x, p.g.position.y + 3, p.g.position.z); __P3.t = 0; }
+          for (let f = 0; f < 40; f++) { if (p.down > 0) pnDown(p, .05); p.g.position.y = surf(p.g.position.x, p.g.position.z) + (p.fy || 0) + pnLift(p.g); pnBlob(p.g); if (P3ok) { if (f) __P3.t = 1; p3Tick(.05); } }
+          if (!(p.down > 0)) continue; const g = p.g; g.updateMatrixWorld(true); const r = g.userData.r3; let worst = 1e9, what = '';
+          if (r) { n3++; for (const [nm, cl] of __P3.LB) { const i = __P3.FI[nm]; if (i == null || !r.bones[i]) continue; r.bones[i].getWorldPosition(v); const d = v.y - cl * .5 - surf(v.x, v.z); if (d < worst) { worst = d; what = nm; } } }
           else { ns++; g.traverse(m => { if (!m.isMesh || !m.visible || m.userData.blob) return; const pos = m.geometry.attributes.position; for (let i = 0; i < pos.count; i += Math.max(1, Math.floor(pos.count / 20))) { v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld); const d = v.y - surf(v.x, v.z); if (d < worst) { worst = d; what = 'фігурка'; } } }); }
           if (worst < -.03) add('ped_sink', { why: 'лежачий ' + (r ? '(3D-тіло, ' + what + ')' : '(проста фігурка)') + ' на ' + Math.round(-worst * 100) + ' см під поверхнею', x: r1(g.position.x), z: r1(g.position.z) }); }
         info.ped_sink = { body3d: n3, simple: ns };
+        if (P3ok && !n3) add('test_broken', { step: 'pedestrians', error: 'ped_sink: жоден лежачий не отримав 3D-тіла' });
         for (let i = 0; i < 300; i++) K.forEach(p => { if (p.down > 0) pnDown(p, .05); }); } }
     P.position.copy(pp);
   });

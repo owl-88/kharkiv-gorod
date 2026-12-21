@@ -337,11 +337,11 @@ function pedPlace(p){const w=PATHG.list[p.w],a=w.p[p.i],b=w.p[p.i+p.d];if(!b){p.
 /* пішоходи не йдуть «шеренгою» впритул: поперечний зсув у межах ширини доріжки + розштовхування (радіус ~0.85 м) між сусідами */
 const pedHalfW=w=>w.t==='pedestrian'?3:(w.r&&String(w.r[0]).startsWith('sw'))?1.2:.7;
 function pedSeparate(dt){const H=pedSeparate.H||(pedSeparate.H=new Map());H.clear();const R=.85;
- for(const p of PEDS){if(!p.g.visible||p.free||p.chase||p.down>0)continue;const k=Math.floor(p.g.position.x/R)*73856+Math.floor(p.g.position.z/R);let b=H.get(k);if(!b)H.set(k,b=[]);b.push(p)}
- for(const p of PEDS){if(!p.g.visible||p.free||p.chase||p.down>0)continue;const cx=Math.floor(p.g.position.x/R),cz=Math.floor(p.g.position.z/R);
+ for(const p of PEDS){if(!p.g.visible||p.free||p.down>0)continue;const k=Math.floor(p.g.position.x/R)*73856+Math.floor(p.g.position.z/R);let b=H.get(k);if(!b)H.set(k,b=[]);b.push(p)}
+ for(const p of PEDS){if(!p.g.visible||p.free||p.down>0)continue;const cx=Math.floor(p.g.position.x/R),cz=Math.floor(p.g.position.z/R);
   for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const b=H.get((cx+i)*73856+cz+j);if(!b)continue;for(const q of b){if(q===p)continue;let dx=p.g.position.x-q.g.position.x,dz=p.g.position.z-q.g.position.z,d=Math.hypot(dx,dz);if(d>=R)continue;if(d<1e-4){dx=Math.random()-.5;dz=Math.random()-.5;d=Math.hypot(dx,dz)}
    /* двоє не стоять одне в одному (користувач 20.12): ближче 0,6 м — розсуваємо в просторі, навіть коли стоять (чекають, розмовляють) */if(d<.6&&!p.crowd){const k=(.6-d)/d*Math.min(1,dt*6)*.5,mx=dx*k,mz=dz*k,nx=p.g.position.x+mx,nz=p.g.position.z+mz;if(!blocked(nx,nz,.2)){p.ex=(p.ex||0)+mx;p.ez=(p.ez||0)+mz;p.g.position.x=nx;p.g.position.z=nz}}
-   const w=PATHG.list[p.w],a=w.p[p.i],c=w.p[p.i+p.d];if(!a||!c)continue;const ux=c[0]-a[0],uz=c[1]-a[1],L=Math.hypot(ux,uz)||1;const nx=-uz/L,nz=ux/L;/* бічна вісь, як у pedPlace */
+   if(p.chase)continue;/* хто женеться (бійка), лише не заходить в інших, бічний зсув доріжки йому не потрібен */const w=PATHG.list[p.w],a=w.p[p.i],c=w.p[p.i+p.d];if(!a||!c)continue;const ux=c[0]-a[0],uz=c[1]-a[1],L=Math.hypot(ux,uz)||1;const nx=-uz/L,nz=ux/L;/* бічна вісь, як у pedPlace */
    const side=(dx*nx+dz*nz)>=0?1:-1,push=(R-d)*1.5*dt*4;const hw=pedHalfW(w)-.3;p.off=Math.max(-hw,Math.min(hw,(p.off||0)+side*push));
    /* той, хто позаду в тому ж напрямку, не гальмує (інакше збиралися «колони»), а обходить збоку */if(q.w===p.w&&q.d===p.d&&(dx*ux+dz*uz)<0){const sd2=p.off0!=null?Math.sign(p.off0-(q.off||0))||side:side;p.off=Math.max(-hw,Math.min(hw,p.off+sd2*push*1.5))}}}}}
 /* ===== «живі» пішоходи (користувач 17.12): кожен кудись іде — до кав'ярні, магазину, метро (за зонами OSM поруч); на розвилці обирає доріжку, що веде ближче до мети (інколи — навмання, як люди); дійшовши — трохи стоїть і обирає нову мету. Під час тривоги йдуть до найближчого метро. Гравець поруч: перехожі обходять, можуть перепросити, привітатися, якщо стоїш поруч ===== */
