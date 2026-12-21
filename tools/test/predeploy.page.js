@@ -649,6 +649,64 @@
       if (!PQ.length) add('test_broken', { step: 'car_overlap', error: 'не видно припаркованих машин (__PARKED)' }); res.city = { cars: AI.length, trams: TR.length, parked: PQ.length, pairs_over_05s: n, worst_m: r1(worst) }; }
   });
 
+  /* ---- майдан Свободи (21.12): бруківка на всій площі, без висячих доріг, з розміткою парковки, без сірого блоку в порталу «Держпрому» ---- */
+  const MDN = window.__MDN;
+  const groundTop = (() => { let L = null;
+    return (x, z) => { if (!L) { scene.updateMatrixWorld(true); L = []; scene.traverse(o => { if (!o.isMesh || !o.visible || !o.geometry || !o.geometry.attributes.position) return; const m = o.material; if (Array.isArray(m) || !m.polygonOffset || m.transparent) return; const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); L.push([o, g.boundingSphere.clone().applyMatrix4(o.matrixWorld)]); }); }
+      const t = TH(x, z), rc = new THREE.Raycaster(new THREE.Vector3(x, t + 3, z), new THREE.Vector3(0, -1, 0), 0, 3.4);
+      const h = rc.intersectObjects(L.filter(([o, s]) => Math.hypot(s.center.x - x, s.center.z - z) < s.radius + 1).map(a => a[0]), false).filter(i => i.point.y < t + .3);
+      return h[0] || null; }; })();
+  const MAIDAN = (x, z) => x > -150 && x < 480 && z > -400 && z < -30; /* смуга проспекту Науки (асфальт, z < −380) — поза майданом */
+  const mdnAreas = () => (MDN.cw || []).filter(c => MAIDAN((c.bb[0] + c.bb[1]) / 2, (c.bb[2] + c.bb[3]) / 2));
+  step('maidan_cobble', () => {
+    if (!MDN) { add('test_broken', { step: 'maidan_cobble', error: 'нема даних майдану (__MDN)' }); return; }
+    const A = mdnAreas(); let n = 0, bad = 0; const cells = new Map();
+    if (A.length < 4) add('maidan_cobble', { why: 'на майдані знайдено лише ' + A.length + ' площ проїжджої частини (має бути 5)', x: 200, z: -200 });
+    for (const c of A) { if (!c.cob) { add('maidan_cobble', { why: 'площа проїжджої частини вкрита асфальтом, а в OSM — бруківка', x: r1((c.bb[0] + c.bb[1]) / 2), z: r1((c.bb[2] + c.bb[3]) / 2) }); continue; }
+      for (let x = Math.ceil(c.bb[0] / 6) * 6; x < c.bb[1]; x += 6) for (let z = Math.ceil(c.bb[2] / 6) * 6; z < c.bb[3]; z += 6) { if (!inCWA(x, z, 4)) continue; /* біля краю площі вулиці виходять з неї — там їхня стрічка законна */ const h = groundTop(x, z); n++;
+        const m = h && h.object.material; if (m && !(m === MDN.mats.cwA && h.point.y - TH(x, z) < .08)) continue; /* асфальтове покриття самої площі (шар 0,064 м) або нічого; стрічки вулиць, що заходять на площу, стереже maidan_floating_road */ bad++;
+        const k = Math.floor(x / 25) + ',' + Math.floor(z / 25); if (!cells.has(k)) cells.set(k, { why: h ? 'зверху не бруківка' + (m.map ? '' : ' (колір #' + m.color.getHexString() + ')') : 'під точкою нема покриття', x, z }); } }
+    info.maidan_cobble = { points: n, not_cobble: bad };
+    for (const c of cells.values()) add('maidan_cobble', c);
+  });
+  step('maidan_floating_road', () => {
+    if (!MDN) { add('test_broken', { step: 'maidan_floating_road', error: 'нема даних майдану (__MDN)' }); return; }
+    let n = 0; const cells = new Map();
+    for (const r of D.roads) { const hw = (r.w || 6) / 2 + 1; for (let i = 0; i < r.p.length; i++) { const a = r.p[i], b = r.p[Math.min(i + 1, r.p.length - 1)], d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      for (let t = 0; t <= d; t += 4) { const x = a[0] + (b[0] - a[0]) * (d ? t / d : 0), z = a[1] + (b[1] - a[1]) * (d ? t / d : 0);
+        if (!MAIDAN(x, z) || !inCWA(x, z, hw)) continue; /* уся ширина вулиці лежить на площі — окремої стрічки там бути не має (кінець Трінклера висів «мостом») */ n++; const h = groundTop(x, z), m = h && h.object.material;
+        if (!m || m === MDN.mats.cwS || m === MDN.mats.cwA || m === MDN.mats.stall) continue;
+        const k = Math.floor(x / 10) + ',' + Math.floor(z / 10); if (!cells.has(k)) cells.set(k, { where: r.n || r.t, why: 'стрічка вулиці лежить поверх площі (висить шматком дороги)', x: r1(x), z: r1(z) }); if (!d) break; } } }
+    info.maidan_floating_road = { points: n };
+    for (const c of cells.values()) add('maidan_floating_road', c);
+  });
+  step('maidan_parking', () => {
+    if (!MDN) { add('test_broken', { step: 'maidan_parking', error: 'нема даних майдану (__MDN)' }); return; }
+    const S = MDN.stalls || [], PK = (MDN.pk || []).filter(q => q.length > 2 && q.filter(([x, z]) => inCWA(x, z, -3)).length >= q.length / 2 && MAIDAN(q[0][0], q[0][1]));
+    const inPk = (x, z) => PK.some(q => pip(x, z, q));
+    let vis = 0, big = 0;
+    for (const q of S) { const [a, b] = [q[0], q[q.length - 1]], mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
+      if (!inPk(a[0], a[1]) || !inPk(b[0], b[1])) add('maidan_parking', { why: 'лінія місця стоянки виходить за парковку', x: r1(mx), z: r1(mz) });
+      else if (!inCWA(a[0], a[1], -.01) || !inCWA(b[0], b[1], -.01)) add('maidan_parking', { why: 'лінія місця стоянки поза площею', x: r1(mx), z: r1(mz) });
+      const h = groundTop(mx, mz); if (h && h.object.material === MDN.mats.stall) vis++;
+      if (Math.hypot(mx - 289, mz + 136) < 60) big++; }
+    if (S.length < 40) add('maidan_parking', { why: 'на парковках майдану лише ' + S.length + ' ліній місць (має бути понад 40)', x: 289, z: -136 });
+    if (big < 10) add('maidan_parking', { why: 'на великій стоянці посередині майдану ' + big + ' ліній місць', x: 289, z: -136 });
+    if (S.length && vis < S.length * .8) add('maidan_parking', { why: 'видно лише ' + vis + ' з ' + S.length + ' ліній — решта під іншим покриттям', x: 289, z: -136 });
+    info.maidan_parking = { lots: PK.length, stalls: S.length, visible: vis, big_lot: big };
+  });
+  step('derzh_grey_block', () => {
+    const g = window.__DRZ; if (!g) { add('test_broken', { step: 'derzh_grey_block', error: 'нема порталу «Держпрому» (__DRZ)' }); return; }
+    g.updateMatrixWorld(true); const ms = []; g.traverse(o => { if (o.isMesh) ms.push(o); });
+    const rc = new THREE.Raycaster(), dn = new THREE.Vector3(0, -1, 0); let n = 0; const per = new Map(); /* площа голої сірої поверхні окремо для кожної деталі: сходинки й стіни порталу дрібні, а сіра плита — суцільна */
+    for (let lx = -22; lx <= 22; lx += 1) for (let lz = -32; lz <= 2; lz += 1) { const p = g.localToWorld(new THREE.Vector3(lx, 0, lz)); rc.set(new THREE.Vector3(p.x, p.y + 30, p.z), dn); rc.far = 60;
+      const h = rc.intersectObjects(ms, false)[0]; if (!h) continue; n++; const m = h.object.material; if (Array.isArray(m) || m.map) continue;
+      const c = m.color; if (Math.max(c.r, c.g, c.b) - Math.min(c.r, c.g, c.b) < .06 && h.point.y > TH(p.x, p.z) + 1) per.set(h.object, (per.get(h.object) || 0) + 1); }
+    const grey = Math.max(0, ...per.values());
+    info.derzh_grey_block = { cells: n, biggest_grey_m2: grey };
+    if (grey > 60) add('derzh_grey_block', { where: 'портал метро «Держпром»', why: 'одна сіра деталь без текстури займає зверху ' + grey + ' м² і стоїть вище землі на 1 м і більше (сірий блок)', x: r1(g.position.x), z: r1(g.position.z) });
+  });
+
   // повертаємо сцену й гравця як були
   for (const f of undo.reverse()) { try { f(); } catch (e) {} }
   try { if (__met.on) metExit(); P.position.copy(p0); } catch (e) {}
