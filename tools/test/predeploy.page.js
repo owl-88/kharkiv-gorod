@@ -812,6 +812,25 @@
     if (grey > 60) add('derzh_grey_block', { where: 'портал метро «Держпром»', why: 'одна сіра деталь без текстури займає зверху ' + grey + ' м² і стоїть вище землі на 1 м і більше (сірий блок)', x: r1(g.position.x), z: r1(g.position.z) });
   });
 
+  /* ===== Двори (src/js/07e-dvory.js): лавки з бабусями, прилавки з продавцями, коти — не в будинках, не на проїжджій частині чи парковці,
+     торгівля — на тротуарі й не на лінії руху перехожих. Перевіряє всі розставлені місця по всій карті й котів, що зараз ходять ===== */
+  step('dvory', () => {
+    const V = window.__dv; if (!V || !V.on) return;
+    if (!V.init) { add('test_broken', { step: 'dvory', error: 'двори не розставлені після старту гри' }); return; }
+    const f = V.f, bad = (what, x, z, why) => add('dvory', { what, why, x: r1(x), z: r1(z) });
+    const pk = (x, z) => f.dvIn(f.dvAreas().pk, x, z);
+    const place = (what, x, z, road) => { const b = inBuilding(x, z); if (b) return bad(what, x, z, 'у будинку: ' + bName(b)); if (window.__inBB && __inBB(x, z)) return bad(what, x, z, 'у контурі будинку');
+      const rd = f.roadDist(x, z); if (rd < road) return bad(what, x, z, 'на дорозі або впритул (' + r1(rd) + ' м від краю)'); if (pk(x, z)) return bad(what, x, z, 'на парковці'); };
+    if (V.B.length < 30 || V.T.length < 10 || V.K.length < 30) add('dvory', { what: 'мало місць', why: `лавок ${V.B.length}, прилавків ${V.T.length}, місць котів ${V.K.length}` });
+    for (const q of V.B) { const ux = Math.cos(q.a), uz = -Math.sin(q.a); place('лавка біля підʼїзду', q.x, q.z, 1.2); for (const s of [-.9, .9]) place('край лавки', q.x + ux * s, q.z + uz * s, 1.0); }
+    for (const q of V.T) { place('прилавок (' + q.kind + ')', q.x, q.z, .9); place('продавець', q.bx, q.bz, .7);
+      if (!f.dvPaved(q.x, q.z)) bad('прилавок (' + q.kind + ')', q.x, q.z, 'не на тротуарі'); if (f.dvPedD(q.x, q.z) < 1.2) bad('прилавок (' + q.kind + ')', q.x, q.z, 'на лінії руху перехожих'); }
+    for (const q of V.K) place('місце кота', q.x, q.z, 1.5);
+    for (const c of V.cats) if (c.sp) place('кіт', c.x, c.z, 1.2);
+    for (const q of V.B) if (q.G) for (const g of q.G) if (g.parent) place('бабуся на лавці', g.position.x, g.position.z, 1.0);
+    info.dvory = V.stat();
+  });
+
   // повертаємо сцену й гравця як були
   for (const f of undo.reverse()) { try { f(); } catch (e) {} }
   try { if (__met.on) metExit(); P.position.copy(p0); } catch (e) {}
