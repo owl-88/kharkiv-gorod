@@ -27,11 +27,11 @@ function evTick(c,t,k){const S2=SND;if(!S2||!S2.evW)return;const tc=.12;if(!c){f
 
 /* ===== звук аварії (користувач 21.12: «Бах при аварії не особо реалістично») — замість напису синтез: глухий удар кузова, хрускіт металу й тріск пластику, при сильному ударі — дзвін скла, що сиплеться; гучність і тембр — за силою удару й відстанню.
    Подію зіткнення шле задача машин (08, carHit/moveCar): window 'kh:crash', detail={car,x,y,z,imp,hard,player,other,glass?}; одна на кожну машину пари, тому звук — один на пару (охолодження 0,25 с на машину) */
-let CRASH_T=0;window.__crash=[];
+let CRASH_T=0,KHC=false;window.__crash=[];
 function crashEvt(e){const now=performance.now();if(!e.a||now-(e.a._crT||0)<250||(e.b&&now-(e.b._crT||0)<250))return false;e.a._crT=now;if(e.b)e.b._crT=now;
  if(e.glass==null)e.glass=e.imp>=11&&Math.random()<Math.min(1,(e.imp-9)/8);if(window.__crash.length>20)window.__crash.shift();window.__crash.push({imp:+e.imp.toFixed(1),wall:!!e.wall,glass:e.glass,ai:!!e.ai});
  try{crashSnd(e)}catch(_){}return true}
-try{window.addEventListener('kh:crash',ev=>{const d=ev.detail||{};if(!d.car||!(d.imp>0))return;/* трафік між собою — лише відчутні удари, не дотики в заторі */const ai=!d.player&&!(d.other&&d.other===inCar);if(d.imp<(ai?3.5:2.5))return;crashEvt({a:d.car,b:d.other||null,imp:d.imp,x:d.x!=null?d.x:d.car.g.position.x,z:d.z!=null?d.z:d.car.g.position.z,wall:!!d.hard,glass:d.glass,ai})})}catch(_){}
+try{window.addEventListener('kh:crash',ev=>{const d=ev.detail||{};KHC=true;if(!d.car||!(d.imp>0))return;/* трафік між собою — лише відчутні удари, не дотики в заторі */const ai=!d.player&&!(d.other&&d.other===inCar);if(d.imp<(ai?3.5:2.5))return;crashEvt({a:d.car,b:d.other||null,imp:d.imp,x:d.x!=null?d.x:d.car.g.position.x,z:d.z!=null?d.z:d.car.g.position.z,wall:!!d.hard,glass:d.glass,ai})})}catch(_){}
 function crashSnd(e){if(!AC||!SND||!SND.WH)return;const t0=AC.currentTime;if(t0-CRASH_T<.06)return;CRASH_T=t0;
  const tp=inCar?inCar.g.position:P.position,d=Math.hypot(e.x-tp.x,e.z-tp.z),mine=inCar&&(e.a===inCar||e.b===inCar);
  const indoor=(typeof APT!=='undefined'&&APT.on)||(typeof MET!=='undefined'&&MET.on);let v=(mine?1:1/(1+d/8))*(indoor?.25:1);if(v<.012)return;
