@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru">
-<head><script>window.__BUILD="20261221110313";window.__CITY="city.json?v=642b92c35f";window.__CITYN=3185238</script><link rel="preload" href="city.json?v=642b92c35f" as="fetch" crossorigin="anonymous">
+<head><script>window.__BUILD="20261221112556";window.__CITY="city.json?v=642b92c35f";window.__CITYN=3185238</script><link rel="preload" href="city.json?v=642b92c35f" as="fetch" crossorigin="anonymous">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Харьков. Город</title>
@@ -3489,8 +3489,9 @@ function car(x,z,h,color,kind,name){kind=MODELS[kind]?kind:'vaz';const M=MODELS[
  let drv=null;{const big=!!BIGK[kind];
   if(big){for(const s2 of[-1,1]){const arm=add(BOX,blackM,s2*(W/2+.16),2.05,L/2-.05,.32,.04,.04);const mr=add(BOX,blackM,s2*(W/2+.33),1.85,L/2-.08,.06,.42,.18)}
    const wy=(M.ws?M.ws[0][1]:1)+.12;for(const s2 of[-1,1]){const wp=add(BOX,blackM,s2*.45,wy+.22,L/2+.06,.03,.62,.03);wp.rotation.z=s2*.9}}}
+ const WH=[];
  if(kind==='tram'){/* трамвай: два візки з чотирма сталевими колесами (а не автомобільні шини), низький фартух над ними */const stl=mat(0x5b6066),bog=mat(0x2b2e31);for(const bz2 of[L*.3,-L*.3]){add(BOX,bog,0,.45,bz2,W*.55,.3,2.5);for(const ax of[-.85,.85])for(const s of[-1,1]){const t=add(CYL,stl,s*(W*.275+.07),.36,bz2+ax,.7,.12,.7);t.rotation.z=Math.PI/2;const hb=add(CYL,bog,s*(W*.275+.14),.36,bz2+ax,.22,.04,.22);hb.rotation.z=Math.PI/2}}add(BOX,mat(0x3a3d40),0,.66,0,W+.04,.16,L*.985)}
- else for(const wz of M.wx)for(const s of[-1,1]){const t=add(CYL,blackM,s*(W/2-.14),M.wr,wz,M.wr,.24,M.wr);t.rotation.z=Math.PI/2;const r=add(CYL8,chromeM,s*(W/2-.01),M.wr,wz,M.wr*.6,.03,M.wr*.6);r.rotation.z=Math.PI/2;const ar=add(CYL,blackM,s*(W/2-.1),M.wr+.02,wz,M.wr*1.12,.18,M.wr*1.12);ar.rotation.z=Math.PI/2;ar.scale.y=.2}
+ else for(const wz of M.wx)for(const s of[-1,1]){/* колесо: вузол повороту (передні кермують) → обертання (котиться) → шина й ковпак */const pv=new THREE.Group();pv.position.set(s*(W/2-.14),M.wr,wz);g.add(pv);const sp=new THREE.Group();pv.add(sp);WH.push({pv,sp,f:wz>0});const t=mesh(CYL,blackM,0,0,0,M.wr,.24,M.wr,sp);t.rotation.z=Math.PI/2;const r=mesh(CYL8,chromeM,s*.13,0,0,M.wr*.6,.03,M.wr*.6,sp);r.rotation.z=Math.PI/2;const ar=add(CYL,blackM,s*(W/2-.1),M.wr+.02,wz,M.wr*1.12,.18,M.wr*1.12);ar.rotation.z=Math.PI/2;ar.scale.y=.2}
  const fz=L/2+.08,bz=-L/2-.08;
  if(kind==='bus'||kind==='bus12'||kind==='troll'){const RT=name&&typeof name==='object'?name:null;const big12=kind!=='bus';add(BOX,blackM,0,.55,fz-.02,W,.3,.08);add(BOX,blackM,0,.55,bz+.02,W,.3,.08);for(const s of[-1,1]){add(BOX,HLM,s*(big12?.9:.82),M.hy,fz,.32,.22,.04);add(BOX,TLM,s*(W/2-.15),M.hy+.2,bz,.22,.4,.04)}
   /* табло: помаранчевий світлодіод на чорному (фото Commons 2020–2021) — номер і кінцева з OSM */
@@ -3506,7 +3507,7 @@ function car(x,z,h,color,kind,name){kind=MODELS[kind]?kind:'vaz';const M=MODELS[
   add(BOX,plateM,0,.5,fz+.09,.52,.12,.01);add(BOX,plateM,0,.62,bz-.02,.52,.12,.01);add(BOX,mat(0x18191b),0,.2,0,W*.9,.12,L*.86);
   if(kind==='police'){/* синя пляма на капоті з жовтими смугами обабіч */add(BOX,mat(0x173f8f),0,M.hy+.32,L/2-.55,W*.5,.03,.7);for(const s3 of[-1,1])add(BOX,mat(0xf2c200),s3*W*.31,M.hy+.32,L/2-.55,.08,.035,.8);[-1,1].forEach(s=>{const p=new THREE.Mesh(new THREE.PlaneGeometry(2.2,.5),new THREE.MeshBasicMaterial({map:policeSide,transparent:true}));p.position.set(s*(W/2+.03),.7,-.1);p.rotation.y=s*Math.PI/2;g.add(p)})}}
  let siren=null;if(kind==='police'){add(BOX,mat(0x222222),0,1.56,-.2,1.1,.08,.3);siren=[add(BOX,new THREE.MeshBasicMaterial({color:0xff0000}),-.3,1.64,-.2,.5,.12,.28),add(BOX,new THREE.MeshBasicMaterial({color:0x2060ff}),.3,1.64,-.2,.5,.12,.28)]}
- g.position.set(x,0,z);g.rotation.y=h;scene.add(g);const c={g,sp:0,kind,L,W,ai:false,siren,drv,col:bc,proc:g.children.slice(),name:(name&&typeof name==='object')?((kind==='troll'?'Тролейбус ':kind==='bus12'?'Автобус ':'Маршрутка ')+name.ref):name||(kind==='police'?'Полиция':kind==='bus'?'Маршрутка':kind==='tram'?'Трамвай':'Авто')};if(name&&typeof name==='object')c.route=name;carLightsSetup(c);CARS.push(c);LINO(g);{const C=window.__C3;if(C&&C.K[kind])c3Apply(c)}return c}
+ g.position.set(x,0,z);g.rotation.y=h;scene.add(g);const c={g,sp:0,kind,L,W,ai:false,siren,drv,col:bc,proc:g.children.slice(),wh:WH,wr:M.wr,wb:M.wx[0]-M.wx[M.wx.length-1],name:(name&&typeof name==='object')?((kind==='troll'?'Тролейбус ':kind==='bus12'?'Автобус ':'Маршрутка ')+name.ref):name||(kind==='police'?'Полиция':kind==='bus'?'Маршрутка':kind==='tram'?'Трамвай':'Авто')};if(name&&typeof name==='object')c.route=name;carLightsSetup(c);CARS.push(c);LINO(g);{const C=window.__C3;if(C&&C.K[kind])c3Apply(c)}return c}
 /* стоп-сигнали (окремі яскраві копії задніх ліхтарів, вмикаються при гальмуванні) і світло фар на дорозі вночі */
 const BRKM=new THREE.MeshBasicMaterial({color:0xff2a1a}),BEAMT=(()=>{/* конус світла фар: вузько біля машини, ширше й тьмяніше вдалині, м'які краї */const W=64,H=128,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d'),im=g.createImageData(W,H);for(let y=0;y<H;y++){const v=1-y/(H-1);/* 0 біля машини (низ), 1 — далеко */const hw=.28+.62*v;for(let x=0;x<W;x++){const u=Math.abs(x/(W-1)*2-1)/hw;const a=Math.max(0,1-u*u)*Math.pow(1-v,1.3)*Math.min(1,v*8+.2);const i=(y*W+x)*4;im.data[i]=255;im.data[i+1]=242;im.data[i+2]=210;im.data[i+3]=255*a}}g.putImageData(im,0,0);return new THREE.CanvasTexture(c)})(),
  BEAMM=new THREE.MeshBasicMaterial({map:BEAMT,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-20});
@@ -3593,7 +3594,7 @@ const INDM=new THREE.MeshBasicMaterial({color:0xffa31a});
 function carLightsSetup(c){const g=c.g;c.bl=[];if(c.kind!=='tram'){c.ind={'-1':[],'1':[]};for(const sd of[-1,1])for(const fz of[c.L/2+.03,-c.L/2-.03]){const m=new THREE.Mesh(BOX,INDM);m.scale.set(.14,.08,.04);/* x>0 — ліво машини (вісь z уперед) */m.position.set(-sd*(c.W/2-.12),BIGK[c.kind]?.9:.66,fz);m.visible=false;g.add(m);c.ind[sd].push(m)}}for(const m of g.children.slice())if(m.material===TLM){const b=new THREE.Mesh(m.geometry,BRKM);b.position.copy(m.position);b.position.z-=.012;b.rotation.copy(m.rotation);b.scale.copy(m.scale).multiplyScalar(1.03);b.visible=false;g.add(b);c.bl.push(b)}
  if(c.kind!=='tram'){const bm=new THREE.Mesh(carLightsSetup.G||(carLightsSetup.G=new THREE.PlaneGeometry(1,1)),BEAMM);bm.rotation.x=-Math.PI/2;bm.scale.set(c.W*1.2,BIGK[c.kind]?12:10,1);bm.position.set(0,.16,c.L/2+(BIGK[c.kind]?6:5));bm.visible=false;bm.renderOrder=3;g.add(bm);c.beam=bm}}
 function carLightsTick(dt){const on=LC.on||0;BEAMM.opacity=.45*on;POOLM.opacity=.5*on;POOLM.visible=on>.03;carLightsTick.t=(carLightsTick.t||0)-dt;const far=carLightsTick.t<=0;if(far)carLightsTick.t=.4;const tp=inCar?inCar.g.position:P.position;
- const blinkOn=(performance.now()%800)<400;for(const c of CARS){if(!c.g.visible)continue;if(c.ind){const bl=c.blink||0;for(const sd of[-1,1]){const v=bl===sd&&blinkOn;if(c.ind[sd][0].visible!==v)for(const m of c.ind[sd])m.visible=v}}const b=!!c.brk;if(c.bl&&c.bl.length&&c.bl[0].visible!==b)for(const m of c.bl)m.visible=b;if(far&&c.beam){const d=Math.abs(c.g.position.x-tp.x)+Math.abs(c.g.position.z-tp.z);c.beam.visible=on>.05&&d<(MOB?90:150)&&(c.ai||c===inCar||c.cop||c.lit);if(c.beam.visible){/* пляма світла лягає на дорогу й на схилі */const v=carLightsTick.v||(carLightsTick.v=new THREE.Vector3());c.beam.getWorldPosition(v);c.beam.position.y+=TH(v.x,v.z)+.13-v.y}}}}
+ const blinkOn=(performance.now()%800)<400;for(const c of CARS){if(!c.g.visible)continue;if(c.ind){const bl=c.blink||0;for(const sd of[-1,1]){const v=bl===sd&&blinkOn;if(c.ind[sd][0].visible!==v)for(const m of c.ind[sd])m.visible=v}}const b=!!c.brk;if(c.bl&&c.bl.length&&c.bl[0].visible!==b)for(const m of c.bl)m.visible=b;if(far&&c.beam){const d=Math.abs(c.g.position.x-tp.x)+Math.abs(c.g.position.z-tp.z);c.beam.visible=on>.05&&!c.hlOff&&d<(MOB?90:150)&&(c.ai||c===inCar||c.cop||c.lit);if(c.beam.visible){/* пляма світла лягає на дорогу й на схилі */const v=carLightsTick.v||(carLightsTick.v=new THREE.Vector3());c.beam.getWorldPosition(v);c.beam.position.y+=TH(v.x,v.z)+.13-v.y}}}}
 // движение ИИ по графу: на полосе справа
 const SPD={primary:13,secondary:11,tertiary:10,residential:7,unclassified:7,living_street:5,primary_link:8,secondary_link:8,tertiary_link:8};
 function placeOn(c,soft){const w=ROADG.list[c.w],a=w.p[c.i],b=w.p[c.i+c.d];if(!a||!b)return;const dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz)||1;c.segL=L;if(soft)return;const off=w.o?0:Math.min(w.w/4,3.3);const ux=dx/L,uz=dz/L;
@@ -4111,7 +4112,7 @@ function c3Load(){if(!C3.on||C3.ld)return;C3.ld=1;const v=window.__BUILD||'';fet
  const BMK=LITE?THREE.MeshPhongMaterial:THREE.MeshStandardMaterial,pb=(o,l)=>LITE?Object.assign({shininess:l||30,specular:0x333333},o.map?{map:o.map}:{},o.color!=null?{color:o.color}:{}):o;
  for(const k in H){const h=H[k],T=h.tex,M={};
   M.body=geo(h.coachwork);M.det=geo(h.details);M.glass=geo(h.windows);M.lit=geo(h.frontlights);
-  /* колеса: одна геометрія на всі чотири (праві — повернуті на 180°) */const wg=geo(h.wheel),parts=[];for(const[x,y,z]of h.wheels){const g=wg.clone();if(x<0)g.rotateY(Math.PI);g.translate(x,y,z);parts.push(g)}M.wheels=c3Merge(parts);
+  /* колеса: одна геометрія на всі чотири (праві — повернуті на 180°) */const wg=geo(h.wheel),parts=[];for(const[x,y,z]of h.wheels){const g=wg.clone();if(x<0)g.rotateY(Math.PI);g.translate(x,y,z);parts.push(g)}M.wheels=c3Merge(parts);/* і окремі колеса з центром у осі — для машин, що їздять */const wR=wg.clone();wR.rotateY(Math.PI);M.wh1=h.wheels.map(([x,y,z])=>({g:x<0?wR:wg,p:new THREE.Vector3(x,y,z)}));M.wr=(h.wheels[0][1]+h.wheels[2][1])/2;M.wb=h.wheels[0][2]-h.wheels[2][2];
   M.bodyMap=tx(T.body);M.detM=LIN(new BMK(pb({color:0xffffff,map:tx(T.det),metalness:.15,roughness:.6,envMapIntensity:.7})));M.whM=LIN(new BMK(pb({color:0xffffff,map:tx(T.wheel),metalness:.55,roughness:.35,envMapIntensity:.9},50)));
   M.glassM=LITE?new THREE.MeshPhongMaterial({color:0x0b0e12,shininess:110,specular:0xa8bccc}):LIN(new THREE.MeshStandardMaterial({color:0x0c1117,metalness:.2,roughness:.04,envMapIntensity:1.3}));
   M.box=h.box;M.wh=h.wheels;C3.m[k]=M}
@@ -4127,7 +4128,7 @@ const C3LT={tesla:{brk:[.62,.9,-2.25,.3,.08],ind:[[.72,.78,2.08],[.7,.92,-2.2]],
 function c3Apply(c){if(!C3.ready||c.c3||!C3.K[c.kind]||!c.proc)return;const M=C3.m[c.kind],LT=C3LT[c.kind],g=c.g;c.c3=1;
  for(const m of c.proc)if(m.material!==BLOBM)m.visible=false;/* проста форма лишається в групі прихованою (на неї ніхто не посилається) */
  const add=(geo,mt,sh)=>{const m=new THREE.Mesh(geo,mt);if(sh)m.castShadow=true;m.receiveShadow=true;g.add(m);return m};
- add(M.body,c3Paint(M,c.col!=null?c.col:0xbfc4c8),1);add(M.det,M.detM,1);add(M.glass,M.glassM);add(M.lit,HLM);add(M.wheels,M.whM,1);
+ c.c3m={body:add(M.body,c3Paint(M,c.col!=null?c.col:0xbfc4c8),1),det:add(M.det,M.detM,1),glass:add(M.glass,M.glassM),lit:add(M.lit,HLM)};/* колеса окремо (кожне крутиться й передні кермують, wheelsTick) */c.wh=[];for(const w of M.wh1){const pv=new THREE.Group();pv.position.copy(w.p);g.add(pv);const sp=new THREE.Group();pv.add(sp);const m=new THREE.Mesh(w.g,M.whM);m.castShadow=true;m.receiveShadow=true;sp.add(m);c.wh.push({pv,sp,f:w.p.z>0})}c.wr=M.wr;c.wb=M.wb;c.wa=c.wa||0;
  for(const[y,z]of LT.plate){const p=add(BOX,plateM);p.scale.set(.52,.12,.01);p.position.set(0,y,z)}
  /* стоп-сигнали: замість копій простих ліхтарів — дві смуги на місці справжніх задніх ліхтарів */
  for(const b of c.bl||[])g.remove(b);c.bl=[];const[bx,by,bz,bw,bh]=LT.brk;for(const s of[-1,1]){const b=new THREE.Mesh(BOX,BRKM);b.scale.set(bw,bh,.02);b.position.set(s*bx,by,bz);b.visible=false;g.add(b);c.bl.push(b)}
@@ -4140,6 +4141,49 @@ function c3Parked(){if(typeof PK==='undefined'||!PK)return;for(const k in C3.K){
  const pg=c3Merge(LT.plate.map(([y,z])=>{const b=new THREE.BoxGeometry(.52,.12,.01);b.translate(0,y,z);return b}));N.plate=mk(pg,plateM);
  for(const kk of['body','glass','wheels'])if(P[kk]){scene.remove(P[kk]);delete P[kk]}if(P.snow){N.snow=P.snow;delete P.snow}
  if(N.snow&&LT.snow){const old=N.snow.geometry;N.snow.geometry=c3Merge(LT.snow.map(([w,t,l,y,z,rx])=>{const g=new THREE.BoxGeometry(w,t,l);g.rotateX(rx);g.translate(0,y,z);return g}));old.dispose()}/* старий сніг був під просту форму й висів над капотом */Object.assign(P,N);P.c3=1}}
+/* колеса котяться за пройденим шляхом (і в потоці, і у вашій машині), передні повертають на кут керма; далі 90 м від камери — не рахуємо */
+/* знак керма гравця відносно кута колеса (перевіряє автотест wheels: колеса дивляться туди, куди повертає машина) */let STS=1;
+function wheelsTick(dt){const cp=cam.position;for(const c of CARS){if(!c.wh||!c.wh.length||!c.g.visible)continue;const p=c.g.position,h=c.g.rotation.y;
+ if(c.wlx===undefined){c.wlx=p.x;c.wlz=p.z;c.wlh=h;c.wa=c.wa||0;c.wst=0;continue}
+ const dx=p.x-c.wlx,dz=p.z-c.wlz;let dh=h-c.wlh;dh=Math.atan2(Math.sin(dh),Math.cos(dh));c.wlx=p.x;c.wlz=p.z;c.wlh=h;
+ if(dx*dx+dz*dz>25)continue;/* телепорт (виклик таксі, поява біля гравця) — не крутимо */
+ const ds=dx*Math.sin(h)+dz*Math.cos(h);c.wa=(c.wa+ds/(c.wr||.33))%(Math.PI*2);
+ let st;if(!c.ai&&typeof c.steer==='number'&&c.vx!=null)st=c.steer*STS;/* машина гравця: кут керма з фізики */else{/* кут коліс з кривизни шляху, по відрізках ≥0,4 м: на малих кроках шум розвороту на місці дає «вивернуті» колеса */c.wds=(c.wds||0)+ds;c.wdh=(c.wdh||0)+dh;c.wdt=(c.wdt||0)+dt;if(Math.abs(c.wds)>.4){c.wtg=Math.atan(c.wdh*(c.wb||2.6)/c.wds);c.wds=c.wdh=c.wdt=0}else if(c.wdt>1.2){c.wtg=0;c.wds=c.wdh=c.wdt=0}st=c.wtg||0}st=Math.max(-.55,Math.min(.55,st||0));c.wst+=(st-c.wst)*Math.min(1,dt*8);
+ if(Math.abs(p.x-cp.x)+Math.abs(p.z-cp.z)>90)continue;for(const w of c.wh){w.sp.rotation.x=c.wa;w.pv.rotation.y=w.f?c.wst:0}}if(CARS.some(c=>c.smoke))c3SmokeTick(dt)}
+window.__wheelsTick=wheelsTick;window.__carCrash=(...a)=>carCrash(...a);
+
+/* ===== пошкодження при аварії (тільки справжні моделі): вм'ятина в місці удару за силою, тріснуте скло, розбиті фари й ліхтарі, обвислий бампер, дим з-під капота.
+ Накопичуються; нова машина — ціла. Геометрію копіюємо лише для пошкодженої машини. carCrash кличе carHit (08) і шле подію 'kh:crash' для звуку (07b). */
+const C3D={smk:[]};
+function c3Tex(draw,w,h){const cv=document.createElement('canvas');cv.width=w;cv.height=h||w;draw(cv.getContext('2d'),w,h||w);const t=new THREE.CanvasTexture(cv);t.encoding=THREE.sRGBEncoding;return t}
+function c3CrackM(){if(C3D.crk)return C3D.crk;let sd=7;const r=()=>(sd=(sd*16807)%2147483647)/2147483647;
+ const map=c3Tex((g,w)=>{g.fillStyle='#fff';g.fillRect(0,0,w,w);g.strokeStyle='rgba(60,70,80,.9)';for(let k=0;k<5;k++){const cx=r()*w,cy=r()*w;for(let i=0;i<9;i++){let x=cx,y=cy,a=r()*6.28;g.lineWidth=.6+r()*1.2;g.beginPath();g.moveTo(x,y);for(let j=0;j<7;j++){a+=(r()-.5)*.7;x+=Math.cos(a)*w*.04;y+=Math.sin(a)*w*.04;g.lineTo(x,y)}g.stroke()}for(let q=1;q<4;q++){g.beginPath();g.arc(cx,cy,q*w*.035*(1+r()),0,6.28);g.stroke()}}},256);
+ const o={color:0x8b98a3,map};return C3D.crk=LITE?new THREE.MeshPhongMaterial(Object.assign(o,{shininess:90,specular:0x99a6b0})):LIN(new THREE.MeshStandardMaterial(Object.assign(o,{metalness:.1,roughness:.25,envMapIntensity:1.1})))}
+const C3OFF=new THREE.MeshLambertMaterial({color:0x1c1d1f});
+function carCrash(c,n,imp,hard,other){if(!c||!c.g||!(imp>1.5))return;const t=performance.now();if(c.crT&&t-c.crT<250)return;c.crT=t;
+ const h=c.g.rotation.y,ch=Math.cos(h),sh=Math.sin(h);/* бік кузова, яким ударились: протилежно до нормалі перешкоди */const wx=-n[0],wz=-n[1];let lx=wx*ch-wz*sh,lz=wx*sh+wz*ch;
+ const L=c.L||4.4,W=c.W||1.8,k=Math.min(W/2/Math.max(1e-3,Math.abs(lx)),L/2/Math.max(1e-3,Math.abs(lz)));lx*=k;lz*=k;const ly=.62;
+ const p=c.g.position,X=p.x+lx*ch+lz*sh,Z=p.z-lx*sh+lz*ch;
+ let glass=false;if(c.c3){const q=Math.hypot(lx,lz)||1;glass=c3Dmg(c,lx,ly,lz,-lx/q,-lz/q,imp)};
+ try{window.dispatchEvent(new CustomEvent('kh:crash',{detail:{car:c,x:X,y:p.y+ly,z:Z,imp,hard:!!hard,glass,cracked:!!(c.c3m&&c.c3m.glass.material===C3D.crk),player:typeof inCar!=='undefined'&&c===inCar,other:other||null}}))}catch(e){}}
+function c3Dmg(c,lx,ly,lz,ix,iz,imp){const P=c.c3m;if(!P)return;if(!c.dm){c.dm={hp:0,front:0};for(const k of['body','det','glass','lit']){const m=P[k];m.geometry=m.geometry.clone();const nr=m.geometry.attributes.normal;if(nr&&!(nr.array instanceof Float32Array)){/* нормалі з cars.bin — Int8: computeVertexNormals пише в них дроби → нулі → чорна машина; переводимо у Float32 */const q=nr.array,k=nr.normalized?127:1,f=new Float32Array(q.length);for(let i=0;i<q.length;i++)f[i]=q[i]/k;m.geometry.setAttribute('normal',new THREE.BufferAttribute(f,3))}m.geometry.userData.o=m.geometry.attributes.position.array.slice()}}
+ const D=c.dm;D.hp+=imp;const fr=lz>(c.L||4.7)/2-.7,bk=lz<-(c.L||4.7)/2+.7;if(fr)D.front+=imp;
+ const R=Math.min(1.45,.45+imp*.075),dep=Math.min(.24,imp*.02),bump=(fr||bk)&&imp>9;
+ for(const k of['body','det','glass','lit']){const g=P[k].geometry,a=g.attributes.position,A=a.array,O=g.userData.o;let ch=false;
+  for(let i=0;i<a.count;i++){const j=i*3,dx=O[j]-lx,dy=O[j+1]-ly,dz=O[j+2]-lz,d=Math.sqrt(dx*dx+dy*dy*.5+dz*dz);if(d>=R)continue;
+   const f=(1-d/R)*(1-d/R),jt=.7+.6*((Math.sin(i*12.9898)*43758.5453)%1+1)%1;let mx=ix*dep*f*jt,my=-dep*.3*f*jt,mz=iz*dep*f*jt;
+   if(bump&&O[j+1]<.72&&Math.abs(O[j+2])>(c.L||4.7)/2-.45){my-=.11*f;mz+=Math.sign(O[j+2])*.06*f}/* сильний удар: бампер обвисає й відходить */
+   A[j]+=mx;A[j+1]+=my;A[j+2]+=mz;for(let q=0;q<3;q++){const v=A[j+q]-O[j+q];if(Math.abs(v)>.42)A[j+q]=O[j+q]+Math.sign(v)*.42}ch=true}
+  if(ch){a.needsUpdate=true;g.computeVertexNormals();g.computeBoundingSphere()}}
+ let gb=false;if((imp>7||D.hp>20)&&P.glass.material!==c3CrackM()){P.glass.material=c3CrackM();gb=true}
+ if(fr&&imp>5&&P.lit.material!==C3OFF){P.lit.material=C3OFF;c.hlOff=1}/* розбиті фари: не світять */
+ if(bk&&imp>5&&c.bl&&c.bl.length){for(const b of c.bl)c.g.remove(b);c.bl=[]}
+ if(D.front>22||D.hp>34)c.smoke=1;return gb}
+/* дим: кілька сірих клубів з-під капота, лише в найближчих пошкоджених машин (ПК 4, телефон 2) */
+function c3SmokeTick(dt){const cp=cam.position,lim=MOB?2:4;const L=CARS.filter(c=>c.smoke&&c.g.visible).sort((a,b)=>a.g.position.distanceToSquared(cp)-b.g.position.distanceToSquared(cp)).slice(0,lim);
+ if(!C3D.sm&&L.length)C3D.sm=new THREE.SpriteMaterial({map:c3Tex((g,w)=>{const r=g.createRadialGradient(w/2,w/2,0,w/2,w/2,w/2);r.addColorStop(0,'rgba(50,50,52,.9)');r.addColorStop(.5,'rgba(65,65,68,.5)');r.addColorStop(1,'rgba(110,110,110,0)');g.fillStyle=r;g.fillRect(0,0,w,w)},64),depthWrite:false,transparent:true});
+ for(const c of L){if(!c.smP){c.smP=[];for(let i=0;i<6;i++){const s=new THREE.Sprite(C3D.sm.clone());/* свій матеріал — кожен клуб тане окремо */s.userData.t=i/6*2.4;c.g.add(s);c.smP.push(s)}}for(const s of c.smP){s.visible=true;let t=(s.userData.t+=dt);if(t>2.4)t=s.userData.t-=2.4;const z=(c.L||4.7)/2-.9;s.position.set(Math.sin(t*3+z)*.15,.95+t*.6,z-t*.3);const k=.45+t*.6;s.scale.set(k,k,1);s.material.opacity=Math.min(1,t*3)*(1-t/2.4)}}
+ for(const c of CARS)if(c.smP&&!L.includes(c))for(const s of c.smP)s.visible=false}
 /*@@MOD:08-ui-hero@@*/
 function heroMenu(done){if(document.pointerLockElement)document.exitPointerLock();for(const k in K)K[k]=0;$('menu').classList.add('on');
  const sw=(k,list)=>`<div class="hsw">${list.map((c,i)=>`<i data-k="${k}" data-v="${i}" class="${HERO[k]===i?'on':''}" style="background:#${c.toString(16).padStart(6,'0')}"></i>`).join('')}</div>`;
@@ -4474,7 +4518,7 @@ const GRIP=WINTER?.58:.85,G9=9.81;
 // приводом (ВАЗ — задній, Lanos/Таврія/інші — передній), ABS, ручником (блокує задні колеса — занос), аеро- та опором кочення, ухилом; зимою — слизько
 const CPAR={vaz:{m:1030,a:1.2,b:1.22,h:.55,Iz:1450,rw:.29,T:116,rpmT:3400,fd:4.1,drv:'r',CdA:.75},lanos:{m:1090,a:1.05,b:1.47,h:.55,Iz:1550,rw:.29,T:130,rpmT:3400,fd:3.94,drv:'f',CdA:.68},
  tavria:{m:790,a:.98,b:1.34,h:.52,Iz:1050,rw:.27,T:94,rpmT:3500,fd:3.87,drv:'f',CdA:.66},sedan:{m:1400,a:1.25,b:1.45,h:.55,Iz:2300,rw:.31,T:190,rpmT:4000,fd:3.7,drv:'f',CdA:.65},
- tesla:{m:1760,a:1.42,b:1.46,h:.5,Iz:2700,rw:.35,T:340,rpmT:3800,fd:3.3,drv:'r',CdA:.53},/* Tesla Model 3 RWD: 1760 кг, база 2,94 м, низький центр ваги */
+ tesla:{m:1760,a:1.42,b:1.46,h:.5,Iz:2700,rw:.35,T:340,rpmT:3800,fd:3.3,drv:'r',CdA:.53,ev:{T:420,R:9.04,Pw:208000,max:16000,regen:1700}},/* Tesla Model 3 RWD: 1760 кг, база 2,94 м, низький центр ваги; електромотор 208 кВт, 420 Н·м, один редуктор 9,04 — без передач */
  police:{m:1450,a:1.25,b:1.45,h:.55,Iz:2400,rw:.31,T:240,rpmT:4200,fd:3.6,drv:'r',CdA:.68},bus:{m:11000,a:2.6,b:3.2,h:1.1,Iz:60000,rw:.5,T:1050,rpmT:1600,fd:5.2,drv:'r',CdA:6.5,bus:1},bus12:{m:16500,a:3.35,b:2.85,h:1.15,Iz:150000,rw:.5,T:1150,rpmT:1600,fd:5.6,drv:'r',CdA:7.2,bus:1},troll:{m:17000,a:3.35,b:2.85,h:1.15,Iz:155000,rw:.5,T:1500,rpmT:1600,fd:5.6,drv:'r',CdA:7.2,bus:1}};
 const GEARS=[3.67,2.1,1.36,1.0,.82],GEARS_BUS=[6.0,3.4,2.0,1.36,1.0];
 function engT(P,rpm){const x=rpm/P.rpmT;return P.T*Math.max(.35,1-.45*(x-1)*(x-1))*(rpm>6400?0:1)}
@@ -4488,11 +4532,13 @@ function carPhys(c,fwd,str,dt){const P=CPAR[c.kind]||CPAR.vaz,G=P.bus?GEARS_BUS:
   // керування: газ / гальмо / задній хід
   let thr=0,brk=0,rev=false;if(fwd>0){if(vx<-.4)brk=fwd;else thr=fwd}else if(fwd<0){if(vx>.4)brk=-fwd;else{thr=-fwd;rev=true}}
   // двигун і коробка (автомат: вгору ~5200 об/хв, вниз ~1900)
-  const gr=rev?3.5:G[c.gear-1];let rpm=Math.max(800,av/P.rw*gr*P.fd*9.549);
+  let Fdrive;if(P.ev){/* електромобіль: передач немає, повний момент з місця, далі — стеля потужності (F=P/v); без газу — рекуперація */const E=P.ev,rpm=av/P.rw*E.R*9.549;c.gear=1;c.rpm=rpm;
+   Fdrive=rpm>E.max?0:thr*Math.min(E.T*E.R*.97/P.rw,E.Pw*.95/Math.max(av,.5))*(rev?-1:1);if(rev&&vx<-6)Fdrive=0;if(!thr&&av>1)Fdrive-=Math.sign(vx)*E.regen*Math.min(1,av/5)}
+  else{const gr=rev?3.5:G[c.gear-1];let rpm=Math.max(800,av/P.rw*gr*P.fd*9.549);
   if(!rev){if(rpm>(P.bus?2300:5200)&&c.gear<5){c.gear++}else if(rpm<(P.bus?1000:1900)&&c.gear>1){c.gear--}}else c.gear=1;
   rpm=Math.max(800,av/P.rw*(rev?3.5:G[c.gear-1])*P.fd*9.549);c.rpm=rpm;
-  let Fdrive=thr*engT(P,rpm)*(rev?3.5:G[c.gear-1])*P.fd*.86/P.rw*(rev?-1:1);if(rev&&vx<-6)Fdrive=0;
-  if(!thr&&av>1)Fdrive-=Math.sign(vx)*(P.bus?2500:220)*(rpm/3000);// гальмування двигуном
+  Fdrive=thr*engT(P,rpm)*(rev?3.5:G[c.gear-1])*P.fd*.86/P.rw*(rev?-1:1);if(rev&&vx<-6)Fdrive=0;
+  if(!thr&&av>1)Fdrive-=Math.sign(vx)*(P.bus?2500:220)*(rpm/3000)}// гальмування двигуном
   // вертикальні навантаження з перерозподілом ваги
   const Fzf=Math.max(.2*P.m*g,P.m*g*P.b/L-P.m*c.ax*P.h/L),Fzr=Math.max(.2*P.m*g,P.m*g*P.a/L+P.m*c.ax*P.h/L);const mu=surf;
   // гальма з ABS (не більше за зчеплення), 65/35
@@ -4514,19 +4560,19 @@ function carPhys(c,fwd,str,dt){const P=CPAR[c.kind]||CPAR.vaz,G=P.bus?GEARS_BUS:
  c.sp=c.vx;c.slip=Math.abs(c.vy)>1.2&&Math.abs(c.vx)>4;
  // крен і «клювок» кузова
  c.roll=(c.roll||0)+(Math.max(-.07,Math.min(.07,c.ay*.011))-(c.roll||0))*Math.min(1,dt*6);c.pitchD=(c.pitchD||0)+(Math.max(-.05,Math.min(.05,-c.ax*.006))-(c.pitchD||0))*Math.min(1,dt*6);
- if(c===inCar){const el=$('spd');if(el){el.style.display='block';el.textContent=Math.round(Math.abs(c.vx)*3.6)+' км/ч · '+(c.vx<-.3?'R':c.gear)+(c.slip?' · занос':'')}}}
+ if(c===inCar){const el=$('spd');if(el){el.style.display='block';el.textContent=Math.round(Math.abs(c.vx)*3.6)+' км/ч · '+(c.vx<-.3?'R':P.ev?'D':c.gear)+(c.slip?' · занос':'')}}}
 /* зіткнення без «м'ячика»: швидкість у бік перешкоди гаситься (майже без відскоку), уздовж — машина ковзає з тертям; удар у машину — передаємо їй поштовх */
 function obsNormal(o,x,z,fx,fz){if(o&&o.p){let bd=1e9,nx=0,nz=0;for(let i=0,j=o.p.length-1;i<o.p.length;j=i++){const[d,px,pz]=segD(x,z,o.p[j][0],o.p[j][1],o.p[i][0],o.p[i][1]);if(d<bd){bd=d;nx=x-px;nz=z-pz}}const L=Math.hypot(nx,nz);if(L>1e-3){/* центр усередині полігону — нормаль назовні */const inside=pip(x,z,o.p);return inside?[-nx/L,-nz/L]:[nx/L,nz/L]}}const L=Math.hypot(fx,fz)||1;return[-fx/L,-fz/L]}
-function carHit(c,n,dt,hard){const th=c.g.rotation.y,fx=Math.sin(th),fz=Math.cos(th),rx=Math.cos(th),rz=-Math.sin(th);const vy=c===inCar?(c.vy||0):0;let vx_=fx*c.sp+rx*vy,vz_=fz*c.sp+rz*vy;const vn=vx_*n[0]+vz_*n[1];
+function carHit(c,n,dt,hard,other){const th=c.g.rotation.y,fx=Math.sin(th),fz=Math.cos(th),rx=Math.cos(th),rz=-Math.sin(th);const vy=c===inCar?(c.vy||0):0;let vx_=fx*c.sp+rx*vy,vz_=fz*c.sp+rz*vy;const vn=vx_*n[0]+vz_*n[1];
  if(vn<0){const e=.08;vx_-=(1+e)*vn*n[0];vz_-=(1+e)*vn*n[1];/* тертя об перешкоду: чим лобовіше, тим сильніше гальмує */const tl=Math.hypot(vx_,vz_),k=Math.max(0,1-(-vn)*.06-(hard?.15:.03));vx_*=k;vz_*=k}
  const imp=Math.max(0,-vn);c.sp=vx_*fx+vz_*fz;if(c===inCar){c.vy=vx_*rx+vz_*rz;c.r=(c.r||0)*.5}if(c.vx!=null)c.vx=c.sp;
  /* легкий виштовх із перешкоди, щоб не залипати */c.g.position.x+=n[0]*.04;c.g.position.z+=n[1]*.04;
- if(c===inCar&&imp>2.5){CAMSH=Math.min(.6,imp*.03);if(imp>6)sub('Бах!')}return imp}
+ if(c===inCar&&imp>2.5)CAMSH=Math.min(.6,imp*.03);/* звук удару й пошкодження — подія аварії (07d carCrash → 'kh:crash'), без надпису */if(typeof carCrash==='function')carCrash(c,n,imp,hard,other);return imp}
 let CAMSH=0;
 function moveCar(c,dt){if(c===inCar&&c.drv&&c.drv.visible)c.drv.visible=false;const th=c.g.rotation.y,vy=c===inCar?(c.vy||0):0;const fx=Math.sin(th)*c.sp+Math.cos(th)*vy,fz=Math.cos(th)*c.sp-Math.sin(th)*vy;const nx=c.g.position.x+fx*dt,nz=c.g.position.z+fz*dt;
  const ob=blocked(nx,nz,c.W/2+.3);if(ob){if(c!==inCar&&c.ai){c.sp*=-.3;return false}const n=obsNormal(ob,c.g.position.x,c.g.position.z,fx,fz);carHit(c,n,dt,true);/* ковзаємо вздовж, якщо є куди */const th2=c.g.rotation.y,vy2=c.vy||0;const sx=c.g.position.x+(Math.sin(th2)*c.sp+Math.cos(th2)*vy2)*dt,sz=c.g.position.z+(Math.cos(th2)*c.sp-Math.sin(th2)*vy2)*dt;if(!blocked(sx,sz,c.W/2+.3)){c.g.position.x=sx;c.g.position.z=sz}return false}
- for(const o of CARS){if(o===c||!o.g.visible||Math.abs(o.g.position.x-nx)>14||Math.abs(o.g.position.z-nz)>14)continue;/* перетин прямокутників кузовів (див. pnOBB у 07c), а не круг: поряд із трамваєм чи автобусом у сусідній смузі машина їде далі */const hit=pnOBB(nx,nz,c.g.rotation.y,c.L||4.2,c.W||1.8,o);if(!hit)continue;/* уже зчепилися і рух зменшує перекриття — відпускаємо, щоб не застрягти */{const now=pnOBB(c.g.position.x,c.g.position.z,c.g.rotation.y,c.L||4.2,c.W||1.8,o);if(now&&hit.d<now.d-1e-4)continue}if(c!==inCar&&c.ai){c.sp*=-.3;return false}
-  const n=hit.n;const imp=carHit(c,n,dt,false);if(imp>8)sub('Бах! ДТП.');/* поштовх іншій машині */if(o.ai&&!o.cop&&!o.kv&&imp>1.2){pnCarKick(o,n[0],n[1],imp,c.g.position.x,c.g.position.z)}else if(!o.cop){o.sp=Math.max(0,(o.sp||0)*.4);const bx=-n[0]*Math.min(.6,imp*.05),bz=-n[1]*Math.min(.6,imp*.05);if(!blocked(o.g.position.x+bx,o.g.position.z+bz,(o.W||1.8)/2+.2)){o.g.position.x+=bx;o.g.position.z+=bz}}return false}
+ for(const o of CARS){if(o===c||!o.g.visible||Math.abs(o.g.position.x-nx)>14||Math.abs(o.g.position.z-nz)>14)continue;/* перетин прямокутників кузовів (див. pnOBB у 07c), а не круг: поряд із трамваєм чи автобусом у сусідній смузі машина їде далі */const hit=pnOBB(nx,nz,c.g.rotation.y,c.L||4.2,c.W||1.8,o);if(!hit)continue;/* уже зчепилися і рух зменшує перекриття — відпускаємо, щоб не застрягти */{const now=pnOBB(c.g.position.x,c.g.position.z,c.g.rotation.y,c.L||4.2,c.W||1.8,o);if(now&&hit.d<now.d-1e-4)continue}if(c!==inCar&&c.ai){/* машина трафіку врізалась у машину (трафік чи гравця): та сама подія аварії — вм'ятини й звук на обох */const v=Math.abs(c.sp-(o.sp||0)*Math.cos((o.g.rotation.y||0)-th));if(v>4&&typeof carCrash==='function'){carCrash(c,hit.n,v,false,o);carCrash(o,[-hit.n[0],-hit.n[1]],v*.8,false,c)}c.sp*=-.3;return false}
+  const n=hit.n;const imp=carHit(c,n,dt,false,o);if(typeof carCrash==='function')carCrash(o,[-n[0],-n[1]],imp*.8,false,c);/* поштовх іншій машині */if(o.ai&&!o.cop&&!o.kv&&imp>1.2){pnCarKick(o,n[0],n[1],imp,c.g.position.x,c.g.position.z)}else if(!o.cop){o.sp=Math.max(0,(o.sp||0)*.4);const bx=-n[0]*Math.min(.6,imp*.05),bz=-n[1]*Math.min(.6,imp*.05);if(!blocked(o.g.position.x+bx,o.g.position.z+bz,(o.W||1.8)/2+.2)){o.g.position.x+=bx;o.g.position.z+=bz}}return false}
  c.g.position.x=nx;c.g.position.z=nz;if(c===inCar)pnDodgeCar(c,nx,nz);if(Math.abs(c.sp)>1.5){/* людина перед капотом або позаду (задній хід): удар за швидкістю */const fx0=Math.sin(c.g.rotation.y),fz0=Math.cos(c.g.rotation.y),sg=c.sp>0?1:-1,hl=(c.L||4.2)/2+.3,hw=(c.W||1.8)/2+.3;for(const p of PEDS){if(p.down>0||p.inb>0||!p.g.visible)continue;const dx=p.g.position.x-nx,dz=p.g.position.z-nz;if(Math.abs(dx)>5||Math.abs(dz)>5)continue;const al=(dx*fx0+dz*fz0)*sg,lt=dx*fz0-dz*fx0;if(al>0&&al<hl&&Math.abs(lt)<hw)pedHit(p,c,Math.abs(c.sp),fx0*sg,fz0*sg)}}return true}
 
 // ================= КАРТА =================
@@ -4699,7 +4745,7 @@ function step(dt,now){
  if(!zt&&!inCar&&!P.userData.sit&&BENCHES.length&&nearBench(1.6))zt='<b>Лавочка</b><br>E — сесть';if(!zt&&TAXI&&!inCar&&TAXI.phase==='wait'&&Math.hypot(TAXI.c.g.position.x-P.position.x,TAXI.c.g.position.z-P.position.z)<7)zt='<b>Ваше такси</b><br>E — сесть';if(TOUCHDEV&&zt)zt=zt.replace(/<br>[EF] — [^<]*$/,'');if(zt!==step.zt){step.zt=zt;$('zone').style.display=zt?'block':'none';if(zt)$('zone').innerHTML=zt}
  if((streetT+=dt)>.5){streetT=0;curStreet=streetAt(tp.x,tp.z)}
  const hh=Math.floor(S.t/60),mm=Math.floor(S.t%60);$('clk').textContent=`${DAYNUM+S.day-1} ${MONTHS[MONTH-1]} · ${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')}`;$('money').textContent='₴'+Math.floor(S.money);if(step.sw!==S.wanted){step.sw=S.wanted;$('stars').innerHTML='<b>'+'★'.repeat(S.wanted)+'</b>'+'★'.repeat(5-S.wanted)}$('bfo').style.width=S.fo+'%';$('ben').style.width=S.en+'%';
- navTick(dt);carLightsTick(dt);skidTick(dt);knockTick(dt);eggTick(dt,now);ttTick(dt);tutTick(dt);callTick(dt);$('where').textContent=(inCar?inCar.name+' · ':'')+(curStreet||'Харьков')+(S.mission?` · Доставка: ${S.mission.n} (${Math.ceil(S.mission.t)} с)`:'')+(S.wp?` · ${S.wp.n}: ${NAV.hint||Math.round(Math.hypot(S.wp.x-tp.x,S.wp.z-tp.z))+' м'}`:S.mission&&NAV.hint?' · '+NAV.hint:'')+tdInfo()+eggHud()+ttHud();
+ navTick(dt);carLightsTick(dt);wheelsTick(dt);skidTick(dt);knockTick(dt);eggTick(dt,now);ttTick(dt);tutTick(dt);callTick(dt);$('where').textContent=(inCar?inCar.name+' · ':'')+(curStreet||'Харьков')+(S.mission?` · Доставка: ${S.mission.n} (${Math.ceil(S.mission.t)} с)`:'')+(S.wp?` · ${S.wp.n}: ${NAV.hint||Math.round(Math.hypot(S.wp.x-tp.x,S.wp.z-tp.z))+' м'}`:S.mission&&NAV.hint?' · '+NAV.hint:'')+tdInfo()+eggHud()+ttHud();
  if(subT>0){subT-=dt;if(subT<=0)$('sub').style.opacity=0}if(msgT>0){msgT-=dt;if(msgT<=0)$('msg').style.display='none'}if((saveT+=dt)>10){saveT=0;save()}drawMini(mapTP(tp))}
 
 // ================= СТАРТ =================
