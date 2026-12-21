@@ -32,11 +32,11 @@ export function serve(root, overrides = {}) {
 }
 
 // Відкрити гру. THREE_JS — локальна копія three.min.js r128, якщо cdnjs недоступний із цієї мережі.
-export async function openGame(url, { query = '', timeout = 600000, viewport = { width: 800, height: 600 } } = {}) {
+export async function openGame(url, { query = '', timeout = 600000, viewport = { width: 800, height: 600 }, userAgent = null, isMobile = false } = {}) {
   const { chromium } = loadPlaywright();
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true,
     args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox', '--disable-dev-shm-usage'] });
-  const page = await browser.newPage({ viewport });
+  const page = await browser.newPage(Object.assign({ viewport }, userAgent ? { userAgent, isMobile, hasTouch: isMobile } : {}));
   // мова — без вікна вибору; нове збереження не підтягується (чистий профіль браузера)
   await page.addInitScript(() => { try { localStorage.setItem('kh-lang', 'kh'); } catch (e) {} });
   const errors = [], consoleErrors = [];

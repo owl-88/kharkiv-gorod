@@ -874,7 +874,7 @@ function streetLife(){
  scene.add(new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(wp,3)),new THREE.LineBasicMaterial({color:0x1a1a1a})));
  inst(CYL8,pbrMat(0x3a4048,{metalness:.65,roughness:.45}),poles,(q,o)=>{o.position.set(q[0],3.3,q[1]);o.scale.set(.12,6.6,.12)});
 }
-function hideParked(q){const z=new THREE.Matrix4().makeScale(0,0,0);const P=PK[q[5]];if(!P)return;for(const m of Object.values(P)){if(!m||!m.isInstancedMesh)continue;m.setMatrixAt(q.ii,z);m.instanceMatrix.needsUpdate=true}}
+function hideParked(q){const z=new THREE.Matrix4().makeScale(0,0,0);const P=PK[q[5]];if(!P)return;if(P.c3){(P.hid||(P.hid=new Set())).add(q.ii);c3Lod(true);return}for(const m of Object.values(P)){if(!m||!m.isInstancedMesh)continue;m.setMatrixAt(q.ii,z);m.instanceMatrix.needsUpdate=true}}
 // ================= ХАРЬКОВ СЕГОДНЯ =================
 function today(){
 

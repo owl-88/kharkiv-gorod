@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru">
-<head><script>window.__BUILD="20261221210159";window.__CITY="city.json?v=642b92c35f";window.__CITYN=3185238</script><link rel="preload" href="city.json?v=642b92c35f" as="fetch" crossorigin="anonymous">
+<head><script>window.__BUILD="20261221211745";window.__CITY="city.json?v=642b92c35f";window.__CITYN=3185238</script><link rel="preload" href="city.json?v=642b92c35f" as="fetch" crossorigin="anonymous">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Харьков. Город</title>
@@ -942,7 +942,7 @@ const $=id=>document.getElementById(id);
 if(!window.THREE){$('box').innerHTML='<h2>Ошибка</h2><p>Не загрузился 3D-движок. Проверь интернет и обнови страницу.</p>';throw 0}
 let LITE=false;try{if(localStorage.getItem('kh-lite')==='1'&&localStorage.getItem('kh-lite-v')!=='2')localStorage.setItem('kh-lite','0');/* раніше авто-якість вмикала спрощений режим через перезапуск — тепер якість міняється на льоту, спрощений рушій лише після збою відеокарти */LITE=localStorage.getItem('kh-lite')==='1'||/[?&]lite/.test(location.search)}catch(e){}
 /* телефон/планшет: iOS вивантажує вкладку при нестачі пам'яті — легший профіль (менші текстури вивісок, без рельєфу текстур, менше трафіку) */
-const MOB=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const MOB=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);window.__MOB=MOB;
 const goLite=why=>{let was=false;try{was=localStorage.getItem('kh-lite')==='1';localStorage.setItem('kh-lite','1');localStorage.setItem('kh-lite-v','2')}catch(e){}if(!was&&!window.__liteReload){window.__liteReload=1;console.warn('lite mode:',why);setTimeout(()=>location.reload(),300)}};
 {const ce=console.error.bind(console);console.error=(...a)=>{ce(...a);if(/WebGLProgram: shader error|CONTEXT_LOST/.test(String(a[0])))goLite('shader')}}
 let R=null;for(const o of(LITE?[]:[{antialias:true}]).concat([{antialias:false,powerPreference:'low-power'},{antialias:false,powerPreference:'low-power',failIfMajorPerformanceCaveat:false,precision:'mediump',depth:true,stencil:false}])){try{R=new(LITE&&THREE.WebGL1Renderer?THREE.WebGL1Renderer:THREE.WebGLRenderer)(Object.assign({canvas:$('c')},o));break}catch(e){LITE=true;console.warn('WebGL',o,e)}}
@@ -3161,7 +3161,7 @@ function streetLife(){
  scene.add(new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(wp,3)),new THREE.LineBasicMaterial({color:0x1a1a1a})));
  inst(CYL8,pbrMat(0x3a4048,{metalness:.65,roughness:.45}),poles,(q,o)=>{o.position.set(q[0],3.3,q[1]);o.scale.set(.12,6.6,.12)});
 }
-function hideParked(q){const z=new THREE.Matrix4().makeScale(0,0,0);const P=PK[q[5]];if(!P)return;for(const m of Object.values(P)){if(!m||!m.isInstancedMesh)continue;m.setMatrixAt(q.ii,z);m.instanceMatrix.needsUpdate=true}}
+function hideParked(q){const z=new THREE.Matrix4().makeScale(0,0,0);const P=PK[q[5]];if(!P)return;if(P.c3){(P.hid||(P.hid=new Set())).add(q.ii);c3Lod(true);return}for(const m of Object.values(P)){if(!m||!m.isInstancedMesh)continue;m.setMatrixAt(q.ii,z);m.instanceMatrix.needsUpdate=true}}
 // ================= ХАРЬКОВ СЕГОДНЯ =================
 function today(){
 
@@ -4185,22 +4185,39 @@ const C3BM={};function c3Paint(M,col){const k=col;if(C3BM[k])return C3BM[k];cons
 /* місця ліхтарів на справжній моделі (метри, рамка машини): стоп-сигнали, поворотники, номери */
 const C3LT={tesla:{brk:[.62,.9,-2.25,.3,.08],ind:[[.72,.78,2.08],[.7,.92,-2.2]],plate:[[.47,2.355],[.743,-2.315]],
  /* сніг на припаркованих: [ширина, товщина, довжина, y, z, нахил] — дах, капот (похилий), кришка багажника; висоти зняті з моделі */snow:[[1.02,.07,1.25,1.44,-.5,0],[1.2,.06,.7,.89,1.6,.18],[.95,.05,.38,1.16,-2,0]]}};
-function c3Apply(c){if(!C3.ready||c.c3||!C3.K[c.kind]||!c.proc)return;const M=C3.m[c.kind],LT=C3LT[c.kind],g=c.g;c.c3=1;
+function c3Apply(c){if(!C3.ready||c.c3||!C3.K[c.kind]||!c.proc)return;const M=C3.m[c.kind],LT=C3LT[c.kind],g=c.g;c.c3=1;const n0=g.children.length;
  for(const m of c.proc)if(m.material!==BLOBM)m.visible=false;/* проста форма лишається в групі прихованою (на неї ніхто не посилається) */
  const add=(geo,mt,sh)=>{const m=new THREE.Mesh(geo,mt);if(sh)m.castShadow=true;m.receiveShadow=true;g.add(m);return m};
  c.c3m={body:add(M.body,c3Paint(M,c.col!=null?c.col:0xbfc4c8),1),det:add(M.det,M.detM,1),glass:add(M.glass,M.glassM),lit:add(M.lit,HLM)};/* колеса окремо (кожне крутиться й передні кермують, wheelsTick) */c.wh=[];for(const w of M.wh1){const pv=new THREE.Group();pv.position.copy(w.p);g.add(pv);const sp=new THREE.Group();pv.add(sp);const m=new THREE.Mesh(w.g,M.whM);m.castShadow=true;m.receiveShadow=true;sp.add(m);c.wh.push({pv,sp,f:w.p.z>0})}c.wr=M.wr;c.wb=M.wb;c.wa=c.wa||0;
  for(const[y,z]of LT.plate){const p=add(BOX,plateM);p.scale.set(.52,.12,.01);p.position.set(0,y,z)}
  /* стоп-сигнали: замість копій простих ліхтарів — дві смуги на місці справжніх задніх ліхтарів */
  for(const b of c.bl||[])g.remove(b);c.bl=[];const[bx,by,bz,bw,bh]=LT.brk;for(const s of[-1,1]){const b=new THREE.Mesh(BOX,BRKM);b.scale.set(bw,bh,.02);b.position.set(s*bx,by,bz);b.visible=false;g.add(b);c.bl.push(b)}
- if(c.ind)for(const sd of[-1,1])c.ind[sd].forEach((m,i)=>{const p=LT.ind[i];m.position.set(-sd*p[0],p[1],p[2]);m.scale.set(.12,.06,.04)})}
+ if(c.ind)for(const sd of[-1,1])c.ind[sd].forEach((m,i)=>{const p=LT.ind[i];m.position.set(-sd*p[0],p[1],p[2]);m.scale.set(.12,.06,.04)});for(const ch of g.children.slice(n0))if(!(c.bl||[]).includes(ch))ch.userData.c3=1;c.c3n=true}
 /* припарковані: ті самі InstancedMesh-матриці, нові геометрії; старі прості — геть зі сцени */
+/* припарковані: справжня модель — лише ближче C3R (ПК 160 м, телефон 90 м); далі — проста форма, як до Тесл, без тіней.
+ Тормоза на ПК 21.12: 347 повних Тесл з тінями = 3,5 млн трикутників у кадрі. Тепер кожні 0,3 с (c3Lod) інстанси перекладаються:
+ ближні — у набір справжньої моделі (count = кількість ближніх), решта — у простий набір; заховані (hideParked) — ні в якому. */
+const C3R=()=>MOB?90:160;window.__PK=()=>typeof PK!=='undefined'?PK:null;
 function c3Parked(){if(typeof PK==='undefined'||!PK)return;for(const k in C3.K){const P=PK[k];if(!P||P.c3)continue;const M=C3.m[k],n=P.body.count,LT=C3LT[k];
- const mk=(geo,mt,sh)=>{const im=new THREE.InstancedMesh(geo,mt,n);im.instanceMatrix.copy(P.body.instanceMatrix);im.castShadow=!!sh;im.receiveShadow=true;scene.add(im);return im};
+ const mk=(geo,mt,sh)=>{const im=new THREE.InstancedMesh(geo,mt,n);im.instanceMatrix.copy(P.body.instanceMatrix);im.castShadow=!!sh;im.receiveShadow=true;im.frustumCulled=false;scene.add(im);return im};
  const bm=c3Paint(M,0xffffff).clone();bm.userData.lin=1;const body=mk(M.body,bm,1);if(P.body.instanceColor){body.instanceColor=P.body.instanceColor.clone()}
  const N={body,det:mk(M.det,M.detM,1),glass:mk(M.glass,M.glassM),lit:mk(M.lit,HLM),wheels:mk(M.wheels,M.whM,1)};
  const pg=c3Merge(LT.plate.map(([y,z])=>{const b=new THREE.BoxGeometry(.52,.12,.01);b.translate(0,y,z);return b}));N.plate=mk(pg,plateM);
- for(const kk of['body','glass','wheels'])if(P[kk]){scene.remove(P[kk]);delete P[kk]}if(P.snow){N.snow=P.snow;delete P.snow}
- if(N.snow&&LT.snow){const old=N.snow.geometry;N.snow.geometry=c3Merge(LT.snow.map(([w,t,l,y,z,rx])=>{const g=new THREE.BoxGeometry(w,t,l);g.rotateX(rx);g.translate(0,y,z);return g}));old.dispose()}/* старий сніг був під просту форму й висів над капотом */Object.assign(P,N);P.c3=1}}
+ if(P.snow&&LT.snow){N.snow=mk(c3Merge(LT.snow.map(([w,t,l,y,z,rx])=>{const g=new THREE.BoxGeometry(w,t,l);g.rotateX(rx);g.translate(0,y,z);return g})),P.snow.material,0)}/* сніг під справжню модель; простий сніг лишається на простій формі */
+ const F={};for(const kk of['body','glass','wheels','snow'])if(P[kk]){F[kk]=P[kk];F[kk].castShadow=false;F[kk].frustumCulled=false;delete P[kk]}
+ P.m0=Float32Array.from(F.body.instanceMatrix.array);P.c0=F.body.instanceColor?Float32Array.from(F.body.instanceColor.array):null;P.N=N;P.F=F;P.hid=P.hid||new Set();P.st=null;
+ Object.assign(P,N);for(const kk in F)P['f_'+kk]=F[kk];P.c3=1;C3.lt=0;c3Lod(true)}}
+function c3Lod(force){if(typeof PK==='undefined'||!PK)return;const t=performance.now();if(!force&&t-(C3.lt||0)<300)return;C3.lt=t;const cp=cam.position,R=C3R(),R2=R*R,H2=(R+10)*(R+10);
+ for(const k in PK){const P=PK[k];if(!P||!P.c3||!P.m0)continue;const n=P.m0.length/16;if(!P.st)P.st=new Uint8Array(n);let ch=force;
+  for(let i=0;i<n;i++){if(P.hid.has(i)){if(P.st[i]!==2){P.st[i]=2;ch=true}continue}const dx=P.m0[i*16+12]-cp.x,dz=P.m0[i*16+14]-cp.z,d2=dx*dx+dz*dz;const near=P.st[i]===1?d2<H2:d2<R2;const v=near?1:0;if(P.st[i]!==v){P.st[i]=v;ch=true}}
+  if(!ch)continue;let a=0,b=0;const NB=P.N,FB=P.F,nl=Object.values(NB),fl=Object.values(FB);
+  for(let i=0;i<n;i++){const s=P.st[i];if(s===2)continue;const L=s===1?nl:fl,j=s===1?a++:b++;for(const m of L){m.instanceMatrix.array.set(P.m0.subarray(i*16,i*16+16),j*16)}if(P.c0){const cb=s===1?NB.body:FB.body;if(cb.instanceColor)cb.instanceColor.array.set(P.c0.subarray(i*3,i*3+3),j*3)}}
+  for(const m of nl){m.count=a;m.instanceMatrix.needsUpdate=true;m.visible=a>0}for(const m of fl){m.count=b;m.instanceMatrix.needsUpdate=true;m.visible=b>0}if(NB.body.instanceColor)NB.body.instanceColor.needsUpdate=true;if(FB.body.instanceColor)FB.body.instanceColor.needsUpdate=true;
+  window.__c3near=(window.__c3near||{});window.__c3near[k]=[a,b]}
+ /* машини, що їздять: справжня модель лише ближче R; далі — проста форма (c.proc) */
+ for(const c of CARS){if(!c.c3||!c.c3m||!c.proc)continue;const p=c.g.position,dx=p.x-cp.x,dz=p.z-cp.z,d2=dx*dx+dz*dz;const near=c.c3n===false?d2<R2:d2<H2;if(c.c3n===near)continue;c.c3n=near;
+  for(const ch of c.g.children){if(ch.userData.c3)ch.visible=near}for(const m of c.proc)if(m.material!==BLOBM)m.visible=!near;if(c.bl&&!near)for(const b of c.bl)b.visible=false}}
+
 /* колеса котяться за пройденим шляхом (і в потоці, і у вашій машині), передні повертають на кут керма; далі 90 м від камери — не рахуємо */
 /* знак керма гравця відносно кута колеса (перевіряє автотест wheels: колеса дивляться туди, куди повертає машина) */let STS=1;
 function wheelsTick(dt){const cp=cam.position;for(const c of CARS){if(!c.wh||!c.wh.length||!c.g.visible)continue;const p=c.g.position,h=c.g.rotation.y;
@@ -4806,7 +4823,7 @@ function step(dt,now){
  if(!zt&&!inCar&&!P.userData.sit&&BENCHES.length&&nearBench(1.6))zt='<b>Лавочка</b><br>E — сесть';if(!zt&&TAXI&&!inCar&&TAXI.phase==='wait'&&Math.hypot(TAXI.c.g.position.x-P.position.x,TAXI.c.g.position.z-P.position.z)<7)zt='<b>Ваше такси</b><br>E — сесть';if(TOUCHDEV&&zt)zt=zt.replace(/<br>[EF] — [^<]*$/,'');if(zt!==step.zt){step.zt=zt;$('zone').style.display=zt?'block':'none';if(zt)$('zone').innerHTML=zt}
  if((streetT+=dt)>.5){streetT=0;curStreet=streetAt(tp.x,tp.z)}
  const hh=Math.floor(S.t/60),mm=Math.floor(S.t%60);$('clk').textContent=`${DAYNUM+S.day-1} ${MONTHS[MONTH-1]} · ${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')}`;$('money').textContent='₴'+Math.floor(S.money);if(step.sw!==S.wanted){step.sw=S.wanted;$('stars').innerHTML='<b>'+'★'.repeat(S.wanted)+'</b>'+'★'.repeat(5-S.wanted)}$('bfo').style.width=S.fo+'%';$('ben').style.width=S.en+'%';
- navTick(dt);carLightsTick(dt);wheelsTick(dt);skidTick(dt);knockTick(dt);eggTick(dt,now);ttTick(dt);tutTick(dt);callTick(dt);$('where').textContent=(inCar?inCar.name+' · ':'')+(curStreet||'Харьков')+(S.mission?` · Доставка: ${S.mission.n} (${Math.ceil(S.mission.t)} с)`:'')+(S.wp?` · ${S.wp.n}: ${NAV.hint||Math.round(Math.hypot(S.wp.x-tp.x,S.wp.z-tp.z))+' м'}`:S.mission&&NAV.hint?' · '+NAV.hint:'')+tdInfo()+eggHud()+ttHud();
+ navTick(dt);carLightsTick(dt);wheelsTick(dt);c3Lod();skidTick(dt);knockTick(dt);eggTick(dt,now);ttTick(dt);tutTick(dt);callTick(dt);$('where').textContent=(inCar?inCar.name+' · ':'')+(curStreet||'Харьков')+(S.mission?` · Доставка: ${S.mission.n} (${Math.ceil(S.mission.t)} с)`:'')+(S.wp?` · ${S.wp.n}: ${NAV.hint||Math.round(Math.hypot(S.wp.x-tp.x,S.wp.z-tp.z))+' м'}`:S.mission&&NAV.hint?' · '+NAV.hint:'')+tdInfo()+eggHud()+ttHud();
  if(subT>0){subT-=dt;if(subT<=0)$('sub').style.opacity=0}if(msgT>0){msgT-=dt;if(msgT<=0)$('msg').style.display='none'}if((saveT+=dt)>10){saveT=0;save()}drawMini(mapTP(tp))}
 
 // ================= СТАРТ =================
