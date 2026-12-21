@@ -86,21 +86,28 @@ console.log(`кнопка ВИЙТИ вгорі: ${okTop?'ok':'FAIL'}`);if(!okTo
  const a=s.indexOf('const PITCH_LO'),b=s.indexOf("cv.addEventListener('mousedown'");const acts=[];const btn={classList:{on:false,toggle(c,v){this.on=v}}};
  const env={P:{userData:{},rotation:{x:0,y:0,z:0,order:'XYZ'}},P3:{H:null},running:true,inCar:null,ADM:{free:false},APT:{on:false},SND:null,WINTER:false,stepSnd:()=>acts.push('step'),
   $:id=>id==='menu'?{classList:{contains:()=>false}}:id==='tbC'?btn:null,p3Act:(g,c,d)=>{g.userData.act3={c,t:0,d};acts.push(c)}};
- const E=new Function(...Object.keys(env),s.slice(a,b)+';return{heroSteer,heroLean,camFollow,heroJump,heroCrouch,heroJumpTick,JMP}')(...Object.values(env));
+ const E=new Function(...Object.keys(env),s.slice(a,b)+';return{heroSteer,heroGait,heroLean,camFollow,heroJump,heroCrouch,heroJumpTick,JMP}')(...Object.values(env));
  const dt=1/60,run=(u,dir,vt,isRun,t)=>{for(let i=0;i<t/dt;i++)E.heroSteer(u,dir,vt,isRun,dt)};
- // розгін і гальмування — як у фізики (біг 7 м/с², гальмо 12 вище 2,5 м/с)
- {const u={v:0,hd:0};run(u,0,5.6,true,.5);chk(Math.abs(u.v-3.5)<.15,`розгін бігу ~7 м/с²: ${u.v.toFixed(2)}`);run(u,0,5.6,true,1);chk(Math.abs(u.v-5.6)<.01,'біг 5,6 м/с');
-  run(u,0,0,true,.25);chk(u.v<5.6-2.5&&u.v>0,`гальмування з бігу: ${u.v.toFixed(2)}`)}
- // крок зупиняється м'якше, ніж раніше (не завмирає за 0,17 с)
- {const u={v:1.55,hd:0};run(u,0,0,false,.17);chk(u.v>.3,`крок не завмирає миттєво: ${u.v.toFixed(2)}`);run(u,0,0,false,.4);chk(u.v===0,'але за 0,6 с стоїть')}
- // стоячи розвертається майже одразу; на бігу — дугою
- {const u={v:0,hd:0};run(u,Math.PI/2,1.55,false,.12);chk(Math.abs(u.hd-Math.PI/2)<.05,`стоячи поворот на 90° за 0,12 с: ${u.hd.toFixed(2)}`)}
- {const u={v:5.6,hd:0};run(u,Math.PI/2,5.6,true,.12);chk(u.hd>.2&&u.hd<1.2,`на бігу 90° не миттєво: ${u.hd.toFixed(2)}`);run(u,Math.PI/2,5.6,true,.6);chk(Math.abs(u.hd-Math.PI/2)<.02,'але доходить')}
+ // 21.12 «стало резким»: розгін і гальмування без ривка — прискорення наростає, біля мети сходить нанівець; але не затяжне
+ const jerk=(u,dir,vt,isRun,t)=>{let mx=0,pa=u.a||0;for(let i=0;i<t/dt;i++){E.heroSteer(u,dir,vt,isRun,dt);if(u.v!==vt)mx=Math.max(mx,Math.abs((u.a-pa)/dt));pa=u.a}return mx};/* кадр, де вже стала на мету, не рахуємо: там лишок прискорення менший за 1,5 м/с² */
+ {const u={v:0,hd:0};run(u,0,5.6,true,.1);chk(u.v<.25,`старт бігу не ривком: ${u.v.toFixed(2)} за 0,1 с`);run(u,0,5.6,true,.9);chk(u.v>4.3,`але за 1 с уже ${u.v.toFixed(2)} м/с`);run(u,0,5.6,true,.8);chk(Math.abs(u.v-5.6)<.01,'біг 5,6 м/с');
+  run(u,0,0,true,.25);chk(u.v<4.5&&u.v>2,`гальмування з бігу плавне: ${u.v.toFixed(2)}`);run(u,0,0,true,.8);chk(u.v===0,'з бігу стоїть за ~1 с')}
+ {const u={v:0,hd:0};chk(jerk(u,0,5.6,true,2)<=20.01&&jerk(u,0,0,true,2)<=40.01,'прискорення змінюється поступово (ривок обмежено)')}
+ // крок: рушає й зупиняється м'яко, але за пів секунди
+ {const u={v:1.55,hd:0};run(u,0,0,false,.17);chk(u.v>.6,`крок не завмирає миттєво: ${u.v.toFixed(2)}`);run(u,0,0,false,.4);chk(u.v===0,'але за 0,6 с стоїть');run(u,0,1.55,false,.1);chk(u.v<.2,`рушає без ривка: ${u.v.toFixed(2)}`);run(u,0,1.55,false,1);chk(u.v===1.55,'і виходить на крок')}
+ // стоячи повертається плавно, але швидко; на бігу — дугою
+ {const u={v:0,hd:0};run(u,Math.PI/2,1.55,false,.05);chk(u.hd>.2&&u.hd<.8,`стоячи поворот починається одразу, без ривка: ${u.hd.toFixed(2)}`);run(u,Math.PI/2,1.55,false,.3);chk(Math.abs(u.hd-Math.PI/2)<.05,`і за 0,35 с доходить: ${u.hd.toFixed(2)}`)}
+ {const u={v:5.6,hd:0};run(u,Math.PI/2,5.6,true,.12);chk(u.hd>.15&&u.hd<1,`на бігу 90° не миттєво: ${u.hd.toFixed(2)}`);run(u,Math.PI/2,5.6,true,.9);chk(Math.abs(u.hd-Math.PI/2)<.02,'але доходить')}
+ // джойстик: легкий наклон — крок, сильний і втриманий — біг, з бігу назад — коли відпустив до 3/4
+ {const u={};const G=(jm,t)=>{let g;for(let i=0;i<t/dt;i++)g=E.heroGait(u,jm,false,jm,dt);return g};
+  let g=G(.3,.3);chk(!g.run&&g.k>.25&&g.k<.45,`легкий наклон — повільний крок (${g.k.toFixed(2)})`);g=G(.7,.3);chk(!g.run&&g.k===1,'середній — звичайний крок');
+  g=G(.95,.1);chk(!g.run,'ривок пальцем до краю — ще не біг');g=G(.95,.4);chk(g.run,'втримав біля краю — біг');g=G(.82,.5);chk(g.run,'трохи відпустив — біг триває');g=G(.6,.3);chk(!g.run,'відпустив — знову крок');
+  g=G(0,.1);chk(!g.run&&g.k===0,'відпустив джойстик — стоїть');const w={};chk(E.heroGait(w,0,true,1,dt).run&&!E.heroGait(w,0,false,1,dt).run&&E.heroGait(w,0,false,1,dt).k===1,'ПК: Shift — біг, без Shift — крок')}
  // розворот назад на бігу: спершу гальмує
- {const u={v:5.6,hd:0};run(u,Math.PI,5.6,true,.3);chk(u.v<3,`розворот на бігу — гальмує: ${u.v.toFixed(2)}`)}
+ {const u={v:5.6,hd:0};run(u,Math.PI,5.6,true,.3);chk(u.v<4,`розворот на бігу — гальмує: ${u.v.toFixed(2)}`)}
  // нахил: у поворот і вперед при розгоні, у межах
- {const u={v:5.6,hd:0};E.heroSteer(u,1,5.6,true,dt);for(let i=0;i<20;i++)E.heroSteer(u,u.hd+1,5.6,true,dt);chk(u.roll<0&&u.roll>=-.2,`крен у поворот ліворуч (до центру повороту): ${u.roll.toFixed(3)}`);
-  const w={v:0,hd:0};for(let i=0;i<10;i++)E.heroSteer(w,0,5.6,true,dt);chk(w.pitch>.05&&w.pitch<=.16,`нахил уперед при розгоні: ${w.pitch.toFixed(3)}`);
+ {const u={v:5.6,hd:0};E.heroSteer(u,1,5.6,true,dt);for(let i=0;i<20;i++)E.heroSteer(u,u.hd+1,5.6,true,dt);chk(u.roll<0&&u.roll>=-.16,`крен у поворот ліворуч (до центру повороту): ${u.roll.toFixed(3)}`);
+  const w={v:0,hd:0};for(let i=0;i<10;i++)E.heroSteer(w,0,5.6,true,dt);chk(w.pitch>.02&&w.pitch<=.14,`нахил уперед при розгоні: ${w.pitch.toFixed(3)}`);
   const g={rotation:{x:0,y:0,z:0,order:'XYZ'}};for(let i=0;i<60;i++)E.heroLean(g,u,dt);chk(g.rotation.order==='YXZ'&&Math.abs(g.rotation.z-u.roll)<.01,'тіло нахиляється за креном, осі YXZ');
   const gk={rotation:{x:-1.35,y:0,z:0,order:'YXZ'}};E.heroLean(gk,{knock:1,pitch:.1,roll:0},dt);chk(gk.rotation.x===-1.35,'збитий герой лежить — нахил не чіпає')}
  // камера: наздоганяє з запізненням, телепорт — одразу, у машині — точно на героя
@@ -119,7 +126,7 @@ console.log(`кнопка ВИЙТИ вгорі: ${okTop?'ok':'FAIL'}`);if(!okTo
   E.heroJumpTick(u,dt,.8);chk(!u.crouch&&!u.act3,'рушив — устав');E.heroJumpTick(u,dt,0);chk(!btn.classList.on,'кнопка згасла');
   u.sit=1;E.heroCrouch();E.heroJump();chk(!u.crouch&&!(u.jy>0),'на лавці не стрибає й не присідає');u.sit=0}
  // підключено в грі
- chk(/heroSteer\(u,m>\.1\?u\.dir:null,vt,run,dt\)/.test(L)&&/const a=u\.hd;/.test(L)&&/heroLean\(P,u,dt\)/.test(L),'цикл ходьби: heroSteer, рух по u.hd, heroLean');
+ chk(/heroGait\(u,inCar\|\|ADM\.free\?0:Math\.hypot\(joy\.x,joy\.y\)/.test(L)&&/heroSteer\(u,m>\.1\?u\.dir:null,vt,run,dt\)/.test(L)&&/const a=u\.hd;/.test(L)&&/heroLean\(P,u,dt\)/.test(L),'цикл ходьби: heroSteer, рух по u.hd, heroLean');
  chk(/heroJumpTick\(u,dt,/.test(L)&&/P\.position\.y=nb\+/.test(L),'висота стрибка над землею');
  chk(/e\.code==='Space'\)heroJump\(\)/.test(s)&&/e\.code==='KeyC'\)heroCrouch\(\)/.test(s),'ПК: Пробіл — стрибок, C — присід');
  chk(/id="tbJ"/.test(T)&&/id="tbC"/.test(T)&&/tap\('tbJ'/.test(s)&&/tap\('tbC'/.test(s)&&/\$\('tbJ'\)\.style\.display=\$\('tbC'\)\.style\.display=\(inCar\|\|ADM\.free\)\?'none':'block'/.test(s),'телефон: кнопки ПРЫЖОК і ПРИСЕСТЬ біля кулака, у машині сховані');
