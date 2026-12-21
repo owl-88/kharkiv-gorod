@@ -486,15 +486,15 @@
       } finally { c.g.position.copy(p0); c.g.rotation.y = h0; keys.forEach((k, i) => c[k] = sv[i]); c.g.visible = vis; }
     }
     /* машина гравця: фізика carPhys з кермом — передні колеса дивляться туди, куди повертає кузов */
-    const me = pick(c => c.c3) || cars[0][1], p0 = me.g.position.clone(), h0 = me.g.rotation.y, sv = keys.map(k => me[k]);
+    const me = pick(c => c.c3) || cars[0][1], p0 = me.g.position.clone(), h0 = me.g.rotation.y, sv = keys.map(k => me[k]); const vis0 = me.g.visible; /* машина могла бути схована відсіканням за відстанню — тоді wheelsTick її пропускає й колеса лишаються з попереднього кроку (хибна знахідка «кермо ліворуч — колеса праворуч», 21.12) */ me.g.visible = true;
     try {
       keys.forEach(k => { if (k !== 'ai') me[k] = undefined }); me.ai = false; me.vx = null; G.cam.position.set(p0.x + 5, p0.y + 3, p0.z + 5);
-      for (const str of [1, -1]) { me.g.position.copy(p0); me.g.rotation.y = h0; me.vx = null; me.steer = 0; me.wlx = undefined;
+      for (const str of [1, -1]) { me.g.position.copy(p0); me.g.rotation.y = h0; me.vx = null; me.steer = 0; me.wlx = undefined; me.wh.forEach(w => w.pv.rotation.y = 0); /* без залишку кута з попереднього кроку */
         for (let i = 0; i < 60; i++) { window.__cp(me, 1, 0, 1 / 60); window.__wheelsTick(1 / 60) }
         const y0 = me.g.rotation.y; for (let i = 0; i < 50; i++) { window.__cp(me, .6, str, 1 / 60); window.__wheelsTick(1 / 60) }
         const dh = me.g.rotation.y - y0, fa = me.wh.find(w => w.f).pv.rotation.y;
         if (!(Math.abs(dh) > .02 && Math.sign(dh) === Math.sign(fa) && Math.abs(fa) > .03)) add('car_wheels', { car: 'машина гравця', why: `кермо ${str > 0 ? 'праворуч' : 'ліворуч'}: курс змінився на ${dh.toFixed(3)}, передні колеса ${fa.toFixed(3)} — мають бути в той самий бік` }); }
-    } finally { me.g.position.copy(p0); me.g.rotation.y = h0; keys.forEach((k, i) => me[k] = sv[i]); }
+    } finally { me.g.position.copy(p0); me.g.rotation.y = h0; keys.forEach((k, i) => me[k] = sv[i]); me.g.visible = vis0; }
     G.cam.position.copy(cp); info.car_wheels = { cars: cars.map(q => q[0]) };
   });
   /* ===== 7б. Пошкодження при аварії (користувач 21.12: «машина должна быть повреждена при аварии»): удар мне кузов біля місця удару пропорційно силі,
@@ -534,7 +534,7 @@
     const CX = (D.pts || []).filter(q => q.t === 'cross'), nearX = (x, z) => CX.some(q => Math.abs(q.x - x) < 6 && Math.abs(q.z - z) < 6);
     PG.list.forEach(w => { if (!w.r || w.cx) return; const sw = w.t !== 'link' && String(w.r[0]).startsWith('sw'); for (let i = 1; i < w.p.length; i++) { const a = w.p[i - 1], b = w.p[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / 1.5));
       for (let k = 0; k <= n; k++) { const x = a[0] + (b[0] - a[0]) * k / n, z = a[1] + (b[1] - a[1]) * k / n; let why = null;
-        if (inSett(x, z)) why = 'бруківка проїжджої частини'; else if (sw && inPark(x, z)) why = 'парковка'; else if (sw && roadDist(x, z) < -.4) why = 'смуга дороги';
+        if (inSett(x, z)) why = 'бруківка проїжджої частини'; else if (inCWAll(x, z, .3)) why = 'асфальт площі проїжджої частини (area:highway, майдан Свободи)'; else if (sw && inPark(x, z)) why = 'парковка'; else if (sw && roadDist(x, z) < -.4) why = 'смуга дороги';
         if (!why || nearX(x, z)) continue; len += L / (n + 1); const key = Math.floor(x / 25) + ',' + Math.floor(z / 25); if (!cells.has(key)) cells.set(key, { why, x: r1(x), z: r1(z), n: 0 }); cells.get(key).n++; } } });
     info.ped_on_road = { metres: Math.round(len), cells: cells.size };
     for (const c of cells.values()) if (c.n >= 3) add('ped_on_road', { why: 'маршрут перехожих іде: ' + c.why, x: c.x, z: c.z }); });
@@ -586,6 +586,67 @@
       const d = off(c); if (d > 0) add('cars_off_road', { what: 'ваша машина, старт: ' + w, why: 'з\'явилась за ' + r1(d) + ' м від проїжджої частини', x: r1(c.g.position.x), z: r1(c.g.position.z) }); }
     const c = G.CARS.find(c => c.mine);
     if (!had) { if (c) { scene.remove(c.g); G.CARS.splice(G.CARS.indexOf(c), 1); } S.myCar = had; } else if (pos) myCarSpawn(pos.x, pos.z);
+  });
+
+  /* ---- objects_on_road: предмети на проїжджій частині (головний повтор, 7+ разів; останній — майдан Свободи 21.12 після розширення асфальту).
+     Основа предмета не на асфальті глибше 0,3 м від бордюру за ПІДСУМКОВОЮ геометрією: смуги доріг (carEdge), латки перехресть (D.fill),
+     площі-проїжджа частина OSM area:highway (CWALL, зокрема асфальт майдану CWASP). Предмети: павільйони зупинок, знаки, опори розтяжок,
+     світлофори, кіоски, лавки, урни, ліхтарі (точки OSM після відсуву) і відрізки огорож. Порог 0. ---- */
+  step('objects_on_road', () => {
+    const deep = (x, z) => carEdge(x, z) < -0.3 ? 'смуга дороги' : inCWAll(x, z, 0.3) ? 'асфальт площі (area:highway)' : (typeof inFill === 'function' && inFill(x, z) && carEdge(x, z) < 0) ? 'латка перехрестя' : null;
+    const cnt = {}; const chk = (what, x, z, extra) => { cnt[what] = (cnt[what] || 0) + 1; const w = deep(x, z); if (w) add('objects_on_road', Object.assign({ what, where: w, x: r1(x), z: r1(z) }, extra || {})); };
+    for (const [x, z, n] of window.__stopPos || []) chk('зупинка', x, z, n ? { name: n } : null);
+    for (const [x, z] of window.__signPos || []) chk('знак', x, z);
+    for (const [x, z] of window.__polePos || []) chk('опора розтяжки', x, z);
+    for (const s of (typeof SGN !== 'undefined' ? SGN : [])) if (s.px != null) chk('світлофор', s.px, s.pz);
+    for (const q of window.__kx || []) chk('кіоск', q[0], q[1]);
+    for (const p of D.pts) if (['bench', 'bin', 'lamp', 'kiosk', 'vending'].includes(p.t)) chk({ bench: 'лавка', bin: 'урна', lamp: 'ліхтар', kiosk: 'кіоск OSM', vending: 'автомат' }[p.t], p.x, p.z);
+    let fs = 0; for (const f of window.__fenOut || D.fen || []) {/* огорожі, як їх намалювала гра (після розривів на дорогах) */ if (!f.p) continue; fs++; let hit = null; for (let i = 1; i < f.p.length && !hit; i++) { const a = f.p[i - 1], b = f.p[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let t = 0; t <= L; t += .5) { const x = a[0] + (b[0] - a[0]) * t / Math.max(L, 1e-6), z = a[1] + (b[1] - a[1]) * t / Math.max(L, 1e-6); const w = deep(x, z); if (w) { hit = [x, z, w]; break; } } } if (hit) add('objects_on_road', { what: 'огорожа' + (f.id ? ' ' + f.id : ''), where: hit[2], x: r1(hit[0]), z: r1(hit[1]) }); }
+    cnt['огорожі'] = fs; info.objects_on_road = cnt;
+    /* контрольна точка: майдан Свободи (313, -67) — там асфальт площі, перевірка має його бачити */
+    info.objects_on_road_control = { 'майдан Свободи (313,-67)': deep(313, -67) || 'НЕ БАЧИТЬ АСФАЛЬТУ' };
+    if (!deep(313, -67)) add('test_broken', { step: 'objects_on_road', error: 'контрольна точка майдану Свободи (313,-67) не визнана проїжджою частиною' });
+    if (!(window.__stopPos || []).length || !(window.__signPos || []).length || !SGN.length) add('test_broken', { step: 'objects_on_road', error: 'не знайдено зупинок, знаків чи світлофорів — перевірка не спрацювала' });
+  });
+
+  /* ---- car_overlap: машини одна в одній (користувач 21.12, 6-й раз). Кузови — прямокутники pnOBB.
+     (а) кузов у кузові на одній смузі; (б) удар збоку: машину відкинуло 9 м/с у сусідню смугу (як від удару гравця, pnCarKick);
+     (в) Т-удар: A (uid 0,1) їде в бік B (uid 0,9), 5 с; (г) машину відкинуло на припарковану; (д) 40 с трафіку всього міста (усі машини міста,
+     автобуси, тролейбуси, трамваї й припарковані): жодна пара не перекривається > 0,15 м довше 0,5 с. Порог 0. ---- */
+  step('car_overlap', () => {
+    const ovl = (a, b) => { const h = __obb(a, b); return h ? h.d : 0; };
+    const pk = q => __pk(q), PARK = window.__PARKED || [];
+    const ok = c => c.ai && !c.cop && c.kind !== 'tram' && !/bus|troll/.test(c.kind || '');
+    const A = G.CARS.find(c => ok(c) && c.g.visible), B = G.CARS.find(c => c !== A && ok(c));
+    if (!A || !B) { add('test_broken', { step: 'car_overlap', error: 'нема двох машин міста' }); return; }
+    const keep = G.CARS.map(c => ({ c, w: c.w, i: c.i, d: c.d, s: c.s, segL: c.segL, p: c.g.position.clone(), r: c.g.rotation.y, sp: c.sp, v: c.g.visible, uid: c.uid }));
+    const others = G.CARS.filter(c => c !== A && c !== B); others.forEach(c => c.g.visible = false);
+    const sim = (sec, k0, oth) => { let worst = 0, fr = 0; for (let k = 0; k < sec * 20; k++) { aiCar(A, .05); aiCar(B, .05); const d = oth ? ovl(A, oth) : ovl(A, B); if (k >= k0) worst = Math.max(worst, d); if (d > .1) fr++; } return { worst, end: oth ? ovl(A, oth) : ovl(A, B), fr }; };
+    const same = () => { B.w = A.w; B.i = A.i; B.d = A.d; B.s = A.s; B.segL = A.segL; B.kv = A.kv = null; B.kw = A.kw = 0; B.sp = A.sp = 0; B.stun = A.stun = 0; B.g.position.copy(A.g.position); B.g.rotation.y = A.g.rotation.y; };
+    const rep = (cs, r) => { if (r.worst > .1 || r.end > .05) add('car_overlap', { case: cs, why: `кузови перекриваються на ${r1(r.worst)} м (кадрів ${r.fr})`, x: r1(A.g.position.x), z: r1(A.g.position.z) }); return r1(r.worst); };
+    const res = {};
+    try {
+      same(); B.g.position.x += Math.sin(A.g.rotation.y) * 2; B.g.position.z += Math.cos(A.g.rotation.y) * 2; res.inside = rep('кузов у кузові на одній смузі', sim(4, 10));
+      let h = A.g.rotation.y, rx = Math.cos(h), rz = -Math.sin(h);
+      same(); B.g.position.x += rx * 2.6; B.g.position.z += rz * 2.6; A.kv = [rx * 9, rz * 9]; A.kw = .6; res.side = rep('удар збоку: відкинуло 9 м/с у сусідню смугу', sim(5, 0));
+      /* Т-удар: B стоїть поперек за 4 м попереду A; A їде 10 м/с */
+      same(); A.uid = .1; B.uid = .9; B.g.position.x += Math.sin(h) * 4.5; B.g.position.z += Math.cos(h) * 4.5; B.g.rotation.y = h + Math.PI / 2; B.kv = [0, 0]; A.sp = 10; res.tbone = rep('Т-удар у бік машини', sim(5, 0));
+      /* відкинуло на припарковану: найближча припаркована до A */
+      const q = PARK.filter(q => q[0] < 1e8).sort((a, b) => Math.hypot(a[0] - A.g.position.x, a[1] - A.g.position.z) - Math.hypot(b[0] - A.g.position.x, b[1] - A.g.position.z))[0];
+      if (q) { same(); B.g.visible = false; const o = pk(q); const dx = q[0] - A.g.position.x, dz = q[1] - A.g.position.z, L = Math.hypot(dx, dz) || 1; { A.kv = [dx / L * 10, dz / L * 10]; A.g.position.x = q[0] - dx / L * 4; A.g.position.z = q[1] - dz / L * 4; res.parked = rep('відкинуло на припарковану', sim(4, 0, o)); } B.g.visible = true; }
+      info.car_overlap = res;
+    } finally {
+      for (const k of keep) { Object.assign(k.c, { w: k.w, i: k.i, d: k.d, s: k.s, segL: k.segL, sp: k.sp, kv: null, kw: 0, stun: 0, uid: k.uid }); k.c.g.position.copy(k.p); k.c.g.rotation.y = k.r; k.c.g.visible = k.v; }
+    }
+    /* (д) 40 с трафіку всього міста */
+    { const V = G.CARS.filter(c => c.g.visible && c !== window.inCar), AI = V.filter(c => c.ai), TR = V.filter(c => c.kind === 'tram');
+      const PQ = PARK.filter(q => q[0] < 1e8); const run = new Map(); let worst = 0, n = 0;
+      for (let k = 0; k < 800; k++) { for (const c of AI) aiCar(c, .05); for (const c of TR) { try { __tramTick(c, .05); } catch (e) {} }
+        const seen = new Set();
+        for (let i = 0; i < V.length; i++) { const a = V[i]; for (let j = i + 1; j < V.length; j++) { const b = V[j]; if (Math.abs(a.g.position.x - b.g.position.x) > 20 || Math.abs(a.g.position.z - b.g.position.z) > 20) continue; if (!a.ai && !b.ai) continue; const d = ovl(a, b); const key = i + ':' + j; if (d > .15) { seen.add(key); run.set(key, (run.get(key) || 0) + 1); worst = Math.max(worst, d); if (run.get(key) === 11) { n++; if (n <= 5) add('car_overlap', { case: '40 с трафіку', why: `${a.kind || 'машина'} і ${b.kind || 'машина'} одна в одній ${r1(d)} м довше 0,5 с`, x: r1(a.g.position.x), z: r1(a.g.position.z) }); } } } 
+          if (a.ai) for (const q of PQ) { if (Math.abs(q[0] - a.g.position.x) > 6 || Math.abs(q[1] - a.g.position.z) > 6) continue; const d = ovl(a, pk(q)); const key = i + ':p' + q.ii + q[5]; if (d > .15) { seen.add(key); run.set(key, (run.get(key) || 0) + 1); if (run.get(key) === 11) { n++; if (n <= 5) add('car_overlap', { case: '40 с трафіку', why: `машина в'їхала в припарковану на ${r1(d)} м довше 0,5 с`, x: r1(a.g.position.x), z: r1(a.g.position.z) }); } } } }
+        for (const key of [...run.keys()]) if (!seen.has(key)) run.delete(key); }
+      if (!PQ.length) add('test_broken', { step: 'car_overlap', error: 'не видно припаркованих машин (__PARKED)' }); res.city = { cars: AI.length, trams: TR.length, parked: PQ.length, pairs_over_05s: n, worst_m: r1(worst) }; }
   });
 
   // повертаємо сцену й гравця як були

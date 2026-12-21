@@ -45,8 +45,8 @@ const baselineFile = arg('--baseline', null);
 fs.mkdirSync(outDir, { recursive: true });
 
 const GATING = ['test_broken', 'code_errors', 'floating_objects', 'floating_far', 'cam_in_person', 'floating_buildings', 'ground_holes', 'wall_holes', 'metro_floor_holes', 'metro_wall_holes',
-  'entrances_unreachable', 'paths_through_buildings', 'trees_in_buildings', 'player_stuck', 'islands_unfilled', 'ped_crowds', 'ped_down', 'road_overlap', 'bridges', 'cars_off_road', 'car_collision', 'ped_overlap', 'ped_sink', 'ped_on_road', 'car_wheels', 'car_damage'];
-const NAMES = { road_overlap: 'Нахлёст покрытий дорог (мерцание)', bridges: 'Мосты: стык с землёй и настил', cars_off_road: 'Машины вне дорог', test_broken: 'Проверка не сработала', code_errors: 'Ошибки кода', floating_objects: 'Висящие предметы', floating_far: 'Висят издали (опора прячется по расстоянию)', cam_in_person: 'Камера внутри человека (метро, вплотную)', floating_buildings: 'Висящие дома', ground_holes: 'Дыры в земле',
+  'entrances_unreachable', 'paths_through_buildings', 'trees_in_buildings', 'player_stuck', 'islands_unfilled', 'ped_crowds', 'ped_down', 'road_overlap', 'bridges', 'cars_off_road', 'car_collision', 'ped_overlap', 'ped_sink', 'ped_on_road', 'car_wheels', 'car_damage', 'objects_on_road', 'car_overlap'];
+const NAMES = { car_overlap: 'Машины друг в друге', objects_on_road: 'Предметы на проезжей части (остановки, знаки, растяжки, светофоры, киоски, лавки, урны, фонари, огорожи)', road_overlap: 'Нахлёст покрытий дорог (мерцание)', bridges: 'Мосты: стык с землёй и настил', cars_off_road: 'Машины вне дорог', test_broken: 'Проверка не сработала', code_errors: 'Ошибки кода', floating_objects: 'Висящие предметы', floating_far: 'Висят издали (опора прячется по расстоянию)', cam_in_person: 'Камера внутри человека (метро, вплотную)', floating_buildings: 'Висящие дома', ground_holes: 'Дыры в земле',
   wall_holes: 'Дыры в стенах домов', metro_floor_holes: 'Дыры в полу метро', metro_wall_holes: 'Дыры в стенах метро', entrances_unreachable: 'Недоступные входы',
   paths_through_buildings: 'Дорожки сквозь дома', trees_in_buildings: 'Деревья в домах', player_stuck: 'Застревание игрока', islands_unfilled: 'Острова без асфальта', ped_crowds: 'Толпы прохожих', ped_down: 'Сбитые не встают', car_collision: 'Машины встают без столкновения', ped_overlap: 'Прохожие друг в друге', ped_sink: 'Лежачие под землёй', ped_on_road: 'Прохожие на дороге',
   car_wheels: 'Колёса машин не крутятся', car_damage: 'Повреждения машин при аварии', bumps: 'Ямы и горбы на дорогах (предупр.)', buried: 'Витрины в земле (предупр.)', onroad: 'Предметы на проезжей части (предупр.)' };
@@ -119,19 +119,22 @@ if (!checks.code_errors) {
 fs.rmSync(tmp, { recursive: true, force: true });
 
 /* ---------- 3. Висновок ---------- */
-let base = {};
-if (baselineFile) { try { base = JSON.parse(fs.readFileSync(path.resolve(baselineFile), 'utf8')).allow || {}; } catch (e) { console.error('Не прочитано baseline:', e.message); } }
+let base = {}, places = {};
+if (baselineFile) { try { const kj = JSON.parse(fs.readFileSync(path.resolve(baselineFile), 'utf8')); base = kj.allow || {}; places = kj.places || {}; } catch (e) { console.error('Не прочитано baseline:', e.message); } }
+/* допуск за МІСЦЯМИ (known.json → places): відома знахідка — та, що в межах 1 м від записаного місця; нова (не з переліку) зупиняє викладку, навіть якщо загальне число не зросло */
+const newAt = {}; for (const k in places) { const L = places[k] || []; const items = (checks[k] || { items: [] }).items; newAt[k] = items.filter(it => !(typeof it.x === 'number' && L.some(q => Math.abs(q[0] - it.x) <= 1 && Math.abs(q[1] - it.z) <= 1))); }
 const rows = []; let fail = false;
 for (const k of [...GATING, 'bumps', 'buried', 'onroad']) {
   const n = checks[k] ? checks[k].n : 0, allow = base[k] || 0, gate = GATING.includes(k);
-  const bad = gate && n > allow; if (bad) fail = true;
-  rows.push({ k, name: NAMES[k] || k, n, allow, status: !gate ? (n ? 'warn' : 'ok') : bad ? 'FAIL' : 'ok' });
+  const nNew = newAt[k] ? newAt[k].length : 0; const bad = gate && (n > allow || nNew > 0); if (bad) fail = true;
+  rows.push({ k, name: NAMES[k] || k, n, allow: newAt[k] ? allow + ' (місця)' : allow, status: !gate ? (n ? 'warn' : 'ok') : bad ? 'FAIL' : 'ok', new_places: nNew || undefined });
 }
 if (!browserOk && !checks.code_errors) fail = true;
 const report = { ok: !fail && browserOk, rows, info, checks };
 fs.writeFileSync(path.join(outDir, 'report.json'), JSON.stringify(report, null, 1));
 let md = `# Автотесты перед выкладкой\n\n${report.ok ? 'Можно выкладывать.' : 'Выкладка остановлена.'}\n\n| Проверка | Найдено | Допуск | Итог |\n|---|---|---|---|\n`;
-for (const r of rows) md += `| ${r.name} | ${r.n} | ${r.allow} | ${r.status} |\n`;
+for (const r of rows) md += `| ${r.name} | ${r.n}${r.new_places ? ' (нових місць: ' + r.new_places + ')' : ''} | ${r.allow} | ${r.status} |\n`;
+for (const k in newAt) if (newAt[k].length) { md += `\n## Нові місця, яких немає в known.json → places.${k} (${newAt[k].length})\n`; for (const it of newAt[k].slice(0, 20)) md += '- ' + JSON.stringify(it) + '\n'; }
 if (!browserOk) md += `\nБраузерная часть не выполнена: ${info.browser_error || 'из-за ошибок кода выше'}\n`;
 for (const r of rows) if (r.n) { md += `\n## ${r.name} (${r.n})\n`; for (const it of checks[r.k].items.slice(0, 15)) md += '- ' + JSON.stringify(it) + '\n'; if (r.n > 15) md += `- … ещё ${r.n - 15}, все в report.json\n`; }
 fs.writeFileSync(path.join(outDir, 'report.md'), md);

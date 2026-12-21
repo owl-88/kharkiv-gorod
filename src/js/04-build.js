@@ -1,5 +1,8 @@
 
 /* асфальтові площі проїжджої частини (див. build): [{p,bb}] — бордюр посередині них не ставимо */
+/* уся проїжджа частина-площа OSM (area:highway: і асфальт, і бруківка) — для перевірки «не на проїжджій частині» */let CWALL=[];function inCWAll(x,z,m){for(const c of CWALL)if(x>=c.bb[0]&&x<=c.bb[1]&&z>=c.bb[2]&&z<=c.bb[3]&&pip(x,z,c.p)){if(!m)return true;const p=c.p;let d=1e9;for(let i=0;i<p.length;i++){const q=p[(i+1)%p.length];d=Math.min(d,segD(x,z,p[i][0],p[i][1],q[0],q[1])[0])}if(d>m)return true}return false}
+/* точка на проїжджій частині: смуга дороги (carEdge < m) або площа area:highway (майдан Свободи тощо). Зупинки, знаки й опори ставимо лише там, де onCarriage(...)===false (регресія 21.12: дорогу на майдані розширили — зупинки й знаки опинились на асфальті) */
+function onCarriage(x,z,m){return carEdge(x,z)<(m==null?.5:m)||inCWAll(x,z)}
 let CWASP=[];function inCWA(x,z,m){for(const c of CWASP){if(x<c.bb[0]||x>c.bb[1]||z<c.bb[2]||z>c.bb[3]||!pip(x,z,c.p))continue;const p=c.p;let d=1e9;for(let i=0;i<p.length;i++){const q=p[(i+1)%p.length];d=Math.min(d,segD(x,z,p[i][0],p[i][1],q[0],q[1])[0])}if(d>m)return true}return false}
 function build(){console.time('build');initH();initLake();HX=D.hx-4;HZ=D.hz-4;if(D.bx){BX1=D.bx[0]+4;BX2=D.bx[1]-4;BZ1=D.bz[0]+4;BZ2=D.bz[1]-4}else{BX1=-HX;BX2=HX;BZ1=-HZ;BZ2=HZ}initRiver();buildTerrain();buildLake();buildRiver();
  const gm0=new THREE.MeshLambertMaterial({map:snowT,polygonOffset:true,polygonOffsetFactor:2,polygonOffsetUnits:4});snowT.repeat.set(400,400);
@@ -50,7 +53,7 @@ function build(){console.time('build');initH();initLake();HX=D.hx-4;HZ=D.hz-4;if
  CWASP=[];const CWS=[];for(const p of(A.sett||[])){let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const q of p){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);z0=Math.min(z0,q[1]);z1=Math.max(z1,q[1])}CWS.push({p,bb:[x0,x1,z0,z1],n:0,ns:0})}
  const cwHit=(x,z,L)=>L.find(c=>x>c.bb[0]&&x<c.bb[1]&&z>c.bb[2]&&z<c.bb[3]&&pip(x,z,c.p));
  for(const r of D.roads)for(let i=1;i<r.p.length;i++){const a=r.p[i-1],b=r.p[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]);for(let t=0;t<L;t+=4){const c=cwHit(a[0]+(b[0]-a[0])*t/L,a[1]+(b[1]-a[1])*t/L,CWS);if(c){c.n++;if(r.s==='sett')c.ns++}}}
- for(const c of CWS)if(c.n>0&&c.ns<c.n/2)CWASP.push(c);A.sett=CWS.filter(c=>!CWASP.includes(c)).map(c=>c.p);
+ CWALL=CWS.slice();for(const c of CWS)if(c.n>0&&c.ns<c.n/2)CWASP.push(c);A.sett=CWS.filter(c=>!CWASP.includes(c)).map(c=>c.p);
  const cwIn=r=>{let n=0,k=0;for(let i=1;i<r.p.length;i++){const a=r.p[i-1],b=r.p[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]);for(let t=0;t<L;t+=3){n++;if(cwHit(a[0]+(b[0]-a[0])*t/L,a[1]+(b[1]-a[1])*t/L,CWASP))k++}}return n?k/n:0};
  const rc0=[],rm2=[],rm4=[];/* ділянки, де дорога цілком лежить на асфальтовій площі, — лише прозора розмітка поверх площі (без смуги іншого відтінку); решта — звичайною стрічкою асфальту */
  const cwRuns=(pp,w)=>{const pts=[];for(let i=1;i<pp.length;i++){const a=pp[i-1],b=pp[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<.01)continue;const n=Math.max(1,Math.ceil(L/1.5)),nx=-(b[1]-a[1])/L,nz=(b[0]-a[0])/L;for(let k=(pts.length?1:0);k<=n;k++){const x=a[0]+(b[0]-a[0])*k/n,z=a[1]+(b[1]-a[1])*k/n,h=w/2-.3;pts.push([x,z,!!(cwHit(x+nx*h,z+nz*h,CWASP)&&cwHit(x-nx*h,z-nz*h,CWASP))])}}

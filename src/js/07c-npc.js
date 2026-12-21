@@ -234,3 +234,23 @@ function pnOBB(ax,az,ah,aL,aW,o){const bx=o.g.position.x,bz=o.g.position.z,bh=o.
  for(const[x,z]of A){const pa=hL*Math.abs(x*A[0][0]+z*A[0][1])+hW*Math.abs(x*A[1][0]+z*A[1][1]),pb=bL*Math.abs(x*A[2][0]+z*A[2][1])+bW*Math.abs(x*A[3][0]+z*A[3][1]),d=dx*x+dz*z,ov=pa+pb-Math.abs(d);
   if(ov<=0)return null;if(ov<best){best=ov;bn=d>=0?[x,z]:[-x,-z]}}return{n:bn,d:best}}
 window.__obb=(a,b)=>pnOBB(a.g.position.x,a.g.position.z,a.g.rotation.y,a.L||4.2,a.W||1.8,b);
+
+/* ---------- машини трафіку між собою: зіткнення за формою кузова (користувач, 6-й раз 21.12: «машини одна в одній після аварії») ----------
+ Раніше машини міста дивились лише вперед по своїй смузі: після удару, ковзаючи (c.kv), в'їжджали в бік сусідньої й лишались у ній.
+ Тепер кожен кадр: перетин прямокутників кузовів (pnOBB) з усіма машинами поруч → (1) обмін імпульсом уздовж нормалі (рівні маси;
+ якщо інша — машина міста, вона отримує поштовх як від удару), (2) розведення кузовів на глибину перекриття: обидві машини міста — порівну,
+ машина гравця, трамвай, поліція — не рухаються, відсувається лише ця. Перекриття після кроку = 0. */
+function pnPk(q){if(q.pg)return q.pg;const M=MODELS[q[5]]||{L:4.2,W:1.8};return q.pg={g:{position:{x:q[0],z:q[1]},rotation:{y:q[2]}},L:M.L,W:M.W}}window.__pk=pnPk;window.__tramTick=(c,dt)=>tramTick(c,dt);
+function pnCarSep(c){if(!c.ai||c.kind==='tram')return;const g=c.g,L=c.L||4.2,W=c.W||1.8;
+ for(let it=0;it<2;it++){let any=false;for(const o of CARS){if(o===c||!o.g.visible)continue;const dx=o.g.position.x-g.position.x,dz=o.g.position.z-g.position.z;if(Math.abs(dx)>9+(o.L||4)/2||Math.abs(dz)>9+(o.L||4)/2)continue;
+  const h=pnOBB(g.position.x,g.position.z,g.rotation.y,L,W,o);if(!h)continue;any=true;const nx=-h.n[0],nz=-h.n[1];/* n — від o до c; d = від c до o */
+  const vc=c.kv?[c.kv[0],c.kv[1]]:[Math.sin(g.rotation.y)*(c.sp||0),Math.cos(g.rotation.y)*(c.sp||0)];const ov2=o.kv?o.kv:o===inCar&&o.vx!=null?[Math.sin(o.g.rotation.y)*o.vx,Math.cos(o.g.rotation.y)*o.vx]:[Math.sin(o.g.rotation.y)*(o.sp||0),Math.cos(o.g.rotation.y)*(o.sp||0)];
+  const vrel=(vc[0]-ov2[0])*nx+(vc[1]-ov2[1])*nz;const mov=o.ai&&!o.cop&&o!==inCar&&o.kind!=='tram';
+  if(vrel>.05){/* наближаються: гасимо зближення (непружно), половину — іншій машині */if(c.kv){c.kv[0]-=nx*vrel*(mov?.5:1);c.kv[1]-=nz*vrel*(mov?.5:1)}else{c.sp=0;c.stun=Math.max(c.stun||0,1.5)}
+   if(mov&&vrel>.8)pnCarKick(o,-nx,-nz,vrel*.5/.45,g.position.x+nx*L*.3,g.position.z+nz*L*.3);c.sepHit=(c.sepHit||0)+1}
+  const push=h.d+.02,sh=mov?.5:1;g.position.x-=nx*push*sh;g.position.z-=nz*push*sh;if(mov){o.g.position.x+=nx*push*(1-sh);o.g.position.z+=nz*push*(1-sh)}}
+  /* припарковані (не в CARS): нерухомі — відсувається лише ця машина */
+  if(typeof PARKED!=='undefined')for(const q of PARKED){if(Math.abs(q[0]-g.position.x)>8||Math.abs(q[1]-g.position.z)>8)continue;const o=pnPk(q);
+   const h=pnOBB(g.position.x,g.position.z,g.rotation.y,L,W,o);if(!h)continue;any=true;const nx=-h.n[0],nz=-h.n[1];const vc=c.kv?c.kv:[Math.sin(g.rotation.y)*(c.sp||0),Math.cos(g.rotation.y)*(c.sp||0)];const vr=vc[0]*nx+vc[1]*nz;
+   if(vr>.05){if(c.kv){c.kv[0]-=nx*vr;c.kv[1]-=nz*vr}else{c.sp=0;c.stun=Math.max(c.stun||0,1.5)}}g.position.x-=nx*(h.d+.02);g.position.z-=nz*(h.d+.02)}
+  if(!any)break}}
