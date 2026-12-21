@@ -277,10 +277,10 @@ function sndTick(dt){if(!AC||AC.state!=='running')return;if(!SND)sndInit();if(!S
  // вітер
  S2.t+=dt;S2.wiG.gain.setTargetAtTime(WINTER?.006+.006*(.5+.5*Math.sin(S2.t*.31)*Math.sin(S2.t*.17)):.002,t,.8);S2.wiF.frequency.setTargetAtTime(380+220*Math.sin(S2.t*.23),t,.8);
  // мотор своєї машини
- if(inCar&&!inCar.taxi){const c=inCar,rpm=c.rpm||900,big=!!BIGK[c.kind];const f=rpm/60*(big?1.5:2);S2.e1.frequency.setTargetAtTime(f,t,.05);S2.e2.frequency.setTargetAtTime(f*.5,t,.05);S2.eF.frequency.setTargetAtTime(250+(c.pin>0?c.pin:0)*900+rpm/8,t,.08);S2.eG.gain.setTargetAtTime(.035+.05*Math.max(0,c.pin||0),t,.08);
+ if(inCar&&!inCar.taxi){const c=inCar,rpm=c.rpm||900,big=!!BIGK[c.kind];const f=rpm/60*(big?1.5:2);S2.e1.frequency.setTargetAtTime(f,t,.05);S2.e2.frequency.setTargetAtTime(f*.5,t,.05);S2.eF.frequency.setTargetAtTime(250+(c.pin>0?c.pin:0)*900+rpm/8,t,.08);const ev=c.kind==='tesla';/* Тесла — електромотор, без бензинового гулу (див. evTick у 07b) */S2.eG.gain.setTargetAtTime(ev?0:.035+.05*Math.max(0,c.pin||0),t,.08);try{evTick(ev?c:null,t)}catch(e){}
   const slip=Math.abs(c.vy||0);S2.sqG.gain.setTargetAtTime(slip>2.2&&Math.abs(c.vx||0)>4?Math.min(.05,(slip-2.2)*.02):0,t,.05);
-  const sp=Math.abs(c.vx||0);if(S2.ps-sp>5)blip(S2.WH,120,.8,.45,.5,'lowpass');S2.ps=sp}
- else{S2.eG.gain.setTargetAtTime(inCar?.015:0,t,.2);S2.sqG.gain.setTargetAtTime(0,t,.05);S2.ps=0}
+  /* удар об перешкоду тепер звучить через crashEvt (07b), а не «бум» від різкого гальмування */}
+ else{const ev=inCar&&inCar.kind==='tesla';S2.eG.gain.setTargetAtTime(inCar&&!ev?.015:0,t,.2);try{evTick(ev?inCar:null,t,.6)}catch(e){}S2.sqG.gain.setTargetAtTime(0,t,.05)}
  // кроки по снігу
  if(!inCar&&!P.userData.sit&&pnStepTick(dt,WINTER&&!APT.on&&!(typeof MET!=='undefined'&&MET.on))){S2.lp0=null}else if(!inCar){const p=P.position;if(S2.lp0){const v=Math.hypot(p.x-S2.lp0[0],p.z-S2.lp0[1])/Math.max(dt,1e-3);if(v>.6&&v<12){S2.step-=dt*v;if(S2.step<=0){S2.step=v>4?1.6:.75;stepSnd(WINTER&&!APT.on&&!(typeof MET!=='undefined'&&MET.on))}}}S2.lp0=[p.x,p.z]}else S2.lp0=null;if(!inCar)try{pedSteps(tp,WINTER&&!APT.on&&!(typeof MET!=='undefined'&&MET.on))}catch(e){}
  /* звуки міста (користувач 17.12): далекі клаксони там, де рух; горобці вдень, ворони взимку; гомін, коли поруч люди; гул тролейбуса; зрідка далека сирена швидкої */

@@ -7,7 +7,50 @@ function snd2Init(S2){const lp=S2.lp,bp=S2.bp,gn=S2.gn,src=b=>{const s=AC.create
  const mo=AC.createOscillator();mo.type='sawtooth';mo.frequency.value=90;mo.start();const moF=bp(300,3),moG=gn(0);mo.connect(moF);moF.connect(moG);moG.connect(S2.M);
  // вереск на кривій: три близькі тони з повільним «плаванням» частоти
  const sqG=gn(0),sqO=[];for(const f of[2950,3720,4410]){const o=AC.createOscillator();o.type='sine';o.frequency.value=f;o.start();const g=gn(f===2950?1:.6);o.connect(g);g.connect(sqG);sqO.push(o)}const sqF=lp(6000);sqG.connect(sqF);sqF.connect(S2.M);
- Object.assign(S2,{rbG,rbF,rtG,rtF,mo,moG,moF,sqG,sqO,snowB:snowBufs(12),snowR:snowBufs(8,1)})}
+ // електромобіль (Tesla, користувач 21.12: «звук розгону Тесли не має бути схожим на Ланос»): без оборотів і передач — тихе виття електромотора, що росте зі швидкістю, високий тон інвертора, шум шин і вітру, на малій швидкості — легкий сигнал для пішоходів
+ const evW=gn(0),evWF=lp(5000,.7);evW.connect(evWF);evWF.connect(S2.M);const evO=[];for(const[ty,m]of[['sine',1],['triangle',.35],['sine',.5]]){const o=AC.createOscillator();o.type=ty;o.frequency.value=100;o.start();const g=gn(m);o.connect(g);g.connect(evW);evO.push(o)}
+ const evI=AC.createOscillator();evI.type='sine';evI.frequency.value=2000;evI.start();const evIG=gn(0);evI.connect(evIG);evIG.connect(S2.M);
+ const tiS=src(BR),tiF=lp(300,.8),tiG=gn(0);tiS.connect(tiF);tiF.connect(tiG);tiG.connect(S2.M);
+ const wnS=src(S2.WH),wnF=bp(600,.6),wnG=gn(0);wnS.connect(wnF);wnF.connect(wnG);wnG.connect(S2.M);
+ const avG=gn(0),avF=lp(1400,.7);avF.connect(avG);avG.connect(S2.M);const avO=[];for(const m of[1,1.5,2.01]){const o=AC.createOscillator();o.type='triangle';o.frequency.value=300*m;o.start();const g=gn(m===1?1:.45);o.connect(g);g.connect(avF);avO.push(o)}
+ const avL=AC.createOscillator();avL.frequency.value=1.7;avL.start();const avLG=gn(6);avL.connect(avLG);for(const o of avO)avLG.connect(o.frequency);
+ Object.assign(S2,{rbG,rbF,rtG,rtF,mo,moG,moF,sqG,sqO,snowB:snowBufs(12),snowR:snowBufs(8,1),evW,evWF,evO,evI,evIG,tiG,tiF,wnG,wnF,avG,avO})}
+/* звук Тесли: c — машина, в якій сидимо (null — тиша), k — гучність (у таксі на задньому сидінні тихіше) */
+function evTick(c,t,k){const S2=SND;if(!S2||!S2.evW)return;const tc=.12;if(!c){for(const g of[S2.evW,S2.evIG,S2.tiG,S2.wnG,S2.avG])g.gain.setTargetAtTime(0,t,.15);return}k=k==null?1:k;
+ const v=Math.abs(c.vx!=null?c.vx:c.sp||0),pin=c.pin||0,mv=Math.min(1,v/2.5);/* навантаження: тяга (газ) і рекуперація (гальмо на ходу) — під навантаженням виття голосніше */const ld=Math.max(0,pin)+(v>1?Math.max(0,-pin)*.45:0);
+ const f=70+v*31;S2.evO[0].frequency.setTargetAtTime(f,t,tc);S2.evO[1].frequency.setTargetAtTime(f*3.02,t,tc);S2.evO[2].frequency.setTargetAtTime(f*4.6,t,tc);
+ S2.evW.gain.setTargetAtTime(k*mv*(.0035+.017*ld),t,tc);S2.evWF.frequency.setTargetAtTime(1800+v*90,t,.2);
+ S2.evI.frequency.setTargetAtTime(1650+v*42,t,tc);S2.evIG.gain.setTargetAtTime(k*mv*.0016*(.4+ld),t,tc);
+ S2.tiG.gain.setTargetAtTime(k*Math.min(.05,v*.0024),t,.25);S2.tiF.frequency.setTargetAtTime(220+v*16,t,.3);
+ S2.wnG.gain.setTargetAtTime(k*Math.min(.05,v*v*.000045),t,.3);S2.wnF.frequency.setTargetAtTime(450+v*22,t,.3);
+ /* сигнал для пішоходів (AVAS): до 30 км/год і задній хід, тихо (ми в салоні) */const av=v>.25&&v<8.3?(1-v/8.3):0;S2.avG.gain.setTargetAtTime(k*.009*av*Math.min(1,v/.8),t,.15);for(let i=0;i<3;i++)S2.avO[i].frequency.setTargetAtTime((260+v*18)*[1,1.5,2.01][i],t,.1)}
+
+/* ===== звук аварії (користувач 21.12: «Бах при аварії не особо реалістично») — замість напису синтез: глухий удар кузова, хрускіт металу й тріск пластику, при сильному ударі — дзвін скла, що сиплеться; гучність і тембр — за силою удару й відстанню.
+   CRASH_L — список слухачів події зіткнення: CRASH_L.push(e=>{…}) (пошкодження машин тощо). e={a,b,imp,x,z,nx,nz,wall,glass,ai} — a вдарилась, b друга машина або null (стіна), imp сила в м/с, (x,z) точка удару, (nx,nz) нормаль, glass — розбилось скло */
+const CRASH_L=[];let CRASH_T=0;window.__crash=[];
+function crashEvt(e){const now=performance.now();if(now-(e.a._crT||0)<250||(e.b&&now-(e.b._crT||0)<250))return false;e.a._crT=now;if(e.b)e.b._crT=now;
+ if(e.glass==null)e.glass=e.imp>=11&&Math.random()<Math.min(1,(e.imp-9)/8);if(window.__crash.length>20)window.__crash.shift();window.__crash.push({imp:+e.imp.toFixed(1),wall:!!e.wall,glass:e.glass,ai:!!e.ai});
+ try{crashSnd(e)}catch(_){}for(const f of CRASH_L){try{f(e)}catch(_){}}return true}
+function crashSnd(e){if(!AC||!SND||!SND.WH)return;const t0=AC.currentTime;if(t0-CRASH_T<.06)return;CRASH_T=t0;
+ const tp=inCar?inCar.g.position:P.position,d=Math.hypot(e.x-tp.x,e.z-tp.z),mine=inCar&&(e.a===inCar||e.b===inCar);
+ const indoor=(typeof APT!=='undefined'&&APT.on)||(typeof MET!=='undefined'&&MET.on);let v=(mine?1:1/(1+d/8))*(indoor?.25:1);if(v<.012)return;
+ const s=Math.max(0,Math.min(1,(e.imp-2)/16));/* сила 0…1 */const R=Math.random,WH=SND.WH;
+ /* далекий удар — без верхів (повітря й будинки їх гасять), у приміщенні — ще глухіше */const out=AC.createBiquadFilter();out.type='lowpass';out.frequency.value=indoor?700:Math.max(1300,16000/(1+d/12));const og=AC.createGain();og.gain.value=v;out.connect(og);og.connect(SND.M);
+ const nz=(t,dur,type,f,q,vol,att)=>{const b=AC.createBufferSource();b.buffer=WH;const x=AC.createBiquadFilter();x.type=type;x.frequency.value=f;x.Q.value=q;const g=AC.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+(att||.002));g.gain.exponentialRampToValueAtTime(.0004,t+dur);b.connect(x);x.connect(g);g.connect(out);b.start(t,R()*1.6);b.stop(t+dur+.03)};
+ const tone=(t,f0,f1,dur,ty,vol)=>{const o=AC.createOscillator();o.type=ty;o.frequency.setValueAtTime(f0,t);if(f1)o.frequency.exponentialRampToValueAtTime(f1,t+dur);const g=AC.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.003);g.gain.exponentialRampToValueAtTime(.0004,t+dur);o.connect(g);g.connect(out);o.start(t);o.stop(t+dur+.03)};
+ // 1) глухий удар кузова: низький шум + синус, що «просідає»; у салоні своєї машини — відчутніше
+ const bo=mine?1.35:1;nz(t0,.14+.3*s,'lowpass',160+260*s,.9,(.18+.3*s)*bo,.004);tone(t0,95+20*R(),34,.22+.3*s,'sine',(.2+.32*s)*bo);if(e.wall)nz(t0,.09,'bandpass',420,1.2,.12+.12*s);
+ // 2) хрускіт металу: серія коротких різких «рвань» листа 0,7–3,5 кГц, гуще й довше при сильному ударі, + дзвін панелей (негармонійні тони)
+ const nm=3+Math.round(s*9),sp=.06+.36*s;for(let i=0;i<nm;i++){const t=t0+.004+Math.pow(R(),1.6)*sp;nz(t,.018+.035*R(),'bandpass',700+2800*R(),3+5*R(),(.05+.09*s)*(1-.5*(t-t0)/(sp+.01)))}
+ if(s>.15||e.wall){const b=e.wall?260+90*R():380+160*R();for(const[m,a]of[[1,1],[2.76,.55],[5.4,.3],[8.93,.16]])tone(t0+.005,b*m*(1+.01*R()),b*m*.985,.25+.55*s,'sine',.018*a*(.4+s))}
+ // скрегіт металу об метал при сильному ударі: короткий «вз-з» з пилки, що повзе вниз
+ if(s>.4){const t=t0+.03,o=AC.createOscillator();o.type='sawtooth';o.frequency.setValueAtTime(900+400*R(),t);o.frequency.exponentialRampToValueAtTime(380,t+.25+.2*s);const x=AC.createBiquadFilter();x.type='bandpass';x.frequency.value=1600;x.Q.value=2.5;const g=AC.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.03*s,t+.03);g.gain.exponentialRampToValueAtTime(.0004,t+.3+.2*s);o.connect(x);x.connect(g);g.connect(out);o.start(t);o.stop(t+.55+.2*s)}
+ // 3) тріск пластику (бампер, фари): сухі клацання
+ const np=2+Math.round(s*6);for(let i=0;i<np;i++)nz(t0+.01+R()*(.05+.2*s),.004+.006*R(),'highpass',2200+2500*R(),.7,.07+.06*s);
+ // 4) скло: різкий «дзинь» тріщини, потім осколки сиплються (густо спершу, рідше потім) і дрібно дзвенять об асфальт
+ if(e.glass){nz(t0+.012,.05,'highpass',3800,.8,.16);tone(t0+.012,5200+1500*R(),0,.12,'sine',.03);const ng=18+Math.round(s*26),gl=.55+.6*s;for(let i=0;i<ng;i++){const q=Math.pow(R(),2.2),t=t0+.03+q*gl,a=(1-.6*q)*(.012+.022*R());tone(t,3000+5200*R(),0,.025+.06*R(),'sine',a);if(R()<.5)nz(t,.008+.01*R(),'highpass',5000+2500*R(),1.2,a*1.4)}
+  /* осколки на землі трохи пізніше, нижче */for(let i=0;i<8+s*10;i++){const t=t0+.25+R()*(.4+.5*s);tone(t,1900+2200*R(),0,.02+.03*R(),'triangle',.008+.01*R())}}
+ setTimeout(()=>{try{og.disconnect()}catch(_){}},3000)}
 /* крок по снігу (переробка 20.12, користувач: «звук ходьби жахливий»). Що було не так: кожен крок — суцільне шипіння білого шуму, підняте до повної гучності, плюс «бум» синусоїди 70 Гц; лише 6 однакових заготовок; голосніше за вулицю.
    Тепер: утоптаний сніг «рипить» окремими короткими тріщинками з власним тоном (резонатор 600–3000 Гц, а не шипіння), кілька голосних і багато тихих; спершу п'ята, потім перекат на носок; під ними м'яке глухе стиснення снігу; без «буму»; 12 заготовок для ходьби й 8 для бігу, однаковий рівень гучності, тихіше в міксі */
 function snowBufs(n,run){const R=AC.sampleRate,out=[],g=new Float32Array(Math.floor(R*.012));for(let k=0;k<n;k++){const len=Math.floor(R*(run?.13:.2)),b=AC.createBuffer(1,len,R),d=b.getChannelData(0);
