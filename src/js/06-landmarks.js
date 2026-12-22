@@ -835,7 +835,7 @@ function streetLife(){
    for(let z=1116;z<1158;z+=5.6)for(let x=-431;x<-305;x+=2.7){const ok=[[-1.3,-2.6],[1.3,-2.6],[1.3,2.6],[-1.3,2.6],[0,0]].every(([a,b])=>inP(x+a,z+b)&&roadDist(x+a,z+b)>.8);if(!ok||rr()<.35||blocked(x,z,1.4))continue;parked.push([x,z,rr()<.5?0:Math.PI])}}}
  // припаркованные машины в снегу
  parked.forEach(q=>{const[cc,nm,k]=rp(CARCOL);q.push(cc,nm,k);const M=MODELS[k];const ca=Math.cos(q[2]),sa=Math.sin(q[2]);const c=[[-M.W/2,-M.L/2],[M.W/2,-M.L/2],[M.W/2,M.L/2],[-M.W/2,M.L/2]].map(([a,b])=>[q[0]+a*ca+b*sa,q[1]-a*sa+b*ca]);q.o=addPoly(c,1.5,'car');PARKED.push(q)});
- PK={};const tc=new THREE.Color();for(const k of['vaz','lanos','tavria','sedan','tesla']){const L=parked.filter(q=>q[5]===k);if(!L.length)continue;L.forEach((q,i)=>q.ii=i);const M=MODELS[k],G=carGeo(k);const P={};
+ PK={};const tc=new THREE.Color();for(const k of new Set(parked.map(q=>q[5]))){/* усі види на парковках (08b: Тесли, Model Y, Cruze, Corolla, CR-V, RAV4, Sportage, Audi A5) */const L=parked.filter(q=>q[5]===k);if(!L.length)continue;L.forEach((q,i)=>q.ii=i);const M=MODELS[k],G=carGeo(k);const P={};
   const set=(im,fn)=>{L.forEach((q,i)=>{DM.position.set(q[0],0,q[1]);DM.rotation.set(0,q[2],0);DM.scale.set(1,1,1);fn&&fn(q);DM.updateMatrix();im.setMatrixAt(i,DM.matrix)});im.castShadow=im.receiveShadow=true;scene.add(im);return im};
   P.body=set(new THREE.InstancedMesh(G.body,[new THREE.MeshPhongMaterial({color:0xffffff,shininess:50,specular:0x555555,map:decal(k)}),new THREE.MeshPhongMaterial({color:0xffffff,shininess:50,specular:0x555555})],L.length));L.forEach((q,i)=>{tc.setHex(q[3]).convertSRGBToLinear();P.body.setColorAt(i,tc)});P.body.instanceColor.needsUpdate=true;
   P.glass=set(new THREE.InstancedMesh(G.glass,glassM,L.length));

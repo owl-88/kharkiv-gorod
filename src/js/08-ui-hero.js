@@ -295,6 +295,14 @@ const CREDITS={photos:[
  ['Факты о местах (описания, даты)','Википедия (статьи о Держпроме, соборах, площадях)','CC BY-SA 4.0','https://uk.wikipedia.org/'],
  ['3D-модели людей (тела, волосы)','Quaternius, «Universal Base Characters»','CC0 1.0','https://quaternius.com/packs/universalbasecharacters.html'],['Детали фасадов типовых домов (карнизы, наличники, порталы входов, рамы витрин)','Quaternius, «Downtown City MegaKit»','CC0 1.0','https://quaternius.com/packs/downtowncitymegakit.html'],
  ['3D-модель машины Tesla Model 3 (кузов, стёкла, фары, колёса, текстуры)','Cyberbotics, Webots (projects/vehicles/protos/tesla)','CC BY 4.0','https://github.com/cyberbotics/webots/tree/master/projects/vehicles/protos/tesla'],
+ ['3D-модель машины Tesla Model Y (упрощена, колёса отдельно)', '«2021 Tesla Model Y», tonielpro520', 'CC BY 4.0', 'https://sketchfab.com/3d-models/2021-tesla-model-y-59e2ead369984b1a85c800ff6cf6789d'],
+ ['3D-модель машины Chevrolet Cruze (упрощена, колёса отдельно)', '«Chevrolet Cruze 2011», ALEX .STD', 'CC BY 4.0', 'https://sketchfab.com/models/c532af3fb6c74b7bb4a85cec6cd48e33'],
+ ['3D-модель машины Toyota Corolla (упрощена, колёса отдельно)', '«2014 Toyota Corolla E180 EU (with interior)», Armored Wave', 'CC BY 4.0', 'https://sketchfab.com/3d-models/2014-toyota-corolla-e180-eu-with-interior-36f95efb0585464cae43a25a3b3392e8'],
+ ['3D-модель машины Honda CR-V (упрощена, колёса отдельно)', '«2025 Honda CR-V 1.5 VTEC Turbo CVT», Palma123 JAAT', 'CC BY 4.0', 'https://sketchfab.com/3d-models/2025-honda-cr-v-15-vtec-turbo-cvt-91c6673859444597bf006a0ef8570005'],
+ ['3D-модель машины Toyota RAV4 (упрощена, колёса отдельно)', '«2023 Toyota RAV4 GR-S», Nazh Design', 'CC BY 4.0', 'https://sketchfab.com/3d-models/2023-toyota-rav4-gr-s-5d2b87c956a74a1cb9cd53f434e5f1ce'],
+ ['3D-модель машины Kia Sportage (упрощена, колёса отдельно)', '«Carro KIA Sportage Xnova360», xnova360', 'CC BY 4.0', 'https://sketchfab.com/3d-models/carro-kia-sportage-xnova360-212016fe1b8b47fda3d0c30e1a22af2f'],
+ ['3D-модель машины Audi A5 и колёса фургона Sprinter (упрощены)', 'Project Chrono (data/vehicle/audi)', 'BSD-3-Clause', 'https://github.com/projectchrono/chrono'],
+ ['3D-модель фургона Mercedes-Benz Sprinter (упрощена)', 'Cyberbotics, Webots (projects/vehicles/protos/mercedes_benz)', 'Apache 2.0', 'https://github.com/cyberbotics/webots/tree/master/projects/vehicles/protos/mercedes_benz'],
  ['Движения людей (ходьба, бег, сидение, удары и др.)','Quaternius, «Universal Animation Library»','CC0 1.0','https://quaternius.com/packs/universalanimationlibrary.html'],
  ['Цены в магазинах и такси','оценка по средним ценам в Харькове, не официальные данные','—','']]};
 function creditsMenu(){const P=CREDITS.photos.map(([w,f,a,l,u])=>`<b>${esc(w)}</b><br><small>${esc(f)} — ${esc(a)}, ${esc(l)}, Wikimedia Commons<br><a href="${u}" target="_blank" rel="noopener">${esc(u.replace('https://',''))}</a></small>`).join('<br>');

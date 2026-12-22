@@ -45,11 +45,11 @@ const baselineFile = arg('--baseline', null);
 fs.mkdirSync(outDir, { recursive: true });
 
 const GATING = ['test_broken', 'code_errors', 'floating_objects', 'floating_far', 'cam_in_person', 'floating_buildings', 'ground_holes', 'wall_holes', 'metro_floor_holes', 'metro_wall_holes',
-  'entrances_unreachable', 'paths_through_buildings', 'trees_in_buildings', 'player_stuck', 'islands_unfilled', 'ped_crowds', 'ped_down', 'road_overlap', 'bridges', 'cars_off_road', 'car_collision', 'ped_overlap', 'ped_sink', 'ped_on_road', 'car_wheels', 'car_damage', 'objects_on_road', 'car_overlap', 'perf'];
+  'entrances_unreachable', 'paths_through_buildings', 'trees_in_buildings', 'player_stuck', 'islands_unfilled', 'ped_crowds', 'ped_down', 'road_overlap', 'bridges', 'cars_off_road', 'car_collision', 'ped_overlap', 'ped_sink', 'ped_on_road', 'car_wheels', 'car_damage', 'objects_on_road', 'car_overlap', 'perf', 'car_kinds'];
 const NAMES = { perf: 'Тормоза: треугольники в кадре и детализация Тесл', car_overlap: 'Машины друг в друге', objects_on_road: 'Предметы на проезжей части (остановки, знаки, растяжки, светофоры, киоски, лавки, урны, фонари, огорожи)', road_overlap: 'Нахлёст покрытий дорог (мерцание)', bridges: 'Мосты: стык с землёй и настил', cars_off_road: 'Машины вне дорог', test_broken: 'Проверка не сработала', code_errors: 'Ошибки кода', floating_objects: 'Висящие предметы', floating_far: 'Висят издали (опора прячется по расстоянию)', cam_in_person: 'Камера внутри человека (метро, вплотную)', floating_buildings: 'Висящие дома', ground_holes: 'Дыры в земле',
   wall_holes: 'Дыры в стенах домов', metro_floor_holes: 'Дыры в полу метро', metro_wall_holes: 'Дыры в стенах метро', entrances_unreachable: 'Недоступные входы',
   paths_through_buildings: 'Дорожки сквозь дома', trees_in_buildings: 'Деревья в домах', player_stuck: 'Застревание игрока', islands_unfilled: 'Острова без асфальта', ped_crowds: 'Толпы прохожих', ped_down: 'Сбитые не встают', car_collision: 'Машины встают без столкновения', ped_overlap: 'Прохожие друг в друге', ped_sink: 'Лежачие под землёй', ped_on_road: 'Прохожие на дороге',
-  car_wheels: 'Колёса машин не крутятся', car_damage: 'Повреждения машин при аварии', bumps: 'Ямы и горбы на дорогах (предупр.)', buried: 'Витрины в земле (предупр.)', onroad: 'Предметы на проезжей части (предупр.)' };
+  car_wheels: 'Колёса машин не крутятся', car_kinds: 'Новые машины: загрузка, колёса, вес, фургоны, парковка', car_damage: 'Повреждения машин при аварии', bumps: 'Ямы и горбы на дорогах (предупр.)', buried: 'Витрины в земле (предупр.)', onroad: 'Предметы на проезжей части (предупр.)' };
 
 const checks = {}; const info = { repo, started: new Date().toISOString() };
 const PERF = { pc: 2000000, mob: 1500000 }; /* пороги трикутників у кадрі (власник 21.12) */
@@ -95,7 +95,7 @@ if (!checks.code_errors) {
     // 3D-тіла перехожих (models/people) вантажаться після старту — чекаємо їх для перевірки лежачих (ped_sink)
     await g.page.waitForFunction('!window.__P3||!__P3.on||__P3.ready', null, { timeout: 120000, polling: 1000 }).catch(() => {});
     // справжні моделі машин (models/cars) теж вантажаться після старту — потрібні для перевірки пошкоджень (car_damage)
-    await g.page.waitForFunction('!window.__C3||!__C3.on||__C3.ready', null, { timeout: 120000, polling: 1000 }).catch(() => {});
+    await g.page.waitForFunction('!window.__C3||!__C3.on||__C3.ready&&__C3.all!==false', null, { timeout: 120000, polling: 1000 }).catch(() => {});
     const nErr = g.errors.length, nCon = g.consoleErrors.length; // помилки гри до початку перевірок
     const res = JSON.parse(await g.page.evaluate(fs.readFileSync(path.join(here, 'predeploy.page.js'), 'utf8')));
     info.errors_during_checks = g.errors.slice(nErr).concat(g.consoleErrors.slice(nCon)).slice(0, 5);
@@ -121,12 +121,13 @@ if (!checks.code_errors) {
     for (const [dev, vp, ua, lim] of [['ПК', { width: 1600, height: 900 }, null, PERF.pc], ['телефон', { width: 390, height: 844 }, IPH, PERF.mob]]) {
       g = await openGame(url, { query: '?check&nofree&noao', viewport: vp, userAgent: ua, isMobile: !!ua });
       await g.page.evaluate(() => { document.querySelectorAll('[data-lp]').forEach(e => e.remove()); begin(null, 'derzh'); });
-      await g.page.waitForFunction('!window.__C3||!__C3.on||__C3.ready', null, { timeout: 120000, polling: 1000 }).catch(() => {});
+      await g.page.waitForFunction('!window.__C3||!__C3.on||__C3.ready&&__C3.all!==false', null, { timeout: 120000, polling: 1000 }).catch(() => {});
       await g.page.waitForTimeout(5000);
       const pr = await g.page.evaluate(() => new Promise(res => { const G = __game, R = G.R; const views = [['старт біля «Держпрому»', null], ['камера на центр карти (0,0)', [60, 0, 60]]]; const out = { views: {} }; let k = 0;
         const next = () => { if (k >= views.length) { const PK = window.__PK && __PK(), cp = G.cam.position, Rr = window.__MOB ? 90 : 160; out.R = Rr; out.mob = !!window.__MOB; const bad = [];
-            if (PK && PK.tesla && PK.tesla.c3) { const P = PK.tesla, n = P.m0.length / 16; let near = 0; for (let i = 0; i < n; i++) { if (P.hid && P.hid.has(i)) continue; const dx = P.m0[i * 16 + 12] - cp.x, dz = P.m0[i * 16 + 14] - cp.z; if (dx * dx + dz * dz < (Rr + 10) * (Rr + 10)) near++; } out.near = P.N.body.count; out.near_max = near; out.parked = n; if (P.N.body.count > near) bad.push('детальних припаркованих Тесл ' + P.N.body.count + ', а ближче ' + Rr + ' м лише ' + near); for (const m of Object.values(P.F)) if (m.castShadow) bad.push('далекі (прості) Тесли кидають тінь'); }
-            else bad.push('не знайдено припаркованих Тесл з рівнями деталізації (__PK)');
+            /* усі види на парковках (08b: Тесли, Model Y, Cruze, Corolla, CR-V, RAV4, Sportage, Audi) */const KK = PK ? Object.keys(PK).filter(k => PK[k] && PK[k].c3) : []; out.near = 0; out.near_max = 0; out.parked = 0;
+            for (const k of KK) { const P = PK[k], n = P.m0.length / 16; let near = 0; for (let i = 0; i < n; i++) { if (P.hid && P.hid.has(i)) continue; const dx = P.m0[i * 16 + 12] - cp.x, dz = P.m0[i * 16 + 14] - cp.z; if (dx * dx + dz * dz < (Rr + 10) * (Rr + 10)) near++; } out.near += P.N.body.count; out.near_max += near; out.parked += n; if (P.N.body.count > near) bad.push('детальних припаркованих ' + k + ' ' + P.N.body.count + ', а ближче ' + Rr + ' м лише ' + near); for (const m of Object.values(P.F)) if (m.castShadow) bad.push('далекі (прості) ' + k + ' кидають тінь'); }
+            if (!KK.length) bad.push('не знайдено припаркованих машин з рівнями деталізації (__PK)');
             for (const c of G.CARS) { if (!c.c3m || c.c3n === undefined) continue; const d = Math.hypot(c.g.position.x - cp.x, c.g.position.z - cp.z); if (c.c3n && d > Rr + 15) bad.push('Тесла в русі на ' + Math.round(d) + ' м — у повній деталізації'); }
             out.bad = bad; res(JSON.stringify(out)); return; }
           const [n, v] = views[k++]; if (v) { G.P.position.set(v[0], __TH(v[0], v[2]), v[2]); }

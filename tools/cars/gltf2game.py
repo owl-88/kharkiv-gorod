@@ -418,16 +418,17 @@ def lights_layout(S, cls, box):
             z = Pm[:, 2].max() + .006 if side > 0 else Pm[:, 2].min() - .006; pl.append([.47, round(z, 3)])
     out['plate'] = pl
     # сніг: дах (найвища частина), капот (перед), кришка багажника (якщо задній звис нижчий за дах)
-    pm = np.isin(cls, [PAINT, GLASS]); Pm = S.P[S.T[pm].ravel()]; Pm = Pm[abs(Pm[:, 0]) < .3]
+    # DET теж: дах буває чорним (дві фарби, RAV4)
+    pm = np.isin(cls, [PAINT, GLASS, DET]); Pm = S.P[S.T[pm].ravel()]; Pm = Pm[abs(Pm[:, 0]) < .3]
     zs = np.linspace(z0, z1, 40); top = np.array([Pm[(Pm[:, 2] >= a) & (Pm[:, 2] < b)][:, 1].max() if ((Pm[:, 2] >= a) & (Pm[:, 2] < b)).any() else 0 for a, b in zip(zs[:-1], zs[1:])]); zc = (zs[:-1] + zs[1:]) / 2
     roof = top > top.max() - .06; rz0, rz1 = zc[roof].min(), zc[roof].max(); W = (x1 - x0)
     snow = [[round(W * .55, 2), .07, round(rz1 - rz0 + .2, 2), round(top.max() + .01, 3), round((rz0 + rz1) / 2, 3), 0]]
-    hood = (zc > z1 - (z1 - z0) * .26) & (zc < z1 - .15)
+    hood = (zc > z1 - (z1 - z0) * .26) & (zc < z1 - .15) & (top < top.max() - .3) & (top > .5)  # без лобового скла
     if hood.any():
         hz, hy = zc[hood], top[hood]; k = np.polyfit(hz, hy, 1)[0]
-        snow.append([round(W * .62, 2), .06, round(hz.max() - hz.min() + .1, 2), round(hy.mean() + .02, 3), round(hz.mean(), 3), round(float(np.arctan(k)), 3)])
+        snow.append([round(W * .58, 2), .05, round((hz.max() - hz.min()) * .8, 2), round(hy.mean() + .005, 3), round(hz.mean() - .05, 3), round(float(-np.arctan(k)), 3)])  # капот: коротше й нижче — на гнутому капоті прямий шар висів над носом  # rotateX(+) опускає перед: капот униз до носа = додатний кут
     trunk = (zc < z0 + (z1 - z0) * .16) & (zc > z0 + .15)
-    if trunk.any() and top[trunk].mean() < top.max() - .25:
+    if trunk.any() and top.max() - .9 < top[trunk].mean() < top.max() - .25:
         tz, ty = zc[trunk], top[trunk]; snow.append([round(W * .5, 2), .05, round(tz.max() - tz.min() + .05, 2), round(ty.mean() + .02, 3), round(tz.mean(), 3), 0])
     out['snow'] = snow
     return out

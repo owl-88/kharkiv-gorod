@@ -4,6 +4,9 @@
  Після завантаження кузов, деталі, скло, фари й колеса замінюють просту форму і в машинах, що їздять, і в припаркованих (PK). ?nocar3 — вимкнути. */
 const C3={on:!/nocar3/.test(location.search),ready:false,K:{tesla:1},m:{}};window.__C3=C3;
 function c3Load(){if(!C3.on||C3.ld)return;C3.ld=1;const v=window.__BUILD||'';fetch('models/cars/cars.bin?v='+v).then(r=>{if(!r.ok)throw new Error(r.status);return r.arrayBuffer()}).then(b=>{
+ c3Parse(b);C3.ready=true;for(const c of CARS)c3Apply(c);c3Parked();if(typeof c3More==='function')c3More()}).catch(e=>console.warn('cars3d:',e))}
+/* розбір bin-файлу машин (cars.bin — Тесла; more.bin — решта, 08b): кожен вид у C3.m, C3.K, місця ліхтарів і снігу з заголовка (lt) */
+function c3Parse(b){const v=window.__BUILD||'';
  const n=new DataView(b).getUint32(0,true),H=JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,n))),o=4+n,A=(T,off,k)=>new T(b,o+off,k);
  const geo=m=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(A(Float32Array,m.pos,m.n*3),3));g.setAttribute('normal',new THREE.BufferAttribute(A(Int8Array,m.nrm,m.n*3),3,true));
   const q=A(Uint16Array,m.uv,m.n*2),uv=new Float32Array(m.n*2);for(let i=0;i<m.n;i++){uv[i*2]=m.uv0[0]+q[i*2]/65535*m.uvs[0];uv[i*2+1]=m.uv0[1]+q[i*2+1]/65535*m.uvs[1]}g.setAttribute('uv',new THREE.BufferAttribute(uv,2));
@@ -15,12 +18,12 @@ function c3Load(){if(!C3.on||C3.ld)return;C3.ld=1;const v=window.__BUILD||'';fet
   /* колеса: одна геометрія на всі чотири (праві — повернуті на 180°) */const wg=geo(h.wheel),parts=[];for(const[x,y,z]of h.wheels){const g=wg.clone();if(x<0)g.rotateY(Math.PI);g.translate(x,y,z);parts.push(g)}M.wheels=c3Merge(parts);/* і окремі колеса з центром у осі — для машин, що їздять */const wR=wg.clone();wR.rotateY(Math.PI);M.wh1=h.wheels.map(([x,y,z])=>({g:x<0?wR:wg,p:new THREE.Vector3(x,y,z)}));M.wr=(h.wheels[0][1]+h.wheels[2][1])/2;M.wb=h.wheels[0][2]-h.wheels[2][2];
   M.bodyMap=tx(T.body);M.detM=LIN(new BMK(pb({color:0xffffff,map:tx(T.det),metalness:.15,roughness:.6,envMapIntensity:.7})));M.whM=LIN(new BMK(pb({color:0xffffff,map:tx(T.wheel),metalness:.55,roughness:.35,envMapIntensity:.9},50)));
   M.glassM=LITE?new THREE.MeshPhongMaterial({color:0x0b0e12,shininess:110,specular:0xa8bccc}):LIN(new THREE.MeshStandardMaterial({color:0x0c1117,metalness:.2,roughness:.04,envMapIntensity:1.3}));
-  M.box=h.box;M.wh=h.wheels;C3.m[k]=M}
- C3.ready=true;for(const c of CARS)c3Apply(c);c3Parked()}).catch(e=>console.warn('cars3d:',e))}
+  M.box=h.box;M.wh=h.wheels;M.id=k;C3.m[k]=M;C3.K[k]=1;if(h.lt&&!C3LT[k])C3LT[k]=h.lt}
+ return Object.keys(H)}
 function c3Merge(list){const pos=[],nor=[],uv=[],idx=[];let base=0;for(const g of list){const p=g.attributes.position.array,nn=g.attributes.normal,u=g.attributes.uv.array,I=g.index.array;for(let i=0;i<p.length;i++)pos.push(p[i]);for(let i=0;i<nn.count;i++)nor.push(nn.getX(i),nn.getY(i),nn.getZ(i));for(let i=0;i<u.length;i++)uv.push(u[i]);for(let i=0;i<I.length;i++)idx.push(I[i]+base);base+=g.attributes.position.count}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(base>65535?new THREE.Uint32BufferAttribute(idx,1):new THREE.Uint16BufferAttribute(idx,1));g.computeBoundingSphere();return g}
 /* фарба кузова: колір машини × карта (біла фарба з чорними вставками, ручками, швами); одна на колір */
-const C3BM={};function c3Paint(M,col){const k=col;if(C3BM[k])return C3BM[k];const BMK=LITE?THREE.MeshPhongMaterial:THREE.MeshStandardMaterial;
+const C3BM={};function c3Paint(M,col){const k=(M.id||'')+':'+col;/* ключ — вид і колір: у кожного виду своя карта фарби */if(C3BM[k])return C3BM[k];const BMK=LITE?THREE.MeshPhongMaterial:THREE.MeshStandardMaterial;
  return C3BM[k]=LIN(new BMK(LITE?{color:col,map:M.bodyMap,shininess:70,specular:0x777777}:{color:col,map:M.bodyMap,metalness:.45,roughness:.28,envMapIntensity:1}))}
 /* місця ліхтарів на справжній моделі (метри, рамка машини): стоп-сигнали, поворотники, номери */
 const C3LT={tesla:{brk:[.62,.9,-2.25,.3,.08],ind:[[.72,.78,2.08],[.7,.92,-2.2]],plate:[[.47,2.355],[.743,-2.315]],
