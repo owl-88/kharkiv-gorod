@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru">
-<head><script>window.__BUILD="20261222222343";window.__CITY="city.json?v=642b92c35f";window.__CITYN=3185238</script><link rel="preload" href="city.json?v=642b92c35f" as="fetch" crossorigin="anonymous">
+<head><script>window.__BUILD="20261223011011";window.__CITY="city.json?v=642b92c35f";window.__CITYN=3185238</script><link rel="preload" href="city.json?v=642b92c35f" as="fetch" crossorigin="anonymous">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Харьков. Город</title>
@@ -1850,7 +1850,7 @@ let CWASP=[];function inCWA(x,z,m){for(const c of CWASP){if(x<c.bb[0]||x>c.bb[1]
    об'ємні вікна, рами вітрин і поясок зсуваються на ребрі так само. Нижче рівня — суцільна стіна в ґрунт. ===== */
 function edgeGF(p,G,top,need){need=need||6;const N=p.length,dy=new Array(N).fill(0);let any=false;
  for(let i=0;i<N;i++){const A=p[i],B=p[(i+1)%N],L=Math.hypot(B[0]-A[0],B[1]-A[1]);if(L<3)continue;let nx=-(B[1]-A[1])/L,nz=(B[0]-A[0])/L;const mx=(A[0]+B[0])/2,mz=(A[1]+B[1])/2;if(pip(mx+nx*.3,mz+nz*.3,p)){nx=-nx;nz=-nz}
-  /* лише справжня вулиця (residential і вище), не двір, проїзд у двір чи доріжка: там вітрин не буває (Римарська, 6 — власник 22.12) */if(!(RP&&roadRankNear(mx+nx*3,mz+nz*3,10)>=2))continue;let hm=0,hx=-1e9,k=0;for(const t of[.06,.25,.5,.75,.94])for(const o of[.8,3]){const x=A[0]+(B[0]-A[0])*t+nx*o,z=A[1]+(B[1]-A[1])*t+nz*o;if(blocked(x,z,.1))continue;const h=TH(x,z);hm+=h;k++;hx=Math.max(hx,h)}if(!k)continue;hm/=k;
+  /* вулиця (residential і вище) — перший поверх з вітринами; двір, проїзд, доріжка (власник 22.12, «дворы») — теж до рівня двору, але звичайні вікна без вітрин (у gb смуга двору — 'plain', у houseKit — звичайні вікна) */const onSt=RP&&roadRankNear(mx+nx*3,mz+nz*3,10)>=2,onYd=!onSt&&RP&&roadDist(mx+nx*3,mz+nz*3)<10;if(!onSt&&!onYd)continue;let hm=0,hx=-1e9,k=0;for(const t of[.06,.25,.5,.75,.94])for(const o of[.8,3]){const x=A[0]+(B[0]-A[0])*t+nx*o,z=A[1]+(B[1]-A[1])*t+nz*o;if(blocked(x,z,.1))continue;const h=TH(x,z);hm+=h;k++;hx=Math.max(hx,h)}if(!k)continue;hm/=k;
   /* не вище першого поверху: якщо вулиця вища за основу більш ніж на поверх (4,2 м) — фасад лишається як був, вітрину на другий поверх не піднімаємо */const d=Math.max(hm,hx-1.1)-G;if(d>.3&&d<=4.2&&G+d+need<=top){dy[i]=d;any=true}}return any?dy:null}
 /* зсув стін ребер у готовій видавленій геометрії: what='top' — верх (цоколь), 'both' — уся смуга (вітрини), 'bottom' — низ (поверхи вище; UV верху −dy, щоб крок поверхів не стискався) */
 function edgeShift(m,p,dy,what){if(!m||!dy)return;const g=m.geometry,P=g.attributes.position,U=g.attributes.uv,gr=(g.groups||[]).find(q=>q.materialIndex===1);if(!gr)return;let y0=1e9,y1=-1e9;for(let i=gr.start;i<gr.start+gr.count;i++){y0=Math.min(y0,P.getY(i));y1=Math.max(y1,P.getY(i))}const ym=(y0+y1)/2;
