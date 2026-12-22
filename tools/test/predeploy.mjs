@@ -48,6 +48,8 @@ import { serve, openGame } from './lib.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const flag = k => process.argv.includes(k);
+/* --part stream — лише частина (2)–(3): потоковий режим, «висять здалеку» й «Тормоза» (швидка перевірка своєї частини; для викладки — завжди весь прогін) */
+const PART = arg('--part', 'all');
 const repo = path.resolve(arg('--repo', path.join(here, '..', '..')));
 const outDir = path.resolve(arg('--out', path.join(os.tmpdir(), 'predeploy')));
 const baselineFile = arg('--baseline', null);
@@ -92,6 +94,8 @@ if (!checks.code_errors) {
   const { srv, url } = await serve(repo, { '/index.html': built, '/city.json': path.join(tmp, 'city.json') }) /* карта — свіжа збірка з src/city.json, не стара копія в корені */;
   let g;
   try {
+    info.part = PART;
+    if (PART !== 'stream') {
     g = await openGame(url, { query: '?check&nostream&nofree&noao' });
     info.load_s = g.loadSec;
     await g.page.evaluate(() => { document.querySelectorAll('[data-lp]').forEach(e => e.remove()); begin(null, 'derzh'); });
@@ -115,11 +119,12 @@ if (!checks.code_errors) {
     Object.assign(info, res.info);
     for (const e of g.errors.slice(0, nErr)) put('code_errors', { where: 'сторінка', error: e.slice(0, 400) });
     for (const e of g.consoleErrors.slice(0, nCon)) if (!/net::ERR_|Failed to load resource/.test(e)) put('code_errors', { where: 'консоль', error: e });
+    }
     browserOk = true;
     // потоковий режим (як у грі): будівлі не злиті, дрібні частини ховаються за відстанню — «висять здалеку» перевіряємо ще й тут
-    await g.browser.close(); g = null;
+    if (g) { await g.browser.close(); g = null; }
     g = await openGame(url, { query: '?check&nofree&noao' });
-    await g.page.evaluate(() => { document.querySelectorAll('[data-lp]').forEach(e => e.remove()); begin(null, 'derzh'); window.__only = ['float_far']; });
+    await g.page.evaluate(() => { document.querySelectorAll('[data-lp]').forEach(e => e.remove()); begin(null, 'derzh'); window.__perfStart = [__game.P.position.x, __game.P.position.z]; window.__only = ['float_far']; });
     await g.page.waitForTimeout(5000);
     const rs = JSON.parse(await g.page.evaluate(fs.readFileSync(path.join(here, 'predeploy.page.js'), 'utf8')));
     for (const it of (rs.checks.floating_far || { items: [] }).items) put('floating_far', Object.assign({ mode: 'потоковий' }, it));
@@ -128,11 +133,19 @@ if (!checks.code_errors) {
     /* ---- perf: тормоза на ПК 21.12 (347 повних Тесл з тінями, ~6 млн трикутників). Трикутники в кадрі (максимум за 10 кадрів) біля «Держпрому»
        і з камерою на центр карти — ПК 1600×900 до 2,0 млн, телефон 390×844 (UA iPhone) до 1,5 млн (пороги — власник 21.12); детальних припаркованих
        Тесл не більше, ніж їх ближче 160 м; якість примусово «висока» (тіні, повний масштаб) — авто-якість у безголовому Chrome сама падає до «низької» і ховала тіні (22.12: було 1,68 млн замість 2,42) (телефон 90 м); далекі Тесли без тіней; Тесла в русі далі порогу — проста ---- */
-    await g.browser.close(); g = null;
+    /* частини прогону йдуть по черзі, одна гра в пам'яті за раз: (1) перевірки (без потоку) → (2) потоковий режим: «висять здалеку» + «Тормоза» ПК на тій самій
+       завантаженій грі (вікно 1600×900, без перезавантаження) → (3) «Тормоза» телефон (окреме завантаження: інший браузер-ідентифікатор). Було 4 завантаження гри, стало 3 (власник 22.12) */
     const IPH = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
     for (const [dev, vp, ua, lim] of [['ПК', { width: 1600, height: 900 }, null, PERF.pc], ['телефон', { width: 390, height: 844 }, IPH, PERF.mob]]) {
-      g = await openGame(url, { query: '?check&nofree&noao', viewport: vp, userAgent: ua, isMobile: !!ua });
-      await g.page.evaluate(() => { document.querySelectorAll('[data-lp]').forEach(e => e.remove()); begin(null, 'derzh'); __q.set('high'); });
+      const t0p = Date.now();
+      if (!ua && g) { /* ПК — та сама гра, що й потоковий прогін: лише вікно 1600×900 і герой назад на старт біля «Держпрому» */
+        await g.page.setViewportSize(vp);
+        await g.page.evaluate(() => { const s = window.__perfStart; if (s) __game.P.position.set(s[0], __TH(s[0], s[1]), s[1]); __q.set('high'); window.dispatchEvent(new Event('resize')); });
+      } else {
+        if (g) { await g.browser.close(); g = null; }
+        g = await openGame(url, { query: '?check&nofree&noao', viewport: vp, userAgent: ua, isMobile: !!ua });
+        await g.page.evaluate(() => { document.querySelectorAll('[data-lp]').forEach(e => e.remove()); begin(null, 'derzh'); __q.set('high'); });
+      }
       await g.page.waitForFunction('!window.__C3||!__C3.on||__C3.ready&&__C3.all!==false', null, { timeout: 120000, polling: 1000 }).catch(() => {});
       await g.page.waitForTimeout(5000);
       const pr = await g.page.evaluate(() => new Promise(res => { const G = __game, R = G.R; /* трикутники проходу тіней (у R.info їх не видно — лічильник скидається перед основним проходом) */let shT = 0; const SMr = R.shadowMap.render.bind(R.shadowMap); R.shadowMap.render = function () { const t0 = R.info.render.triangles; SMr(...arguments); shT = Math.max(shT, R.info.render.triangles - t0) }; const views = [['старт біля «Держпрому»', null], ['камера на центр карти (0,0)', [60, 0, 60]]]; const out = { views: {} }; let k = 0;
@@ -145,7 +158,7 @@ if (!checks.code_errors) {
           const [n, v] = views[k++]; __q.set('high'); if (v) { G.P.position.set(v[0], __TH(v[0], v[2]), v[2]); }
           setTimeout(() => { const a = []; let f = 0; const tk = () => { a.push(R.info.render.triangles); if (++f < 10) requestAnimationFrame(tk); else { out.views[n] = Math.max(...a); (out.shadow = out.shadow || {})[n] = shT; shT = 0; (out.trees = out.trees || {})[n] = window.__treeLod ? __treeLod() : null; out.q = __q.Q.cur; out.lv = __q.Q.lv; next(); } }; requestAnimationFrame(tk); }, 2500); };
         next(); }));
-      const r = JSON.parse(pr); info['perf_' + dev] = r;
+      const r = JSON.parse(pr); r.s = Math.round((Date.now() - t0p) / 1000); info['perf_' + dev] = r;
       for (const [n, t] of Object.entries(r.views)) if (t > lim) put('perf', { device: dev, view: n, triangles: t, limit: lim });
       for (const b of r.bad) put('perf', { device: dev, why: b });
       /* trees_far (22.12): далі ~150 м (телефон 130) дерево — площина-знімок, ближче — об'ємне; жодної клітинки без дерев у кадрі; тінь кидають лише шматки в межах карти тіней сонця;
@@ -176,6 +189,7 @@ for (const k of [...GATING, ...['bumps', 'buried', 'onroad'].filter(k => !GATING
   rows.push({ k, name: NAMES[k] || k, n, allow: newAt[k] ? allow + ' (місця)' : allow, status: !gate ? (n ? 'warn' : 'ok') : bad ? 'FAIL' : 'ok', new_places: nNew || undefined });
 }
 if (!browserOk && !checks.code_errors) fail = true;
+if (PART !== 'all') fail = true; /* часткова перевірка — не дозвіл на викладку */
 const report = { ok: !fail && browserOk, rows, info, checks };
 fs.writeFileSync(path.join(outDir, 'report.json'), JSON.stringify(report, null, 1));
 let md = `# Автотесты перед выкладкой\n\n${report.ok ? 'Можно выкладывать.' : 'Выкладка остановлена.'}\n\n| Проверка | Найдено | Допуск | Итог |\n|---|---|---|---|\n`;
