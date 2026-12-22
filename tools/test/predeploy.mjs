@@ -32,7 +32,8 @@
      sett_kept                вулиця з бруківкою (OSM surface=sett, майдан Свободи) посередині відрізків зверху не бруківка (< 70 % точок)
      alert_shelter            у метро під час тривоги знімають репутацію, біля входу метро не укриття, далеко від метро штрафу немає
      test_broken              сама перевірка впала або контрольний знімок не збігся — результат не можна вважати чистим
-   Попередження (не зупиняють): legacy bumps / buried / onroad з tools/test/check.js.
+   buried (з check.js) — вітрини в землі: ґрунт біля стіни вищий за перший поверх САМЕ цього фасаду (04-build edgeGF) більш ніж на 1,2 м; допуск за місцями.
+   Попередження (не зупиняють): legacy bumps / onroad з tools/test/check.js.
 
    Середовище: CHROME — шлях до Chrome/Chromium; THREE_JS — локальний three.min.js r128, якщо cdnjs недоступний;
    PLAYWRIGHT_CORE — шлях до playwright-core. Прапорці браузера: --use-gl=angle --use-angle=swiftshader. */
@@ -56,7 +57,7 @@ const GATING = ['test_broken', 'code_errors', 'floating_objects', 'floating_far'
 const NAMES = { sett_kept: 'Брусчатка заменена асфальтом', hero_sink: 'Герой проваливается в асфальт', road_patches: 'Дорога не как 19.12 (сплошная площадь-асфальт)', cap_visor: 'Кепка героя вблизи: нет козырька или «кирпич»', cam_in_wall: 'Камера в стене у входа в метро', facade_flat: 'Пластиковые фасады (без фактуры и рельефа)', trees_far: 'Далёкие деревья: плоские вдали, объёмные вблизи, без дыр; тени только в карте теней', alert_shelter: 'Тревога: метро — укрытие (внутри и у каждого входа)', crash_sound: 'Звук аварии: запускается, без чистых тонов, до 1,5 с', maidan_cobble: 'Майдан: не брусчатка на проезжей части', maidan_floating_road: 'Майдан: висящий кусок дороги', maidan_parking: 'Майдан: разметка парковки', derzh_grey_block: 'Серый блок у портала «Держпрома»', perf: 'Тормоза: треугольники в кадре и детализация Тесл', car_overlap: 'Машины друг в друге', objects_on_road: 'Предметы на проезжей части (остановки, знаки, растяжки, светофоры, киоски, лавки, урны, фонари, огорожи)', road_overlap: 'Нахлёст покрытий дорог (мерцание)', bridges: 'Мосты: стык с землёй и настил', cars_off_road: 'Машины вне дорог', test_broken: 'Проверка не сработала', code_errors: 'Ошибки кода', floating_objects: 'Висящие предметы', floating_far: 'Висят издали (опора прячется по расстоянию)', cam_in_person: 'Камера внутри человека (метро, вплотную)', floating_buildings: 'Висящие дома', ground_holes: 'Дыры в земле',
   wall_holes: 'Дыры в стенах домов', metro_floor_holes: 'Дыры в полу метро', metro_wall_holes: 'Дыры в стенах метро', entrances_unreachable: 'Недоступные входы',
   paths_through_buildings: 'Дорожки сквозь дома', trees_in_buildings: 'Деревья в домах', player_stuck: 'Застревание игрока', islands_unfilled: 'Острова без асфальта', ped_crowds: 'Толпы прохожих', ped_down: 'Сбитые не встают', car_collision: 'Машины встают без столкновения', ped_overlap: 'Прохожие друг в друге', ped_sink: 'Лежачие под землёй', ped_on_road: 'Прохожие на дороге',
-  car_wheels: 'Колёса машин не крутятся', car_kinds: 'Новые машины: загрузка, колёса, вес, фургоны, парковка', dvory: 'Дворы: лавки, прилавки, коты не на месте', car_damage: 'Повреждения машин при аварии', bumps: 'Ямы и горбы на дорогах (предупр.)', buried: 'Витрины в земле (предупр.)', onroad: 'Предметы на проезжей части (предупр.)' };
+  car_wheels: 'Колёса машин не крутятся', car_kinds: 'Новые машины: загрузка, колёса, вес, фургоны, парковка', dvory: 'Дворы: лавки, прилавки, коты не на месте', car_damage: 'Повреждения машин при аварии', bumps: 'Ямы и горбы на дорогах (предупр.)', buried: 'Витрины в земле (фасад ниже своего тротуара)', onroad: 'Предметы на проезжей части (предупр.)' };
 
 const checks = {}; const info = { repo, started: new Date().toISOString() };
 const PERF = { pc: 2000000, mob: 1500000 }; /* пороги трикутників у кадрі (власник 21.12) */
@@ -98,7 +99,10 @@ if (!checks.code_errors) {
     info.legacy_summary = legacy.summary;
     for (const q of legacy.floating) put('floating_buildings', { building: q[0], gap_m: q[1], x: q[2], z: q[3] });
     for (const q of legacy.islandsOpen) put('islands_unfilled', { area_m2: q[0], x: q[1], z: q[2] });
-    for (const k of ['bumps', 'buried', 'onroad']) for (const q of legacy[k]) put(k, q);
+    /* вітрини в землі й ями/горби — об'єктами з x, z (допуск за місцями в known.json, власник 22.12) */
+    for (const q of legacy.buried) put('buried', { building: q[0], depth_m: q[1], x: q[2], z: q[3] });
+    for (const q of legacy.bumps) put('bumps', { road: q[0], kind: q[1], m: q[2], x: q[3], z: q[4] });
+    for (const q of legacy.onroad) put('onroad', q);
     // 3D-тіла перехожих (models/people) вантажаться після старту — чекаємо їх для перевірки лежачих (ped_sink)
     await g.page.waitForFunction('!window.__P3||!__P3.on||__P3.ready', null, { timeout: 120000, polling: 1000 }).catch(() => {});
     // справжні моделі машин (models/cars) теж вантажаться після старту — потрібні для перевірки пошкоджень (car_damage)
@@ -165,7 +169,7 @@ if (baselineFile) { try { const kj = JSON.parse(fs.readFileSync(path.resolve(bas
 /* допуск за МІСЦЯМИ (known.json → places): відома знахідка — та, що в межах 1 м від записаного місця; нова (не з переліку) зупиняє викладку, навіть якщо загальне число не зросло */
 const newAt = {}; for (const k in places) { const L = places[k] || []; const items = (checks[k] || { items: [] }).items; newAt[k] = items.filter(it => !(typeof it.x === 'number' && L.some(q => Math.abs(q[0] - it.x) <= 1 && Math.abs(q[1] - it.z) <= 1))); }
 const rows = []; let fail = false;
-for (const k of [...GATING, 'bumps', 'buried', 'onroad']) {
+for (const k of [...GATING, ...['bumps', 'buried', 'onroad'].filter(k => !GATING.includes(k))]) {
   const n = checks[k] ? checks[k].n : 0, allow = base[k] || 0, gate = GATING.includes(k);
   const nNew = newAt[k] ? newAt[k].length : 0; const bad = gate && (n > allow || nNew > 0); if (bad) fail = true;
   rows.push({ k, name: NAMES[k] || k, n, allow: newAt[k] ? allow + ' (місця)' : allow, status: !gate ? (n ? 'warn' : 'ok') : bad ? 'FAIL' : 'ok', new_places: nNew || undefined });

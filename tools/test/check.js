@@ -6,9 +6,11 @@
  for(const[ad,base,p,part,m0]of(window.__CHK||[])){if(part||m0>0.5)continue;
   for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<3)continue;
    const nx=(b[1]-a[1])/L,nz=-(b[0]-a[0])/L;for(const t of[.25,.5,.75]){const mx=a[0]+(b[0]-a[0])*t,mz=a[1]+(b[1]-a[1])*t;
+    /* вітрини: рівень першого поверху САМЕ цього фасаду (04-build edgeGF: p._gf = {G, dy[ребро]}), а не основа всього будинку; будинки без _gf — за основою */
+    const gfy=p._gf?p._gf.G+(p._gf.dy?p._gf.dy[i]:0):base;
     for(const s of[1,-1]){const x=mx+nx*s*.8,z=mz+nz*s*.8;if(blocked(x,z,.1))continue;const g=TH(x,z),gap=base-g;
      if(gap>14.3)out.floating.push([ad,+gap.toFixed(2),+x.toFixed(1),+z.toFixed(1)]);/* extrude опускає низ до землі до 14 м */
-     if(-gap>1.2&&roadDist(x,z)<4)out.buried.push([ad,+(-gap).toFixed(2),+x.toFixed(1),+z.toFixed(1)])}}}}
+     if(g-gfy>1.2&&roadDist(x,z)<4)out.buried.push([ad,+(g-gfy).toFixed(2),+x.toFixed(1),+z.toFixed(1)])}}}}
  // 2. Дороги: кривизна висоти вздовж (ями/горби) і поперечний перепад
  for(const r of D.roads){const w=r.w||7,P=r.p;const S=[];for(let i=0;i<P.length-1;i++){const a=P[i],b=P[i+1],L=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.ceil(L/3));for(let k=0;k<n;k++){const t=k/n;S.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,(b[0]-a[0])/L,(b[1]-a[1])/L])}}
   const H=S.map(q=>TH(q[0],q[1]));for(let i=1;i<S.length-1;i++){const c=H[i-1]-2*H[i]+H[i+1];if(Math.abs(c)>.35)out.bumps.push([r.n||'?',c>0?'яма':'горб',+Math.abs(c).toFixed(2),+S[i][0].toFixed(1),+S[i][1].toFixed(1)]);

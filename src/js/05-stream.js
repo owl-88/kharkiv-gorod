@@ -10,19 +10,19 @@ function freeStatic(){if(/[?&]nofree/.test(location.search))return;const dyn=new
  if(!MOB&&!LITE)try{const fc=[];scene.traverse(o=>{if(o.isMesh&&o.frustumCulled&&o.visible){fc.push(o);o.frustumCulled=false}});R.render(scene,cam);for(const o of fc)o.frustumCulled=true}catch(e){console.warn(e)}/* на телефоні без пікового кадру — копії звільняються поступово, коли об'єкти потрапляють у кадр */
  window.__freed=[nG,nT]}
 /* об'ємні деталі звичайних класичних будинків (замість пласких коробок): двоступінчастий карниз, міжповерховий поясок над першим поверхом, цоколь; одна спільна геометрія з вершинними кольорами */
-const ORN={pos:[],col:[]};function ornRing(p,y0,h,low,base){let ar=0;for(let i=0;i<p.length;i++){const q=p[i],n=p[(i+1)%p.length];ar+=q[0]*n[1]-n[0]*q[1]}const sg=ar>0?-1:1;const N=p.length;
+const ORN={pos:[],col:[]};function ornRing(p,y0,h,low,base,dyA){let ar=0;for(let i=0;i<p.length;i++){const q=p[i],n=p[(i+1)%p.length];ar+=q[0]*n[1]-n[0]*q[1]}const sg=ar>0?-1:1;const N=p.length;
  const off=(d)=>p.map((q,i)=>{const a=p[(i-1+N)%N],c=p[(i+1)%N];let n1x=-(q[1]-a[1]),n1z=q[0]-a[0],n2x=-(c[1]-q[1]),n2z=c[0]-q[0];const l1=Math.hypot(n1x,n1z)||1,l2=Math.hypot(n2x,n2z)||1;n1x/=l1;n1z/=l1;n2x/=l2;n2z/=l2;let mx=n1x+n2x,mz=n1z+n2z;const ml=Math.hypot(mx,mz)||1;mx/=ml;mz/=ml;const k=Math.min(2.5,1/Math.max(.4,mx*n1x+mz*n1z));return[q[0]+sg*mx*d*k,q[1]+sg*mz*d*k]});
  const C=new THREE.Color(base),T=C.clone().lerp(new THREE.Color(0xf4f0e6),.55),D2=C.clone().multiplyScalar(.78);
- const ring=(d,ya,yb,col)=>{const o=off(d),P=ORN.pos,K=ORN.col;const push=(v,c)=>{P.push(v[0],v[1],v[2]);K.push(c.r,c.g,c.b)};
-  for(let i=0;i<N;i++){const j=(i+1)%N,a=p[i],b=p[j],oa=o[i],ob=o[j];
+ const ring=(d,ya0,yb0,col,sh)=>{const o=off(d),P=ORN.pos,K=ORN.col;const push=(v,c)=>{P.push(v[0],v[1],v[2]);K.push(c.r,c.g,c.b)};
+  for(let i=0;i<N;i++){const j=(i+1)%N,a=p[i],b=p[j],oa=o[i],ob=o[j];const e=sh&&dyA?dyA[i]:0,ya=ya0+e,yb=yb0+e;/* поясок на ребрі з піднятим першим поверхом — вище (edgeGF, 04-build) */
    const tri=(u,v,w)=>{push(u,col);push(v,col);push(w,col)};
    const A=[oa[0],ya,oa[1]],B=[ob[0],ya,ob[1]],A2=[oa[0],yb,oa[1]],B2=[ob[0],yb,ob[1]],I=[a[0],yb,a[1]],J=[b[0],yb,b[1]],Ib=[a[0],ya,a[1]],Jb=[b[0],ya,b[1]];
    tri(A,B,B2);tri(A,B2,A2);tri(I,A2,B2);tri(I,B2,J);tri(Ib,Jb,B);tri(Ib,B,A)}};
  const Y=y0+h;kitCornice(p,N,sg,off,Y,h,T);/* карниз — профіль із модульйонами (Quaternius, CC0) */
- if(low>=3&&low<h-3)ring(.1,y0+low-.08,y0+low+.14,T);/* поясок над першим поверхом */
+ if(low>=3&&low<h-3)ring(.1,y0+low-.08,y0+low+.14,T,1);/* поясок над першим поверхом */
  ring(.07,y0-.3,y0+.55,D2)/* цоколь */}
 /* об'ємні вікна звичайних класичних і сталінських будинків: підвіконня (зимою зі снігом), бічні лиштви, над вікнами класики — сандрик; стоять точно над намальованими вікнами фасадної текстури (крок 4 м, поверх 3,3 м) */
-function winRing(p,y0,low,h,base,style,all){if(style==='stalinP')style='stalin';if(style!=='classic'&&style!=='stalin')return;let ar=0;for(let i=0;i<p.length;i++){const q=p[i],n=p[(i+1)%p.length];ar+=q[0]*n[1]-n[0]*q[1]}const sg=ar>0?-1:1;
+function winRing(p,y0,low,h,base,style,all,dyA){if(style==='stalinP')style='stalin';if(style!=='classic'&&style!=='stalin')return;let ar=0;for(let i=0;i<p.length;i++){const q=p[i],n=p[(i+1)%p.length];ar+=q[0]*n[1]-n[0]*q[1]}const sg=ar>0?-1:1;
  const C=new THREE.Color(base),T=C.clone().lerp(new THREE.Color(0xf4f0e6),.55),F=new THREE.Color(style==='stalin'?0xddd6c8:0xe9e3d7),S=WINTER?new THREE.Color(0xf2f5f8):T,U=T.clone().multiplyScalar(.72),P=ORN.pos,K=ORN.col;
  const q4=(a,b,c,d,col)=>{for(const v of[a,b,c,a,c,d]){P.push(v[0],v[1],v[2]);K.push(col.r,col.g,col.b)}};
  /* брусок уздовж стіни: s0..s1 по стіні, висота ya..yb, виступ d; лице, верх, низ і торці */
@@ -38,7 +38,8 @@ function winRing(p,y0,low,h,base,style,all){if(style==='stalinP')style='stalin';
   const mx=(A[0]+B[0])/2,mz=(A[1]+B[1])/2;if(!all&&!(RP&&roadDist(mx+nx*4,mz+nz*4)<16))continue;/* на телефоні — лише фасади до вулиці */
   /* u — та сама координата, що в UV стіни (UVG: проєкція на напрям ребра у площині форми x,-z) */
   const du=ux,dv=-uz,uA=A[0]*du+(-A[1])*dv;let s=((2-uA)%4+4)%4;
-  for(;s<=L-1.6;s+=4){if(s<1.6)continue;for(const f of fl){
+  const e=dyA?dyA[i]:0;/* перший поверх ребра піднятий (edgeGF) — вікна вище на стільки ж, верхній поверх, що не влазить, — без рам */
+  for(;s<=L-1.6;s+=4){if(s<1.6)continue;for(const f0 of fl){const f=f0+e;if(f+3.2>y0+h+.05)continue;
    bar(A[0],A[1],ux,uz,nx,nz,s-1.22,s+1.22,f+.42,f+.53,.17,T,S);/* підвіконня */
    bar(A[0],A[1],ux,uz,nx,nz,s-1.1,s-.93,f+.56,f+2.75,.06,F,F);bar(A[0],A[1],ux,uz,nx,nz,s+.93,s+1.1,f+.56,f+2.75,.06,F,F);/* лиштви */
    if(style==='classic'){const ut=(ar>0?1:-1)*(uA+s),bi=Math.floor((((ut%16)+16)%16)/4);/* як у текстурі: через вікно — трикутний фронтон, інакше прямий сандрик */
@@ -59,10 +60,10 @@ function kitCornice(p,N,sg,off,Y,h,T){const s=Math.min(.95,Math.max(.55,h/21)),C
 const KLX=x=>{const a=Math.abs(x);return a<=.2?x:Math.sign(x)*(.2+(a-.2)*1.98)};
 /* вітрини магазинів у першому поверсі: металева рама набору (Quaternius, CC0) над кожним намальованим склом текстури 'shop' (крок 4 м, скло 2,6 × 3,1 м); лише фасади до вулиці */
 const KVM=new THREE.Color(0x2c3035),KVX=x=>{const a=Math.abs(x);return a<=.9?x*1.455:Math.sign(x)*(1.31+(a-.9))},KVY=y=>y<=.06?.4-(.06-y):y<=2.7?.4+(y-.06)*1.174:3.5+(y-2.7);
-function shopRing(p,yb){let ar=0;for(let i=0;i<p.length;i++){const q=p[i],n=p[(i+1)%p.length];ar+=q[0]*n[1]-n[0]*q[1]}const sg=ar>0?-1:1;const a=KIT.v,b=new Array(a.length);for(let i=0;i<a.length;i+=3){b[i]=a[i];b[i+1]=KVY(a[i+1]);b[i+2]=a[i+2]}
+function shopRing(p,yb,dyA){let ar=0;for(let i=0;i<p.length;i++){const q=p[i],n=p[(i+1)%p.length];ar+=q[0]*n[1]-n[0]*q[1]}const sg=ar>0?-1:1;const a=KIT.v,b=new Array(a.length);for(let i=0;i<a.length;i+=3){b[i]=a[i];b[i+1]=KVY(a[i+1]);b[i+2]=a[i+2]}
  for(let i=0;i<p.length;i++){const A=p[i],B=p[(i+1)%p.length],L=Math.hypot(B[0]-A[0],B[1]-A[1]);if(L<4)continue;const ux=(B[0]-A[0])/L,uz=(B[1]-A[1])/L,nx=sg*-uz,nz=sg*ux;
   if(!(RP&&roadDist((A[0]+B[0])/2+nx*4,(A[1]+B[1])/2+nz*4)<16))continue;
-  const uA=A[0]*ux+(-A[1])*(-uz);let s=((2-uA)%4+4)%4;for(;s<=L-1.5;s+=4){if(s<1.5)continue;kitPut(b,A[0]+ux*s,A[1]+uz*s,ux,uz,nx,nz,sg,yb,KVX,1,1,KVM,null)}}}
+  const uA=A[0]*ux+(-A[1])*(-uz),ye=yb+(dyA?dyA[i]:0);let s=((2-uA)%4+4)%4;for(;s<=L-1.5;s+=4){if(s<1.5)continue;kitPut(b,A[0]+ux*s,A[1]+uz*s,ux,uz,nx,nz,sg,ye,KVX,1,1,KVM,null)}}}
 function ornFlush(){window.__ornT=ORN.pos.length/9;if(!ORN.pos.length)return;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(ORN.pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(ORN.col,3));g.computeVertexNormals();const m=new THREE.Mesh(g,ROOFMAT);m.castShadow=m.receiveShadow=true;m.userData.dr=1;scene.add(m);ORN.pos=[];ORN.col=[]}
 /* ===== квадрати міста: звичайні будинки будуються лише поблизу гравця (≈200 м квадрати), далекі — прибираються з пам'яті ===== */
 const ROOFMAT=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});const STREAMB=!/[?&]nostream/.test(location.search),TILE=200,TLQ=new Map();let TL_R=MOB||LITE?330:600;
