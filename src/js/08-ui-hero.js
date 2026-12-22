@@ -117,7 +117,29 @@ function nearest(list,maxD,get){let best=null,bd=maxD;for(const o of list){const
 function openMenu(t,p,items){if(document.pointerLockElement)document.exitPointerLock();for(const k in K)K[k]=0;$('box').innerHTML=`<h2>${t}</h2><p>${p}</p>`+items.map((it,i)=>`<button data-i="${i}" ${it[2]?'disabled':''}>${esc(it[0])}${it[3]?`<small>${esc(it[3])}</small>`:''}</button>`).join('');
  $('box').querySelectorAll('button').forEach(b=>b.onclick=()=>{const f=items[+b.dataset.i][1];closeMenu();if(f)f()});$('menu').classList.add('on')}
 function closeMenu(){$('menu').classList.remove('on');for(const k in K)K[k]=0}
-function pause(){let eco=false;try{eco=localStorage.getItem('kh-eco')==='1'}catch(e){}openMenu('ПАУЗА','Деньги, время и место сохраняются автоматически.',[['Продолжить',null],...(S.home?[['Домой: '+S.home.ad,()=>{setWp({n:'Дом',x:S.home.x,z:S.home.z});sub('Метка GPS — ваш дом.')}]]:[['Указать свой дом',()=>homeMenuIngame()]]),['Настройки',settingsMenu,0,'звук, громкость, руль, кнопки, камера, качество, перенос сохранения'],['Задания Харькова',kwQuestMenu,0,'репутация, гривны, метки GPS'],['Журнал событий',kwJournal],(inCar&&!inCar.taxi?['Работа таксистом',shiftMenu,0,'клавиша E']:['Вызвать такси',callTaxi,0,'клавиша T']),['Источники и авторы',creditsMenu,0,'фото, карта, рельеф — кто и на каких условиях'],['Сумка',bagMenu,0,'покупки из магазинов'],['Внешность персонажа',()=>heroMenu(()=>{save();closeMenu()}),0,'одежда, причёска, борода'],...(isAdmin()?[['АДМИН',()=>admMenu(),0,'телепорт, время, деньги, камера, отладка, пометки']]:[]),['Начать заново',()=>heroMenu(()=>{try{localStorage.removeItem(KEY)}catch(e){}startMenu()}),0,'новый персонаж и место старта']])}
+/* ===== меню паузи (22.12, owl «Наведи порядок в меню»): було 11 однакових кнопок підряд, на телефоні не влазило в екран.
+   Тепер: «Продолжить» — головна кнопка згори, поруч «Настройки»; плитки «В городе» (задания, дом, такси, журнал) і «Персонаж» (сумка, внешность);
+   рідкісне й службове (источники и авторы, АДМИН) — дрібно внизу; «Начать заново» окремо внизу, з підтвердженням. Нічого не прибрано.
+   Кожна кнопка має data-k — за ним її шукає тест tools/test/pause-menu.mjs (і перевірка pause_menu у predeploy) ===== */
+function pauseItems(){const it={go:['Продолжить',null],set:['Настройки',settingsMenu,'звук, управление, камера, качество'],
+  quest:['Задания Харькова',kwQuestMenu,'репутация, гривны, метки GPS'],
+  home:S.home?['Домой: '+S.home.ad,()=>{setWp({n:'Дом',x:S.home.x,z:S.home.z});sub('Метка GPS — ваш дом.')},'метка GPS на карте']:['Указать свой дом',()=>homeMenuIngame(),'адрес на карте центра'],
+  taxi:inCar&&!inCar.taxi?['Работа таксистом',shiftMenu,'клавиша E']:['Вызвать такси',callTaxi,'клавиша T'],
+  log:['Журнал событий',kwJournal,'что уже было в игре'],
+  bag:['Сумка',bagMenu,'покупки из магазинов'],look:['Внешность персонажа',()=>heroMenu(()=>{save();closeMenu()}),'одежда, причёска, борода'],
+  cred:['Источники и авторы',creditsMenu],reset:['Начать заново',restartAsk]};if(isAdmin())it.adm=['АДМИН',()=>admMenu()];return it}
+function pause(){if(document.pointerLockElement)document.exitPointerLock();for(const k in K)K[k]=0;const it=pauseItems();
+ const b=(k,c)=>it[k]?`<button data-k="${k}"${c?` class="${c}"`:''}>${esc(it[k][0])}${it[k][2]?`<small>${esc(it[k][2])}</small>`:''}</button>`:'';
+ $('box').innerHTML=`<h2>ПАУЗА</h2><p class="pz-sv">Деньги, время и место сохраняются автоматически.</p><div class="pz">${b('go','pz-go')}${b('set','pz-set')}
+  <section class="pz-g pz-city"><h3>В городе</h3><div class="pz-t">${b('quest')}${b('home')}${b('taxi')}${b('log')}</div></section>
+  <section class="pz-g pz-hero"><h3>Персонаж</h3><div class="pz-t">${b('bag')}${b('look')}</div></section></div>
+  <div class="pz-foot">${b('cred')}${b('adm')}${b('reset','pz-rst')}</div>`;
+ $('box').querySelectorAll('button[data-k]').forEach(e=>e.onclick=()=>{const f=it[e.dataset.k][1];closeMenu();if(f)f()});$('menu').classList.add('on');
+ if(!matchMedia('(pointer:coarse)').matches){const g=$('box').querySelector('.pz-go');if(g)g.focus({preventScroll:true})}}
+/* «Начать заново» стирає збереження — спершу питаємо; «Нет» повертає в паузу, нічого не змінено */
+function restartAsk(){openMenu('НАЧАТЬ ЗАНОВО?','Будет новый персонаж и новое место старта. Деньги, дом, сумка и задания этого персонажа удалятся, когда нажмёте «Готово» в выборе внешности.',
+ [['Нет, вернуться в меню',pause],['Да, начать заново',()=>heroMenu(()=>{try{localStorage.removeItem(KEY)}catch(e){}startMenu()})]]);const d=$('box').querySelector('button[data-i="1"]');if(d)d.classList.add('pz-danger')}
+window.__pm={hero:()=>HERO,KEY,isAdmin:()=>isAdmin()};/* для тесту меню паузи (tools/test/pause-menu.lib.mjs): HERO, KEY, isAdmin живуть усередині блоку гри */
 /* ===== дзвінки друзів: час від часу дзвонить друг і кличе на каву в реальне кафе з OSM неподалік (назва й адреса — з карти); прийти треба до вказаного часу ===== */
 const FRIENDS=['Оля','Діма','Сашко','Ірина','Макс','Катя'];
 function callTick(dt){if(!S||typeof S.t!=='number')return;const now=S.day*1440+S.t;if(!S.call||typeof S.call.next!=='number')S.call={next:now+180+Math.random()*240};
