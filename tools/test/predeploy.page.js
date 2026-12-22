@@ -827,6 +827,8 @@
     if (!tn || !(tn.tp || []).length) add('test_broken', { step: 'objects_on_road', error: 'не знайдено опор тролейбусної мережі' }); }
     for (const s of (typeof SGN !== 'undefined' ? SGN : [])) if (s.px != null) chk('світлофор', s.px, s.pz);
     for (const q of window.__kx || []) chk('кіоск', q[0], q[1]);
+    if (window.__nochInit) __nochInit();/* ліхтарі вздовж вулиць (07f) ставляться на першому кадрі гри */
+    for (const [x, z] of window.__vlamps || []) chk('ліхтар вулиці (ніч)', x, z);
     for (const p of D.pts) if (['bench', 'bin', 'lamp', 'kiosk', 'vending'].includes(p.t)) chk({ bench: 'лавка', bin: 'урна', lamp: 'ліхтар', kiosk: 'кіоск OSM', vending: 'автомат' }[p.t], p.x, p.z);
     let fs = 0; for (const f of window.__fenOut || D.fen || []) {/* огорожі, як їх намалювала гра (після розривів на дорогах) */ if (!f.p) continue; fs++; let hit = null; for (let i = 1; i < f.p.length && !hit; i++) { const a = f.p[i - 1], b = f.p[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let t = 0; t <= L; t += .5) { const x = a[0] + (b[0] - a[0]) * t / Math.max(L, 1e-6), z = a[1] + (b[1] - a[1]) * t / Math.max(L, 1e-6); const w = deep(x, z); if (w) { hit = [x, z, w]; break; } } } if (hit) add('objects_on_road', { what: 'огорожа' + (f.id ? ' ' + f.id : ''), where: hit[2], x: r1(hit[0]), z: r1(hit[1]) }); }
     cnt['огорожі'] = fs; info.objects_on_road = cnt;
