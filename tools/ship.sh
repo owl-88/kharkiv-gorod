@@ -4,7 +4,7 @@ cd /home/claude/kharkiv-gorod
 # src/ — єдине джерело правок; стару копію /home/claude/proj/game/index.html більше не розкладаємо (вона затирала б src/ — 21.12)
 python3 build.py
 # автотести перед викладкою (tools/test/README.md): знайшли порушення або не змогли запуститися — нічого не комітимо й не викладаємо
-for t in tools/test/touch-logic.cjs tools/test/car-collision.cjs tools/test/car-ev.cjs tools/test/crash-sound.cjs; do node $t || { echo "Викладку зупинено тестом $t"; exit 1; }; done
+for t in tools/test/touch-logic.cjs tools/test/car-collision.cjs tools/test/car-ev.cjs tools/test/crash-sound.cjs tools/test/car-uturn.cjs; do node $t || { echo "Викладку зупинено тестом $t"; exit 1; }; done
 BL=""; [ -f tools/test/known.json ] && BL="--baseline tools/test/known.json"
 PLAYWRIGHT_CORE=${PLAYWRIGHT_CORE:-/tmp/pw/node_modules/playwright-core} THREE_JS=${THREE_JS:-/tmp/pw/node_modules/three/build/three.min.js} node tools/test/predeploy.mjs $BL --out /tmp/predeploy || { echo "Викладку зупинено автотестами: звіт /tmp/predeploy/report.md"; exit 1; }
 git add -A

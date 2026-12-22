@@ -897,6 +897,32 @@
     for (const it of seen.values()) add('facade_flat', it);
   });
 
+  /* ---- hero_sink: герой стоїть на покритті, а не по коліно в асфальті (власник 21.12: «Провалился..» на Клочківській). 
+     Точки на проїжджій частині й тротуарах (Клочківська — обовʼязково): промінь згори — верх видимого покриття дороги/тротуару; ноги героя (surfBase, як у 09-loop) не нижче за нього більш ніж на 3 см.
+     road_patches: суцільна площа-асфальт (CWASP) — лише на майдані Свободи; деінде дорога стрічками, як 19.12 (без сірих латок і шарів на майдані Конституції). ---- */
+  step('hero_sink', () => {
+    if (typeof surfBase !== 'function') { add('hero_sink', { why: 'немає surfBase — герой стоїть на голій землі' }); return; }
+    if (!/surfBase\(P\.position\.x/.test(String(window.step || ''))) add('hero_sink', { why: 'цикл гри (step, 09-loop) не ставить героя за surfBase' });
+    scene.updateMatrixWorld(true); const GM = []; scene.traverse(o => { if (o.isMesh && o.visible && o.userData && o.userData.dr && o.geometry && !o.isInstancedMesh) { const m = o.material; if (!m || Array.isArray(m) || m.transparent || m.colorWrite === false) return; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); GM.push([o, o.geometry.boundingSphere.clone().applyMatrix4(o.matrixWorld)]); } });
+    const pts = [[-136.4, 719.2], [-140, 705], [-145, 690], [-149, 676], [-153.4, 661.9]]; const rs = D.roads.filter(r => r.t === 'primary' || r.t === 'secondary' || r.t === 'tertiary');
+    const rnd = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
+    for (let k = 0; k < 80 && rs.length; k++) { const r = rs[Math.floor(rnd() * rs.length)]; const i = Math.floor(rnd() * (r.p.length - 1)), a = r.p[i], b = r.p[i + 1], t = rnd(); pts.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); }
+    const rc = new THREE.Raycaster(); let n = 0, worst = 0;
+    for (const [x, z] of pts) { const near = GM.filter(([, s]) => Math.hypot(s.center.x - x, s.center.z - z) < s.radius + 2).map(q => q[0]); if (!near.length) continue;
+      const t0 = TH(x, z); rc.set(new THREE.Vector3(x, t0 + 3, z), new THREE.Vector3(0, -1, 0)); rc.far = 4; const h = rc.intersectObjects(near, false)[0]; if (!h) continue; n++;
+      const feet = surfBase(x, z), d = feet - h.point.y; worst = Math.min(worst, d);
+      if (d < -.03) add('hero_sink', { why: 'ноги героя на ' + Math.round(-d * 100) + ' см нижче покриття', x: r1(x), z: r1(z) }); }
+    info.hero_sink = { points: n, worst_cm: Math.round(worst * 100) };
+    if (n < 20) add('test_broken', { step: 'hero_sink', error: 'промінь влучив у покриття лише в ' + n + ' точках' });
+  });
+  step('road_patches', () => {
+    const M = D.roads.filter(r => r.n === 'майдан Свободи'); if (!M.length || !window.__MDN) { info.road_patches = 'немає майдану Свободи — не перевірено'; return; }
+    let cx = 0, cz = 0, k = 0; for (const r of M) for (const q of r.p) { cx += q[0]; cz += q[1]; k++; } cx /= k; cz /= k;
+    for (const c of window.__MDN.cw) { const p = c.p; let x = 0, z = 0; for (const q of p) { x += q[0]; z += q[1]; } x /= p.length; z /= p.length;
+      if (Math.hypot(x - cx, z - cz) > 450) add('road_patches', { why: 'суцільна площа-асфальт поза майданом Свободи (дорога не стрічками, як 19.12)', x: r1(x), z: r1(z) }); }
+    info.road_patches = { solid_areas: window.__MDN.cw.length };
+  });
+
   // повертаємо сцену й гравця як були
   for (const f of undo.reverse()) { try { f(); } catch (e) {} }
   try { if (__met.on) metExit(); P.position.copy(p0); } catch (e) {}

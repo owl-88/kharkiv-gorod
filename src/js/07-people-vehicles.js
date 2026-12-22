@@ -242,13 +242,18 @@ function carLightsTick(dt){const on=LC.on||0;BEAMM.opacity=.45*on;POOLM.opacity=
 const SPD={primary:13,secondary:11,tertiary:10,residential:7,unclassified:7,living_street:5,primary_link:8,secondary_link:8,tertiary_link:8};
 function placeOn(c,soft){const w=ROADG.list[c.w],a=w.p[c.i],b=w.p[c.i+c.d];if(!a||!b)return;const dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz)||1;c.segL=L;if(soft)return;const off=w.o?0:Math.min(w.w/4,3.3);const ux=dx/L,uz=dz/L;
  c.g.position.x=a[0]+ux*c.s-uz*off;c.g.position.z=a[1]+uz*c.s+ux*off;const want=Math.atan2(ux,uz);let da=want-c.g.rotation.y;da=Math.atan2(Math.sin(da),Math.cos(da));c.g.rotation.y+=da*.25}
+/* куди можна з вузла: без розвороту тією ж дорогою; розворот на перехресті (кут > 135°: на зустрічну половину проспекту, на дублікат дороги) — лише коли іншого шляху нема.
+   Власник 21.12 (відео): Тесла розверталась посеред перехрестя й їхала боком через смуги. Автотест tools/test/car-uturn.cjs */
+function carTurn(c,pk){const G=ROADG,w=G.list[c.w],ni=c.i+c.d,a=w.p[c.i],b=w.p[ni],q=G.list[pk[0]].p[pk[1]+pk[2]];if(!a||!b||!q)return 0;const ux=b[0]-a[0],uz=b[1]-a[1],vx=q[0]-b[0],vz=q[1]-b[1];return Math.atan2(ux*vz-uz*vx,ux*vx+uz*vz)}
+function carOpts(c,opts,ni){const G=ROADG;let fw=opts.filter(([wi,i,d])=>!(wi===c.w&&d===-c.d&&i===ni));if(c.route){const fr=fw.filter(([wi])=>c.route.w.includes(G.list[wi].id));if(fr.length)fw=fr}
+ const ok=fw.filter(pk=>Math.abs(carTurn(c,pk))<2.36);return ok.length?ok:fw}
 /* план наступного відрізка й бік повороту: -1 ліво, 1 право, 0 прямо */
 function planNext(c){const G=ROADG,w=G.list[c.w];const ni=c.i+c.d;const id=w.r[ni];const opts=[];for(const[wi,i]of G.node.get(id)||[]){const ww=G.list[wi];if(i<ww.p.length-1)opts.push([wi,i,1]);if(i>0&&!ww.o)opts.push([wi,i,-1])}
- let fw=opts.filter(([wi,i,d])=>!(wi===c.w&&d===-c.d&&i===ni));if(c.route){const fr=fw.filter(([wi])=>c.route.w.includes(G.list[wi].id));if(fr.length)fw=fr}if(!fw.length)return[null,0];const pick=fw[Math.floor(Math.random()*fw.length)];
+ let fw=carOpts(c,opts,ni);if(!fw.length)return[null,0];const pick=fw[Math.floor(Math.random()*fw.length)];
  const a=w.p[c.i],b=w.p[ni],q=G.list[pick[0]].p[pick[1]+pick[2]];if(!a||!b||!q)return[pick,0];const ux=b[0]-a[0],uz=b[1]-a[1],vx=q[0]-b[0],vz=q[1]-b[1];const cr=ux*vz-uz*vx,dt=ux*vx+uz*vz;const ang=Math.atan2(cr,dt);return[pick,Math.abs(ang)>.5?(ang>0?1:-1):0]}
 function nextSeg(c){const G=ROADG,w=G.list[c.w];const ni=c.i+c.d;const id=w.r[ni];const opts=[];
  for(const[wi,i]of G.node.get(id)||[]){const ww=G.list[wi];if(i<ww.p.length-1&&!(wi===c.w&&i===ni-1*c.d+0&&c.d===-1&&false))opts.push([wi,i,1]);if(i>0&&!ww.o)opts.push([wi,i,-1])}
- let fw=opts.filter(([wi,i,d])=>!(wi===c.w&&d===-c.d&&i===ni));if(c.route){const fr=fw.filter(([wi])=>c.route.w.includes(G.list[wi].id));if(fr.length)fw=fr}
+ let fw=carOpts(c,opts,ni);
  /* напрямок обрано заздалегідь (щоб увімкнути поворотник), якщо він ще можливий */const key=c.w+':'+c.i+':'+c.d;let pick=c.nxk===key&&c.nx&&fw.some(q=>q[0]===c.nx[0]&&q[1]===c.nx[1]&&q[2]===c.nx[2])?c.nx:fw.length?fw[Math.floor(Math.random()*fw.length)]:null;c.nx=null;c.nxk=null;c.blink=0;
  if(!pick){if(!w.o){c.d=-c.d;c.i=ni;c.s=0;return}c.i=0;c.d=1;c.s=0;return}c.w=pick[0];c.i=pick[1];c.d=pick[2];c.s=0}
 // автобуси на перонах Автостанції №2: стоять у «кишенях» (service-доріжки OSM), передом до навісів
