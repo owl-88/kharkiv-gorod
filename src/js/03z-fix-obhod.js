@@ -1,0 +1,52 @@
+
+/* ===== Обхід карти 22.12 (задача «Найти и исправить баги по всей карте») =====
+   1) Багатоквартирні будинки з OSM building:levels=1 (3,3 м) при 6+ квартирах або площі > 300 м² — помилка розмітки: ставимо 5 поверхів (17,3 м).
+   2) Храми з частин OSM (Успенський собор з дзвіницею, Покровський монастир): стіни були з фото-фасадом житлового будинку (сітка вікон квартир) —
+      тепер гладка штукатурка з високими арковими вікнами.
+   3) Костел Успіння Пресвятої Діви Марії (Гоголя, 4): в OSM коробка 7,4 м і вежа 17 м пірамідою — тепер червона цегла, неоготичні вікна,
+      двосхилий дах нави, вежа 26 м зі шпилем до ~44 м (висоти приблизні, за фото). */
+const OBH={apts:[],chu:[],katol:null,ver:1};window.__OBH=OBH;
+function obhPA(p){return Math.abs(p.reduce((s,q,i)=>{const n=p[(i+1)%p.length];return s+q[0]*n[1]-n[0]*q[1]},0))/2}
+function obhC(p){let x=0,z=0;for(const q of p){x+=q[0];z+=q[1]}return[x/p.length,z/p.length]}
+function fixObhod(D){if(!D||!D.b||D.__obh)return D;D.__obh=1;const B=D.b;
+ /* 1) низькі багатоквартирні */
+ for(const b of B){if(b.k!=='apartments'||b.part||!(b.h<6))continue;const a=obhPA(b.p);if((b.fl||0)>=6||a>300){b.h=17.3;b.obh=1;const c=obhC(b.p);OBH.apts.push([+c[0].toFixed(1),+c[1].toFixed(1),b.ad||''])}}
+ /* 2) храми з частин OSM: скупчення бань (≥3 частини з roof:shape=dome/onion, хоч одна цибулина) — усі частини поруч отримують стіни храму.
+    Благовіщенський собор (≈(−340,1430)) не чіпаємо: його переробляє задача «Візуал і реалістичність». */
+ const cl=[];for(const b of B){if(!b.part||!['onion','dome'].includes(b.rs))continue;const[x,z]=obhC(b.p);let k=cl.find(k=>Math.hypot(k.x0-x,k.z0-z)<40);if(!k)cl.push(k={x0:x,z0:z,n:0,on:0,pts:[]});k.n++;if(b.rs==='onion')k.on++;k.pts.push([x,z])}
+ for(const k of cl){if(k.n<3||!k.on)continue;const x=k.pts.reduce((s,p)=>s+p[0],0)/k.n,z=k.pts.reduce((s,p)=>s+p[1],0)/k.n;if(Math.hypot(x+340,z-1430)<90)continue;
+  const R=Math.max(...k.pts.map(p=>Math.hypot(p[0]-x,p[1]-z)))+8;let n=0;
+  for(const b of B){if(!b.part||b.chu)continue;const c=obhC(b.p);if(Math.hypot(c[0]-x,c[1]-z)>=R)continue;b.chu=1;n++;
+   /* Успенський собор: дзвіниця в OSM сіра (#b1b1a1) — на фото біла з кремовим */if(Math.hypot(x-126,z-1503)<30&&/^#(b1b1a1|abab9b)$/i.test(b.c||''))b.c='#ece6d6'}
+  OBH.chu.push([Math.round(x),Math.round(z),n])}
+ /* 3) костел Успіння Пресвятої Діви Марії, Гоголя 4 */
+ const kb=B.find(b=>!b.part&&b.ad==='Гоголя, 4'&&/Успіння Пресвятої/.test(b.n||''));
+ if(kb){kb.h=14;kb.rs='gabled';kb.c='#9a4430';kb.rc='#4a5056';kb.chu=2;
+  const t=B.find(b=>b.part&&/Успіння Пресвятої/.test(b.pn||''));if(t){t.m=0;t.h=26;t.rs='flat';t.c='#9a4430';t.chu=2;const c=obhC(t.p);OBH.katol={x:c[0],z:c[1],p:t.p,top:26}}}
+ return D}
+/* стіни храму: 4 × 8 м на плитку текстури (UV у метрах), аркові вікна; gothic — цегла і стрільчасті вікна */
+const OBH_MC={};
+function churchMat(base,ground,gothic){const key=(gothic?'g':'c')+base+(ground?'1':'0');if(OBH_MC[key])return OBH_MC[key];
+ const t=canvasTex(256,512,(g,w,h)=>{const col=new THREE.Color(base||'#f2efe6');g.fillStyle='#'+col.getHexString();g.fillRect(0,0,w,h);
+  if(gothic){/* цегла: ряди 0,094 м (6 px), шви світліші, перев'язка */for(let y=0;y<h;y+=6){g.fillStyle='rgba(225,205,190,.35)';g.fillRect(0,y,w,1);const off=(y/6)%2?8:0;for(let x=-off;x<w;x+=16){g.fillStyle='rgba(225,205,190,.3)';g.fillRect(x,y,1,6);const v=(Math.sin(x*12.9+y*78.2)*43758.5)%1;g.fillStyle=v>0?'rgba(0,0,0,'+(v*.12).toFixed(3)+')':'rgba(255,230,210,'+(-v*.08).toFixed(3)+')';g.fillRect(x+1,y+1,15,5)}}}
+  else{for(let i=0;i<900;i++){const x=Math.random()*w,y=Math.random()*h;g.fillStyle='rgba(0,0,0,'+(Math.random()*.05).toFixed(3)+')';g.fillRect(x,y,2,2)}}
+  /* карниз угорі плитки */g.fillStyle=gothic?'rgba(70,30,20,.55)':'rgba(255,255,255,.55)';g.fillRect(0,0,w,10);g.fillStyle='rgba(0,0,0,.18)';g.fillRect(0,10,w,3);
+  /* вікно: 1,3 × 3,4 м, низ на 2,2 м */const ww=84,x0=(w-ww)/2,yb=h-2.2*64,yt=yb-3.4*64;
+  const path=()=>{g.beginPath();g.moveTo(x0,yb);g.lineTo(x0,yt+ww*.6);if(gothic){g.quadraticCurveTo(x0,yt,x0+ww/2,yt-6);g.quadraticCurveTo(x0+ww,yt,x0+ww,yt+ww*.6)}else g.arc(x0+ww/2,yt+ww*.6,ww/2,Math.PI,0);g.lineTo(x0+ww,yb);g.closePath()};
+  g.save();g.translate(0,0);g.lineWidth=14;g.strokeStyle=gothic?'#c9b8a2':'#fbf9f2';path();g.stroke();g.restore();
+  const gr=g.createLinearGradient(0,yt,0,yb);gr.addColorStop(0,gothic?'#3c4a5c':'#2c3440');gr.addColorStop(1,gothic?'#1b2029':'#151a20');g.fillStyle=gr;path();g.fill();
+  g.strokeStyle=gothic?'rgba(200,190,170,.7)':'rgba(240,236,226,.8)';g.lineWidth=3;g.beginPath();g.moveTo(x0+ww/2,yt);g.lineTo(x0+ww/2,yb);g.moveTo(x0,yb-1.5*64);g.lineTo(x0+ww,yb-1.5*64);g.stroke();
+  /* підвіконня */g.fillStyle=gothic?'#cdbfa9':'#ffffff';g.fillRect(x0-10,yb,ww+20,8)},true);
+ t.repeat.set(1/4,1/8);const m=RMat({color:0xffffff,map:t},2.5,5,0x0b0b0b);m.userData.church=1;return OBH_MC[key]=m}
+/* вежа костелу: восьмигранний шпиль, чотири башточки, хрест */
+function obhExtras(){const k=OBH.katol;if(!k)return;const y0=THmin(k.p)+k.top,r=Math.sqrt(obhPA(k.p))/2;
+ const M=new THREE.MeshPhongMaterial({color:0x3e4a4c,specular:0x445555,shininess:30}),S=mat(0xb48a6a);
+ const g=new THREE.Group();g.position.set(k.x,y0,k.z);scene.add(g);g.userData.obhSpire=1;g.userData.dr=1;/* уже на рельєфі — liftScene не піднімає вдруге */
+ mesh(CYL8,S,0,.4,0,r*1.02,.8,r*1.02,g);
+ const sp=new THREE.Mesh(new THREE.ConeGeometry(r*.92,17,8),M);sp.position.set(0,.8+8.5,0);sp.castShadow=true;g.add(sp);
+ for(const[dx,dz]of[[1,1],[1,-1],[-1,1],[-1,-1]]){mesh(BOX,S,dx*r*.82,1.1,dz*r*.82,.7,2.2,.7,g);const c=new THREE.Mesh(new THREE.ConeGeometry(.42,2.6,6),M);c.position.set(dx*r*.82,3.5,dz*r*.82);g.add(c)}
+ const cr=mat(0xd9b24a);mesh(BOX,cr,0,.8+17+.9,0,.12,1.8,.12,g);mesh(BOX,cr,0,.8+17+1.2,0,.9,.12,.12,g);
+ OBH.katol.spireTop=y0+.8+17+1.8;OBH.katol.y0=y0}
+/* підключення без правок у 09-loop: виправлення даних одразу після завантаження міста, доробки — після build() */
+{const lc0=loadCity;loadCity=async function(){return fixObhod(await lc0.apply(this,arguments))};
+ const b0=build;build=function(){const r=b0.apply(this,arguments);try{obhExtras()}catch(e){console.warn('obhExtras',e)}return r}}

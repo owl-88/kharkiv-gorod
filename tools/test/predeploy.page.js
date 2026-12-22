@@ -1121,6 +1121,37 @@
     info.dvory = V.stat();
   });
 
+  /* ---- обхід 22.12: храми не з житловим фасадом (church_walls), костел на Гоголя 4 з вежею і шпилем (katol_sobor), багатоквартирні з 6+ квартирами не одноповерхові (low_apartments) ---- */
+  step('obhod_22_12', () => {
+    const r1 = v => Math.round(v * 10) / 10;
+    const cen = p => { let x = 0, z = 0; for (const q of p) { x += q[0]; z += q[1]; } return [x / p.length, z / p.length]; };
+    const area = p => Math.abs(p.reduce((s, q, i) => { const n = p[(i + 1) % p.length]; return s + q[0] * n[1] - n[0] * q[1]; }, 0)) / 2;
+    const BB = new THREE.Box3(), PT = new THREE.Vector3();
+    // меші сцени (видимі, не інстанси), що містять точку (x, y, z) у своїй рамці; матеріали — з масивів теж
+    const matsAt = (x, y, z) => { const r = []; PT.set(x, y, z); scene.traverse(o => { if (!o.isMesh || o.isInstancedMesh || !o.geometry || !o.geometry.attributes.position) return; const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox(); BB.copy(g.boundingBox).applyMatrix4(o.matrixWorld); if (!BB.containsPoint(PT)) return; for (const m of (Array.isArray(o.material) ? o.material : [o.material])) if (m) r.push(m); }); return r; };
+    // church_walls: стіни храмів — матеріал храму (аркові вікна), а не житловий фото-фасад; у даних частини храму позначені
+    const CH = [['Свято-Успенський собор', 129, 1503], ['Покровський собор', -6, 1304], ['Костел Успіння Пресвятої Діви Марії', 446, 786]];
+    for (const [n, x, z] of CH) { const parts = D.b.filter(b => b.chu && Math.hypot(cen(b.p)[0] - x, cen(b.p)[1] - z) < 40).length;
+      if (!parts) { add('church_walls', { where: n, why: 'частини храму не позначені (стіни підуть житловим фасадом)', x, z }); continue; }
+      if (!matsAt(x, TH(x, z) + 6, z).some(m => m.userData && m.userData.church)) add('church_walls', { where: n, why: 'у сцені немає стін храму біля центру (лише житлові фасади)', x, z }); }
+    // katol_sobor: вежа ≥ 22 м, шпиль ≥ 38 м над землею, нава ≥ 11 м
+    const kb = D.b.find(b => !b.part && b.ad === 'Гоголя, 4' && /Успіння Пресвятої/.test(b.n || '')), kt = D.b.find(b => b.part && /Успіння Пресвятої/.test(b.pn || ''));
+    if (!kb || !kt) add('test_broken', { step: 'obhod_22_12', error: 'костел на Гоголя, 4 не знайдено в даних' });
+    else { const [tx, tz] = cen(kt.p), g = TH(tx, tz);
+      let sp = null; scene.traverse(o => { if (o.userData && o.userData.obhSpire) sp = o; });
+      if (!sp) add('katol_sobor', { why: 'шпиля вежі немає в сцені', x: r1(tx), z: r1(tz) });
+      else { BB.setFromObject(sp); const top = BB.max.y - g, bot = BB.min.y - g; if (top < 38) add('katol_sobor', { why: 'шпиль нижче 38 м (' + r1(top) + ' м)', x: r1(tx), z: r1(tz) }); if (bot < 20 || bot > 30 || Math.hypot((BB.min.x + BB.max.x) / 2 - tx, (BB.min.z + BB.max.z) / 2 - tz) > 2) add('katol_sobor', { why: 'шпиль не на вежі (низ ' + r1(bot) + ' м над землею)', x: r1(tx), z: r1(tz) }); }
+      if (!(kt.h >= 22) || (kt.m || 0) > .5) add('katol_sobor', { why: 'вежа ' + kt.h + ' м від ' + (kt.m || 0) + ' м (треба від землі ≥ 22 м)', x: r1(tx), z: r1(tz) });
+      if (!(kb.h >= 11)) add('katol_sobor', { why: 'нава ' + kb.h + ' м (коробка)', x: r1(cen(kb.p)[0]), z: r1(cen(kb.p)[1]) });
+      if (!matsAt(tx, g + 18, tz).some(m => m.userData && m.userData.church)) add('katol_sobor', { why: 'стіни вежі не цегляні (немає матеріалу храму на 18 м)', x: r1(tx), z: r1(tz) }); }
+    // low_apartments: багатоквартирні (OSM apartments) з 6+ квартирами або площею > 300 м² — не одноповерхові, від 6 м (раніше 3,3 м за building:levels=1; 2 поверхи по 7,4 м у старому місті бувають)
+    let na = 0;
+    for (const b of D.b) { if (b.part || b.k !== 'apartments' || !((b.fl || 0) >= 6 || area(b.p) > 300)) continue; na++;
+      if (b.h < 6) { const [x, z] = cen(b.p); add('low_apartments', { where: b.ad || b.n || 'без адреси', why: 'висота ' + b.h + ' м' + (b.fl ? ', квартир ' + b.fl : ''), x: r1(x), z: r1(z) }); } }
+    info.obhod_22_12 = { apartments: na };
+    if (na < 100) add('test_broken', { step: 'obhod_22_12', error: 'багатоквартирних знайдено лише ' + na });
+  });
+
   // повертаємо сцену й гравця як були
   for (const f of undo.reverse()) { try { f(); } catch (e) {} }
   try { if (__met.on) metExit(); P.position.copy(p0); } catch (e) {}
