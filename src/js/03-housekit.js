@@ -242,12 +242,15 @@ function buildLake(){if(!LK)return;const W=WINTER;
  const[sd,sh,ns]=LK.step;
  for(const q of LK.pools){
   slab(q.floor,q.bot-.3,q.bot,botM);// дно: зимой вода слита, на дне снег
-  if(!W)slab(q.floor,q.bot,q.rim-.25,LIN(new THREE.MeshStandardMaterial({color:0x3f7f63,metalness:.1,roughness:.15,transparent:true,opacity:.85})));
+  if(!W){const lw=LIN(new THREE.MeshStandardMaterial({color:0x3f7f63,metalness:.1,roughness:.15,transparent:true,opacity:.85}));lw.userData.water=1;slab(q.floor,q.bot,q.rim-.25,lw)}
   slab(q.rimr,q.bot-.3,q.rim,gran);// гранитный борт
   for(let k=0;k<ns;k++)slab(q.steps[k],q.rim-.4,q.rim+(k+1)*sh,gran);// ступени-трибуны
   slab(q.landr,q.land-.6,q.land,granD)}
  /* набережна каскаду: суцільне мощення по рельєфу від верхньої сходинки до звичайної землі — раніше крізь граніт проступали снігові трикутники й край був «рваний» */
- {const st=.6,[x0,z0,x1,z1]=LK.bb,B0=LK.band-.05,B1=LK.band+LK.landw+7;const pos=[],uv=[];for(let z=z0;z<z1;z+=st)for(let x=x0;x<x1;x+=st){const d=lakeSD(x+st/2,z+st/2);if(d<B0||d>B1)continue;const P=[[x,z],[x+st,z],[x+st,z+st],[x,z+st]].map(([a,b])=>[a,TH(a,b)+.07,b]);for(const k of[0,3,2,0,2,1]){pos.push(...P[k]);uv.push(P[k][0]/3,P[k][2]/3)}}
+ {const st=.6,[x0,z0,x1,z1]=LK.bb,B0=LK.band-.05,B1=LK.band+LK.landw+7;const pos=[],uv=[];
+  /* фонтани в смузі набережної (фонтан «з мавпами-музиками») — не замощувати: мощення лягало поверх води (тест water_not_grass) */
+  const lc=LK.p.reduce((s,q)=>s+q[0],0)/LK.p.length,FW=(D.areas||[]).filter(a=>a.t==='water'&&!(a.p.length>20&&Math.abs(a.p.reduce((s,q)=>s+q[0],0)/a.p.length-lc)<3)&&a.p.some(([x,z])=>x>x0&&x<x1&&z>z0&&z<z1)).map(a=>a.p);
+  for(let z=z0;z<z1;z+=st)for(let x=x0;x<x1;x+=st){const d=lakeSD(x+st/2,z+st/2);if(d<B0||d>B1)continue;if(FW.length&&FW.some(p=>pip(x+st/2,z+st/2,p)))continue;const P=[[x,z],[x+st,z],[x+st,z+st],[x,z+st]].map(([a,b])=>[a,TH(a,b)+.07,b]);for(const k of[0,3,2,0,2,1]){pos.push(...P[k]);uv.push(P[k][0]/3,P[k][2]/3)}}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.computeVertexNormals();const m=new THREE.Mesh(g,M_walk);m.receiveShadow=true;m.userData.dr=1;m.userData.noSnow=1;scene.add(m)}
  // стенки бассейнов (внутренняя грань борта) и пороги-перепады из бутового камня
  for(const q of LK.pools)for(const r of q.floor){const pos=[];const ring=r[0];for(let i=0;i<ring.length;i++){const A=ring[i],B=ring[(i+1)%ring.length];pos.push(A[0],q.bot,A[1],B[0],q.bot,B[1],B[0],q.rim,B[1],A[0],q.bot,A[1],B[0],q.rim,B[1],A[0],q.rim,A[1])}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(new Float32Array(pos.length/3*2),2));g.computeVertexNormals();const m=new THREE.Mesh(g,mat(0x95968f,{side:THREE.DoubleSide}));m.userData.dr=1;scene.add(m)}
@@ -301,25 +304,51 @@ function buildTerrain(){if(HG){// рельеф земли — сетка по к
 let RV=null;
 function initRiver(){if(!HG||!D.areas)return;let best=null,ba=0;for(const a of D.areas){if(a.t!=='water'||a.p.length<20)continue;const A=Math.abs(a.p.reduce((s,q,i)=>{const n=a.p[(i+1)%a.p.length];return s+q[0]*n[1]-n[0]*q[1]},0))/2;if(A>ba){ba=A;best=a}}if(!best||ba<20000)return;
  const XC=(D.bx?D.bx[0]:-500)-30,P=best.p,o=[];for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length],ia=a[0]>=XC,ib=b[0]>=XC;if(ia)o.push([a[0],a[1],0]);if(ia!==ib){const t=(XC-a[0])/(b[0]-a[0]);o.push([XC,a[1]+(b[1]-a[1])*t,1])}}if(o.length<3)return;
+ // OSM-полігон Лопані обривається на z≈1233, далі русло йде між гранітними огорожами набережних (fen) до краю карти: добудовуємо воду між ними
+ rvExtend(o);
  const p=o.map(q=>[q[0],q[1]]),cl=o.map(q=>q[2]);let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9;for(const[x,z]of p){x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z)}
  // береги вздовж контуру (щільніше, крок ≤4 м) і їх висоти
  const S=[];for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length];if(cl[i]&&cl[(i+1)%p.length])continue;const L=Math.hypot(b[0]-a[0],b[1]-a[1]),k=Math.max(1,Math.ceil(L/4));for(let t=0;t<k;t++){const x=a[0]+(b[0]-a[0])*t/k,z=a[1]+(b[1]-a[1])*t/k;S.push([x,z,THo(x,z)])}}
- const br=D.roads.find(r=>String(r.id)==='38108623');let BR=null;if(br){const[A,B]=br.p;BR={A,B,zl:1096.3,zr:1120.0}}
- RV={a:best,p,cl,S,bb:[x0-1,z0-1,x1+1,z1+1],BR,dep:3.5};window.__RV=RV}
+ // мости: Бурсацький (38108623) і Соборний узвіз (537304484); настил — смуга zl..zr уздовж осі з нахилом k (dz/dx)
+ const BRS=[];for(const[id,zl,zr]of[['38108623',1096.3,1120.0],['537304484',1440.6,1458.4]]){const br=D.roads.find(r=>String(r.id)===id);if(!br)continue;const[A,B]=br.p;const k=(B[1]-A[1])/(B[0]-A[0]||1),xc=(A[0]+B[0])/2,zc=(A[1]+B[1])/2;BRS.push({id,A,B,zl,zr,k,xc,zc:(zl+zr)/2,dz:zc-(zl+zr)/2})}
+ RV={a:best,p,cl,S,bb:[x0-1,z0-1,x1+1,z1+1],BR:BRS[0]||null,BRS,dep:3.5};window.__RV=RV}
+// русло Лопані між огорожами набережних: схід 414791075 → 1347327360, захід 414791077 → 1347115243; вода на 3 м (захід) / 4 м (схід, за мостом) всередині від огорожі; до мосту на сході — край смуги газону
+function rvExtend(o){const F=id=>{const f=(D.fen||[]).find(q=>String(q.id)===id);return f?f.p:null};const e1=F('414791075'),e2=F('1347327360'),w1=F('414791077'),w2=F('1347115243');if(!e1||!e2||!w1||!w2)return;
+ let k=-1;for(let i=0;i<o.length;i++){const a=o[i],b=o[(i+1)%o.length];if(a[1]>1220&&b[1]>1220&&a[0]>-215&&a[0]<-200&&b[0]<-240&&b[0]>-260){k=i;break}}if(k<0)return;
+ const z0=Math.max(o[k][1],o[(k+1)%o.length][1])+2,ZM=(D.bz?D.bz[1]:1526)+6;
+ const line=(pts)=>{const r=[];for(const q of pts){if(!r.length||q[1]>r[r.length-1][1]+.5)r.push(q)}return r};
+ // відкидаємо кутики огорож біля мосту (z 1429..1440 на сході), південні частини йдуть з півночі на південь
+ // східний край води до мосту — край смуги газону на березі (OSM grass, спільна вершина з водою), інакше — огорожа мінус 8 м
+ const ka=o[k],gs=D.areas.find(a=>a.t==='grass'&&a.p.some(q=>Math.abs(q[0]-ka[0])<.05&&Math.abs(q[1]-ka[1])<.05));let EC=null;
+ if(gs){const g=gs.p,i0=g.findIndex(q=>Math.abs(q[0]-ka[0])<.05&&Math.abs(q[1]-ka[1])<.05);EC=[];for(let i=1;i<g.length;i++){const q=g[(i0+i)%g.length],pr=EC.length?EC[EC.length-1]:ka;if(q[1]<=pr[1]||q[1]>1436)break;EC.push([q[0],q[1]])}if(EC.length<3)EC=null}
+ const E=line([...(EC||e1.filter(q=>q[1]>z0&&q[1]<1430).map(q=>[q[0]-8.5,q[1]])),...[...e2].sort((a,b)=>a[1]-b[1]).map(q=>[q[0]-4,q[1]])]),W=line([...w1.filter(q=>q[1]>z0&&q[1]<1440),...[...w2].sort((a,b)=>a[1]-b[1])]);
+ const cut=L=>{const r=[];for(let i=0;i<L.length;i++){const q=L[i];if(q[1]<=ZM){r.push(q);continue}const a=L[i-1];if(a){const t=(ZM-a[1])/(q[1]-a[1]);r.push([a[0]+(q[0]-a[0])*t,ZM])}break}return r};
+ const dW=()=>3;
+ const east=cut(E).map(([x,z])=>[x,z,0]),west=cut(W).map(([x,z])=>[x+dW(z),z,0]).reverse();
+ if(east.length<2||west.length<2)return;
+ // край карти — «зріз» без стінок
+ east[east.length-1][2]=1;west[0][2]=1;
+ o.splice(k+1,0,...east,...west)}
 function rvLvl(x,z){let s=0,w=0;for(const q of RV.S){const d=(q[0]-x)**2+(q[1]-z)**2+1;const k=1/(d*d);s+=q[2]*k;w+=k}return s/w-RV.dep}
-function rvOnBridge(x,z){const b=RV&&RV.BR;return!!b&&z>b.zl-.3&&z<b.zr+.3&&x>Math.min(b.A[0],b.B[0])-1&&x<Math.max(b.A[0],b.B[0])+1}
+function rvOnBridge(x,z){if(!RV||!RV.BRS)return false;for(const b of RV.BRS){const d=b.k*(x-b.xc);if(z>b.zl+d-.3&&z<b.zr+d+.3&&x>Math.min(b.A[0],b.B[0])-1&&x<Math.max(b.A[0],b.B[0])+1)return true}return false}
 function rvMask(){const[x0,z0,x1,z1]=RV.bb,W=512,H=2048;const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,W,H);g.fillStyle='#fff';g.beginPath();RV.p.forEach(([x,z],i)=>{const u=(x-x0)/(x1-x0)*W,v=(z-z0)/(z1-z0)*H;i?g.lineTo(u,v):g.moveTo(u,v)});g.closePath();g.fill();
  const t=new THREE.CanvasTexture(c);t.generateMipmaps=false;t.minFilter=t.magFilter=THREE.LinearFilter;return t}
 function rvPatch(tm){if(!RV)return;const U={rvM:{value:rvMask()},rvO:{value:new THREE.Vector2(RV.bb[0],RV.bb[1])},rvS:{value:new THREE.Vector2(RV.bb[2]-RV.bb[0],RV.bb[3]-RV.bb[1])}};const prev=tm.onBeforeCompile;
  tm.onBeforeCompile=sh=>{if(prev)prev(sh);Object.assign(sh.uniforms,U);if(!/varying vec3 vWP/.test(sh.vertexShader)){sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWP;').replace('#include <project_vertex>','#include <project_vertex>\nvWP=(modelMatrix*vec4(transformed,1.)).xyz;');sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWP;')}
   sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D rvM;uniform vec2 rvO,rvS;').replace('void main() {','void main() {\n{vec2 r=(vWP.xz-rvO)/rvS;if(r.x>0.&&r.y>0.&&r.x<1.&&r.y<1.&&texture2D(rvM,vec2(r.x,1.-r.y)).r>.5)discard;}')};tm.customProgramCacheKey=()=>'rv'}
+// вода: улітку — темна гладь з відблиском неба (scene.environment) і дрібною брижею; узимку — лід зі снігом латками
+let WTM=null;function waterMat(){if(WTM)return WTM;if(WINTER){const t=canvasTex(256,256,(g,w,h)=>{g.fillStyle='#b9cbd3';g.fillRect(0,0,w,h);const R=mulberry(7);for(let i=0;i<70;i++){const x=R()*w,y=R()*h,r=10+R()*40;const gr=g.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,'rgba(246,248,250,.95)');gr.addColorStop(1,'rgba(246,248,250,0)');g.fillStyle=gr;g.fillRect(x-r,y-r,2*r,2*r)}g.strokeStyle='rgba(120,145,158,.35)';g.lineWidth=1;for(let i=0;i<14;i++){g.beginPath();let x=R()*w,y=R()*h;g.moveTo(x,y);for(let k=0;k<5;k++){x+=(R()-.5)*60;y+=(R()-.5)*60;g.lineTo(x,y)}g.stroke()}});t.wrapS=t.wrapT=THREE.RepeatWrapping;
+  WTM=LIN(new THREE.MeshPhongMaterial({color:0xffffff,map:t,shininess:40,specular:0x404448}));WTM.userData.water=1;return WTM}
+ const n=canvasTex(256,256,(g,w,h)=>{const H=new Float32Array(w*h),R=mulberry(11),W=[];for(let i=0;i<16;i++){const f=2+Math.floor(R()*12);W.push([f,Math.floor((R()-.5)*f*1.6),R()*6.28,(.3+R()*.7)/f])}for(let y=0;y<h;y++)for(let x=0;x<w;x++){let v=0;for(const[a,b,ph,am]of W)v+=am*Math.sin((a*x+b*y)/w*6.2832+ph);H[y*w+x]=v}
+  const im=g.createImageData(w,h);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const dx=H[y*w+(x+1)%w]-H[y*w+(x+w-1)%w],dy=H[((y+1)%h)*w+x]-H[((y+h-1)%h)*w+x],k=6,L=Math.hypot(dx*k,dy*k,1),i=(y*w+x)*4;im.data[i]=128-dx*k/L*127;im.data[i+1]=128-dy*k/L*127;im.data[i+2]=128+127/L;im.data[i+3]=255}g.putImageData(im,0,0)});n.wrapS=n.wrapT=THREE.RepeatWrapping;
+ WTM=LITE?new THREE.MeshPhongMaterial({color:0x34463f,shininess:80,specular:0x7f8c88,normalMap:n,normalScale:new THREE.Vector2(.25,.25)}):new THREE.MeshStandardMaterial({color:0x2c3d38,metalness:0,roughness:.12,normalMap:n,normalScale:new THREE.Vector2(.22,.22),envMapIntensity:.85});WTM.userData.water=1;return WTM=LIN(WTM)}
 function buildRiver(){if(!RV)return;const p=RV.p,W=WINTER;
  // дзеркало: лід узимку / вода; трикутники дрібнимо до ≤8 м, висота — від берегів
  {const s=new THREE.Shape(p.map(([x,z])=>new THREE.Vector2(x,-z)));const g0=new THREE.ShapeGeometry(s);const a=g0.attributes.position.array,ix=g0.index?Array.from(g0.index.array):[...Array(a.length/3).keys()];let T=[];for(let i=0;i<ix.length;i+=3)T.push([0,1,2].map(k=>[a[ix[i+k]*3],-a[ix[i+k]*3+1]]));
   for(let it=0;it<7;it++){const N=[];let ch=false;for(const t of T){const e=[0,1,2].map(k=>Math.hypot(t[k][0]-t[(k+1)%3][0],t[k][1]-t[(k+1)%3][1]));const m=Math.max(...e);if(m<=8){N.push(t);continue}ch=true;const k=e.indexOf(m),A=t[k],B=t[(k+1)%3],C=t[(k+2)%3],M=[(A[0]+B[0])/2,(A[1]+B[1])/2];N.push([A,M,C],[M,B,C])}T=N;if(!ch)break}
   const pos=[],uv=[],cache=new Map();const H=(x,z)=>{const k=x.toFixed(2)+','+z.toFixed(2);let v=cache.get(k);if(v==null){v=rvLvl(x,z);cache.set(k,v)}return v};for(const t of T)for(const[x,z]of[t[0],t[2],t[1]]){pos.push(x,H(x,z),z);uv.push(x/12,z/12)}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.computeVertexNormals();
-  const m=W?new THREE.MeshLambertMaterial({color:0xd6e6ee,map:snowT}):new THREE.MeshPhongMaterial({color:0x3f6f7e,shininess:120,specular:0xffffff});const ms=new THREE.Mesh(g,m);ms.receiveShadow=true;ms.userData.dr=1;scene.add(ms)}
+  const ms=new THREE.Mesh(g,waterMat());ms.receiveShadow=true;ms.userData.dr=1;ms.userData.water='river';scene.add(ms)}
  // стінки набережних (бетон) + гранітний бортик і металеве огородження по верху; під мостом — лише стінка (устой)
  {const wp=[],cp=[],rp=[];const S=RV.S;const n=S.length;const conc=new THREE.MeshLambertMaterial({color:0x8e8d88,side:THREE.DoubleSide});const gran=mat(0x9b968e),iron=mat(0x24272a);
   const quad=(arr,a,b,c,d)=>arr.push(...a,...b,...c,...a,...c,...d);
@@ -338,8 +367,8 @@ function buildRiver(){if(!RV)return;const p=RV.p,W=WINTER;
   const im=new THREE.InstancedMesh(new THREE.BoxGeometry(.07,.85,.07),iron,posts.length);const d=new THREE.Object3D();posts.forEach(([x,y,z],i)=>{d.position.set(x,y+.425,z);d.updateMatrix();im.setMatrixAt(i,d.matrix)});im.userData.dr=1;scene.add(im)}
  // колізія: у русло не зайти, міст прохідний
  {const o=addPoly(p,1.2,'river');o.tree=1;o.pass=rvOnBridge}
- if(RV.BR)try{bursBridge()}catch(e){console.error('bridge',e);window.__RVe=String(e)}}
-function bursBridge(){const{A,B,zl,zr}=RV.BR;const p=RV.p;const G=new THREE.Group();G.userData.dr=1;scene.add(G);
+ for(const b of RV.BRS||[])try{bursBridge(b)}catch(e){console.error('bridge',e);window.__RVe=String(e)}}
+function bursBridge(b){const{A,B,zl,zr}=b,k=b.k||0,xc=b.xc||0,Wz=(x,zz)=>zz+k*(x-xc),RY=-Math.atan(k),SL=Math.hypot(1,k);const p=RV.p;const G=new THREE.Group();G.userData.dr=1;scene.add(G);
  // межі русла на осі мосту
  const xs=[];for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length];for(const zz of[zl,zr,(zl+zr)/2])if((a[1]>zz)!==(b[1]>zz)){xs.push([zz,a[0]+(b[0]-a[0])*(zz-a[1])/(b[1]-a[1])])}}
  const xm=xs.filter(q=>Math.abs(q[0]-(zl+zr)/2)<.01).map(q=>q[1]).filter(x=>x>Math.min(A[0],B[0])-2&&x<Math.max(A[0],B[0])+2).sort((a,b)=>a-b);if(xm.length<2)return;
@@ -347,16 +376,16 @@ function bursBridge(){const{A,B,zl,zr}=RV.BR;const p=RV.p;const G=new THREE.Grou
  const gran=new THREE.MeshLambertMaterial({color:0x9a958c}),deckM=new THREE.MeshLambertMaterial({color:0x8a8884}),topM=new THREE.MeshLambertMaterial({map:snowT,color:WINTER?0xffffff:0xa6a6a2});
  // настил: верх = поверхня дороги (TH), товщина 1,3 м; сітка 1 м
  const nx=Math.ceil((X1-X0)/1),nz=Math.ceil((zr-zl)/1);const top=[],uv=[],bot=[],side=[];const Y=(x,z)=>TH(x,z);
- for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const xa=X0+(X1-X0)*i/nx,xb=X0+(X1-X0)*(i+1)/nx,za=zl+(zr-zl)*j/nz,zb=zl+(zr-zl)*(j+1)/nz;const q=[[xa,za],[xb,za],[xb,zb],[xa,zb]].map(([x,z])=>[x,Y(x,z)+.01,z]);top.push(...q[0],...q[3],...q[2],...q[0],...q[2],...q[1]);for(const k of[0,3,2,0,2,1])uv.push(q[k][0]/4,q[k][2]/4);bot.push(...[0,1,2,0,2,3].flatMap(k=>[q[k][0],q[k][1]-1.3,q[k][2]]))}
- for(const zz of[zl,zr])for(let i=0;i<nx;i++){const xa=X0+(X1-X0)*i/nx,xb=X0+(X1-X0)*(i+1)/nx;const ya=Y(xa,zz),yb=Y(xb,zz);side.push(xa,ya+.3,zz,xb,yb+.3,zz,xb,yb-1.3,zz,xa,ya+.3,zz,xb,yb-1.3,zz,xa,ya-1.3,zz)}
+ for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const xa=X0+(X1-X0)*i/nx,xb=X0+(X1-X0)*(i+1)/nx,za=zl+(zr-zl)*j/nz,zb=zl+(zr-zl)*(j+1)/nz;const q=[[xa,za],[xb,za],[xb,zb],[xa,zb]].map(([x,z])=>[x,Y(x,Wz(x,z))+.01,Wz(x,z)]);top.push(...q[0],...q[3],...q[2],...q[0],...q[2],...q[1]);for(const k of[0,3,2,0,2,1])uv.push(q[k][0]/4,q[k][2]/4);bot.push(...[0,1,2,0,2,3].flatMap(k=>[q[k][0],q[k][1]-1.3,q[k][2]]))}
+ for(const zz of[zl,zr])for(let i=0;i<nx;i++){const xa=X0+(X1-X0)*i/nx,xb=X0+(X1-X0)*(i+1)/nx;const za=Wz(xa,zz),zb=Wz(xb,zz),ya=Y(xa,za),yb=Y(xb,zb);side.push(xa,ya+.3,za,xb,yb+.3,zb,xb,yb-1.3,zb,xa,ya+.3,za,xb,yb-1.3,zb,xa,ya-1.3,za)}
  const mk=(arr,m,u)=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(arr,3));if(u)g.setAttribute('uv',new THREE.Float32BufferAttribute(u,2));g.computeVertexNormals();const ms=new THREE.Mesh(g,m);ms.receiveShadow=true;ms.castShadow=true;ms.userData.dr=1;G.add(ms);return ms};
  mk(top,topM,uv);mk(bot,deckM).material.side=THREE.DoubleSide;mk(side,deckM).material.side=THREE.DoubleSide;
  // опора посередині: гранітна стінка вздовж течії з напівкруглими волорізами
- {const zc=(zl+zr)/2,L=zr-zl+1,yb=Y(PX,zc)-1.3,yl=rvLvl(PX,zc)-.6,h=yb-yl;const g=new THREE.Mesh(new THREE.BoxGeometry(2.2,h,L),gran);g.position.set(PX,yl+h/2,zc);g.castShadow=true;G.add(g);for(const s of[-1,1]){const c=new THREE.Mesh(new THREE.CylinderGeometry(1.1,1.1,h,16),gran);c.position.set(PX,yl+h/2,zc+s*L/2);G.add(c)}}
+ if(b.id==='38108623'){const zc=(zl+zr)/2,L=zr-zl+1,yb=Y(PX,zc)-1.3,yl=rvLvl(PX,zc)-.6,h=yb-yl;const g=new THREE.Mesh(new THREE.BoxGeometry(2.2,h,L),gran);g.position.set(PX,yl+h/2,zc);g.castShadow=true;G.add(g);for(const s of[-1,1]){const c=new THREE.Mesh(new THREE.CylinderGeometry(1.1,1.1,h,16),gran);c.position.set(PX,yl+h/2,zc+s*L/2);G.add(c)}}
  // парапети: гранітний цоколь, гранітні стовпчики ~3,6 м, між ними — чавунні грати
  const rail=canvasTex(256,128,(g,w,h)=>{g.clearRect(0,0,w,h);g.fillStyle='#1d1f21';g.fillRect(0,0,w,12);g.fillRect(0,h-14,w,14);for(let x=8;x<w;x+=21){g.fillRect(x,0,6,h)}g.lineWidth=5;g.strokeStyle='#1d1f21';for(let x=-10;x<w;x+=42){g.beginPath();g.ellipse(x+21,h/2,17,30,0,0,Math.PI*2);g.stroke()}});
  const rm=new THREE.MeshLambertMaterial({map:rail,transparent:true,alphaTest:.5,side:THREE.DoubleSide});
- for(const[zz,s]of[[zl,1],[zr,-1]]){const z=zz+s*.25;const n=Math.max(2,Math.round((X1-X0)/3.6));for(let i=0;i<=n;i++){const x=X0+(X1-X0)*i/n,y=Y(x,zz);const pb=new THREE.Mesh(new THREE.BoxGeometry(.5,1.25,.5),gran);pb.position.set(x,y+.3+.62,z);pb.castShadow=true;G.add(pb);
-   if(i<n){const x2=X0+(X1-X0)*(i+1)/n,y2=Y(x2,zz),L=x2-x-.5,cx=(x+x2)/2,cy=(y+y2)/2;const cb=new THREE.Mesh(new THREE.BoxGeometry(L,.3,.45),gran);cb.position.set(cx,cy+.15+.15,z);G.add(cb);const pl=new THREE.Mesh(new THREE.PlaneGeometry(L,.85),rm);pl.position.set(cx,cy+.45+.42,z);G.add(pl);
-    const tr=new THREE.Mesh(new THREE.BoxGeometry(L,.08,.12),mat(0x1d1f21));tr.position.set(cx,cy+1.3,z);G.add(tr)}}
-  addPoly([[X0,z-s*.0-.3],[X1,z-.3],[X1,z+.3],[X0,z+.3]],1.2,'rail').tree=1}}
+ for(const[zz,s]of[[zl,1],[zr,-1]]){const z=zz+s*.25;const n=Math.max(2,Math.round((X1-X0)/3.6));for(let i=0;i<=n;i++){const x=X0+(X1-X0)*i/n,y=Y(x,Wz(x,zz));const pb=new THREE.Mesh(new THREE.BoxGeometry(.5,1.25,.5),gran);pb.position.set(x,y+.3+.62,Wz(x,z));pb.rotation.y=RY;pb.castShadow=true;G.add(pb);
+   if(i<n){const x2=X0+(X1-X0)*(i+1)/n,y2=Y(x2,Wz(x2,zz)),L=(x2-x)*SL-.5,cx=(x+x2)/2,cy=(y+y2)/2,cz=Wz(cx,z);const cb=new THREE.Mesh(new THREE.BoxGeometry(L,.3,.45),gran);cb.position.set(cx,cy+.15+.15,cz);cb.rotation.y=RY;G.add(cb);const pl=new THREE.Mesh(new THREE.PlaneGeometry(L,.85),rm);pl.position.set(cx,cy+.45+.42,cz);pl.rotation.y=RY;G.add(pl);
+    const tr=new THREE.Mesh(new THREE.BoxGeometry(L,.08,.12),mat(0x1d1f21));tr.position.set(cx,cy+1.3,cz);tr.rotation.y=RY;G.add(tr)}}
+  addPoly([[X0,Wz(X0,z)-.3],[X1,Wz(X1,z)-.3],[X1,Wz(X1,z)+.3],[X0,Wz(X0,z)+.3]],1.2,'rail').tree=1}}

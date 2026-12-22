@@ -763,7 +763,7 @@
   step('road_overlap', () => {
     scene.updateMatrixWorld(true); const L = [];
     scene.traverse(o => { if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return; const m = o.material; if (Array.isArray(m) || !m.polygonOffset || m.transparent) return; /* прозорі наліпки (розмітка) лежать одна на одній навмисно */ const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const s = g.boundingSphere.clone().applyMatrix4(o.matrixWorld); if (s.radius > 600) return; L.push([o, s]); });
-    const rc = new THREE.Raycaster(), dn = new THREE.Vector3(0, -1, 0), seen = new Set(); let n = 0;
+    const t0w = performance.now(), rc = new THREE.Raycaster(), dn = new THREE.Vector3(0, -1, 0), seen = new Set(); let n = 0;
     const probe = (x, z, what) => { const k = Math.round(x / 3) + ',' + Math.round(z / 3); if (seen.has(k)) return; seen.add(k); n++;
       const y = TH(x, z) + 2; rc.set(new THREE.Vector3(x, y, z), dn); rc.far = 3;
       const h = rc.intersectObjects(L.filter(([o, s]) => Math.abs(s.center.x - x) < s.radius + 1 && Math.abs(s.center.z - z) < s.radius + 1 && Math.hypot(s.center.x - x, s.center.z - z) < s.radius + 1).map(a => a[0]), false);
@@ -790,7 +790,7 @@
         worst = Math.max(worst, prev == null ? 0 : Math.abs(h - prev)); prev = h; } }
     // на настилі перша поверхня згори — сам настил
     scene.updateMatrixWorld(true); const near = []; scene.traverse(o => { if (!o.isMesh || !o.geometry) return; const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const s = g.boundingSphere.clone().applyMatrix4(o.matrixWorld); if (s.radius < 400 && Math.hypot(s.center.x - B.cx, s.center.z - B.cz) < s.radius + B.L) near.push(o); });
-    const rc = new THREE.Raycaster(), dn = new THREE.Vector3(0, -1, 0);
+    const t0w = performance.now(), rc = new THREE.Raycaster(), dn = new THREE.Vector3(0, -1, 0);
     for (let lz = -B.L / 2 + .5; lz < B.L / 2; lz += 1) for (const lx of [-1, 0, 1]) { const [x, z] = W(lx, lz); rc.set(new THREE.Vector3(x, B.y + .9, z), dn); rc.far = 2; const h = rc.intersectObjects(near, false)[0];
       if (h && h.point.y > B.y + .015) add('bridges', { where: 'настил мосту', why: 'над настилом стирчить поверхня на ' + Math.round((h.point.y - B.y) * 100) + ' см', x: r1(x), z: r1(z) }); }
     info.bridges = { steps: [B.a, B.b], max_step_m: Math.round(worst * 100) / 100 };
@@ -819,7 +819,12 @@
     for (const [x, z, n] of window.__stopPos || []) chk('зупинка', x, z, n ? { name: n } : null);
     for (const [x, z] of window.__signPos || []) chk('знак', x, z);
     for (const [x, z] of window.__polePos || []) chk('опора розтяжки', x, z);
-    { const tn = window.__trollNet; for (const [x, z] of (tn && tn.tp) || []) chk('опора тролейбусної мережі', x, z); if (!tn || !(tn.tp || []).length) add('test_broken', { step: 'objects_on_road', error: 'не знайдено опор тролейбусної мережі' }); }
+    { const tn = window.__trollNet; for (const [x, z] of (tn && tn.tp) || []) { chk('опора тролейбусної мережі', x, z);
+      /* і не впритул до стіни (≥0,6 м) чи крізь вивіску (знахідка 22.12) */
+      const o = blocked(x, z, 0.6); if (isBuilding(o)) add('objects_on_road', { what: 'опора тролейбусної мережі', where: 'ближче 0,6 м до стіни', house: bName(o), x: r1(x), z: r1(z) });
+      for (const q of window.__signX || []) { if (q[5] == null || q[6] > 10) continue; const dx = x - q[2], dz = z - q[3]; if (dx * dx + dz * dz > 100) continue; const c = Math.cos(q[4]), sn = Math.sin(q[4]), u = dx * c - dz * sn, v = dx * sn + dz * c; if (Math.abs(u) < q[5] / 2 + 0.3 && Math.abs(v) < 0.9) { add('objects_on_road', { what: 'опора тролейбусної мережі', where: 'крізь вивіску «' + q[0] + '»', x: r1(x), z: r1(z) }); break; } } }
+    if (!(window.__signX || []).some(q => q[5] != null)) add('test_broken', { step: 'objects_on_road', error: 'вивіски без ширини — перевірка опор біля вивісок не спрацює' });
+    if (!tn || !(tn.tp || []).length) add('test_broken', { step: 'objects_on_road', error: 'не знайдено опор тролейбусної мережі' }); }
     for (const s of (typeof SGN !== 'undefined' ? SGN : [])) if (s.px != null) chk('світлофор', s.px, s.pz);
     for (const q of window.__kx || []) chk('кіоск', q[0], q[1]);
     for (const p of D.pts) if (['bench', 'bin', 'lamp', 'kiosk', 'vending'].includes(p.t)) chk({ bench: 'лавка', bin: 'урна', lamp: 'ліхтар', kiosk: 'кіоск OSM', vending: 'автомат' }[p.t], p.x, p.z);
@@ -869,6 +874,64 @@
           if (a.ai) for (const q of PQ) { if (Math.abs(q[0] - a.g.position.x) > 6 || Math.abs(q[1] - a.g.position.z) > 6) continue; const d = ovl(a, pk(q)); const key = i + ':p' + q.ii + q[5]; if (d > .15) { seen.add(key); run.set(key, (run.get(key) || 0) + 1); if (run.get(key) === 11) { n++; if (n <= 5) add('car_overlap', { case: '40 с трафіку', why: `машина в'їхала в припарковану на ${r1(d)} м довше 0,5 с`, x: r1(a.g.position.x), z: r1(a.g.position.z) }); } } } }
         for (const key of [...run.keys()]) if (!seen.has(key)) run.delete(key); }
       if (!PQ.length) add('test_broken', { step: 'car_overlap', error: 'не видно припаркованих машин (__PARKED)' }); res.city = { cars: AI.length, trams: TR.length, parked: PQ.length, pairs_over_05s: n, worst_m: r1(worst) }; }
+  });
+
+  /* ---- water_not_grass: на воді видно воду, а не газон чи землю (owl 22.12 «Это речка, а не газон..»: підкладка землі лежала вище води русла).
+     Для кожного водойму з OSM (і для русла Лопані, добудованого між огорожами) — точки всередині ≥1,5 м від краю; промінь згори:
+     перша велика горизонтальна поверхня має бути водою (лід узимку), а не рельєфом, підкладкою чи клумбою. Мости над руслом пропускаємо. ---- */
+  step('water_not_grass', () => {
+    const t0w = performance.now(), rc = new THREE.Raycaster(), dn = new THREE.Vector3(0, -1, 0), V = new THREE.Vector3(), nm = new THREE.Matrix3();
+    const PA = p => Math.abs(p.reduce((s, q, i) => { const n = p[(i + 1) % p.length]; return s + q[0] * n[1] - n[0] * q[1]; }, 0)) / 2;
+    const segD = (x, z, p) => { let m = 1e9; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length], dx = b[0] - a[0], dz = b[1] - a[1], L = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / L)); m = Math.min(m, Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z)); } return m; };
+    const isRvTerr = m => m && m.customProgramCacheKey && /rv/.test(String(m.customProgramCacheKey()));
+    const RVp = window.__RV && __RV.p;
+    const polys = [];
+    for (const a of D.areas) if (a.t === 'water' && !/Сух/.test(a.n || '') && !(window.__RV && __RV.a && a.p === __RV.a.p)) polys.push({ p: a.p, n: a.n || '', A: PA(a.p) });
+    if (RVp) polys.push({ p: RVp, n: 'Лопань (русло)', A: PA(RVp), rv: 1 });
+    const lakeC = D.lake ? [D.lake.p.reduce((s, q) => s + q[0], 0) / D.lake.p.length, D.lake.p.reduce((s, q) => s + q[1], 0) / D.lake.p.length] : null;
+    const pts = []; let nAreas = 0;
+    for (const w of polys) {
+      if (G.WINTER && w.A < 2500) continue; // узимку фонтани злиті — гранітне дно (окремо, як задумано)
+      if (G.WINTER && lakeC && w.p.length > 20 && Math.abs(w.p.reduce((s, q) => s + q[0], 0) / w.p.length - lakeC[0]) < 3) continue; // «Каскад» узимку злитий
+      let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const [x, z] of w.p) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+      const st = w.rv ? 7 : Math.max(1.5, Math.sqrt(w.A / 30)); let k = 0; nAreas++;
+      for (let x = x0 + st / 2; x < x1; x += st) for (let z = z0 + st / 2; z < z1; z += st) {
+        if (D.bx && (x < D.bx[0] + 2 || x > D.bx[1] - 2 || z < D.bz[0] + 2 || z > D.bz[1] - 2)) continue; // поза картою рельєфу немає
+        if (!pip(x, z, w.p) || segD(x, z, w.p) < 1.5) continue;
+        if (inBuilding(x, z)) continue; // басейн під дахом (дельфінарій «Немо»)
+        if (G.rvOnBridge && G.rvOnBridge(x, z)) continue;
+        pts.push([x, z, w]); k++;
+      }
+    }
+    // кандидати: видимі сітки з рамкою над точками (без цього промінь по всій сцені — хвилини)
+    let X0 = 1e9, Z0 = 1e9, X1 = -1e9, Z1 = -1e9; for (const [x, z] of pts) { X0 = Math.min(X0, x); X1 = Math.max(X1, x); Z0 = Math.min(Z0, z); Z1 = Math.max(Z1, z); }
+    const C = 32, grid = new Map(), bb = new THREE.Box3();
+    scene.traverseVisible(o => { if (!o.isMesh || o.isInstancedMesh || !o.geometry || !o.geometry.attributes.position) return;
+      /* рельєф (сотні тисяч трикутників) не перебираємо: у руслі він вирізаний шейдером, під ставками — нижче води (вода лягає на рельєф +6 см) */
+      if (o.geometry.attributes.position.count > 120000) return; bb.setFromObject(o); if (bb.isEmpty() || bb.max.x < X0 || bb.min.x > X1 || bb.max.z < Z0 || bb.min.z > Z1) return;
+      for (let i = Math.floor(Math.max(bb.min.x, X0) / C); i <= Math.floor(Math.min(bb.max.x, X1) / C); i++) for (let j = Math.floor(Math.max(bb.min.z, Z0) / C); j <= Math.floor(Math.min(bb.max.z, Z1) / C); j++) { const k = i + ',' + j; (grid.get(k) || grid.set(k, []).get(k)).push(o); } });
+    const bad = new Map(); let ok = 0;
+    for (const [x, z, w] of pts) {
+      rc.set(V.set(x, 400, z), dn); rc.far = 900;
+      const hits = rc.intersectObjects(grid.get(Math.floor(x / C) + ',' + Math.floor(z / C)) || [], false).sort((a, b) => a.distance - b.distance);
+      let res = 'нет воды';
+      for (const h of hits) {
+        const o = h.object;
+        const m = Array.isArray(o.material) ? o.material[h.face ? h.face.materialIndex : 0] : o.material;
+        if (m && m.userData && m.userData.water) { res = null; break; }
+        if (w.rv && isRvTerr(m)) continue; // рельєф у руслі вирізаний шейдером
+        if (!h.face) continue;
+        nm.getNormalMatrix(o.matrixWorld); const ny = h.face.normal.clone().applyMatrix3(nm).normalize().y;
+        o.geometry.boundingSphere || o.geometry.computeBoundingSphere();
+        const R = o.geometry.boundingSphere.radius * Math.max(o.scale.x, o.scale.z);
+        if (Math.abs(ny) > .85 && R > 25) { res = o === window.GROUND ? 'подложка земли' : (m && m.map && m.map === G.grassT ? 'газон' : 'земля/покрытие'); break; }
+      }
+      if (res) { ok--; const key = w.n + '|' + res; const b = bad.get(key) || { name: w.n || 'водоём без имени', what: res, pts: 0, x: r1(x), z: r1(z), m2: Math.round(w.A) }; b.pts++; bad.set(key, b); }
+      ok++;
+    }
+    for (const b of bad.values()) add('water_not_grass', b);
+    info.water_not_grass = { areas: nAreas, points: pts.length, ok, ms: Math.round(performance.now() - t0w) };
+    if (pts.length < 50) add('test_broken', { step: 'water_not_grass', error: 'мало точек на воде: ' + pts.length });
   });
 
   /* ---- car_jam: купа машин, що завмерла (баг owl 22.12, перехрестя проспекту Науки: заїжджали на зайняте перехрестя, упиралися кузовами й стояли).
@@ -945,7 +1008,7 @@
   step('derzh_grey_block', () => {
     const g = window.__DRZ; if (!g) { add('test_broken', { step: 'derzh_grey_block', error: 'нема порталу «Держпрому» (__DRZ)' }); return; }
     g.updateMatrixWorld(true); const ms = []; g.traverse(o => { if (o.isMesh) ms.push(o); });
-    const rc = new THREE.Raycaster(), dn = new THREE.Vector3(0, -1, 0); let n = 0; const per = new Map(); /* площа голої сірої поверхні окремо для кожної деталі: сходинки й стіни порталу дрібні, а сіра плита — суцільна */
+    const t0w = performance.now(), rc = new THREE.Raycaster(), dn = new THREE.Vector3(0, -1, 0); let n = 0; const per = new Map(); /* площа голої сірої поверхні окремо для кожної деталі: сходинки й стіни порталу дрібні, а сіра плита — суцільна */
     for (let lx = -22; lx <= 22; lx += 1) for (let lz = -32; lz <= 2; lz += 1) { const p = g.localToWorld(new THREE.Vector3(lx, 0, lz)); rc.set(new THREE.Vector3(p.x, p.y + 30, p.z), dn); rc.far = 60;
       const h = rc.intersectObjects(ms, false)[0]; if (!h) continue; n++; const m = h.object.material; if (Array.isArray(m) || m.map) continue;
       const c = m.color; if (Math.max(c.r, c.g, c.b) - Math.min(c.r, c.g, c.b) < .06 && h.point.y > TH(p.x, p.z) + 1) per.set(h.object, (per.get(h.object) || 0) + 1); }

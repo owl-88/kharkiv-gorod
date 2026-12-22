@@ -149,7 +149,7 @@ function signX(text,x,y,z,ry,bg,fg,w,glow,off){w=w||8;const h0=signHash(text+'|'
   M={fm,fr:mat(st===0?SIGNFR[(h0>>>7)%4]:st===1?SIGNFR[2]:SIGNFR[1])};SIGNXC.set(key,M)}
  const h=w/4,d=st===0?.2:st===1?.07:.05,gr=new THREE.Group();const geo=new THREE.BoxGeometry(w,h,d);geo.clearGroups();geo.addGroup(0,24,0);geo.addGroup(24,12,1);/* 2 виклики відмальовки: рамка (4 боки) і лице (перед і зад) */gr.add(new THREE.Mesh(geo,[M.fr,M.fm]));
  if(off&&off>d/2+.05){/* кріплення до стіни: рейка позаду (один виклик) */const L=off-d/2;const k=new THREE.Mesh(new THREE.BoxGeometry(w*.8,.06,L),M.fr);k.position.set(0,h*.15,-d/2-L/2);gr.add(k)}
- gr.position.set(x,y,z);gr.rotation.y=ry||0;scene.add(gr);(window.__signX||(window.__signX=[])).push([text,st,+x.toFixed(1),+z.toFixed(1),+(ry||0).toFixed(2)]);return gr}
+ gr.position.set(x,y,z);gr.rotation.y=ry||0;scene.add(gr);(window.__signX||(window.__signX=[])).push([text,st,+x.toFixed(1),+z.toFixed(1),+(ry||0).toFixed(2),+w.toFixed(2),+y.toFixed(2)]);return gr}
 
 // ---------- текстуры фасадов (одна плитка = 16 м × 1 этаж) ----------
 const FMATS=[];const FC={};
