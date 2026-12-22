@@ -485,7 +485,9 @@
         const S = V.filter(p => !(p.down > 0)); for (let i = 0; i < S.length; i++) for (let j = i + 1; j < S.length; j++) { const a = S[i].g.position, b = S[j].g.position; const d = Math.hypot(a.x - b.x, a.z - b.z); if (d < .35) { over++; if (over <= 5) add('ped_overlap', { where: name, why: 'двоє перехожих одне в одному (' + Math.round(d * 100) / 100 + ' м між центрами, допустимо від 0,35)', x: r1(a.x), z: r1(a.z) }); } } }
       res[name] = { max_in_10m: worst, visible: vis, overlaps: over };
       if (worst > 10) add('ped_crowds', { where: name, why: worst + ' людей у колі радіусом 10 м (допустимо до 10)', x: r1(at.g.position.x), z: r1(at.g.position.z) }); }
-    info.pedestrians = res;
+    res.seed = window.__seeded || null; info.pedestrians = res;
+    /* натовпи рахуються з фіксованим seed (lib.mjs), щоб число не «плавало» між прогонами; без seed — тест зламаний */
+    if (!window.__seeded) add('test_broken', { step: 'ped_crowds', error: 'Math.random без фіксованого seed (lib.mjs, ?check) — натовпи щоразу різні' });
     /* збиті */
     const c = G.CARS.find(c => c.ai && !c.cop && c.kind !== 'tram'); const V = live().filter(p => !p.down).slice(0, 6);
     if (c && V.length) { const h = c.g.rotation.y; V.forEach(p => pedHit(p, c, 16, Math.sin(h), Math.cos(h)));
