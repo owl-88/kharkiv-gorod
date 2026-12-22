@@ -1,6 +1,8 @@
 # сборка и выкладка: ship.sh "сообщение"
 set -e
 cd /home/claude/kharkiv-gorod
+# свіжий main перед збіркою й тестами: інакше push відхилять, якщо поки йшли тести, хтось виклав своє (23.12)
+git pull -q --rebase --autostash origin main
 # src/ — єдине джерело правок; стару копію /home/claude/proj/game/index.html більше не розкладаємо (вона затирала б src/ — 21.12)
 python3 build.py
 # автотести перед викладкою (tools/test/README.md): знайшли порушення або не змогли запуститися — нічого не комітимо й не викладаємо
@@ -10,9 +12,9 @@ PLAYWRIGHT_CORE=${PLAYWRIGHT_CORE:-/tmp/pw/node_modules/playwright-core} THREE_J
 # частини прогону: кожна — свій Chrome; «Target crashed» — новий Chrome і повтор цієї частини один раз (tools/test/predeploy.mjs, part); пам'ять кожної — у звіті
 grep -A4 "Частини прогону" /tmp/predeploy/report.md 2>/dev/null
 git add -A
-git -c user.name="owl-88" -c user.email="owl-88@users.noreply.github.com" commit -q -m "$1
+git diff --cached --quiet || git -c user.name="owl-88" -c user.email="owl-88@users.noreply.github.com" commit -q -m "$1
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_013dyCczJGfgVQKySd8VTBVf"
-git -c push.negotiate=true push -q 2>&1 | tail -1
+git -c push.negotiate=true push -q || { echo "Не викладено: git push відхилено (на main нові коміти?) — зроби git pull --rebase і запусти ship.sh знову"; exit 1; }
 git log --oneline | head -1
