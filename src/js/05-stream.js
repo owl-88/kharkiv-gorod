@@ -60,10 +60,10 @@ function kitCornice(p,N,sg,off,Y,h,T){const s=Math.min(.95,Math.max(.55,h/21)),C
 const KLX=x=>{const a=Math.abs(x);return a<=.2?x:Math.sign(x)*(.2+(a-.2)*1.98)};
 /* вітрини магазинів у першому поверсі: металева рама набору (Quaternius, CC0) над кожним намальованим склом текстури 'shop' (крок 4 м, скло 2,6 × 3,1 м); лише фасади до вулиці */
 const KVM=new THREE.Color(0x2c3035),KVX=x=>{const a=Math.abs(x);return a<=.9?x*1.455:Math.sign(x)*(1.31+(a-.9))},KVY=y=>y<=.06?.4-(.06-y):y<=2.7?.4+(y-.06)*1.174:3.5+(y-2.7);
-function shopRing(p,yb,dyA){let ar=0;for(let i=0;i<p.length;i++){const q=p[i],n=p[(i+1)%p.length];ar+=q[0]*n[1]-n[0]*q[1]}const sg=ar>0?-1:1;const a=KIT.v,b=new Array(a.length);for(let i=0;i<a.length;i+=3){b[i]=a[i];b[i+1]=KVY(a[i+1]);b[i+2]=a[i+2]}
+function shopRing(p,yb,dyA,door,shE){let ar=0;for(let i=0;i<p.length;i++){const q=p[i],n=p[(i+1)%p.length];ar+=q[0]*n[1]-n[0]*q[1]}const sg=ar>0?-1:1;const a=KIT.v,b=new Array(a.length);for(let i=0;i<a.length;i+=3){b[i]=a[i];b[i+1]=KVY(a[i+1]);b[i+2]=a[i+2]}
  for(let i=0;i<p.length;i++){const A=p[i],B=p[(i+1)%p.length],L=Math.hypot(B[0]-A[0],B[1]-A[1]);if(L<4)continue;const ux=(B[0]-A[0])/L,uz=(B[1]-A[1])/L,nx=sg*-uz,nz=sg*ux;
-  if(!(RP&&roadDist((A[0]+B[0])/2+nx*4,(A[1]+B[1])/2+nz*4)<16))continue;
-  const uA=A[0]*ux+(-A[1])*(-uz),ye=yb+(dyA?dyA[i]:0);let s=((2-uA)%4+4)%4;for(;s<=L-1.5;s+=4){if(s<1.5)continue;kitPut(b,A[0]+ux*s,A[1]+uz*s,ux,uz,nx,nz,sg,ye,KVX,1,1,KVM,null)}}}
+  /* рами вітрин — лише на справжній вулиці (residential і вище), не у дворі й не в проїзді (Римарська, 6 — власник 22.12) */if(shE?!shE[i]:!(RP&&roadRankNear((A[0]+B[0])/2+nx*4,(A[1]+B[1])/2+nz*4,12)>=2))continue;
+  const uA=A[0]*ux+(-A[1])*(-uz),ye=yb+(dyA?dyA[i]:0);let s=((2-uA)%4+4)%4;for(;s<=L-1.5;s+=4){if(s<1.5)continue;const wx=A[0]+ux*s,wz=A[1]+uz*s;/* не на дверях */if(door&&Math.hypot(door.x-wx,door.z-wz)<2.3)continue;if(window.__SHOPW)window.__SHOPW.push([wx,wz,ye+.4,ye+3.5,2.6,nx,nz,'kit',p]);kitPut(b,wx,wz,ux,uz,nx,nz,sg,ye,KVX,1,1,KVM,null)}}}
 function ornFlush(){window.__ornT=ORN.pos.length/9;if(!ORN.pos.length)return;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(ORN.pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(ORN.col,3));g.computeVertexNormals();const m=new THREE.Mesh(g,ROOFMAT);m.castShadow=m.receiveShadow=true;m.userData.dr=1;scene.add(m);ORN.pos=[];ORN.col=[]}
 /* ===== квадрати міста: звичайні будинки будуються лише поблизу гравця (≈200 м квадрати), далекі — прибираються з пам'яті ===== */
 const ROOFMAT=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});const STREAMB=!/[?&]nostream/.test(location.search),TILE=200,TLQ=new Map();let TL_R=MOB||LITE?330:600;
