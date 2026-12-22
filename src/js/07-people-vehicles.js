@@ -341,6 +341,12 @@ function aiCar(c,dt){if(c.drv&&!c.drv.visible)c.drv.visible=true;const w=ROADG.l
 // трамваи по рельсам
 const TRAMS=[];function spawnTrams(){const seen=[];D.rails.forEach(r=>{if(r.length<2)return;/* лише в межах карти й без дубля на паралельній колії */const m=r[Math.floor(r.length/2)];if(m[0]<BX1-50||m[0]>BX2+50||m[1]<BZ1-50||m[1]>BZ2+50)return;if(seen.some(q=>Math.hypot(q[0]-m[0],q[1]-m[1])<25))return;seen.push(m);let L=0;const cum=[0];for(let i=1;i<r.length;i++){L+=Math.hypot(r[i][0]-r[i-1][0],r[i][1]-r[i-1][1]);cum.push(L)}if(L<120)return;const c=car(0,0,0,0,'tram');c.rail={r,cum,L,s:rr()*L,d:1};TRAMS.push(c)})}window.__trams=TRAMS;
 function tramTick(c,dt){const R2=c.rail;const fx=Math.sin(c.g.rotation.y),fz=Math.cos(c.g.rotation.y);let stop=Math.hypot(c.g.position.x+fx*9-P.position.x,c.g.position.z+fz*9-P.position.z)<4;if(inCar&&Math.hypot(c.g.position.x+fx*9-inCar.g.position.x,c.g.position.z+fz*9-inCar.g.position.z)<4)stop=true;
+ /* машина на колії попереду (у т. ч. та, що стоїть після удару впритул до рейок) — трамвай гальмує й чекає (22.12, автотест car_overlap: трамвай наїжджав
+    ззаду на Cruze, що стояла краєм на колії). Перевіряємо прямокутник кузова трамвая, подовжений уперед на гальмівний шлях + 2,5 м. */
+ if(!stop){const la=c.sp*c.sp/12+2.5,L=c.L||15,W=(c.W||2.5)+.3,cx=c.g.position.x+fx*la/2,cz=c.g.position.z+fz*la/2;
+  for(const o of CARS){if(o===c||!o.g.visible||o.kind==='tram')continue;const dx=o.g.position.x-c.g.position.x,dz=o.g.position.z-c.g.position.z;if(Math.abs(dx)>40||Math.abs(dz)>40)continue;
+   if(dx*fx+dz*fz<L*.2)continue;/* лише попереду середини: збоку/позаду ззаду трамвай не винен — розводить pnCarSep машини */
+   if(pnOBB(cx,cz,c.g.rotation.y,(L+la)/.96,W/.92,o)){stop=true;break}}}
  c.sp=stop?Math.max(0,c.sp-20*dt):Math.min(9,c.sp+3*dt);R2.s+=c.sp*dt*R2.d;if(R2.s>R2.L-8||R2.s<8){R2.d*=-1;R2.s=Math.max(8,Math.min(R2.L-8,R2.s))}
  /* кузов спирається на два візки, що стоять на рейках: центр — між ними, напрям — по хорді (на кривих не з'їжджає з колії) */const at=s=>{s=Math.max(0,Math.min(R2.L,s));let i=1;while(i<R2.cum.length-1&&R2.cum[i]<s)i++;const a=R2.r[i-1],b=R2.r[i],t=(s-R2.cum[i-1])/((R2.cum[i]-R2.cum[i-1])||1);return[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]};const hb=c.L*.3,F=at(R2.s+hb*(R2.d||1)),Bk=at(R2.s-hb*(R2.d||1));c.g.position.set((F[0]+Bk[0])/2,0,(F[1]+Bk[1])/2);c.g.rotation.y=Math.atan2(F[0]-Bk[0],F[1]-Bk[1]);
  if(c.sp>3&&!inCar&&Math.hypot(c.g.position.x-P.position.x,c.g.position.z-P.position.z)<2.2){P.userData.knock=2.2;sub('Трамвай! Осторожно.')}}
