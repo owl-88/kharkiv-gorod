@@ -259,6 +259,96 @@
     } finally { G.cam.position.copy(c0); p3NearCam(); }
   });
 
+  /* ===== Кепка героя зблизька (скрін власника 21.12, kepka.png): з камерою знизу шапка ставала «синьою цеглою» без верху, козирка не було видно.
+     Одягаємо окреме 3D-тіло в кепку героя і ставимо камеру на 0,3–1 м від голови з кількох боків (спереду, знизу спереду, збоку, згори):
+     козирок є й виступає з купола щонайменше на 4 см; купол двосторонній (знизу/зсередини не прозорий); промінь з камери в купол і верх шапки влучає в шапку;
+     центр козирка далі за ближню площину відсікання, яку поставила б гра (camNear). */
+  step('cap_visor', () => {
+    const P3x = window.__P3; if (!P3x || !P3x.ready) { info.cap_visor = '3D-люди не завантажились — не перевірено'; return; }
+    if (typeof camNear !== 'function') { add('cap_visor', { what: 'немає camNear (ближня площина камери пішки)' }); return; }
+    const o = Object.assign({}, P.userData.o || {}, { sex: 'm', hat: 0x2c4a7a, hatT: 'cap', hairS: 'short', beard: 'full' });
+    const r = p3Rig('m', 0); let n = 0;
+    try {
+      p3Dress(r, o); r.m.updateMatrixWorld(true);
+      const dome = r.head.getObjectByName('hatDome'), vis = r.head.getObjectByName('visor');
+      if (!dome) { add('cap_visor', { what: 'у кепки немає купола' }); return; }
+      if (!vis) { add('cap_visor', { what: 'у кепки немає козирка' }); return; }
+      if (dome.material.side !== THREE.DoubleSide) add('cap_visor', { what: 'купол кепки однобічний — знизу й зблизька видно лише смугу стінки («синя цегла»)' });
+      /* виступ козирка перед куполом (у координатах голови) */
+      vis.geometry.computeBoundingBox(); const bb = vis.geometry.boundingBox; let vz = -9; const q = new THREE.Vector3();
+      for (const x of [bb.min.x, bb.max.x]) for (const y of [bb.min.y, bb.max.y]) for (const z of [bb.min.z, bb.max.z]) { q.set(x, y, z).applyMatrix4(vis.matrix); vz = Math.max(vz, q.z); }
+      const dz = vz - (dome.position.z + dome.scale.z); info.cap_visor_out_cm = Math.round(dz * 100);
+      if (dz < .04) add('cap_visor', { what: 'козирок виступає з купола лише на ' + Math.round(dz * 100) + ' см (має бути від 4 см)' });
+      /* форма: у справжньої кепки козирок округлий — біля краю вужчий, ніж біля купола; пряма пластина знизу читається як «цегла» */
+      { const pa = vis.geometry.attributes.position, xs = []; let z0 = 9, z1 = -9; for (let i = 0; i < pa.count; i++) { q.fromBufferAttribute(pa, i).applyMatrix4(vis.matrix); xs.push([q.x, q.z]); z0 = Math.min(z0, q.z); z1 = Math.max(z1, q.z); }
+        const w = Math.max(...xs.map(e => Math.abs(e[0] - vis.position.x))), wt = Math.max(...xs.filter(e => e[1] > z1 - .2 * (z1 - z0)).map(e => Math.abs(e[0] - vis.position.x)));
+        info.cap_visor_tip = r1(wt / w * 100) / 100; if (wt > .8 * w) add('cap_visor', { what: 'козирок — прямокутна пластина (біля краю ' + Math.round(wt / w * 100) + ' % ширини): знизу читається як «синя цегла»' }); }
+      /* камера на 0,3–1 м від голови */
+      const hc = new THREE.Vector3(), vc = new THREE.Vector3(), top = new THREE.Vector3(), up = new THREE.Vector3();
+      dome.getWorldPosition(hc); vis.getWorldPosition(vc); top.set(0, 1, 0).applyMatrix4(dome.matrixWorld); up.set(0, .6, .75).applyMatrix4(dome.matrixWorld);
+      const hd = new THREE.Vector3(); r.head.getWorldPosition(hd);
+      /* напрямки від голови: спереду, спереду знизу (як на скріні), круто знизу, збоку, ззаду згори */
+      const dirs = [[0, 0, 1], [0, -.7, .7], [0, -.92, .4], [.75, -.3, .6], [-.7, .5, -.5]].map(d => new THREE.Vector3(...d).normalize());
+      const rc = new THREE.Raycaster(), parts = [dome, vis]; const fwd = new THREE.Vector3();
+      for (const dist of [.3, .5, .7, 1]) for (const [k, d] of dirs.entries()) {
+        const c = hc.clone().addScaledVector(d, dist); n++;
+        const nr = camNear(c.distanceTo(hd), false);
+        /* шапка суцільна: промені в центр купола, у верх і в передню частину купола влучають у шапку */
+        for (const [nm, tg] of [['центр', hc], ['верх', top], ['перед', up]]) {
+          fwd.copy(tg).sub(c); const L = fwd.length(); fwd.normalize(); rc.set(c, fwd); rc.near = nr; rc.far = L + .3;
+          if (!rc.intersectObjects(parts, false).length) { add('cap_visor', { what: 'камера на ' + dist + ' м (напрям ' + k + '): промінь у ' + nm + ' шапки проходить крізь неї' }); break; }
+        }
+        /* козирок не зрізається ближньою площиною (дивимось на голову) */
+        fwd.copy(hc).sub(c).normalize(); const depth = vc.clone().sub(c).dot(fwd);
+        if (k < 4 && depth < nr) add('cap_visor', { what: 'камера на ' + dist + ' м (напрям ' + k + '): козирок ближче за ближню площину ' + nr + ' м — його не видно', depth: r1(depth * 100) / 100 });
+        /* спереду й знизу спереду козирок має бути видно першим (не схований у куполі) */
+        if (k < 3) { fwd.copy(vc).sub(c); const L = fwd.length(); fwd.normalize(); rc.set(c, fwd); rc.near = 0; rc.far = L + .2; const h = rc.intersectObjects(parts, false)[0];
+          if (!h || h.object !== vis) add('cap_visor', { what: 'камера на ' + dist + ' м (напрям ' + k + '): козирок закриває купол — його не видно' }); }
+      }
+    } finally { P3x.free.m[0].push(r); info.cap_visor_views = n; }
+  });
+
+  /* ===== Камера в стіні біля входу в метро (власник 21.12: біля входу камера заходить у стіну, екран майже чорний).
+     Біля кожного входу в метро (зона входу й точки за 1,5 м навколо неї, де може стояти герой) крутимо камеру: 8 напрямків × 4 нахили × відстань ПК і телефона,
+     позиція — як у грі (camOrbit → camWall → не нижче 0,6 м над рельєфом). Камера не має бути всередині перешкоди (полігон колізій на висоті камери),
+     а відрізок від голови до камери — перетинати стіни, стелю, дах чи сходи входу (промінь по сітках за 14 м: портал «Держпрому», спуски, павільйони, будинки). */
+  step('cam_in_wall', () => {
+    if (typeof camWall !== 'function' || typeof camOrbit !== 'function') { add('cam_in_wall', { what: 'немає camWall/camOrbit' }); return; }
+    const ZM = Zs.filter(q => q.metro); const sz = new THREE.Vector3(), sp = new THREE.Sphere(), rc = new THREE.Raycaster(), hd = new THREE.Vector3(), v = new THREE.Vector3();
+    const hidden = o => { for (let q = o; q; q = q.parent) { if (q === P || q.visible === false) return true; } return false; };
+    let n = 0; const seen = new Set();
+    for (const zq of ZM) {
+      const near = []; scene.updateMatrixWorld(true);
+      scene.traverse(o => { if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || !o.geometry || !o.geometry.attributes.position || !o.geometry.attributes.position.array) return; const m = o.material;
+        if (!m || (!Array.isArray(m) && (m.colorWrite === false || m.transparent))) return; const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); if (!g.boundingBox) g.computeBoundingBox();
+        sp.copy(g.boundingSphere).applyMatrix4(o.matrixWorld); if (sp.radius > 25 || Math.hypot(sp.center.x - zq.x, sp.center.z - zq.z) > sp.radius + 14) return; /* великі злиті сітки кварталів перевіряємо полігонами нижче */
+        g.boundingBox.getSize(sz); sz.multiply(o.getWorldScale(v)); const e3 = [sz.x, sz.y, sz.z].sort((a, b) => a - b); if (e3[1] < .6) return; /* стрижні, стовпи, тумби, лампи (обидва малі розміри до 0,6 м) — не стіни */
+        if (!hidden(o)) near.push(o); });
+      for (const [ox, oz] of [[0, 0], [1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5]]) {
+        const px = zq.x + ox, pz = zq.z + oz; if (blocked(px, pz, .3)) continue;
+        const tp = { x: px, y: TH(px, pz) + (groundH(px, pz) || walkH(px, pz)), z: pz }; hd.set(tp.x, tp.y + 1.6, tp.z);
+        for (const dist of [6, 7.5]) for (let a = 0; a < 8; a++) for (const pitch of [-.6, .05, .3, .8]) {
+          const yaw = a * Math.PI / 4; n++;
+          const o0 = camOrbit(tp, yaw, pitch, dist, TH, 1.1), w = camWall(tp, o0[0], o0[1], o0[2]); const c = new THREE.Vector3(w[0], Math.max(TH(w[0], w[2]) + .6, w[1]), w[2]);
+          let why = null; const ob = blocked(c.x, c.z, 0);
+          if (ob && ob !== true && !ob.tree && c.y < (ob.base || 0) + ob.h && c.y > (ob.base || 0) - .3) why = 'камера всередині: ' + (ob.name || 'будинок');
+          /* відрізок голова→камера крізь перешкоду: вибірка через 0,1 м по полігонах колізій з висотою відрізка (окремо від camHit у грі) */
+          if (!why) { const L = c.distanceTo(hd), K = Math.ceil(L / .1);
+            for (let i = 1; i <= K && !why; i++) { const f = i / K, x = hd.x + (c.x - hd.x) * f, y = hd.y + (c.y - hd.y) * f, z = hd.z + (c.z - hd.z) * f; const q = blocked(x, z, 0);
+              if (!q || q === true || q.tree || (q.pass && q.pass(x, z)) || pip(hd.x, hd.z, q.p)) continue; if (y < (q.base || 0) + q.h && y > (q.base || 0) - .2) why = 'відрізок до камери проходить крізь ' + (q.name || 'будинок') + ' за ' + r1(L * f) + ' м від голови'; } }
+          if (!why) { v.copy(c).sub(hd); const L = v.length(); rc.set(hd, v.normalize()); rc.near = 0; rc.far = L; const hs = [];
+            for (const m of near) { try { m.raycast(rc, hs); } catch (e) {} }
+            const hs2 = hs.filter(h => h.distance > .6); /* предмет упритул до героя (стоїть у ньому) — не про камеру */
+            if (hs2.length) { hs2.sort((x, y) => x.distance - y.distance); const h = hs2[0]; why = 'між героєм і камерою стіна/стеля (' + (h.object.geometry.type || '') + ') за ' + r1(h.distance) + ' м від голови, камера на ' + r1(L) + ' м';
+              const mm = Array.isArray(h.object.material) ? h.object.material[0] : h.object.material; why += '; точка ' + [h.point.x, h.point.y - TH(h.point.x, h.point.z), h.point.z].map(r1).join(', ') + (mm && mm.color ? ', колір #' + mm.color.getHexString() : ''); } }
+          if (why) { const k = zq.metro + px.toFixed(0) + pz.toFixed(0) + why.slice(0, 20); if (seen.has(k)) continue; seen.add(k);
+            add('cam_in_wall', { where: 'вхід у метро «' + zq.metro + '»', why, x: r1(px), z: r1(pz), yaw: r1(yaw), pitch, dist }); }
+        }
+      }
+    }
+    info.cam_in_wall_views = n;
+  });
+
   step('float_far', () => {
     const SC = window.SMALLC; if (!SC || !SC.G) { info.far_checked = 0; return; }
     // що ховається за відстанню: клітинки SMALLC і дрібне SMALLS (у потоковому режимі там окремі частини будівель)
