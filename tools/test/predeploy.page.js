@@ -497,6 +497,43 @@
     } finally { me.g.position.copy(p0); me.g.rotation.y = h0; keys.forEach((k, i) => me[k] = sv[i]); me.g.visible = vis0; }
     G.cam.position.copy(cp); info.car_wheels = { cars: cars.map(q => q[0]) };
   });
+  /* ===== 7а. Нові машини (вибір owl 21.12: Model Y, Cruze, Corolla, CR-V, RAV4, Sportage, Audi A5, фургон Sprinter): кожен вид завантажений,
+     своя фарба (не карта Тесли), 4 окремі колеса на землі й під кузовом, вага моделі як у Тесли (до +15%), на парковках — справжня модель вблизі,
+     Sprinter — 2–3 на карті в потоці (не на парковках), припарковані не стоять одна в одній ===== */
+  step('car_kinds', () => {
+    const C3 = window.__C3; if (!C3 || !C3.on) { info.car_kinds = { skipped: 'справжні моделі вимкнені' }; return; }
+    if (!C3.all) { add('test_broken', { step: 'car_kinds', error: 'more.bin не завантажився (C3.all=false)' }); return; }
+    const KS = [...new Set((window.__CARCOL || []).map(q => q[2]).concat(['sprinter']))], tri = M => ['body', 'det', 'glass', 'lit'].reduce((a, k) => a + M[k].index.count / 3, 0) + M.wh1.reduce((a, w) => a + w.g.index.count / 3, 0);
+    const t0 = C3.m.tesla ? tri(C3.m.tesla) : 12648, res = {};
+    for (const k of KS) {
+      const M = C3.m[k]; if (!M) { add('car_kinds', { kind: k, why: 'модель не завантажилась' }); continue; }
+      const t = tri(M); res[k] = { tri: t };
+      if (t > t0 * 1.15) add('car_kinds', { kind: k, why: `модель важча за Теслу: ${t} трикутників проти ${t0}` });
+      if (M.wh1.length !== 4) add('car_kinds', { kind: k, why: `коліс ${M.wh1.length}` });
+      const hw = (M.box[1][0] - M.box[0][0]) / 2;
+      for (const w of M.wh1) { w.g.computeBoundingBox(); const b = w.g.boundingBox, r = (b.max.y - b.min.y) / 2, ww = b.max.x - b.min.x;
+        if (Math.abs(w.p.y - r) > .05) add('car_kinds', { kind: k, why: `колесо не на землі: центр ${w.p.y.toFixed(2)} м, радіус ${r.toFixed(2)} м` });
+        if (Math.abs(w.p.x) + ww / 2 > hw + .06) add('car_kinds', { kind: k, why: 'колесо виступає за кузов' });
+        if (r < .25 || r > .5) add('car_kinds', { kind: k, why: `дивний радіус колеса ${r.toFixed(2)} м` }); }
+      if (Math.sign(M.wh1[0].p.z) === Math.sign(M.wh1[2].p.z)) add('car_kinds', { kind: k, why: 'передні й задні колеса з одного боку' });
+      const cs = G.CARS.filter(c => c.kind === k); res[k].traffic = cs.length; res[k].real = cs.filter(c => c.c3m).length;
+      for (const c of cs) { if (!c.c3m) { add('car_kinds', { kind: k, why: 'машина в потоці без справжньої моделі', x: r1(c.g.position.x), z: r1(c.g.position.z) }); continue; }
+        if (c.c3m.body.material.map !== M.bodyMap) add('car_kinds', { kind: k, why: 'фарба кузова з чужою картою (кеш кольорів)' });
+        if (!c.wh || c.wh.length !== 4) add('car_kinds', { kind: k, why: 'в машині в потоці не 4 окремі колеса' }); }
+      const PK = window.__PK && __PK(), P = PK && PK[k]; res[k].parked = P ? P.m0 ? P.m0.length / 16 : 0 : 0;
+      if (k === 'sprinter') { if (cs.length < 2 || cs.length > 3) add('car_kinds', { kind: k, why: `фургонів Sprinter у потоці ${cs.length}, треба 2–3` }); if (P) add('car_kinds', { kind: k, why: 'Sprinter стоїть на парковках (має бути лише 2–3 у потоці)' }); }
+      else if (P && !P.c3) add('car_kinds', { kind: k, why: 'на парковках без справжньої моделі' });
+      else if (!P && !cs.length) add('car_kinds', { kind: k, why: 'цього виду нема ні в потоці, ні на парковках' });
+    }
+    /* припарковані одна в одній: прямокутники за розмірами виду (MODELS), перекриття глибше 5 см */
+    const PQ = (window.__PARKED || []).filter(q => q[0] < 1e8 && q[5]), MD = window.__MODELS || {}, cell = new Map(), key = (x, z) => Math.floor(x / 8) + ',' + Math.floor(z / 8);
+    const rect = q => { const M = MD[q[5]], c = Math.cos(q[2]), s = Math.sin(q[2]); return { x: q[0], z: q[1], ax: [[c, -s], [s, c]], h: [M.W / 2, M.L / 2] }; };
+    const sat = (A, B) => { let mn = 1e9; for (const ax of [...A.ax, ...B.ax]) { const pr = R => R.ax.reduce((a, u, i) => a + R.h[i] * Math.abs(u[0] * ax[0] + u[1] * ax[1]), 0); const d = Math.abs((B.x - A.x) * ax[0] + (B.z - A.z) * ax[1]); const o = pr(A) + pr(B) - d; if (o <= 0) return 0; mn = Math.min(mn, o); } return mn; };
+    for (const q of PQ) { const k0 = key(q[0], q[1]); (cell.get(k0) || cell.set(k0, []).get(k0)).push(q); }
+    let np = 0; for (const q of PQ) { const cx = Math.floor(q[0] / 8), cz = Math.floor(q[1] / 8), A = rect(q);
+      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const o of cell.get((cx + i) + ',' + (cz + j)) || []) { if (o === q || PQ.indexOf(o) < PQ.indexOf(q)) continue; const d = sat(A, rect(o)); if (d > .05 && np++ < 20) add('car_kinds', { why: `припарковані ${q[4]} і ${o[4]} одна в одній на ${r1(d)} м`, x: r1(q[0]), z: r1(q[1]) }); } }
+    info.car_kinds = { kinds: res, parked: PQ.length, parked_overlaps: np };
+  });
   /* ===== 7б. Пошкодження при аварії (користувач 21.12: «машина должна быть повреждена при аварии»): удар мне кузов біля місця удару пропорційно силі,
      сильний б'є скло й фари, слабкий нічого не робить, інші машини тієї ж моделі не змінюються, подія kh:crash іде звуку. ===== */
   step('car_damage', () => {
