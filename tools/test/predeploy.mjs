@@ -115,12 +115,12 @@ if (!checks.code_errors) {
     info.far_checked_stream = rs.info.far_checked;
     /* ---- perf: тормоза на ПК 21.12 (347 повних Тесл з тінями, ~6 млн трикутників). Трикутники в кадрі (максимум за 10 кадрів) біля «Держпрому»
        і з камерою на центр карти — ПК 1600×900 до 2,0 млн, телефон 390×844 (UA iPhone) до 1,5 млн (пороги — власник 21.12); детальних припаркованих
-       Тесл не більше, ніж їх ближче 160 м (телефон 90 м); далекі Тесли без тіней; Тесла в русі далі порогу — проста ---- */
+       Тесл не більше, ніж їх ближче 160 м; якість примусово «висока» (тіні, повний масштаб) — авто-якість у безголовому Chrome сама падає до «низької» і ховала тіні (22.12: було 1,68 млн замість 2,42) (телефон 90 м); далекі Тесли без тіней; Тесла в русі далі порогу — проста ---- */
     await g.browser.close(); g = null;
     const IPH = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
     for (const [dev, vp, ua, lim] of [['ПК', { width: 1600, height: 900 }, null, PERF.pc], ['телефон', { width: 390, height: 844 }, IPH, PERF.mob]]) {
       g = await openGame(url, { query: '?check&nofree&noao', viewport: vp, userAgent: ua, isMobile: !!ua });
-      await g.page.evaluate(() => { document.querySelectorAll('[data-lp]').forEach(e => e.remove()); begin(null, 'derzh'); });
+      await g.page.evaluate(() => { document.querySelectorAll('[data-lp]').forEach(e => e.remove()); begin(null, 'derzh'); __q.set('high'); });
       await g.page.waitForFunction('!window.__C3||!__C3.on||__C3.ready', null, { timeout: 120000, polling: 1000 }).catch(() => {});
       await g.page.waitForTimeout(5000);
       const pr = await g.page.evaluate(() => new Promise(res => { const G = __game, R = G.R; const views = [['старт біля «Держпрому»', null], ['камера на центр карти (0,0)', [60, 0, 60]]]; const out = { views: {} }; let k = 0;
@@ -129,12 +129,13 @@ if (!checks.code_errors) {
             else bad.push('не знайдено припаркованих Тесл з рівнями деталізації (__PK)');
             for (const c of G.CARS) { if (!c.c3m || c.c3n === undefined) continue; const d = Math.hypot(c.g.position.x - cp.x, c.g.position.z - cp.z); if (c.c3n && d > Rr + 15) bad.push('Тесла в русі на ' + Math.round(d) + ' м — у повній деталізації'); }
             out.bad = bad; res(JSON.stringify(out)); return; }
-          const [n, v] = views[k++]; if (v) { G.P.position.set(v[0], __TH(v[0], v[2]), v[2]); }
-          setTimeout(() => { const a = []; let f = 0; const tk = () => { a.push(R.info.render.triangles); if (++f < 10) requestAnimationFrame(tk); else { out.views[n] = Math.max(...a); next(); } }; requestAnimationFrame(tk); }, 2500); };
+          const [n, v] = views[k++]; __q.set('high'); if (v) { G.P.position.set(v[0], __TH(v[0], v[2]), v[2]); }
+          setTimeout(() => { const a = []; let f = 0; const tk = () => { a.push(R.info.render.triangles); if (++f < 10) requestAnimationFrame(tk); else { out.views[n] = Math.max(...a); out.q = __q.Q.cur; out.lv = __q.Q.lv; next(); } }; requestAnimationFrame(tk); }, 2500); };
         next(); }));
       const r = JSON.parse(pr); info['perf_' + dev] = r;
       for (const [n, t] of Object.entries(r.views)) if (t > lim) put('perf', { device: dev, view: n, triangles: t, limit: lim });
       for (const b of r.bad) put('perf', { device: dev, why: b });
+      if (r.q !== 'high') put('test_broken', { step: 'perf', error: dev + ': якість не «висока» (' + r.q + ') — замір не найгірший' });
       if (dev === 'телефон' && r.mob !== true) put('test_broken', { step: 'perf', error: 'телефон не визначився (MOB=false) — порог телефону не перевірено' });
       await g.browser.close(); g = null;
     }
