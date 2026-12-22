@@ -4,14 +4,14 @@ const $=id=>document.getElementById(id);
 if(!window.THREE){$('box').innerHTML='<h2>Ошибка</h2><p>Не загрузился 3D-движок. Проверь интернет и обнови страницу.</p>';throw 0}
 let LITE=false;try{if(localStorage.getItem('kh-lite')==='1'&&localStorage.getItem('kh-lite-v')!=='2')localStorage.setItem('kh-lite','0');/* раніше авто-якість вмикала спрощений режим через перезапуск — тепер якість міняється на льоту, спрощений рушій лише після збою відеокарти */LITE=localStorage.getItem('kh-lite')==='1'||/[?&]lite/.test(location.search)}catch(e){}
 /* телефон/планшет: iOS вивантажує вкладку при нестачі пам'яті — легший профіль (менші текстури вивісок, без рельєфу текстур, менше трафіку) */
-const MOB=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);window.__MOB=MOB;
+const MOB=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);window.__MOB=MOB;const CAMFAR=MOB?600:500;
 const goLite=why=>{let was=false;try{was=localStorage.getItem('kh-lite')==='1';localStorage.setItem('kh-lite','1');localStorage.setItem('kh-lite-v','2')}catch(e){}if(!was&&!window.__liteReload){window.__liteReload=1;console.warn('lite mode:',why);setTimeout(()=>location.reload(),300)}};
 {const ce=console.error.bind(console);console.error=(...a)=>{ce(...a);if(/WebGLProgram: shader error|CONTEXT_LOST/.test(String(a[0])))goLite('shader')}}
 let R=null;for(const o of(LITE?[]:[{antialias:true}]).concat([{antialias:false,powerPreference:'low-power'},{antialias:false,powerPreference:'low-power',failIfMajorPerformanceCaveat:false,precision:'mediump',depth:true,stencil:false}])){try{R=new(LITE&&THREE.WebGL1Renderer?THREE.WebGL1Renderer:THREE.WebGLRenderer)(Object.assign({canvas:$('c')},o));break}catch(e){LITE=true;console.warn('WebGL',o,e)}}
 if(!R){$('box').innerHTML='<h2>Нет 3D-графики</h2><p>Этот браузер или просмотрщик не дал игре WebGL, без него 3D не работает.</p><p>Что помогает:<br>• открыть файл в Chrome, Firefox, Edge или Safari, а не во встроенном просмотре файлов (на телефоне — «Открыть в браузере»);<br>• в настройках браузера включить аппаратное ускорение;<br>• закрыть лишние вкладки с 3D и обновить страницу;<br>• проверить на <a href="https://get.webgl.org" style="color:#f2b705">get.webgl.org</a>.</p>';throw 0}
 R.setPixelRatio(Math.min(devicePixelRatio,LITE?1:MOB?1.25:1.5));R.shadowMap.enabled=!LITE;R.shadowMap.type=THREE.PCFSoftShadowMap;
 $('c').addEventListener('webglcontextlost',e=>{e.preventDefault();try{save()}catch(_){}running=false;const was=LITE;goLite('context lost');openMenu('ГРАФИКА СБРОСИЛАСЬ',was?'Видеокарта не справилась даже с упрощённой графикой. Прогресс сохранён.':'Видеокарта не справилась — перезапускаю с упрощённой графикой. Прогресс сохранён.',[['Перезапустить',()=>location.reload()]])});R.outputEncoding=THREE.sRGBEncoding;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.1;
-const scene=new THREE.Scene();const cam=new THREE.PerspectiveCamera(62,1,0.5,LITE?420:900);
+const scene=new THREE.Scene();const cam=new THREE.PerspectiveCamera(62,1,0.5,LITE?420:CAMFAR);
 scene.fog=new THREE.Fog(0xc9d3dd,110,LITE?380:820);
 const hemi=new THREE.HemisphereLight(0xe4ecf5,0x7a838c,0.75);scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xfff0dc,1.0);sun.castShadow=!LITE;sun.shadow.mapSize.set(LITE||MOB?1024:2048,LITE||MOB?1024:2048);
@@ -35,7 +35,7 @@ uniform vec3 top;uniform vec3 bot;uniform vec3 sunD;uniform vec3 sunC;uniform fl
    vec3 lit=mix(vec3(.62,.66,.72),vec3(1.),cDay)*mix(vec3(1.),sunC,.25);vec3 shade=mix(vec3(.18,.2,.26),vec3(.72,.76,.84),cDay);
    vec3 cc=mix(lit,shade,thick*.85)+sunC*pow(sd,6.)*.35*cDay*(1.-thick);
    float fade=smoothstep(0.,.18,d.y);col=mix(col,cc,c*fade*.95);}
-  gl_FragColor=vec4(col,1.);}`}));scene.add(sky);
+  gl_FragColor=vec4(col,1.);}`}));scene.add(sky);if(!LITE)sky.scale.setScalar(Math.min(1,CAMFAR*.85/560));/* купол неба ближче за дальню площину камери (ПК 500 м) */
 /* налаштування гравця (localStorage kh-set): гучність, чутливість камери, розмір кнопок, спосіб кермування на телефоні */
 const SET=(()=>{let o={};try{o=JSON.parse(localStorage.getItem('kh-set')||'{}')}catch(e){}return Object.assign({vol:1,cam:1,btn:1,steer:'joy'},o)})();function setSave(){try{localStorage.setItem('kh-set',JSON.stringify(SET))}catch(e){}setApply()}
 function setApply(){document.documentElement.style.setProperty('--tbs',SET.btn);try{if(SND&&AC)SND.M.gain.setTargetAtTime(sndOn()?SET.vol:0,AC.currentTime,.05)}catch(e){}const sb=document.getElementById('steerBtns');if(sb)sb.style.display=(SET.steer==='btn'&&inCar&&TOUCHDEV)?'block':'none';const J=document.getElementById('joy');if(J&&TOUCHDEV)J.style.visibility=(inCar&&SET.steer!=='joy')?'hidden':'visible'}
