@@ -820,6 +820,7 @@
     const f = V.f, bad = (what, x, z, why) => add('dvory', { what, why, x: r1(x), z: r1(z) });
     const pk = (x, z) => f.dvIn(f.dvAreas().pk, x, z);
     const place = (what, x, z, road) => { const b = inBuilding(x, z); if (b) return bad(what, x, z, 'у будинку: ' + bName(b)); if (window.__inBB && __inBB(x, z)) return bad(what, x, z, 'у контурі будинку');
+      if ((typeof carEdge === 'function' && carEdge(x, z) < -0.3) || (typeof inCWAll === 'function' && inCWAll(x, z, 0.3))) return bad(what, x, z, 'на проїжджій частині (смуга або асфальт площі)');
       const rd = f.roadDist(x, z); if (rd < road) return bad(what, x, z, 'на дорозі або впритул (' + r1(rd) + ' м від краю)'); if (pk(x, z)) return bad(what, x, z, 'на парковці'); };
     if (V.B.length < 30 || V.T.length < 10 || V.K.length < 30) add('dvory', { what: 'мало місць', why: `лавок ${V.B.length}, прилавків ${V.T.length}, місць котів ${V.K.length}` });
     for (const q of V.B) { const ux = Math.cos(q.a), uz = -Math.sin(q.a); place('лавка біля підʼїзду', q.x, q.z, 1.2); for (const s of [-.9, .9]) place('край лавки', q.x + ux * s, q.z + uz * s, 1.0); }

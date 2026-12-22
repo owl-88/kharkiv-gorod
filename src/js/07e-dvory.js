@@ -6,7 +6,7 @@
  Прилавки — прості форми в коді (відкритих моделей ринкових яток мережа не дала): столики, ящики, ятки з тентом, відра з квітами, ялинки в грудні.
  Усе розставляється детерміновано (свій генератор, не rr — щоб не зсунути випадковості міста), перевіряється: не в будинку, не на проїжджій частині,
  не на парковці, не на лінії руху перехожих, не біля входів. Людей і котів показуємо лише поруч із гравцем (ПК більше, телефон менше). Автотест — tools/test/dvory.mjs */
-const DV={on:!/nodvory/.test(location.search),init:0,B:[],T:[],K:[],cats:[],act:new Set(),t:0,tc:0,cat:null,
+const DV={ims:[],on:!/nodvory/.test(location.search),init:0,B:[],T:[],K:[],cats:[],act:new Set(),t:0,tc:0,cat:null,
  R:MOB?40:70,RC:MOB?32:55,NG:MOB?4:9,NS:MOB?3:7,NC:MOB?6:12,near0:MOB?0:14};window.__dv=DV;
 /* свій генератор (mulberry32) — щоб розстановка не залежала від rr міста й не змінювала його */
 function dvRng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
@@ -25,7 +25,7 @@ const dvIn=(L,x,z)=>L.some(q=>x>q[0]&&x<q[1]&&z>q[2]&&z<q[3]&&pip(x,z,q[4]));
 /* входи (підʼїзди, метро, магазини) — тримаємо від них відстань, щоб не загородити */
 function dvNearZ(x,z,r){for(const q of Z)if(Math.abs(q.x-x)<r&&Math.abs(q.z-z)<r&&Math.hypot(q.x-x,q.z-z)<r)return true;return false}
 /* вільне місце: не в будинку чи перешкоді, не на дорозі (з запасом m), не на парковці */
-function dvFree(x,z,r,m){if(blocked(x,z,r))return false;if(window.__inBB&&__inBB(x,z))return false;if(roadDist(x,z)<(m==null?1.2:m))return false;if(dvIn(dvAreas().pk,x,z))return false;return true}
+function dvFree(x,z,r,m){if(blocked(x,z,r))return false;if(window.__inBB&&__inBB(x,z))return false;const mm=m==null?1.2:m;if(roadDist(x,z)<mm)return false;/* проїжджа частина-площа (майдан Свободи), смуги й латки перехресть — як автотест objects_on_road */if(typeof carEdge==='function'&&carEdge(x,z)<mm)return false;if(typeof inCWAll==='function'){if(inCWAll(x,z,0))return false;for(const[ox,oz]of[[1,0],[-1,0],[0,1],[0,-1]])if(inCWAll(x+ox*mm,z+oz*mm,0))return false}/* і не ближче mm до краю площі-проїжджої частини */if(typeof inFill==='function'&&inFill(x,z))return false;if(dvIn(dvAreas().pk,x,z))return false;return true}
 const dvNearL=(L,x,z,r)=>L.some(q=>Math.abs(q.x-x)<r&&Math.abs(q.z-z)<r&&Math.hypot(q.x-x,q.z-z)<r);
 
 /* ---- інстанси: однакові деталі одним InstancedMesh; високо підняті й наземні — окремо (автотест висячих рахує «наземні сімʼї») ---- */
@@ -33,7 +33,12 @@ const DVI=new Map();const DVO=new THREE.Object3D();
 function dvPut(geo,m,x,y0,z,ry,lx,ly,lz,sx,sy,sz,rx,rz){/* ly — низ деталі над поверхнею в точці (x,z); деталь — у локальних координатах прилавка (lx,lz), повернутого на ry */
  const c=Math.cos(ry),s=Math.sin(ry),wx=x+lx*c+lz*s,wz=z-lx*s+lz*c;const el=ly>.2?'e':'g';const k=geo.uuid+m.uuid+el;let L=DVI.get(k);if(!L)DVI.set(k,L={geo,m,list:[]});
  const bb=geo.boundingBox||(geo.computeBoundingBox(),geo.boundingBox);DVO.position.set(wx,y0+ly-bb.min.y*sy,wz);DVO.rotation.set(rx||0,ry,rz||0,'YXZ');DVO.scale.set(sx,sy,sz);DVO.updateMatrix();L.list.push(DVO.matrix.clone())}
-function dvFlush(){for(const L of DVI.values()){const im=new THREE.InstancedMesh(L.geo,L.m,L.list.length);L.list.forEach((m,i)=>im.setMatrixAt(i,m));im.castShadow=!MOB;im.receiveShadow=true;im.userData.dr=1;im.userData.dv=1;im.matrixAutoUpdate=false;im.updateMatrix();scene.add(im);DV.ims=(DV.ims||[]).concat(im)}DVI.clear()}
+function dvFlush(){/* як chunkInstanced у 04-build.js: клітини 120 м, далекі й поза кадром не малюються (спільний CHUNKS) */const V=new THREE.Vector3(),CS2=120,ch=typeof CHUNKS!=='undefined'?CHUNKS:null,far=typeof LIM_SMALL!=='undefined'?LIM_SMALL:150;
+ for(const L of DVI.values()){if(!L.geo.boundingSphere)L.geo.computeBoundingSphere();const gr=L.geo.boundingSphere.radius*2.5,cells=new Map();
+  for(const m of L.list){V.setFromMatrixPosition(m);const k=Math.floor(V.x/CS2)+'_'+Math.floor(V.z/CS2);if(!cells.has(k))cells.set(k,[]);cells.get(k).push(m)}
+  for(const A of cells.values()){const im=new THREE.InstancedMesh(L.geo,L.m,A.length);let cx=0,cy=0,cz=0;A.forEach((m,i)=>{im.setMatrixAt(i,m);V.setFromMatrixPosition(m);cx+=V.x;cy+=V.y;cz+=V.z});cx/=A.length;cy/=A.length;cz/=A.length;
+   let r=0;for(const m of A){V.setFromMatrixPosition(m);r=Math.max(r,Math.hypot(V.x-cx,V.z-cz))}
+   im.castShadow=!MOB;im.receiveShadow=true;im.frustumCulled=false;im.userData.dr=1;im.userData.dv=1;im.userData.c=new THREE.Vector3(cx,cy,cz);im.userData.r=r+gr;im.userData.far=far;im.matrixAutoUpdate=false;im.updateMatrix();scene.add(im);DV.ims.push(im);if(ch)ch.push(im)}}DVI.clear()}
 const DVM={};function dvTex(k,w,h,f){return DVM[k]||(DVM[k]=LIN(new THREE.MeshLambertMaterial({map:canvasTex(w,h,f)})))}
 /* товар зверху ящика: яблука, мандарини, картопля, капуста, огірки в банках, насіння */
 function dvGoods(kind){return dvTex('g'+kind,128,128,(g,w,h)=>{const r=dvRng(kind.length*977+kind.charCodeAt(0));const C={apple:['#a3261e','#c2412b','#7d1c18','#d0a23a'],mand:['#e9821f','#f19a2a','#d86f14'],pot:['#9a7a52','#87683f','#b08d63'],cab:['#9fc07a','#b9d494','#86ad62'],jar:['#4d6b3a','#6f8a4a','#c9d2b5'],seed:['#2a2420','#3a332c','#d8c9a8']}[kind]||['#888'];
@@ -108,14 +113,14 @@ function dvCatLoad(){if(DV.cat||DV.ld)return;DV.ld=1;const v=window.__BUILD||'';
   g.setAttribute('uv',new THREE.BufferAttribute(A(Uint16Array,m.uv,m.n*2),2,true));g.setAttribute('skinIndex',new THREE.BufferAttribute(A(Uint8Array,m.j,m.n*4),4));g.setAttribute('skinWeight',new THREE.BufferAttribute(A(Uint8Array,m.w,m.n*4),4,true));
   g.setIndex(new THREE.BufferAttribute(A(Uint16Array,m.idx,m.t*3),1));g.computeBoundingBox();g.computeBoundingSphere();g.boundingSphere.radius*=1.3;/* поза сну чи стрибка ширша за позу привʼязки */return g};
  const ibm=[];for(let i=0;i<nb;i++)ibm.push(new THREE.Matrix4().fromArray(A(Float32Array,H.ibm+i*64,16)));
- const L=new THREE.TextureLoader(),mats={};for(const c of['ginger','grey','black','white','calico']){const t=L.load('models/animals/cat_'+c+'.jpg?v='+v);t.encoding=THREE.sRGBEncoding;t.flipY=false;t.anisotropy=MOB?1:4;mats[c]=new THREE.MeshLambertMaterial({map:t})}
+ const L=new THREE.TextureLoader(),mats={};for(const c of['ginger','grey','black','white','calico']){const t=L.load('models/animals/cat_'+c+'.jpg?v='+v);t.encoding=THREE.sRGBEncoding;t.flipY=false;t.anisotropy=MOB?1:4;mats[c]=new THREE.MeshLambertMaterial({map:t,skinning:true});if(c==='black')mats[c].color.setScalar(1.35)/* r128: без skinning кістки не гнуть сітку; чорний — щоб не був силуетом */}
  const clips={};for(const k in H.clips){const C=H.clips[k],o={nf:C.nf,dur:C.dur,b:[]};for(const bi in C.b){const e=C.b[bi];o.b.push([+bi,e.r!=null?A(Int16Array,e.r,C.nf*4):null,e.t!=null?A(Float32Array,e.t,C.nf*3):null,e.s!=null?A(Float32Array,e.s,C.nf*3):null])}clips[k]=o}
  DV.cat={H,geo:{0:geo(H.mesh.lod0),1:geo(H.mesh.lod1)},tris:{0:H.mesh.lod0.t,1:H.mesh.lod1.t},ibm,mats,clips,fps:H.fps,head:H.bones.findIndex(q=>q.n==='Head'),q:new THREE.Quaternion(),q2:new THREE.Quaternion()}}).catch(e=>{console.warn('cat.bin',e);DV.catErr=String(e&&e.message||e)})}
 function dvCatMake(){const C=DV.cat,H=C.H;const bones=H.bones.map(q=>{const b=new THREE.Bone();b.name=q.n;b.position.fromArray(q.t);b.quaternion.fromArray(q.r);b.scale.fromArray(q.s);return b});
  H.bones.forEach((q,i)=>{if(q.p>=0)bones[q.p].add(bones[i])});const m=new THREE.SkinnedMesh(C.geo[1],C.mats.ginger);m.add(bones[0]);m.bind(new THREE.Skeleton(bones,C.ibm),new THREE.Matrix4());
  m.castShadow=!MOB;m.receiveShadow=false;const g=new THREE.Group();g.add(m);g.userData.dr=1;g.userData.cat=1;g.name='кіт';return{g,m,bones,fq:new Float32Array(bones.length*4),clip:null,t:0,fade:1}}
 /* кадр руху: лінійно між кадрами, перехід між рухами 0,3 с; голову трохи зменшуємо — модель іграшкова, з великою головою */
-function dvCatPlay(c,k){if(c.clip===k)return;const H=DV.cat.H;for(let i=0;i<c.bones.length;i++){const q=c.bones[i].quaternion;c.fq[i*4]=q.x;c.fq[i*4+1]=q.y;c.fq[i*4+2]=q.z;c.fq[i*4+3]=q.w;const b=H.bones[i];c.bones[i].position.fromArray(b.t);c.bones[i].scale.fromArray(b.s)}c.clip=k;c.t=Math.random()*2;c.fade=0}
+function dvCatPlay(c,k){if(c.clip===k)return;const H=DV.cat.H;for(let i=0;i<c.bones.length;i++){const q=c.bones[i].quaternion;c.fq[i*4]=q.x;c.fq[i*4+1]=q.y;c.fq[i*4+2]=q.z;c.fq[i*4+3]=q.w;const b=H.bones[i];c.bones[i].position.fromArray(b.t);c.bones[i].scale.fromArray(b.s)}c.clip=k;c.t=DVR()*2;c.fade=0}
 function dvCatStep(c,dt,rate){const C=DV.cat,K=C.clips[c.clip],end=K.nf-1;c.t+=dt*(rate||1);const ft=(c.t*C.fps)%end,i0=Math.floor(ft),i1=i0+1,a=ft-i0,q=C.q,q2=C.q2,s=1/32767;c.fade=Math.min(1,c.fade+dt*3.3);
  for(const[bi,R,T,S]of K.b){const bn=c.bones[bi];if(R){q.set(R[i0*4]*s,R[i0*4+1]*s,R[i0*4+2]*s,R[i0*4+3]*s);q2.set(R[i1*4]*s,R[i1*4+1]*s,R[i1*4+2]*s,R[i1*4+3]*s);q.slerp(q2,a);
    if(c.fade<1){q2.set(c.fq[bi*4],c.fq[bi*4+1],c.fq[bi*4+2],c.fq[bi*4+3]);q2.slerp(q,c.fade);bn.quaternion.copy(q2)}else bn.quaternion.copy(q)}
@@ -123,7 +128,8 @@ function dvCatStep(c,dt,rate){const C=DV.cat,K=C.clips[c.clip],end=K.nf-1;c.t+=d
  if(C.head>=0)c.bones[C.head].scale.setScalar(.8)}
 const DV_COL=['ginger','grey','black','white','calico','ginger','grey','black','calico','ginger'];
 /* поведінка: сидить, спить, вмивається-озирається, ходить біля дому, гукає героя; від бігу героя впритул — тікає */
-function dvCatThink(c){const r=Math.random,sp=c.sp,night=S.t<6*60||S.t>22*60;c.st=null;
+const DVR=dvRng(9091);/* свій генератор: коти не зсувають Math.random трафіку й перехожих */
+function dvCatThink(c){const r=DVR,sp=c.sp,night=S.t<6*60||S.t>22*60;c.st=null;
  const x=r();if(night&&x<.6){c.st='sleep';c.d=20+r()*40;return}
  if(x<.3){c.st='sit';c.d=6+r()*12}else if(x<.45){c.st='sleep';c.d=12+r()*25}else if(x<.6){c.st=r()<.5?'idle':'idle_alt';c.d=3+r()*4}else if(x<.68&&sp.w==='mk'){c.st='eat';c.d=4+r()*4}
  else{for(let k=0;k<6;k++){const a=r()*6.283,d=1+r()*3.5,tx=sp.x+Math.sin(a)*d,tz=sp.z+Math.cos(a)*d;if(dvCatPath(c.x,c.z,tx,tz)){c.st='walk';c.tx=tx;c.tz=tz;c.d=20;return}}c.st='sit';c.d=5+r()*6}}
@@ -131,7 +137,7 @@ function dvCatPath(x0,z0,x1,z1){const L=Math.hypot(x1-x0,z1-z0),n=Math.max(1,Mat
 function dvCatTick(c,dt){const hx=P.position.x,hz=P.position.z,dh=Math.hypot(c.x-hx,c.z-hz),run=!inCar&&dh<2.2&&(P.userData.v||0)>3;
  if(run&&c.st!=='flee'){const a=Math.atan2(c.x-hx,c.z-hz);for(const da of[0,.6,-.6,1.2,-1.2]){const tx=c.x+Math.sin(a+da)*4,tz=c.z+Math.cos(a+da)*4;if(dvCatPath(c.x,c.z,tx,tz)){c.st='flee';c.tx=tx;c.tz=tz;c.d=5;break}}}
  c.d-=dt;if(c.d<=0||!c.st)dvCatThink(c);
- if(c.st==='walk'||c.st==='flee'){const v=c.st==='flee'?2.6:.5,dx=c.tx-c.x,dz=c.tz-c.z,L=Math.hypot(dx,dz);if(L<.15){c.st='sit';c.d=4+Math.random()*8}else{const s=Math.min(L,v*dt);c.x+=dx/L*s;c.z+=dz/L*s;const ta=Math.atan2(dx,dz);let da=ta-c.a;da=Math.atan2(Math.sin(da),Math.cos(da));c.a+=da*Math.min(1,dt*8)}
+ if(c.st==='walk'||c.st==='flee'){const v=c.st==='flee'?2.6:.5,dx=c.tx-c.x,dz=c.tz-c.z,L=Math.hypot(dx,dz);if(L<.15){c.st='sit';c.d=4+DVR()*8}else{const s=Math.min(L,v*dt);c.x+=dx/L*s;c.z+=dz/L*s;const ta=Math.atan2(dx,dz);let da=ta-c.a;da=Math.atan2(Math.sin(da),Math.cos(da));c.a+=da*Math.min(1,dt*8)}
   dvCatPlay(c,c.st==='flee'?'run':'walk')}
  else if(c.st==='idle'&&dh<3&&!inCar){/* герой поруч — повертається й гукає */const ta=Math.atan2(hx-c.x,hz-c.z);let da=ta-c.a;da=Math.atan2(Math.sin(da),Math.cos(da));c.a+=da*Math.min(1,dt*3);dvCatPlay(c,'call')}
  else dvCatPlay(c,c.st||'sit');
@@ -142,14 +148,15 @@ const DV_COAT=[0x3a2f2a,0x5a1f24,0x2f3d2a,0x444a52,0x6b4a2f,0x1f2a36,0x7a6a55,0x
 function dvGranny(r,f){const sum=SEASON==='summer';const o={coat:dvPick(r,sum?[0x8a6a8a,0x5a7aa8,0xa87a5a,0x7a8a5a,0xc8b8a8]:DV_COAT),pants:dvPick(r,[0x22252a,0x2f2a26,0x3a3a3f]),skin:dvPick(r,[0xe3b896,0xd9a882,0xedc4a4]),
  hair:0x6a6a6a,f:f!==false,sex:f===false?'m':'f',age:'o',scarf:dvPick(r,DV_SCARF),coatT:'coat',k:.9+r()*.08,shoe:dvPick(r,[0x17171a,0x3a2a20])};
  if(WINTER||(!sum&&r()<.6)){o.hat=dvPick(r,DV_HAT);o.hatT='knit';o.pom=0}if(r()<.35&&f!==false){o.prop='bag';o.bagC=dvPick(r,[0x2a2622,0x4a3020,0x6a1a1a])}if(f===false&&!o.hat){o.hat=dvPick(r,[0x2a2a2a,0x3a3a3a]);o.hatT='cap'}
- const g=person(o);g.userData.dv=1;return g}
+ /* person() бере Math.random — підміняємо своїм генератором, щоб двори не зсували випадковість трафіку й прохожих (car_overlap на гілці) */
+ const mr=Math.random;Math.random=r;let g;try{g=person(o)}finally{Math.random=mr}g.userData.dv=1;return g}
 /* поза сидячи для простої фігури (як sitPose героя, 08-ui-hero.js) */
 function dvSitPose(g){const u=g.userData;if(!u.legs)return;u.legs.forEach(l=>{l[0].rotation.x=-1.5;l[1].rotation.x=1.5});if(u.arms)u.arms.forEach(a=>{a[0].rotation.x=-.35;if(a[1])a[1].rotation.x=-.5});if(u.hips)u.hips.position.y=.5}
 function dvBenchGroup(q){if(q.G)return q.G;const r=dvRng(q.seed),n=r()<.25?1:r()<.6?2:3,G=[],ux=Math.cos(q.a),uz=-Math.sin(q.a),X=n===1?[(r()-.5)*.6]:n===2?[-.42,.42]:[-.62,0,.62];
  X.forEach((lx,i)=>{const g=dvGranny(r,!(n===3&&i===2&&r()<.2));const x=q.x+ux*lx-Math.sin(q.a)*.12,z=q.z+uz*lx-Math.cos(q.a)*.12;g.position.set(x,dvY(x,z),z);
   g.rotation.y=q.a+(n>1?(i===0?-.35:i===n-1?.35:0):0);g.userData.sit=1;g.userData.sit3=n>1&&i===0&&r()<.7?'sitTalk':'sit';/* говорить одна, інші слухають */dvSitPose(g);G.push(g)});return q.G=G}
 function dvSeller(q){if(q.G)return q.G;const r=dvRng(q.seed),g=dvGranny(r,r()<.78);g.position.set(q.bx,dvY(q.bx,q.bz),q.bz);g.rotation.y=q.a;if(q.sit){g.userData.sit=1;g.userData.sit3='sit';dvSitPose(g)}else g.userData.talk3=r()<.4;return q.G=[g]}
-function dvShow(G,on){for(const g of G){if(on&&!g.parent){scene.add(g);if(typeof p3Reg==='function')p3Reg(g,g.userData.o)}else if(!on&&g.parent){if(g.userData.r3&&typeof p3Hide==='function')p3Hide(g);scene.remove(g)}}}
+function dvShow(G,on){for(const g of G){if(on&&!g.parent){scene.add(g);if(typeof p3Reg==='function'){const mr=Math.random;Math.random=DVR;try{p3Reg(g,g.userData.o)}finally{Math.random=mr}}}else if(!on&&g.parent){if(g.userData.r3&&typeof p3Hide==='function')p3Hide(g);scene.remove(g)}}}
 
 /* ================= кожен кадр ================= */
 function dvTick(dt){if(!DV.on||!running)return;if(!DV.init)dvInit();if(!DV.init)return;const inside=(typeof MET!=='undefined'&&MET.on)||(typeof APT!=='undefined'&&APT.on);
