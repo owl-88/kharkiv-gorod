@@ -639,7 +639,7 @@ function mcdPavilion(b,cx,cz){const bb=[1e9,1e9,-1e9,-1e9];for(const[x,z]of b.p)
   if(fi<2&&f.L>8){sign("McDonald's",f.mx-ux*f.L*.12+f.nx*.62,y0+H+FR/2,f.mz-uz*f.L*.12+f.nz*.62,ry,'#2f5446','#ffffff',Math.min(6,f.L*.45),false);sign('M',f.mx-ux*(f.L*.12+Math.min(6,f.L*.45)*.62)+f.nx*.62,y0+H+FR/2,f.mz-uz*(f.L*.12+Math.min(6,f.L*.45)*.62)+f.nz*.62,ry,'#2f5446','#ffc72c',1,false)}}
  const f=faces[0];if(f){const ry=Math.atan2(f.nx,f.nz),ux=(f.c[0]-f.a[0])/f.L,uz=(f.c[1]-f.a[1])/f.L;
   /* похилий навіс з ламелей над входом */const slat=mat(0x8a5633);const cw=Math.min(8,f.L*.4),bx=f.mx+ux*f.L*.15,bz=f.mz+uz*f.L*.15;for(let k=0;k<12;k++){const t=-cw/2+k*cw/11;const s2=mesh(BOX,slat,bx+ux*t+f.nx*.9,y0+H+FR+.55,bz+uz*t+f.nz*.9,.12,.08,2.2);s2.rotation.order='YXZ';s2.rotation.set(-.45,ry,0)}
-  mesh(BOX,slat,bx+f.nx*.1,y0+H+FR+.15,bz+f.nz*.1,cw,.12,.3).rotation.y=ry;
+  /* балка навісу стоїть на верху фасаду (від карниза, а не в повітрі) — ламелі тримаються за неї (автотест float_obj, 22.12) */mesh(BOX,slat,bx+f.nx*.1,y0+H+FR,bz+f.nz*.1,cw+.4,.34,.3).rotation.y=ry;
   sign('DRIVE',f.mx+ux*(f.L*.45-1)+f.nx*.62,y0+H+FR/2,f.mz+uz*(f.L*.45-1)+f.nz*.62,ry,'#f4f4f2','#555',1.6,false);
   sign('Тимчасово зачинено',bx+f.nx*.2,y0+2.1,bz+f.nz*.2,ry,'#f4f4f2','#222',1.8,false)}
  addPoly(b.p,H+FR,"McDonald's");LM.push(["McDonald's",cx,cz,'#ffc72c'])}
@@ -948,7 +948,7 @@ function today(){
  let k=0;for(const r of D.roads){if(k>=SL.length)break;if(!['primary','secondary'].includes(r.t)||r.p.length<2)continue;const a=r.p[0],b=r.p[1];const L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<40)continue;const ux=(b[0]-a[0])/L,uz=(b[1]-a[1])/L;const x=a[0]+ux*L/2-uz*(r.w/2+5),z=a[1]+uz*L/2+ux*(r.w/2+5);if(blocked(x,z,3.5))continue;
   const ang=Math.atan2(ux,uz)+Math.PI/2;[-2.2,2.2].forEach(o=>mesh(CYL8,mat(0x3a4048),x+Math.cos(ang)*0+Math.sin(ang+Math.PI/2)*o,2.4,z+Math.cos(ang+Math.PI/2)*o,.14,4.8,.14));mesh(BOX,mat(0x2a2e33),x,5.6,z,.3,2.3,6.4).rotation.y=ang+Math.PI/2;const[t,bg,fg]=SL[k++];for(const sd of[-.18,.18])sign(t,x+Math.sin(ang)*sd,5.6,z+Math.cos(ang)*sd,ang,bg,fg,6.2,true)}
  const fl=canvasTex(64,48,g=>{g.fillStyle='#0057b7';g.fillRect(0,0,64,24);g.fillStyle='#ffd700';g.fillRect(0,24,64,24)});fl.wrapS=fl.wrapT=THREE.ClampToEdgeWrapping;
- DOORL.filter(()=>rr()<.08).forEach(d=>{const p=mesh(CYL6,mat(0x8a8f94),d.x+d.nx*.9,5.6,d.z+d.nz*.9,.05,2.4,.05);p.userData.wallFlag=1;/* щогла на стіні (автотест float_obj шукає стіну поруч, навіть коли в будинку немає полігона колізії) */p.rotation.set(0,d.a,0,'YXZ');p.rotation.x=.7;const f=new THREE.Mesh(new THREE.PlaneGeometry(1.5,1),new THREE.MeshLambertMaterial({map:fl,side:THREE.DoubleSide}));f.position.set(d.x+d.nx*1.6,6.2,d.z+d.nz*1.6);f.rotation.y=d.a+Math.PI/2;scene.add(f);FLAGS.push(f)})}
+ DOORL.filter(()=>rr()<.08).forEach(d=>{/* щогла прапора — на стіні нижче за дах: будинок нижче по схилу може мати дах майже на рівні тротуару (автотест float_obj, 22.12) */let fy=5.6;if(HG&&d.b){fy=Math.min(5.6,baseH(d.b.p)+d.b.h-TH(d.x+d.nx*.9,d.z+d.nz*.9)-1.3);if(fy<3.2)return}const p=mesh(CYL6,mat(0x8a8f94),d.x+d.nx*.9,fy,d.z+d.nz*.9,.05,2.4,.05);p.userData.wallFlag=1;/* щогла на стіні (автотест float_obj шукає стіну поруч, навіть коли в будинку немає полігона колізії) */p.rotation.set(0,d.a,0,'YXZ');p.rotation.x=.7;const f=new THREE.Mesh(new THREE.PlaneGeometry(1.5,1),new THREE.MeshLambertMaterial({map:fl,side:THREE.DoubleSide}));f.position.set(d.x+d.nx*1.6,fy+.6,d.z+d.nz*1.6);f.rotation.y=d.a+Math.PI/2;scene.add(f);FLAGS.push(f)})}
 const FLAGS=[];
 // воздушная тревога
 const ALERT={on:false,end:0,next:0};let AC=null,SIREN=null;
@@ -975,7 +975,7 @@ const SIGNOCC={};function placeVenues(){const COL={cafe:['#5a3a26','#fff'],resta
   if(best.o.h<5)continue;best.o.shop=1;const w=Math.min(5,Math.max(2,1.3+p.n.length*.27));let sx=best.px+nx*.1,sz=best.pz+nz*.1;
   {const ux=ex/L,uz=ez/L;const key=best.ax+','+best.az+'|'+best.bx+','+best.bz;const occ=SIGNOCC[key]||(SIGNOCC[key]=[]);const t0=(best.px-best.ax)*ux+(best.pz-best.az)*uz;let tt=null;
    for(const dt of[0,.5,-.5,1,-1,1.5,-1.5,2,-2,2.5,-2.5,3,-3,4,-4,5,-5]){const t=t0+dt;if(t-w/2<.4||t+w/2>L-.4)continue;if(occ.some(([a,b2])=>t+w/2+.3>a&&t-w/2-.3<b2))continue;tt=t;break}
-   if(tt!=null){occ.push([tt-w/2,tt+w/2]);sx=best.ax+ux*tt+nx*.1;sz=best.az+uz*tt+nz*.1;signX(p.n,sx,3.55,sz,Math.atan2(nx,nz),bg,fg,w,undefined,.1)}}
+    if(tt!=null){sx=best.ax+ux*tt+nx*.1;sz=best.az+uz*tt+nz*.1;/* вивіска не вище за дах: на схилі вулиця може бути майже на рівні даху (будинок нижче по схилу) — тоді знижуємо, а якщо стіни над тротуаром < 2,4 м — не вішаємо (автотест float_obj, 22.12) */let sy=3.55;if(HG){const room=baseH(best.o.p)+best.o.h-TH(sx,sz);sy=Math.min(3.55,room-.75);if(sy<1.9)continue}occ.push([tt-w/2,tt+w/2]);signX(p.n,sx,sy,sz,Math.atan2(nx,nz),bg,fg,w,undefined,.1)}}
   const acts=/Буфет/.test(p.n||'')?[['Квадратна піца',-45,{fo:25}],['Піца і томатний сік',-70,{fo:28,en:5}],['Окрошка в склянці',-55,{fo:15}]]:p.a==='post_office'&&/Нова пошта|Укрпошта|Meest/.test(p.n)?[['Взять посылку (миссия)',0,{mission:1}]]:/coworking/i.test(p.n)?[['Фриланс 3 ч (+1100₴)',1100,{t:180,en:-15}],['Кофе',-80,{en:15}]]:(SHOPCAT[p.a]||[])[1]||ACT[p.a]||[['Осмотреться',0,{t:5}]];
   if(acts)Z.push({name:p.n,x:sx+nx*1.6,z:sz+nz*1.6,acts,a:p.a,oh:p.oh,ad:p.ad})}}
 // граф дорог
