@@ -234,6 +234,8 @@
       for (const [x, z] of [[cx, cz], [x0 + 0.05, z0 + 0.05], [x1 - 0.05, z0 + 0.05], [x0 + 0.05, z1 - 0.05], [x1 - 0.05, z1 - 0.05]]) if (anyHit(x, y0 + 0.05, z, 0, -1, 0, 0.4, mine)) { sup2 = true; break; }
       if (!sup2) { const ym = (y0 + y1) / 2; for (const [dx, dz, L] of [[1, 0, (x1 - x0) / 2], [-1, 0, (x1 - x0) / 2], [0, 1, (z1 - z0) / 2], [0, -1, (z1 - z0) / 2]]) if (anyHit(cx, ym, cz, dx, 0, dz, L + 0.35, mine)) { sup2 = true; break; } }
       if (sup2) continue;
+      /* прапор над дверима: похила щогла на стіні за ~1 м від фасаду (06 today). У частини будинків немає полігона колізії, тож перевірка стіни вище її не бачить — шукаємо саму стіну променем до 1,6 м */
+      if (o.userData && o.userData.wallFlag) { const ym = (y0 + y1) / 2; let wf = false; for (let a = 0; a < 8 && !wf; a++) if (anyHit(cx, ym, cz, Math.cos(a * Math.PI / 4), 0, Math.sin(a * Math.PI / 4), 1.6, mine)) wf = true; if (wf) continue; }
       add('floating_objects', { what: o.name || (o.isGroup ? 'група' : 'меш') + (o.material && o.material.color ? ' #' + o.material.color.getHexString() : ''), size_m: [r1(x1 - x0), r1(y1 - y0), r1(z1 - z0)], gap_m: r1(gap), x: r1(cx), z: r1(cz) });
     }
     info.objects_checked = n;
