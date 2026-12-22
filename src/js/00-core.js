@@ -30,11 +30,13 @@ uniform vec3 top;uniform vec3 bot;uniform vec3 sunD;uniform vec3 sunC;uniform fl
  float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<${LITE||MOB?4:6};i++){v+=a*ns(p);p=p*2.03+vec2(1.7,9.2);a*=.5;}return v;}
  void main(){vec3 d=normalize(vP);float h=clamp(d.y*1.8+0.02,0.,1.);vec3 col=mix(bot,top,h);
   float sd=max(dot(d,normalize(sunD)),0.);col+=sunC*(pow(sd,600.)*3.*cDay+pow(sd,12.)*.18*cDay);
-  if(d.y>0.){vec2 uv=d.xz/(d.y+.12)*.9+vec2(cT*.012,cT*.004);float n=fbm(uv);float n2=fbm(uv*1.9+vec2(5.,3.));
-   float c=smoothstep(1.-cov,1.-cov+.16,n*.75+n2*.35);float thick=smoothstep(1.-max(cov,.02),1.,n);
-   vec3 lit=mix(vec3(.62,.66,.72),vec3(1.),cDay)*mix(vec3(1.),sunC,.25);vec3 shade=mix(vec3(.18,.2,.26),vec3(.72,.76,.84),cDay);
-   vec3 cc=mix(lit,shade,thick*.85)+sunC*pow(sd,6.)*.35*cDay*(1.-thick);
-   float fade=smoothstep(0.,.18,d.y);col=mix(col,cc,c*fade*.95);}
+  if(d.y>0.){/* купчасті хмари як на образцах: великі, з чітким краєм, світлий бік до сонця, сірий низ (вибірка густини в бік сонця — самотінь) */
+   vec2 uv=d.xz/(d.y+.1)*.6+vec2(cT*.009,cT*.003);float n2=fbm(uv*1.7+vec2(5.,3.));float n=fbm(uv+vec2(n2-.5)*.55);float dn=n*.8+n2*.3;
+   float c=smoothstep(1.-cov,1.-cov+.055,dn);vec2 sv=normalize(sunD.xz+vec2(1e-4))*.07;float dl=fbm(uv+sv+vec2(n2-.5)*.55)*.8+n2*.3;
+   float thick=smoothstep(1.-max(cov,.02),1.06,dn);float sh=clamp((dl-dn)*3.2+thick*.55,0.,1.);
+   vec3 lit=mix(vec3(.62,.66,.72),vec3(1.04,1.04,1.03),cDay)*mix(vec3(1.),sunC,.1*(1.-cDay)+.04);vec3 shade=mix(vec3(.16,.18,.24),vec3(.5,.55,.64),cDay);/* образці: білі купчасті хмари з сірою тінню знизу, не бежеві */
+   vec3 cc=mix(lit,shade,sh)+sunC*pow(sd,5.)*.45*cDay*(1.-sh)*(1.-c*.5);cc=mix(cc,bot,(1.-smoothstep(0.,.22,d.y))*.45);
+   float fade=smoothstep(0.,.14,d.y);col=mix(col,cc,c*fade*.96);}
   gl_FragColor=vec4(col,1.);}`}));scene.add(sky);if(!LITE)sky.scale.setScalar(Math.min(1,CAMFAR*.85/560));/* купол неба ближче за дальню площину камери (ПК 500 м) */
 /* налаштування гравця (localStorage kh-set): гучність, чутливість камери, розмір кнопок, спосіб кермування на телефоні */
 const SET=(()=>{let o={};try{o=JSON.parse(localStorage.getItem('kh-set')||'{}')}catch(e){}return Object.assign({vol:1,cam:1,btn:1,steer:'joy'},o)})();function setSave(){try{localStorage.setItem('kh-set',JSON.stringify(SET))}catch(e){}setApply()}
@@ -85,13 +87,69 @@ function RMat(o,k,shin,spec){const n=nrmOf(o.map,k||2);if(!n)return new THREE.Me
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // ---------- сезон как в реальности (по киевскому времени) ----------
 const MONTH=+new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Kyiv',month:'numeric'}).format(new Date());
-const SEASON=[12,1,2].includes(MONTH)?'winter':[3,4,5].includes(MONTH)?'spring':[6,7,8].includes(MONTH)?'summer':'autumn';const WINTER=SEASON==='winter';
+const SEASON_DATE=[12,1,2].includes(MONTH)?'winter':[3,4,5].includes(MONTH)?'spring':[6,7,8].includes(MONTH)?'summer':'autumn';
+/* сезон: за замовчуванням — як у реальності; гравець може вибрати літо або зиму (налаштування kh-season, ?season=summer|winter), діє після перезавантаження */
+const SEASON_PICK=(()=>{const q=(location.search.match(/[?&]season=(summer|winter|auto)/)||[])[1];if(q)return q;try{return localStorage.getItem('kh-season')||'auto'}catch(e){return'auto'}})();
+const SEASON=SEASON_PICK==='summer'||SEASON_PICK==='winter'?SEASON_PICK:SEASON_DATE;const WINTER=SEASON==='winter';
+/* місяць у грі: якщо вибрано не той сезон, що зараз, — липень (літо) або січень (зима): від нього висота сонця, дата на екрані, ялинка */
+const GMONTH=SEASON===SEASON_DATE?MONTH:SEASON==='summer'?7:1;
+/* кольорокорекція «як у кіно» — у самому тонмапінгу кожного матеріалу (ПК і телефон, без зайвого проходу): трохи соковитіші кольори, тепліші світла, холодніші тіні, м'яка S-крива; ?nograde — вимкнути для порівняння */
+const GRADE=!/[?&]nograde/.test(location.search);
+if(GRADE&&THREE.ShaderChunk&&THREE.ShaderChunk.tonemapping_pars_fragment){const G=WINTER?{sat:1.1,wa:'1.04,1.0,0.96',co:'0.95,0.99,1.07',ct:1.11}:{sat:1.2,wa:'1.06,1.0,0.93',co:'0.94,0.99,1.06',ct:1.13};
+ THREE.ShaderChunk.tonemapping_pars_fragment=THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 ACESFilmicToneMapping( vec3 color ) {','vec3 ACESFilmicToneMapping0( vec3 color ) {')+`
+vec3 ACESFilmicToneMapping( vec3 color ) {vec3 c=ACESFilmicToneMapping0(color);float l=dot(c,vec3(.2126,.7152,.0722));
+ c=max(mix(vec3(l),c,${G.sat.toFixed(3)}),0.);c*=mix(vec3(${G.co}),vec3(${G.wa}),smoothstep(.02,.45,l));
+ vec3 g=pow(clamp(c,0.,1.),vec3(1./2.2));g=mix(g,g*g*(3.-2.*g),${(G.ct-1).toFixed(3)}*2.);return pow(g,vec3(2.2));}`}
+/* «не пластик» (образцы owl 21.12): поверхні не однотонні — плями бруду й нерівного фарбування (метри), на стінах — вертикальні потьоки від дощу й снігу.
+   Шум від світових координат прямо в шейдері Lambert/Phong: без текстур і без додаткових проходів, однаково на ПК і телефоні. ?noweather — вимкнути (порівняння) */
+const WEATHER=!LITE&&!/[?&]noweather/.test(location.search);
+if(WEATHER&&THREE.ShaderChunk&&THREE.ShaderChunk.project_vertex){const SC=THREE.ShaderChunk,IF='#if defined( LAMBERT ) || defined( PHONG )\n';
+ SC.common+='\n'+IF+'#define KHW 1\nvarying vec3 vKhW;varying vec3 vKhN;varying float vKhG;\nfloat khH(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}\nfloat khN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(khH(i),khH(i+vec2(1.,0.)),f.x),mix(khH(i+vec2(0.,1.)),khH(i+1.),f.x),f.y);}\n#ifdef KH_AO\nuniform sampler2D khHG;uniform vec4 khHGp;uniform vec2 khHGs;\nfloat khD(vec2 i){vec4 c=texture2D(khHG,(i+.5)/khHGs);return (c.r*65280.+c.g*255.)/100.-100.;}\n#endif\n#endif\n';
+ SC.project_vertex+='\n'+IF+'{vec4 kw=vec4(transformed,1.);vec3 kn=objectNormal;\n#ifdef USE_INSTANCING\nkw=instanceMatrix*kw;kn=mat3(instanceMatrix)*kn;\n#endif\nkw=modelMatrix*kw;vKhW=kw.xyz;vKhN=normalize(mat3(modelMatrix)*kn);\n#ifdef KH_AO\nvec2 g=clamp((kw.xz-khHGp.xy)/khHGp.z,vec2(0.),khHGs-1.001);vec2 gi=floor(g),gf=g-gi;vKhG=kw.y-mix(mix(khD(gi),khD(gi+vec2(1.,0.)),gf.x),mix(khD(gi+vec2(0.,1.)),khD(gi+1.),gf.x),gf.y);\n#else\nvKhG=9.;\n#endif\n}\n#endif\n';
+ /* плями (бруд, нерівна фарба) · потьоки на стінах · затінення низу стін біля землі («тіні в кутах»: однаково на ПК і телефоні, без проходу SSAO) */
+ SC.map_fragment+='\n'+IF+'{vec3 q=vKhW;float up=abs(vKhN.y);float m=khN(q.xz*.21+q.y*.13)*.62+khN(q.xz*.83-q.y*.37+7.)*.38;float st=khN(vec2((q.x+q.z)*1.7,q.y*.06+3.));float vt=1.-smoothstep(.35,.75,up);float ao=vKhG<-.6?1.:mix(.56,1.,smoothstep(.04,1.8,vKhG));float hl=dot(diffuseColor.rgb,vec3(.3,.59,.11));float w=(mix(.875,.8,vt)+mix(.17,.28,vt)*m)*mix(1.,.8+.22*st,vt*.85)*mix(1.,ao,vt)*mix(1.,1.-.22*smoothstep(.5,.95,hl),vt);/* світлі стіни (білий бетон «Держпрому») не «вигорають» на сонці: альбедо як у справжнього бетону, видно фактуру *//* асфальт (темні горизонтальні): латки іншого відтінку з чітким краєм і тріщини */float lu=dot(diffuseColor.rgb,vec3(.3,.59,.11));float asf=(1.-smoothstep(.06,.16,lu))*smoothstep(.8,.95,up);if(asf>0.){float pa=smoothstep(.705,.72,khN(q.xz*.11+vec2(13.,2.)));float cr=(1.-smoothstep(.0,.03,abs(khN(q.xz*.55+vec2(2.,9.))-.5)))*smoothstep(.55,.7,khN(q.xz*.07));w*=mix(1.,mix(1.,.8,pa)*mix(1.,.55,cr)*(1.+.12*(1.-pa)*m),asf);}diffuseColor.rgb*=w;}\n#endif\n';
+ /* висота землі — у текстуру (16 біт у R,G; без float-текстур), читає вершинний шейдер; там, де вершинних текстур немає, — без затінення низу */
+ const KHG={t:{value:null},p:{value:new THREE.Vector4(0,0,1,0)},s:{value:new THREE.Vector2(1,1)}};window.__khg=KHG;
+ const khTex=()=>{if(KHG.t.value||typeof HG==='undefined'||!HG)return;const n=HG.nx,m=HG.nz,a=HG.a;if(n>4096||m>4096)return;const u8=new Uint8Array(n*m*4);for(let k=0;k<n*m;k++){const v=Math.max(0,Math.min(65535,Math.round((a[k]+100)*100)));u8[k*4]=v>>8;u8[k*4+1]=v&255;u8[k*4+3]=255}
+  const t=new THREE.DataTexture(u8,n,m,THREE.RGBAFormat);t.magFilter=t.minFilter=THREE.NearestFilter;t.generateMipmaps=false;t.needsUpdate=true;KHG.t.value=t;KHG.p.value.set(HG.x0,HG.z0,HG.st,0);KHG.s.value.set(n,m)};
+ if(R&&R.capabilities&&R.capabilities.maxVertexTextures>0&&!/[?&]noao2/.test(location.search))THREE.Material.prototype.onBeforeCompile=function(sh){if(!/^#define (LAMBERT|PHONG)/.test(sh.vertexShader))return;khTex();sh.uniforms.khHG=KHG.t;sh.uniforms.khHGp=KHG.p;sh.uniforms.khHGs=KHG.s;sh.vertexShader='#define KH_AO\n'+sh.vertexShader}}
+/* повітряна перспектива: серпанок наростає плавніше (не «стіна» на межі туману) */
+if(THREE.ShaderChunk&&THREE.ShaderChunk.fog_fragment)THREE.ShaderChunk.fog_fragment=THREE.ShaderChunk.fog_fragment.replace('float fogFactor = smoothstep( fogNear, fogFar, fogDepth );','float fogFactor = clamp( ( fogDepth - fogNear ) / ( fogFar - fogNear ), 0., 1. ); fogFactor = 1. - pow( 1. - fogFactor, 1.7 );');
 const MONTHS=['січня','лютого','березня','квітня','травня','червня','липня','серпня','вересня','жовтня','листопада','грудня'];const DAYNUM=+new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Kyiv',day:'numeric'}).format(new Date());
 const SIGNS=[];
 const SIGNC=new Map();/* однакові вивіски ділять текстуру й матеріал */
 function sign(text,x,y,z,ry,bg,fg,w,glow){const key=text+'|'+bg+'|'+fg+'|'+(glow!==false);let m=SIGNC.get(key);if(!m){const t=canvasTex(MOB||LITE?256:512,MOB||LITE?64:128,(g,W,H)=>{g.fillStyle=bg||'#c8102e';g.fillRect(0,0,W,H);g.strokeStyle='rgba(255,255,255,.25)';g.lineWidth=H*.047;g.strokeRect(H*.023,H*.023,W-H*.047,H-H*.047);g.fillStyle=fg||'#fff';let fs=H*.5625;g.font=`bold ${fs}px Arial`;while(g.measureText(text).width>W-H*.28&&fs>H*.14){fs-=H*.031;g.font=`bold ${fs}px Arial`}g.textAlign='center';g.textBaseline='middle';g.fillText(text,W/2,H/2+H*.03)});t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;
  m=new THREE.MeshLambertMaterial({map:t,emissive:0xffffff,emissiveMap:t,emissiveIntensity:0});if(glow!==false)SIGNS.push(m);SIGNC.set(key,m)}
  const gr=new THREE.Group();const geo=new THREE.PlaneGeometry(w||8,(w||8)/4);const a=new THREE.Mesh(geo,m),b=new THREE.Mesh(geo,m);b.rotation.y=Math.PI;b.position.z=-.02;gr.add(a,b);gr.position.set(x,y,z);gr.rotation.y=ry||0;scene.add(gr);return gr}
+
+/* Вивіски магазинів (owl 22.12: «одинаково картонні»): не плаский лист, а річ на стіні — три види за назвою:
+   0 світлокороб (лицьова панель світиться ввечері, бокова рамка з металу), 1 об'ємні літери на підкладці (світяться лише літери),
+   2 композитна панель з рамкою. Шрифт і рамка — від назви (одна назва — та сама вивіска), текст і кольори — як були.
+   Потерті: пил і бруд знизу, потьоки, вигорілий верх. off — відстань від центру до стіни: якщо більше за товщину — кронштейни */
+const SIGNF=[['bold','Arial,sans-serif'],['900','"Arial Black",Arial,sans-serif'],['bold','Georgia,"Times New Roman",serif'],['bold','"Trebuchet MS",Arial,sans-serif'],['bold','Verdana,Arial,sans-serif'],['italic bold','Georgia,serif'],['bold','"Arial Narrow",Arial,sans-serif'],['bold','Tahoma,Verdana,sans-serif']];
+const SIGNXC=new Map(),SIGNFR=[0x2a2d31,0x8d9298,0x1c1c1e,0x5a4a3c];
+function signHash(t){let h=2166136261;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
+function shade(c,k){const C=new THREE.Color(c);C.multiplyScalar(k);return '#'+C.getHexString()}
+function signX(text,x,y,z,ry,bg,fg,w,glow,off){w=w||8;const h0=signHash(text+'|'+bg),st=h0%3,fnt=SIGNF[(h0>>>3)%SIGNF.length],key=text+'|'+bg+'|'+fg+'|'+(glow!==false);let M=SIGNXC.get(key);
+ if(!M){const TW=MOB||LITE?256:512,TH_=TW/4;let rnd=h0;const R_=()=>{rnd=Math.imul(rnd^rnd>>>15,2246822507)>>>0;rnd^=rnd>>>13;return(rnd>>>0)/4294967296};
+  const fit=(g,W,H,k)=>{let fs=H*k;const F=()=>{g.font=fnt[0]+' '+fs.toFixed(1)+'px '+fnt[1]};F();while(g.measureText(text).width>W*.86&&fs>H*.14){fs-=H*.03;F()}return fs};
+  const wear=(g,W,H)=>{/* вигорілий верх, бруд знизу, потьоки, пил */let gr=g.createLinearGradient(0,0,0,H);gr.addColorStop(0,'rgba(255,250,240,.10)');gr.addColorStop(.45,'rgba(255,255,255,0)');gr.addColorStop(.8,'rgba(40,32,22,0)');gr.addColorStop(1,'rgba(40,32,22,.26)');g.fillStyle=gr;g.fillRect(0,0,W,H);
+   for(let i=0;i<5;i++){const sx=R_()*W,sw=1+R_()*W*.012;const gg=g.createLinearGradient(0,0,0,H);gg.addColorStop(0,'rgba(30,25,18,.13)');gg.addColorStop(1,'rgba(30,25,18,0)');g.fillStyle=gg;g.fillRect(sx,0,sw,H*(.3+R_()*.6))}
+   for(let i=0;i<W*.5;i++){g.fillStyle=R_()<.5?'rgba(0,0,0,.07)':'rgba(255,255,255,.05)';g.fillRect(R_()*W,R_()*H,1+R_()*1.6,1+R_()*1.6)}};
+  const face=canvasTex(TW,TH_,(g,W,H)=>{if(st===1){/* підкладка темніша за фон, на ній — літери з товщиною */g.fillStyle=shade(bg||'#333',.55);g.fillRect(0,0,W,H);g.fillStyle='rgba(255,255,255,.06)';g.fillRect(0,0,W,H*.08);}
+   else{const gr=g.createLinearGradient(0,0,0,H);gr.addColorStop(0,shade(bg||'#c8102e',1.08));gr.addColorStop(1,shade(bg||'#c8102e',.9));g.fillStyle=gr;g.fillRect(0,0,W,H);
+    if(st===2){g.strokeStyle=shade(fg||'#fff',.95);g.globalAlpha=.55;g.lineWidth=H*.035;g.strokeRect(H*.09,H*.09,W-H*.18,H-H*.18);g.globalAlpha=1}}
+   const fs=fit(g,W,H,st===1?.62:.56);g.textAlign='center';g.textBaseline='middle';const cy=H/2+H*.03;
+   if(st===1){for(let d=Math.max(2,H*.05);d>0;d-=1){g.fillStyle=shade(fg||'#fff',.45);g.fillText(text,W/2+d*.6,cy+d)}}
+   else{g.fillStyle='rgba(0,0,0,.28)';g.fillText(text,W/2+H*.015,cy+H*.025)}
+   g.fillStyle=fg||'#fff';g.fillText(text,W/2,cy);wear(g,W,H)});face.wrapS=face.wrapT=THREE.ClampToEdgeWrapping;
+  let em=face;if(st===1)em=canvasTex(TW,TH_,(g,W,H)=>{g.fillStyle='#000';g.fillRect(0,0,W,H);fit(g,W,H,.62);g.textAlign='center';g.textBaseline='middle';g.fillStyle=fg||'#fff';g.fillText(text,W/2,H/2+H*.03)});
+  em.wrapS=em.wrapT=THREE.ClampToEdgeWrapping;
+  const fm=new THREE.MeshLambertMaterial({map:face,emissive:0xffffff,emissiveMap:em,emissiveIntensity:0});if(glow!==false)SIGNS.push(fm);
+  M={fm,fr:mat(st===0?SIGNFR[(h0>>>7)%4]:st===1?SIGNFR[2]:SIGNFR[1])};SIGNXC.set(key,M)}
+ const h=w/4,d=st===0?.2:st===1?.07:.05,gr=new THREE.Group();const geo=new THREE.BoxGeometry(w,h,d);geo.clearGroups();geo.addGroup(0,24,0);geo.addGroup(24,12,1);/* 2 виклики відмальовки: рамка (4 боки) і лице (перед і зад) */gr.add(new THREE.Mesh(geo,[M.fr,M.fm]));
+ if(off&&off>d/2+.05){/* кріплення до стіни: рейка позаду (один виклик) */const L=off-d/2;const k=new THREE.Mesh(new THREE.BoxGeometry(w*.8,.06,L),M.fr);k.position.set(0,h*.15,-d/2-L/2);gr.add(k)}
+ gr.position.set(x,y,z);gr.rotation.y=ry||0;scene.add(gr);(window.__signX||(window.__signX=[])).push([text,st,+x.toFixed(1),+z.toFixed(1),+(ry||0).toFixed(2)]);return gr}
 
 // ---------- текстуры фасадов (одна плитка = 16 м × 1 этаж) ----------
 const FMATS=[];const FC={};

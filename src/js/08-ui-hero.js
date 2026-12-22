@@ -220,7 +220,7 @@ function ohOpen(oh,wd,min){if(!oh)return null;oh=oh.trim();if(oh==='24/7')return
    if(b>a){if((!days||days.has(wd))&&min>=a&&min<b)open=true}else{if((!days||days.has(wd))&&min>=a)open=true;if((!days||prev)&&min<b)open=true}}
   if(seen&&(!days||days.has(wd)||open))res=open}
  return res===null&&anyD?false:res}
-function gameWeekday(){return(new Date(new Date().getFullYear(),MONTH-1,DAYNUM+S.day-1).getDay()+6)%7}
+function gameWeekday(){return(new Date(new Date().getFullYear(),GMONTH-1,DAYNUM+S.day-1).getDay()+6)%7}
 const OHRU=oh=>oh.replace(/Mo/g,'Пн').replace(/Tu/g,'Вт').replace(/We/g,'Ср').replace(/Th/g,'Чт').replace(/Fr/g,'Пт').replace(/Sa/g,'Сб').replace(/Su/g,'Вс').replace(/off/g,'выходной').replace('24/7','круглосуточно');
 function invAdd(n){S.inv=S.inv||{};S.inv[n]=(S.inv[n]||0)+1}
 function bagMenu(){const e=Object.entries(S.inv||{});openMenu('СУМКА',e.length?e.map(([n,c])=>esc(n)+(c>1?' ×'+c:'')).join('<br>'):'Пока пусто. Покупки из магазинов попадают сюда.',[['Закрыть',null]])}
