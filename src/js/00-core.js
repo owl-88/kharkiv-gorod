@@ -16,7 +16,7 @@ scene.fog=new THREE.Fog(0xc9d3dd,110,LITE?380:820);
 const hemi=new THREE.HemisphereLight(0xe4ecf5,0x7a838c,0.75);scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xfff0dc,1.0);sun.castShadow=!LITE;sun.shadow.mapSize.set(LITE||MOB?1024:2048,LITE||MOB?1024:2048);
 {const c=sun.shadow.camera;c.left=-95;c.right=95;c.top=95;c.bottom=-95;c.near=10;c.far=700;}sun.shadow.bias=-0.0006;sun.shadow.normalBias=.03;/* тіні не відриваються від бордюрів */scene.add(sun);scene.add(sun.target);
-const skyU={top:{value:new THREE.Color(0x6f93bf)},bot:{value:new THREE.Color(0xdfe6ee)},sunD:{value:new THREE.Vector3(.4,.6,.3)},sunC:{value:new THREE.Color(0xfff0dc)},cT:{value:0},cov:{value:.5},cDay:{value:1}};
+const skyU={top:{value:new THREE.Color(0x6f93bf)},bot:{value:new THREE.Color(0xdfe6ee)},sunD:{value:new THREE.Vector3(.4,.6,.3)},sunC:{value:new THREE.Color(0xfff0dc)},cT:{value:0},cov:{value:.5},cDay:{value:1},cN:{value:0}};
 /* небо: градієнт + сонце + кучеві хмари (fbm), що повільно пливуть; нижня сторона хмар темніша, край — підсвічений сонцем */
 const sky=new THREE.Mesh(new THREE.SphereGeometry(LITE?370:560,32,16),new THREE.ShaderMaterial({uniforms:skyU,side:THREE.BackSide,depthWrite:false,fog:false,
  vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
@@ -24,17 +24,17 @@ const sky=new THREE.Mesh(new THREE.SphereGeometry(LITE?370:560,32,16),new THREE.
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #endif
-uniform vec3 top;uniform vec3 bot;uniform vec3 sunD;uniform vec3 sunC;uniform float cT;uniform float cov;uniform float cDay;varying vec3 vP;
+uniform vec3 top;uniform vec3 bot;uniform vec3 sunD;uniform vec3 sunC;uniform float cT;uniform float cov;uniform float cDay;uniform float cN;varying vec3 vP;
  /* хеш без sin і великих чисел: на телефонах з mediump-точністю старий хеш переповнювався (NaN) і хмари ставали чорними плямами */float hs(vec2 p){p=mod(p,289.);vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
  float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);}
  float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<${LITE||MOB?4:6};i++){v+=a*ns(p);p=p*2.03+vec2(1.7,9.2);a*=.5;}return v;}
  void main(){vec3 d=normalize(vP);float h=clamp(d.y*1.8+0.02,0.,1.);vec3 col=mix(bot,top,h);
-  float sd=max(dot(d,normalize(sunD)),0.);col+=sunC*(pow(sd,600.)*3.*cDay+pow(sd,12.)*.18*cDay);
+  float sd=max(dot(d,normalize(sunD)),0.);col+=sunC*(pow(sd,600.)*3.*cDay+pow(sd,12.)*.18*cDay);col+=vec3(.11,.065,.035)*cN*(1.-smoothstep(-.05,.3,d.y));/* заграва міста над обрієм */
   if(d.y>0.){/* купчасті хмари як на образцах: великі, з чітким краєм, світлий бік до сонця, сірий низ (вибірка густини в бік сонця — самотінь) */
    vec2 uv=d.xz/(d.y+.1)*.6+vec2(cT*.009,cT*.003);float n2=fbm(uv*1.7+vec2(5.,3.));float n=fbm(uv+vec2(n2-.5)*.55);float dn=n*.8+n2*.3;
    float c=smoothstep(1.-cov,1.-cov+.055,dn);vec2 sv=normalize(sunD.xz+vec2(1e-4))*.07;float dl=fbm(uv+sv+vec2(n2-.5)*.55)*.8+n2*.3;
    float thick=smoothstep(1.-max(cov,.02),1.06,dn);float sh=clamp((dl-dn)*3.2+thick*.55,0.,1.);
-   vec3 lit=mix(vec3(.62,.66,.72),vec3(1.04,1.04,1.03),cDay)*mix(vec3(1.),sunC,.1*(1.-cDay)+.04);vec3 shade=mix(vec3(.16,.18,.24),vec3(.5,.55,.64),cDay);/* образці: білі купчасті хмари з сірою тінню знизу, не бежеві */
+   vec3 lit=mix(vec3(.62,.66,.72),vec3(1.04,1.04,1.03),cDay)*mix(vec3(1.),sunC,.1*(1.-cDay)+.04);vec3 shade=mix(vec3(.16,.18,.24),vec3(.5,.55,.64),cDay);lit=mix(lit,vec3(.25,.215,.2),cN);shade=mix(shade,vec3(.1,.095,.105),cN);/* ніч: хмари темні, знизу трохи підсвічені містом *//* образці: білі купчасті хмари з сірою тінню знизу, не бежеві */
    vec3 cc=mix(lit,shade,sh)+sunC*pow(sd,5.)*.45*cDay*(1.-sh)*(1.-c*.5);cc=mix(cc,bot,(1.-smoothstep(0.,.22,d.y))*.45);
    float fade=smoothstep(0.,.14,d.y);col=mix(col,cc,c*fade*.96);}
   gl_FragColor=vec4(col,1.);}`}));scene.add(sky);if(!LITE)sky.scale.setScalar(Math.min(1,CAMFAR*.85/560));/* купол неба ближче за дальню площину камери (ПК 500 м) */
