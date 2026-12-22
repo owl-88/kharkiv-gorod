@@ -22,7 +22,7 @@ const ORN={pos:[],col:[]};function ornRing(p,y0,h,low,base){let ar=0;for(let i=0
  ring(.07,y0-.3,y0+.55,D2)/* цоколь */}
 /* об'ємні вікна звичайних класичних і сталінських будинків: підвіконня (зимою зі снігом), бічні лиштви, над вікнами класики — сандрик; стоять точно над намальованими вікнами фасадної текстури (крок 4 м, поверх 3,3 м) */
 function winRing(p,y0,low,h,base,style,all){if(style==='stalinP')style='stalin';if(style!=='classic'&&style!=='stalin')return;let ar=0;for(let i=0;i<p.length;i++){const q=p[i],n=p[(i+1)%p.length];ar+=q[0]*n[1]-n[0]*q[1]}const sg=ar>0?-1:1;
- const C=new THREE.Color(base),T=C.clone().lerp(new THREE.Color(0xf4f0e6),.55),F=new THREE.Color(style==='stalin'?0xebe5d9:0xf3eee4),S=WINTER?new THREE.Color(0xf2f5f8):T,U=T.clone().multiplyScalar(.72),P=ORN.pos,K=ORN.col;
+ const C=new THREE.Color(base),T=C.clone().lerp(new THREE.Color(0xf4f0e6),.55),F=new THREE.Color(style==='stalin'?0xddd6c8:0xe9e3d7),S=WINTER?new THREE.Color(0xf2f5f8):T,U=T.clone().multiplyScalar(.72),P=ORN.pos,K=ORN.col;
  const q4=(a,b,c,d,col)=>{for(const v of[a,b,c,a,c,d]){P.push(v[0],v[1],v[2]);K.push(col.r,col.g,col.b)}};
  /* брусок уздовж стіни: s0..s1 по стіні, висота ya..yb, виступ d; лице, верх, низ і торці */
  const bar=(ax,az,ux,uz,nx,nz,s0,s1,ya,yb,d,cf,ct)=>{const X=(s,o)=>ax+ux*s+nx*o,Z=(s,o)=>az+uz*s+nz*o;

@@ -1,10 +1,10 @@
 
 function houseKit(b,K){if(K.h)b.h=K.h;const p=b.p,H=b.h;let cx=0,cz=0;for(const q of p){cx+=q[0];cz+=q[1]}cx/=p.length;cz/=p.length;const y0=EXB!=null?EXB:(HG?THmin(p):0);
  const gf=K.gf||Math.min(5,Math.max(3.4,H*.2)),att=K.att||.9;const W=hx3(K.wall),T=hx3(K.trim||'#f1ece2'),B=hx3(K.base||K.wall),DK=hx3('#2a2623'),RS=hx3(K.rust||'#000');const Gm={pos:[],nor:[],col:[],idx:[],lin:0},Gg={pos:[],nor:[],col:[],idx:[]};
- const wm=new THREE.MeshLambertMaterial({color:K.wall,map:plasterT()});if(!K.noWall)extrude(p,0,H,[roofM,wm]);if(K.base&&K.base!==K.wall)extrude(p,0,gf,[roofM,new THREE.MeshLambertMaterial({color:K.base,map:plasterT(),polygonOffset:true,polygonOffsetFactor:-.5,polygonOffsetUnits:-1})]);
- const nf=Math.max(1,Math.round((H-gf-att)/(K.fh||3.4))),fh=(H-gf-att)/nf;const GL=hx3('#22313b');
+ /* стіни — з фактурою штукатурки й рельєфом (stuccoMat, 00-core), а не однотонні «пластикові» (скарга власника 21.12) */const wm=stuccoMat(K.wall);if(!K.noWall)extrude(p,0,H,[roofM,wm]);if(K.base&&K.base!==K.wall)extrude(p,0,gf,[roofM,stuccoMat(K.base,{polygonOffset:true,polygonOffsetFactor:-.5,polygonOffsetUnits:-1})]);
+ const nf=Math.max(1,Math.round((H-gf-att)/(K.fh||3.4))),fh=(H-gf-att)/nf;const GL=hx3('#22313b');const RV=mulberry(Math.round(cx*13+cz*7)|0);
  for(let i=0;i<p.length;i++){const A=p[i],C=p[(i+1)%p.length],L=Math.hypot(C[0]-A[0],C[1]-A[1]);if(L<2.4)continue;const ux=(C[0]-A[0])/L,uz=(C[1]-A[1])/L;let nx=-uz,nz=ux;if(pip((A[0]+C[0])/2+nx*.4,(A[1]+C[1])/2+nz*.4,p)){nx=-nx;nz=-nz}
-  const at=(u,y,e)=>[A[0]+ux*u+nx*e,y,A[1]+uz*u+nz*e];const box=(u,y,e,w,h,d,c)=>{const q=at(u,y,e);oBox(Gm,q[0],q[1],q[2],ux,uz,nx,nz,w,h,d,c)};const gq=(u,y,w,h)=>{/* скло на 3,5 см від стіни; рами й наличники виступають на 3–4 см перед склом — без z-конфлікту по краях */const q=at(u,y,.035);oQuad(Gg,q[0],q[1],q[2],ux,uz,nx,nz,w,h,GL)};
+  const at=(u,y,e)=>[A[0]+ux*u+nx*e,y,A[1]+uz*u+nz*e];const box=(u,y,e,w,h,d,c)=>{const q=at(u,y,e);const v=.94+RV()*.07;/* ліпнина не ідеально однакова: ±3–4 % тону — не «пластик» */oBox(Gm,q[0],q[1],q[2],ux,uz,nx,nz,w,h,d,[c[0]*v,c[1]*v,c[2]*v])};const gq=(u,y,w,h)=>{/* скло на 3,5 см від стіни; рами й наличники виступають на 3–4 см перед склом — без z-конфлікту по краях */const q=at(u,y,.035);oQuad(Gg,q[0],q[1],q[2],ux,uz,nx,nz,w,h,GL)};
   const street=roadDist((A[0]+C[0])/2+nx*5,(A[1]+C[1])/2+nz*5)<16;const bayW=K.bay||3.2;const n=Math.max(1,Math.round(L/bayW)),bw=L/n;
   // карниз, парапет, пояс над першим поверхом
   box(L/2,H-att+.22,.25,L+.5,.44,.5,T);box(L/2,H-att+.5,.36,L+.7,.14,.72,T);box(L/2,gf,.1,L+.2,.22,.2,T);
@@ -30,7 +30,7 @@ function houseKit(b,K){if(K.h)b.h=K.h;const p=b.p,H=b.h;let cx=0,cz=0;for(const 
  const gM=geoFrom(Gm);const mm=new THREE.Mesh(gM,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}));mm.position.y=y0;mm.userData.dr=1;mm.castShadow=mm.receiveShadow=true;scene.add(mm);
  const gG=geoFrom(Gg);const gm2=new THREE.Mesh(gG,new THREE.MeshPhongMaterial({color:0xffffff,vertexColors:true,shininess:90,specular:0x8899aa,side:THREE.DoubleSide}));gm2.position.y=y0;gm2.userData.dr=1;scene.add(gm2)}
 // ярус вежі горсовету: білий камінь, пілястри, високі вікна між ними, пояс із рослинним ліпним фризом (розетки), карниз
-function towerKit(b,from,to){const p=b.p;extrude(p,from,to,[mat(0xefece4),new THREE.MeshLambertMaterial({color:0xefece4,map:plasterT()})]);const y0=(EXB!=null?EXB:0);const G={pos:[],nor:[],col:[],idx:[]},Gg={pos:[],nor:[],col:[],idx:[]};const T=hx3('#f7f5ef'),O=hx3('#e2ded4'),GL=hx3('#2a3640');
+function towerKit(b,from,to){const p=b.p;extrude(p,from,to,[mat(0xefece4),stuccoMat('#efece4')]);const y0=(EXB!=null?EXB:0);const G={pos:[],nor:[],col:[],idx:[]},Gg={pos:[],nor:[],col:[],idx:[]};const T=hx3('#f7f5ef'),O=hx3('#e2ded4'),GL=hx3('#2a3640');
  for(let i=0;i<p.length;i++){const A=p[i],C=p[(i+1)%p.length],L=Math.hypot(C[0]-A[0],C[1]-A[1]);if(L<2)continue;const ux=(C[0]-A[0])/L,uz=(C[1]-A[1])/L;let nx=-uz,nz=ux;if(pip((A[0]+C[0])/2+nx*.4,(A[1]+C[1])/2+nz*.4,p)){nx=-nx;nz=-nz}
   const at=(u,y,e)=>[A[0]+ux*u+nx*e,y,A[1]+uz*u+nz*e];const box=(u,y,e,w,h,d,c)=>{const q=at(u,y,e);oBox(G,q[0],q[1],q[2],ux,uz,nx,nz,w,h,d,c)};const n=Math.max(1,Math.round(L/2.6)),bw=L/n,H=to-from;
   for(let k=0;k<=n;k++)box(k*bw,from+H*.4,.1,.42,H*.8,.2,T);for(let k=0;k<n;k++){const u=(k+.5)*bw;const q=at(u,from+H*.36,.03);oQuad(Gg,q[0],q[1],q[2],ux,uz,nx,nz,bw*.42,H*.46,GL);box(u,from+H*.36-H*.24,.12,bw*.6,.12,.24,T)}

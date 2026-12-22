@@ -773,6 +773,40 @@
     if (grey > 60) add('derzh_grey_block', { where: 'портал метро «Держпром»', why: 'одна сіра деталь без текстури займає зверху ' + grey + ' м² і стоїть вище землі на 1 м і більше (сірий блок)', x: r1(g.position.x), z: r1(g.position.z) });
   });
 
+  /* ---- facade_flat: «пластикові» фасади (власник 21.12: «Что за пластиковые фасады?», «Фасады 11 были лучше»). Промінь з тротуару в стіну будинку
+     (верхні поверхи, найдовша стіна): матеріал стіни має мати карту фактури (map) з видимою зернистістю/плямами самої стіни (вікна не рахуються —
+     беремо пікселі, близькі до медіанного тону), а на ПК — ще й рельєф (normalMap/bumpMap). Одна знахідка на матеріал. ---- */
+  const texVar = (() => { const C = new Map(); return t => { if (!t || !t.image) return null; if (C.has(t.image)) return C.get(t.image); const im = t.image; let r = null;
+    try { let cv = im; if (!im.getContext) { cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height; cv.getContext('2d').drawImage(im, 0, 0); }
+      const w = cv.width, h = cv.height, d = cv.getContext('2d').getImageData(0, 0, w, h).data, L = new Float32Array(w * h); for (let i = 0; i < w * h; i++) L[i] = d[i * 4] * .3 + d[i * 4 + 1] * .59 + d[i * 4 + 2] * .11;
+      const srt = Float32Array.from(L).sort(), M = srt[srt.length >> 1]; let n = 0, s1 = 0, s2 = 0; for (const v of L) if (Math.abs(v - M) < 35) { n++; s1 += v; s2 += v * v; }
+      const mu = s1 / n, sd = Math.sqrt(Math.max(0, s2 / n - mu * mu)); r = { cv: sd / Math.max(1, mu), wall_share: n / L.length }; } catch (e) { r = { err: String(e).slice(0, 80) }; }
+    C.set(t.image, r); return r; }; })();
+  step('facade_flat', () => {
+    scene.updateMatrixWorld(true); const MS = []; /* лише окремі стіни: злиті на все місто деталі з вершинними кольорами (карнизи, дахи, лиштви) і величезні поверхні (рельєф, дороги) пропускаємо — промінь крізь них дуже повільний, а стіна за ними та сама */
+    scene.traverse(o => { if (!o.isMesh || !o.visible || !o.geometry || o.isInstancedMesh || o.isSkinnedMesh) return; const ms = Array.isArray(o.material) ? o.material : [o.material]; if (ms.every(m => !m || m.vertexColors || m.transparent)) return; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); const s = o.geometry.boundingSphere.clone().applyMatrix4(o.matrixWorld); if (s.radius > 150) return; MS.push([o, s]); });
+    const IX = new Map(), CS = 40; for (const a of MS) { const s = a[1]; for (let i = Math.floor((s.center.x - s.radius) / CS); i <= Math.floor((s.center.x + s.radius) / CS); i++) for (let j = Math.floor((s.center.z - s.radius) / CS); j <= Math.floor((s.center.z + s.radius) / CS); j++) { const k = i + ',' + j; (IX.get(k) || IX.set(k, []).get(k)).push(a[0]); } }
+    const rc = new THREE.Raycaster(); const seen = new Map(); let n = 0, hit = 0;
+    const L = D.b.filter(b => !b.hid && !b.part && b.h >= 7 && b.p.length >= 3 && b.p.length <= 40 && !(b.m > 0));
+    for (let bi = 0; bi < L.length; bi += Math.max(1, Math.floor(L.length / 300))) { const b = L[bi], p = b.p; let A = null, B = null, best = 0;
+      for (let i = 0; i < p.length; i++) { const a = p[i], c = p[(i + 1) % p.length], l = Math.hypot(c[0] - a[0], c[1] - a[1]); if (l > best) { best = l; A = a; B = c; } }
+      if (best < 6) continue; const mx = (A[0] + B[0]) / 2, mz = (A[1] + B[1]) / 2; let nx = -(B[1] - A[1]) / best, nz = (B[0] - A[0]) / best; if (pip(mx + nx * .5, mz + nz * .5, p)) { nx = -nx; nz = -nz; }
+      const y = TH(mx + nx * 2, mz + nz * 2) + Math.min(b.h * .62, b.h - 2.5); const cand = (IX.get(Math.floor(mx / CS) + ',' + Math.floor(mz / CS)) || []).filter(o => { const s = o.geometry.boundingSphere; const c = s.center.clone().applyMatrix4(o.matrixWorld); return Math.hypot(c.x - mx, c.z - mz) < s.radius * o.matrixWorld.getMaxScaleOnAxis() + 4; }); n++;
+      for (const off of [-1.3, 0, 1.7]) { const ux = (B[0] - A[0]) / best, uz = (B[1] - A[1]) / best; rc.set(new THREE.Vector3(mx + ux * off + nx * 2.5, y, mz + uz * off + nz * 2.5), new THREE.Vector3(-nx, 0, -nz)); rc.far = 3.3;
+        const hs = rc.intersectObjects(cand, false); const h = hs.find(q => { const m = Array.isArray(q.object.material) ? q.object.material[q.face.materialIndex] : q.object.material; return m && !m.vertexColors && !m.transparent; }); if (!h) continue;
+        if (h.object.geometry.type === 'PlaneGeometry' || (typeof SIGNS !== 'undefined' && SIGNS.includes(Array.isArray(h.object.material) ? h.object.material[h.face.materialIndex] : h.object.material))) continue; /* вивіска чи афіша перед стіною — не стіна */
+        const m = Array.isArray(h.object.material) ? h.object.material[h.face.materialIndex] : h.object.material; if (Math.abs(h.face.normal.y) > .5) continue; hit++;
+        const why = [];
+        if (!m.map) why.push('однотонна стіна без фактури (колір #' + (m.color ? m.color.getHexString() : '?') + ')');
+        else { const v = texVar(m.map); if (v && v.cv != null && v.cv < .04) why.push('фактура стіни майже однотонна: розкид тону ' + (v.cv * 100).toFixed(1) + ' % (треба від 4 %)'); }
+        if (!window.__MOB && !(m.normalMap || m.bumpMap)) why.push('без рельєфу (немає normalMap/bumpMap)');
+        if (why.length) { const k = m.uuid; const it = seen.get(k); if (it) it.walls++; else seen.set(k, { building: bName(b), why: why.join('; '), walls: 1, x: r1(mx), z: r1(mz) }); }
+        break; } }
+    info.facade_flat = { buildings: n, walls_hit: hit, bad_materials: seen.size };
+    if (n > 50 && hit < n * .3) add('test_broken', { step: 'facade_flat', error: 'промінь влучив у стіну лише ' + hit + ' з ' + n + ' будинків' });
+    for (const it of seen.values()) add('facade_flat', it);
+  });
+
   // повертаємо сцену й гравця як були
   for (const f of undo.reverse()) { try { f(); } catch (e) {} }
   try { if (__met.on) metExit(); P.position.copy(p0); } catch (e) {}
