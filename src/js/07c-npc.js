@@ -79,7 +79,7 @@ function pnCarFollow(c,dt){const g=c.g,v=c.sp||0;
  const ex=A[0]-g.position.x,ez=A[1]-g.position.z;if(ex*ex+ez*ez>((c.hErr||0)>1?625:64)||c.place0){/* щойно з'явилась / телепорт — одразу на смугу */c.place0=0;g.position.x=A[0];g.position.z=A[1];g.rotation.y=Math.atan2(A[2],A[3]);return}
  const hd=g.rotation.y,fx=Math.sin(hd),fz=Math.cos(hd);let da=Math.atan2(T[0]-g.position.x,T[1]-g.position.z)-hd;da=Math.atan2(Math.sin(da),Math.cos(da));
  /* розворот і крутий поворот (точка смуги збоку чи позаду, відео користувача 21.12: Тесла розверталась посеред перехрестя й їхала боком через смуги): кузов не ковзає вбік, а повільно їде дугою з повним кермом, поки не стане вздовж смуги; точка смуги тим часом чекає (aiCar стримує c.sp за c.hErr) */
- const big=Math.abs(da)>1.1;c.hErr=Math.abs(da);const al=ex*fx+ez*fz,lt=ex*fz-ez*fx;const vb=big?((c.lead==null||c.lead>3)&&!(c.stun>0)?Math.max(v,1.6):0):Math.max(0,v+Math.max(-2,Math.min(2,al*1.2)));
+ const big=Math.abs(da)>1.1;c.hErr=Math.abs(da);const al=ex*fx+ez*fz,lt=ex*fz-ez*fx;const vb=big?((c.lead==null||c.lead>3||c.ign>0)&&!(c.stun>0)?Math.max(v,1.6):0):Math.max(0,v+Math.max(-2,Math.min(2,al*1.2)));
  const wb=Math.max(2.3,(c.L||4.2)*.6),wmax=Math.min(Math.max(vb,.3)/wb*Math.tan(.6),4.2/Math.max(vb,1))+.02;let w=big?(da>=0?wmax:-wmax):Math.max(-wmax,Math.min(wmax,2*Math.max(v,.6)*Math.sin(da)/La));
  if(vb<.05)w=0;g.rotation.y=hd+w*dt;/* бічне доведення до смуги — лише дрібне й повільне (≤0,3 м/с), як підрулювання; велике відхилення виправляє кермо */const sl=big?0:Math.max(-.3,Math.min(.3,lt*.8));
  g.position.x+=Math.sin(g.rotation.y)*vb*dt+fz*sl*dt;g.position.z+=Math.cos(g.rotation.y)*vb*dt-fx*sl*dt;c.bv=vb;
@@ -248,11 +248,11 @@ function pnCarSep(c){if(!c.ai||c.kind==='tram')return;const g=c.g,L=c.L||4.2,W=c
   const h=pnOBB(g.position.x,g.position.z,g.rotation.y,L,W,o);if(!h)continue;any=true;const nx=-h.n[0],nz=-h.n[1];/* n — від o до c; d = від c до o */
   const vc=c.kv?[c.kv[0],c.kv[1]]:[Math.sin(g.rotation.y)*(c.sp||0),Math.cos(g.rotation.y)*(c.sp||0)];const ov2=o.kv?o.kv:o===inCar&&o.vx!=null?[Math.sin(o.g.rotation.y)*o.vx,Math.cos(o.g.rotation.y)*o.vx]:[Math.sin(o.g.rotation.y)*(o.sp||0),Math.cos(o.g.rotation.y)*(o.sp||0)];
   const vrel=(vc[0]-ov2[0])*nx+(vc[1]-ov2[1])*nz;const mov=o.ai&&!o.cop&&o!==inCar&&o.kind!=='tram';
-  if(vrel>.05){/* наближаються: гасимо зближення (непружно), половину — іншій машині */if(c.kv){c.kv[0]-=nx*vrel*(mov?.5:1);c.kv[1]-=nz*vrel*(mov?.5:1)}else{c.sp=0;c.stun=Math.max(c.stun||0,1.5)}
+  if(vrel>.05){/* наближаються: гасимо зближення (непружно), половину — іншій машині */if(c.kv){c.kv[0]-=nx*vrel*(mov?.5:1);c.kv[1]-=nz*vrel*(mov?.5:1)}else if(c.ign>0&&vrel<3){/* розʼїжджається із затору (aiCar): лише розводимо кузови */}else{c.sp=0;c.stun=Math.max(c.stun||0,1.5)}
    if(mov&&vrel>.8)pnCarKick(o,-nx,-nz,vrel*.5/.45,g.position.x+nx*L*.3,g.position.z+nz*L*.3);c.sepHit=(c.sepHit||0)+1}
   const push=h.d+.02,sh=mov?.5:1;g.position.x-=nx*push*sh;g.position.z-=nz*push*sh;if(mov){o.g.position.x+=nx*push*(1-sh);o.g.position.z+=nz*push*(1-sh)}}
   /* припарковані (не в CARS): нерухомі — відсувається лише ця машина */
   if(typeof PARKED!=='undefined')for(const q of PARKED){if(Math.abs(q[0]-g.position.x)>8||Math.abs(q[1]-g.position.z)>8)continue;const o=pnPk(q);
    const h=pnOBB(g.position.x,g.position.z,g.rotation.y,L,W,o);if(!h)continue;any=true;const nx=-h.n[0],nz=-h.n[1];const vc=c.kv?c.kv:[Math.sin(g.rotation.y)*(c.sp||0),Math.cos(g.rotation.y)*(c.sp||0)];const vr=vc[0]*nx+vc[1]*nz;
-   if(vr>.05){if(c.kv){c.kv[0]-=nx*vr;c.kv[1]-=nz*vr}else{c.sp=0;c.stun=Math.max(c.stun||0,1.5)}}g.position.x-=nx*(h.d+.02);g.position.z-=nz*(h.d+.02)}
+   if(vr>.05){if(c.kv){c.kv[0]-=nx*vr;c.kv[1]-=nz*vr}else if(c.ign>0&&vr<3){}else{c.sp=0;c.stun=Math.max(c.stun||0,1.5)}}g.position.x-=nx*(h.d+.02);g.position.z-=nz*(h.d+.02)}
   if(!any)break}}

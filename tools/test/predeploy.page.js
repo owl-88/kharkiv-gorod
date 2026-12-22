@@ -788,13 +788,14 @@
   /* ---- objects_on_road: предмети на проїжджій частині (головний повтор, 7+ разів; останній — майдан Свободи 21.12 після розширення асфальту).
      Основа предмета не на асфальті глибше 0,3 м від бордюру за ПІДСУМКОВОЮ геометрією: смуги доріг (carEdge), латки перехресть (D.fill),
      площі-проїжджа частина OSM area:highway (CWALL, зокрема асфальт майдану CWASP). Предмети: павільйони зупинок, знаки, опори розтяжок,
-     світлофори, кіоски, лавки, урни, ліхтарі (точки OSM після відсуву) і відрізки огорож. Порог 0. ---- */
+     світлофори, кіоски, лавки, урни, ліхтарі (точки OSM після відсуву), опори тролейбусної мережі (баг owl 22.12: посеред майдану Свободи) і відрізки огорож. Порог 0. ---- */
   step('objects_on_road', () => {
     const deep = (x, z) => carEdge(x, z) < -0.3 ? 'смуга дороги' : inCWAll(x, z, 0.3) ? 'асфальт площі (area:highway)' : (typeof inFill === 'function' && inFill(x, z) && carEdge(x, z) < 0) ? 'латка перехрестя' : null;
     const cnt = {}; const chk = (what, x, z, extra) => { cnt[what] = (cnt[what] || 0) + 1; const w = deep(x, z); if (w) add('objects_on_road', Object.assign({ what, where: w, x: r1(x), z: r1(z) }, extra || {})); };
     for (const [x, z, n] of window.__stopPos || []) chk('зупинка', x, z, n ? { name: n } : null);
     for (const [x, z] of window.__signPos || []) chk('знак', x, z);
     for (const [x, z] of window.__polePos || []) chk('опора розтяжки', x, z);
+    { const tn = window.__trollNet; for (const [x, z] of (tn && tn.tp) || []) chk('опора тролейбусної мережі', x, z); if (!tn || !(tn.tp || []).length) add('test_broken', { step: 'objects_on_road', error: 'не знайдено опор тролейбусної мережі' }); }
     for (const s of (typeof SGN !== 'undefined' ? SGN : [])) if (s.px != null) chk('світлофор', s.px, s.pz);
     for (const q of window.__kx || []) chk('кіоск', q[0], q[1]);
     for (const p of D.pts) if (['bench', 'bin', 'lamp', 'kiosk', 'vending'].includes(p.t)) chk({ bench: 'лавка', bin: 'урна', lamp: 'ліхтар', kiosk: 'кіоск OSM', vending: 'автомат' }[p.t], p.x, p.z);
@@ -844,6 +845,31 @@
           if (a.ai) for (const q of PQ) { if (Math.abs(q[0] - a.g.position.x) > 6 || Math.abs(q[1] - a.g.position.z) > 6) continue; const d = ovl(a, pk(q)); const key = i + ':p' + q.ii + q[5]; if (d > .15) { seen.add(key); run.set(key, (run.get(key) || 0) + 1); if (run.get(key) === 11) { n++; if (n <= 5) add('car_overlap', { case: '40 с трафіку', why: `машина в'їхала в припарковану на ${r1(d)} м довше 0,5 с`, x: r1(a.g.position.x), z: r1(a.g.position.z) }); } } } }
         for (const key of [...run.keys()]) if (!seen.has(key)) run.delete(key); }
       if (!PQ.length) add('test_broken', { step: 'car_overlap', error: 'не видно припаркованих машин (__PARKED)' }); res.city = { cars: AI.length, trams: TR.length, parked: PQ.length, pairs_over_05s: n, worst_m: r1(worst) }; }
+  });
+
+  /* ---- car_jam: купа машин, що завмерла (баг owl 22.12, перехрестя проспекту Науки: заїжджали на зайняте перехрестя, упиралися кузовами й стояли).
+     150 с трафіку всього міста без пішоходів і без героя на дорозі (щоб ніхто, крім машин, не тримав). Знахідка: машина стоїть поспіль понад 90 с не на червоне
+     світло, або 4+ машини стоять понад 45 с у колі 15 м наприкінці. Порог 0. ---- */
+  step('car_jam', () => {
+    const P = G.P, keep = [P.position.x, P.position.z];
+    const V = G.CARS.filter(c => c.g.visible && c !== window.inCar), AI = V.filter(c => c.ai && !c.cop), TR = V.filter(c => c.kind === 'tram');
+    if (AI.length < 20) { add('test_broken', { step: 'car_jam', error: 'мало машин міста: ' + AI.length }); return; }
+    const sv = G.CARS.map(c => ({ c, w: c.w, i: c.i, d: c.d, s: c.s, segL: c.segL, p: c.g.position.clone(), r: c.g.rotation.y, sp: c.sp, nx: c.nx, nxk: c.nxk }));
+    const pv = G.PEDS.map(p => p.g.visible); G.PEDS.forEach(p => p.g.visible = false); P.position.x += 5000;
+    const still = new Map(), long = new Map();
+    try {
+      for (let k = 0; k < 150 * 20; k++) {
+        for (const c of AI) aiCar(c, .05); for (const c of TR) { try { __tramTick(c, .05); } catch (e) {} }
+        for (const c of AI) { const t = (c.sp || 0) < .3 && !(c.sd >= 0) ? (still.get(c) || 0) + .05 : 0; still.set(c, t); if (t > 90 && !long.has(c)) long.set(c, [c.g.position.x, c.g.position.z]); }
+      }
+      let n = 0; for (const [c, q] of long) if (++n <= 8) add('car_jam', { case: 'стоїть понад 90 с', what: c.kind || 'машина', x: r1(q[0]), z: r1(q[1]) });
+      const st = AI.filter(c => (still.get(c) || 0) > 45), used = new Set(); let cl = 0;
+      for (const a of st) { if (used.has(a)) continue; const grp = st.filter(b => Math.hypot(b.g.position.x - a.g.position.x, b.g.position.z - a.g.position.z) < 15); if (grp.length >= 4) { grp.forEach(b => used.add(b)); if (++cl <= 5) add('car_jam', { case: 'купа машин стоїть понад 45 с', cars: grp.length, x: r1(a.g.position.x), z: r1(a.g.position.z) }); } }
+      info.car_jam = { cars: AI.length, trams: TR.length, over90: long.size, over45_end: st.length, clusters: cl };
+    } finally {
+      G.PEDS.forEach((p, i) => p.g.visible = pv[i]); P.position.x = keep[0]; P.position.z = keep[1];
+      for (const k of sv) { Object.assign(k.c, { w: k.w, i: k.i, d: k.d, s: k.s, segL: k.segL, sp: k.sp, nx: k.nx, nxk: k.nxk, kv: null, kw: 0, stun: 0, ign: 0, jt: 0 }); k.c.g.position.copy(k.p); k.c.g.rotation.y = k.r; }
+    }
   });
 
   /* ---- майдан Свободи (21.12): бруківка на всій площі, без висячих доріг, з розміткою парковки, без сірого блоку в порталу «Держпрому» ---- */

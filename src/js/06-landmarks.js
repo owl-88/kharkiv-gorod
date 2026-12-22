@@ -922,18 +922,39 @@ function streetLife(){
  /* проводи — від рельєфу (раніше висота 6,1 м від нуля: на пагорбах, де земля вище, контактна мережа трамвая була під землею) */
  {const ls=new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(wp,3)),new THREE.LineBasicMaterial({color:0x1a1a1a}));ls.userData.dr=1;scene.add(ls)}
  inst(CYL8,pbrMat(0x3a4048,{metalness:.65,roughness:.45}),poles,(q,o)=>{o.position.set(q[0],3.3,q[1]);o.scale.set(.12,6.6,.12)});
- /* контактна мережа тролейбуса (образцы owl: «провода»): над вулицями маршрутів тролейбусів — по парі проводів над кожним напрямком (0,6 м між проводами),
-    провисають між поперечними розтяжками; розтяжки кожні ~32 м між двома опорами на краях тротуару */
- {const TR=new Set();for(const r of D.routes||[])if(r.k==='troll')for(const w of r.w)TR.add(String(w));const tw=[],tp=[];const SEG=8,SP=32;
+ /* контактна мережа тролейбуса (образцы owl і його знімки проспекту Науки та Трінклера 22.12): по парі проводів над кожним напрямком (0,6 м між ними), провисають між підвісами.
+    Опори кожні ~32 м — тільки на тротуарі біля бордюру, ніколи на проїжджій частині (баг owl 22.12: опори посеред майдану Свободи, бо смуга дороги вужча за асфальт площі).
+    Опора разом із ліхтарем: широка тумба внизу, сірий стовп, вигнутий кронштейн з лампою вгорі. Від опори над дорогою — горизонтальна консоль з підкосом, проводи висять під нею
+    на коротких підвісах; де дорога широка і консоль не дістає — поперечний трос між опорами з обох боків, проводи підвішені до нього. */
+ function trollPoleOK(x,z){if(blocked(x,z,.3)||roadDist(x,z)<.5||carEdge(x,z)<.5)return false;for(const[ox,oz]of[[0,0],[.5,0],[-.5,0],[0,.5],[0,-.5]])if(inCWAll(x+ox,z+oz,0)||inFill(x+ox,z+oz))return false;return true}
+ {const TR=new Set();for(const r of D.routes||[])if(r.k==='troll')for(const w of r.w)TR.add(String(w));const tw=[],tp=[],tub=[];const SEG=8,SP=32,ARM=7.5;let nArm=0,nSpan=0;
+  const tube=(ax,ay,az,bx,by,bz,rr)=>tub.push([ax,ay,az,bx,by,bz,rr]);
+  const pole=(x,z,tx,tz)=>{const g=TH(x,z);tube(x,g,z,x,g+1.1,z,.26);tube(x,g+1.1,z,x,g+8.3,z,.12);
+   /* ліхтар: кронштейн до дороги (tx,tz — до осі дороги), два відрізки дугою, і плафон */
+   tube(x,g+8.0,z,x+tx*.9,g+8.75,z+tz*.9,.05);tube(x+tx*.9,g+8.75,z+tz*.9,x+tx*1.9,g+8.85,z+tz*1.9,.05);tube(x+tx*1.75,g+8.78,z+tz*1.75,x+tx*2.35,g+8.78,z+tz*2.35,.13)};
   for(const r of D.roads){if(!TR.has(String(r.id))||r.p.length<2)continue;const hw=(r.w||10)/2,lo=Math.max(1.6,hw*.5);let acc=SP*.5;
    for(let i=1;i<r.p.length;i++){const a=r.p[i-1],b=r.p[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<.5)continue;const ux=(b[0]-a[0])/L,uz=(b[1]-a[1])/L,nx=-uz,nz=ux;const n=Math.max(1,Math.ceil(L/SEG));
     for(let k=0;k<n;k++){const t0=k/n,t1=(k+1)/n,x0=a[0]+(b[0]-a[0])*t0,z0=a[1]+(b[1]-a[1])*t0,x1=a[0]+(b[0]-a[0])*t1,z1=a[1]+(b[1]-a[1])*t1;const d0=acc,d1=acc+L/n;
      const sag=d=>.28*Math.sin(Math.PI*((d%SP)/SP));const y0=TH(x0,z0)+5.95-sag(d0),y1=TH(x1,z1)+5.95-sag(d1);
      for(const o of[-lo-.3,-lo+.3,lo-.3,lo+.3])tw.push(x0+nx*o,y0,z0+nz*o,x1+nx*o,y1,z1+nz*o);
-     acc+=L/n;if(Math.floor(d0/SP)!==Math.floor(acc/SP)){const q=(Math.floor(acc/SP)*SP-d0)/(L/n),cx=x0+(x1-x0)*q,cz=z0+(z1-z0)*q,po=hw+1.1;const L_=[cx-nx*po,cz-nz*po],R_=[cx+nx*po,cz+nz*po];
-      if(!blocked(L_[0],L_[1],.3)&&!blocked(R_[0],R_[1],.3)&&roadDist(L_[0],L_[1])>.4&&roadDist(R_[0],R_[1])>.4){tp.push(L_,R_);const yc=TH(cx,cz)+5.95;tw.push(L_[0],TH(L_[0],L_[1])+6.5,L_[1],cx-nx*lo,yc,cz-nz*lo, cx-nx*lo,yc,cz-nz*lo,cx+nx*lo,yc,cz+nz*lo, cx+nx*lo,yc,cz+nz*lo,R_[0],TH(R_[0],R_[1])+6.5,R_[1])}}}}}
-  if(tw.length){const ls=new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(tw,3)),new THREE.LineBasicMaterial({color:0x202224}));ls.userData.dr=1;ls.userData.trollNet=1;scene.add(ls);window.__trollNet={wires:tw.length/6,poles:tp.length,tp}}
-  inst(CYL8,pbrMat(0x3a4048,{metalness:.65,roughness:.45}),tp,(q,o)=>{o.position.set(q[0],3.4,q[1]);o.scale.set(.13,6.8,.13)})}
+     acc+=L/n;if(Math.floor(d0/SP)!==Math.floor(acc/SP)){const q=(Math.floor(acc/SP)*SP-d0)/(L/n),cx=x0+(x1-x0)*q,cz=z0+(z1-z0)*q;
+      /* шукаємо місце опори від бордюру назовні (до 30 м: на майдані Свободи тротуар далеко від осі) */
+      const side=sg=>{for(let po=hw+.7;po<=hw+30;po+=.4){const x=cx+sg*nx*po,z=cz+sg*nz*po;if(trollPoleOK(x,z))return{x,z,po}}return null};const S=[side(-1),side(1)];
+      if(!S[0]||!S[1])continue;const yw=TH(cx,cz)+5.95,ya=yw+.5;nSpan++;
+      const both=S.every(p=>p.po-(lo-.7)<=ARM);
+      S.forEach((p,si)=>{const sg=si?1:-1;tp.push([p.x,p.z]);pole(p.x,p.z,-sg*nx,-sg*nz);const gp=TH(p.x,p.z);
+       if(both){/* консоль з підкосом до пари проводів свого боку */const de=lo-.7,ex=cx+sg*nx*de,ez=cz+sg*nz*de;tube(p.x,gp+6.45,p.z,ex,ya,ez,.06);nArm++;
+        const A=p.po-de,mx=p.x-sg*nx*A*.45,mz=p.z-sg*nz*A*.45;tube(p.x,gp+5.35,p.z,mx,(gp+6.45+ya)/2,mz,.045);
+        for(const o of[lo-.3,lo+.3]){const wx=cx+sg*nx*o,wz=cz+sg*nz*o;tw.push(wx,ya,wz,wx,yw,wz)}}});
+      if(!both){/* поперечний трос між опорами, проводи висять на підвісах */const A=S[0],B=S[1],ga=TH(A.x,A.z)+6.7,gb=TH(B.x,B.z)+6.7;
+       const pts=[[A.x,ga,A.z]];for(const o of[-lo-.3,-lo+.3,lo-.3,lo+.3]){const wx=cx+nx*o,wz=cz+nz*o;pts.push([wx,ya,wz]);tw.push(wx,ya,wz,wx,yw,wz)}pts.push([B.x,gb,B.z]);
+       for(let j=1;j<pts.length;j++)tw.push(...pts[j-1],...pts[j])}}}}}
+  if(tw.length){const ls=new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(tw,3)),new THREE.LineBasicMaterial({color:0x202224}));ls.userData.dr=1;ls.userData.trollNet=1;scene.add(ls)}
+  window.__trollNet={wires:tw.length/6,poles:tp.length,tp,arms:nArm,spans:nSpan};
+  /* труби — інстанси CYL8; liftScene додасть TH у середині відрізка (і −0,06), тож віднімаємо їх заздалегідь: абсолютна висота лишається, як порахована */
+  const Y=new THREE.Vector3(0,1,0),Dv=new THREE.Vector3();
+  inst(CYL8,pbrMat(0x8a8f94,{metalness:.6,roughness:.5}),tub,(q,o)=>{const mx=(q[0]+q[3])/2,my=(q[1]+q[4])/2,mz=(q[2]+q[5])/2;Dv.set(q[3]-q[0],q[4]-q[1],q[5]-q[2]);const len=Dv.length();Dv.normalize();
+   o.quaternion.setFromUnitVectors(Y,Dv);o.position.set(mx,my-TH(mx,mz)+(len>.3?.06:0),mz);o.scale.set(q[6],len,q[6])})}
 }
 function hideParked(q){const z=new THREE.Matrix4().makeScale(0,0,0);const P=PK[q[5]];if(!P)return;if(P.c3){(P.hid||(P.hid=new Set())).add(q.ii);c3Lod(true);return}for(const m of Object.values(P)){if(!m||!m.isInstancedMesh)continue;m.setMatrixAt(q.ii,z);m.instanceMatrix.needsUpdate=true}}
 // ================= ХАРЬКОВ СЕГОДНЯ =================
