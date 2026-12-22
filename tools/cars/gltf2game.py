@@ -138,6 +138,7 @@ def simplify(P, T, U, target, keepUV):
     q = np.round(P / 2e-4).astype(np.int64); _, first, inv = np.unique(q, axis=0, return_index=True, return_inverse=True)
     Pw = P[first]; Tw = inv.ravel()[T]
     keep = (Tw[:, 0] != Tw[:, 1]) & (Tw[:, 1] != Tw[:, 2]) & (Tw[:, 0] != Tw[:, 2]); Tw, U = Tw[keep], U[keep]
+    _, fi = np.unique(np.sort(Tw, 1), axis=0, return_index=True); fi = np.sort(fi); Tw, U = Tw[fi], U[fi]   # однакові трикутники двічі (Chrono) — один
     inp = struct.pack('<4i', len(Pw), len(Tw), int(target), int(keepUV)) + Pw.astype('<f4').tobytes() + Tw.astype('<i4').tobytes() + U.astype('<f4').tobytes()
     out = subprocess.run([SIMP], input=inp, capture_output=True, check=True).stdout
     nv, nt = struct.unpack('<2i', out[:8]); o = 8
@@ -157,14 +158,52 @@ def visible(S, mask, res=1536, ndir=48):
     v = v | vv[W].all(1)
     out = np.zeros(len(S.T), bool); out[idx[v]] = True; return out
 
-def simplify_mat(P, T, U, target, keepUV, Mt, mats):
+def cluster(P, T, target):
+    """спрощення злиттям вершин у кубічних клітинках (розмір підбирається під ціль); вершина клітинки — середнє"""
+    used = np.unique(T); ext = np.ptp(P[used], 0).max(); lo, hi = ext * 1e-4, ext; best = None
+    for _ in range(22):
+        h = (lo * hi) ** .5; q = np.floor(P[used] / h).astype(np.int64); _, inv = np.unique(q, axis=0, return_inverse=True); inv = inv.ravel()
+        m = np.full(len(P), -1); m[used] = inv; T2 = m[T]
+        ok = (T2[:, 0] != T2[:, 1]) & (T2[:, 1] != T2[:, 2]) & (T2[:, 0] != T2[:, 2]); T2 = T2[ok]
+        T2 = np.unique(np.sort(T2, 1), axis=0, return_index=True)[1]; T2 = m[T][ok][np.sort(T2)]
+        if len(T2) > target: lo = h
+        else:
+            hi = h; nv = inv.max() + 1; P2 = np.zeros((nv, 3)); np.add.at(P2, inv, P[used]); P2 /= np.bincount(inv, minlength=nv)[:, None]; best = (P2, T2)
+    return best
+
+def reproj_uv(P2, T2, P, T, U):
+    """uv для спрощених трикутників: кожен бере один вихідний трикутник (найближчий центр, схожа нормаль) і проєктує кути на його площину"""
+    def cn(PP, TT):
+        a, b, c = PP[TT[:, 0]], PP[TT[:, 1]], PP[TT[:, 2]]; n = np.cross(b - a, c - a)
+        return (a + b + c) / 3, n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
+    C2, N2 = cn(P2, T2); C, N = cn(P, T); best = np.zeros(len(T2), int)
+    for i in range(0, len(T2), 256):
+        d = ((C2[i:i + 256, None, :] - C[None]) ** 2).sum(-1); d += (N2[i:i + 256] @ N.T < .3) * 1e6; best[i:i + 256] = d.argmin(1)
+    out = np.zeros((len(T2), 6))
+    a, b, c = P[T[best, 0]], P[T[best, 1]], P[T[best, 2]]; uv = U[best].reshape(-1, 3, 2)
+    v0, v1 = b - a, c - a; d00 = (v0 * v0).sum(1); d01 = (v0 * v1).sum(1); d11 = (v1 * v1).sum(1); den = np.maximum(d00 * d11 - d01 * d01, 1e-18)
+    for k in range(3):
+        v2 = P2[T2[:, k]] - a; d20 = (v2 * v0).sum(1); d21 = (v2 * v1).sum(1)
+        w1 = (d11 * d20 - d01 * d21) / den; w2 = (d00 * d21 - d01 * d20) / den
+        w1 = np.clip(w1, -.5, 1.5); w2 = np.clip(w2, -.5, 1.5); w0 = 1 - w1 - w2
+        out[:, k * 2:k * 2 + 2] = w0[:, None] * uv[:, 0] + w1[:, None] * uv[:, 1] + w2[:, None] * uv[:, 2]
+    return out
+
+def simplify_mat(P, T, U, target, keepUV, Mt, mats, clus=False):
     """як simplify, але коли шви uv між матеріалами не дають дійти до цілі — кожен матеріал окремо (частка цілі за кількістю)"""
     P2, T2, U2 = simplify(P, T, U, target, keepUV)
+    if not keepUV and clus and len(T2) > target * 1.5:
+        P2, T2 = cluster(P, T, target); return P2, T2, np.repeat(U[:1], len(T2), 0)
     if not keepUV or len(T2) <= target * 1.15: return P2, T2, U2
     PP, TT, UU = [], [], []; n = 0
     for mi in np.unique(Mt):
         k = Mt == mi; m = mats[mi]; tx = bool(m.tex and tex_std(m.tex) > 6)
-        a, b, c = simplify(P, T[k], U[k], max(60 if tx else 8, int(round(target * k.sum() / len(T)))), 1 if tx else 0)
+        tg = max(60 if tx else 8, int(round(target * k.sum() / len(T))))
+        a, b, c = simplify(P, T[k], U[k], tg, 1 if tx else 0)
+        if tx and len(b) > tg * 1.5:  # шви uv тримають сітку: спрощуємо без них, uv беремо з найближчого вихідного трикутника
+            a, b, _ = simplify(P, T[k], U[k], tg, 0); c = reproj_uv(a, b, P, T[k], U[k])
+        if clus and len(b) > tg * 1.5:  # багато окремих шматків і неманіфолдних вершин (протектор, спиці) — злиття вершин у клітинках
+            a, b = cluster(P, T[k], tg); c = reproj_uv(a, b, P, T[k], U[k]) if tx else None
         if not tx: c = np.repeat(U[k][:1], len(b), 0)
         PP.append(a); TT.append(b + n); UU.append(c); n += len(a)
     return np.concatenate(PP), np.concatenate(TT), np.concatenate(UU)
@@ -328,7 +367,7 @@ def build(kind, S, cls, out, L_real=None, rot=None, wheel_cyl=None, targets=None
             A, NU = build_atlas(S, mk, 256, 128); A.save(os.path.join(out, kind + '_det.jpg'), quality=90, optimize=True, subsampling=0)
             U = NU; keep = 1
         else: U = np.full((len(T), 6), .5); keep = 0
-        P2, T2, U2 = simplify_mat(S.P, T, U, targets.get(part, {'coachwork': 6000, 'details': 6000, 'windows': 700, 'frontlights': 400}[part]), keep, S.M[mk], S.mats)
+        P2, T2, U2 = simplify_mat(S.P, T, U, targets.get(part, {'coachwork': 5300, 'details': 2600, 'windows': 540, 'frontlights': 220}[part]), keep, S.M[mk], S.mats, clus=part == 'frontlights')
         P3, N3, UV3, I3 = finish(P2, T2, U2, crease); H[part] = pack(P3, N3, UV3, I3); print(kind, part, len(T), '->', len(I3))
     Image.new('RGB', (16, 16), (255, 255, 255)).save(os.path.join(out, kind + '_body.jpg'), quality=90)
     # колесо: лівий передній, центр у осі
@@ -336,7 +375,7 @@ def build(kind, S, cls, out, L_real=None, rot=None, wheel_cyl=None, targets=None
     msk = np.zeros(len(S.T), bool); msk[sel] = True
     A, NU = build_atlas(S, msk, 128, 128); A.save(os.path.join(out, kind + '_wheel.jpg'), quality=90, optimize=True, subsampling=0)
     Pw = S.P - c0
-    P2, T2, U2 = simplify_mat(Pw, S.T[msk], NU, targets.get('wheel', 1100), 1, S.M[msk], S.mats)
+    P2, T2, U2 = simplify_mat(Pw, S.T[msk], NU, targets.get('wheel', 1000), 1, S.M[msk], S.mats, clus=True)
     P3, N3, UV3, I3 = finish(P2, T2, U2, .6); H['wheel'] = pack(P3, N3, UV3, I3); print(kind, 'wheel', msk.sum(), '->', len(I3))
     # 4 колеса симетрично: середні з лівого/правого
     fz = (cen[0][2] + cen[1][2]) / 2; rz = (cen[2][2] + cen[3][2]) / 2; fx = (abs(cen[0][0]) + abs(cen[1][0])) / 2; rx = (abs(cen[2][0]) + abs(cen[3][0])) / 2

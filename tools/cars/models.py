@@ -7,13 +7,13 @@ from gltf2game import *
 INTERIOR = r'interior|furniture|dashboard|steering|seat|belt|carpet|speaker|screen|interno'
 M = {}
 
-def wheel_cyl(S, cls, longs, y, lat, r, hw, la=0, lt=2):
+def wheel_cyl(S, cls, longs, y, lat, r, hw, la=0, lt=2, lc=0):
     """у вихідній рамці: колеса — циліндри з віссю вздовж lt (поперек машини); longs — координати осей уздовж la,
     lat — відстань центру колеса від середини, hw — пів-ширини; все, що повністю всередині, крім скла, — колесо"""
     Pt = S.P[S.T]
     for a in longs:
         for sg in (-1, 1):
-            d = np.hypot(Pt[..., la] - a, Pt[..., 1] - y).max(1); l = Pt[..., lt] * sg
+            d = np.hypot(Pt[..., la] - a, Pt[..., 1] - y).max(1); l = (Pt[..., lt] - lc) * sg
             m = (d < r) & (l > lat - hw).all(1) & (l < lat + hw).all(1) & (cls != GLASS)
             cls[m] = WHEEL
     return cls
@@ -63,11 +63,74 @@ M['modely'] = dict(src='tesla-model-y/scene.gltf', L=4.751, rules=[
 
 # Kia Sportage NQ5 (2022) — Sketchfab, xnova360, CC BY 4.0; довжина вздовж x, перед у -x; шини й диски — циліндрами
 M['sportage'] = dict(src='kia-sportage-nq5/scene.gltf', L=4.515, rules=[
-    (r'#8$', PAINT), (r'#(12|14|42)$', TAIL)], targets=dict(wheel=600, details=5000),
+    (r'#8$', PAINT), (r'#(12|14|42)$', TAIL)],
     fix=lambda S, c: glass_drop(S, inner_disc_drop(S, wheel_cyl(S, c, [-4.06, 3.955], 1.44, 2.39, 1.08, .75), 2, 2.2), ((-9, 2.4, -9), (-5.6, 3.8, 9)), ((5.4, 2.9, -9), (9, 4.4, 9))))
 
+M['rav4'] = dict(src='toyota-rav4-2023/scene.gltf', L=4.60, rules=[
+    (r'#(3|6|10|12|15|17|22)$', TAIL), (r'#(8|13|18|23)$', PAINT), (r'#(2|7|11|16|21)$', LIT)],
+    fix=lambda S, c: wheel_cyl(S, c, [-0.0345, -0.1502], 0.0155, 0.0324, 0.0166, 0.0068, la=2, lt=0, lc=0.0449))
+
+def audi_load(src):
+    """Chrono: X вперед, Y вліво, Z вгору -> гра (x=Y, y=Z, z=X); колеса — диск і шина на 4 точки (база 2,776 м)"""
+    d = os.path.join(src, 'audi-a5-chrono'); xf = lambda V: V[:, [1, 2, 0]]
+    S = load_obj([os.path.join(d, 'audi_chassis.obj')], xf=xf)
+    for (fx, wy, wz) in AUDI_WH:
+        for sd in (1, -1):
+            def xw(V, fx=fx, sd=sd, wy=wy, wz=wz):
+                V = V[:, [1, 2, 0]].copy()
+                if sd < 0: V[:, 0] *= -1; V[:, 2] *= -1     # правий бік: поворот на 180° навколо вертикалі
+                return V + np.array([sd * wy, wz, fx])
+            load_obj([os.path.join(d, 'audi_rim.obj'), os.path.join(d, 'audi_tire.obj')], S, xw)
+    for m in S.mats:
+        if m.tex: m.color = (1, 1, 1, 1)    # у Chrono Kd = 0 при текстурі
+    return S.done()
+AUDI_WH = [(1.4412, .79, .32), (-1.4803, .79, .32)]
+
+def audi_fix(S, cls):
+    """одна текстура на весь кузов: фарба — де червона й біла версії текстури різні, скло — за картою прозорості, ліхтарі — за кольором і місцем"""
+    from PIL import Image
+    tx = os.path.dirname(S.mats[0].tex)
+    R = np.asarray(Image.open(os.path.join(tx, 'Audi_Whole_Texturing_031021_Chassis1_BaseColor_Red.jpg')).convert('RGB'), float)
+    W = np.asarray(Image.open(os.path.join(tx, 'Audi_Chassis_BaseColor_white.jpg')).convert('RGB').resize((R.shape[1], R.shape[0])), float)
+    O = np.asarray(Image.open(os.path.join(tx, 'Chassis1_Opacity.jpg')).convert('L').resize((R.shape[1], R.shape[0])), float)
+    C = S.P[S.T].mean(1); u = S.U[:, 0::2].mean(1); t = S.U[:, 1::2].mean(1)
+    px = np.clip((u % 1) * R.shape[1], 0, R.shape[1] - 1).astype(int); py = np.clip((t % 1) * R.shape[0], 0, R.shape[0] - 1).astype(int)
+    r, w, o = R[py, px], W[py, px], O[py, px]
+    ch = np.array([S.mats[m].name == 'phong1SG' for m in S.M]); inter = np.array([S.mats[m].name == 'phong2SG' for m in S.M])
+    cls[inter] = DROP
+    zmin, zmax = S.P[:, 2].min(), S.P[:, 2].max(); L = zmax - zmin
+    paint = ch & (np.abs(r - w).sum(1) > 90)
+    glass = ch & (o < 128) & ~paint
+    red = (w[:, 0] > 120) & (w[:, 1] < 90) & (w[:, 2] < 90)
+    tail = ch & red & ~paint & (C[:, 2] < zmin + .2 * L)
+    lit = ch & ~paint & ~glass & (C[:, 2] > zmax - .45) & (C[:, 1] > .5) & (C[:, 1] < .8) & (np.abs(C[:, 0]) > .35) & (np.abs(w - 125).max(1) < 10)   # фари — рівно-сірі на текстурі
+    cls[paint] = PAINT; cls[glass] = GLASS; cls[tail] = TAIL; cls[lit] = LIT
+    rim = np.array([S.mats[m].name in ('phong3SG', 'Tire_PhongSG') for m in S.M]); cls[rim] = WHEEL
+    return cls
+
+M['audi'] = dict(src='audi-a5-chrono', load=audi_load, L=4.71, rules=[], fix=audi_fix)
+
+def sprinter_load(src):
+    """Webots: Y вгору, перед +Z, початок — на задній осі (база 4,325 м); своїх коліс нема — диск і шина Audi, ×1,05"""
+    S = load_obj([os.path.join(src, 'sprinter-webots', 'sprinter.obj')])
+    d = os.path.join(src, 'audi-a5-chrono'); k = 1.05
+    for z in (0.0, 4.325):
+        for sd in (1, -1):
+            def xw(V, z=z, sd=sd):
+                V = V[:, [1, 2, 0]].copy() * k
+                if sd < 0: V[:, 0] *= -1; V[:, 2] *= -1
+                return V + np.array([sd * .86, 0, z])
+            load_obj([os.path.join(d, 'audi_rim.obj'), os.path.join(d, 'audi_tire.obj')], S, xw)
+    for m in S.mats:
+        if m.tex: m.color = (1, 1, 1, 1)
+    return S.done()
+
+M['sprinter'] = dict(src='sprinter-webots', load=sprinter_load, L=6.94, rules=[
+    (r'^(cockpit|seats|steering_wheel) ', DROP), (r'^(coachwork|coachwork_front|roof_and_rear) ', PAINT), (r'^windows ', GLASS),
+    (r'^front_light ', LIT), (r'^(tail_lights|braking_side_lights) ', TAIL), (r'^(phong3sg|tire_phongsg) ', WHEEL)])
+
 def run(kind, src, out, debug=None):
-    c = M[kind]; S = load_gltf(os.path.join(src, c['src'])) if c['src'].endswith('.gltf') else c['load'](src)
+    c = M[kind]; S = c['load'](src) if c.get('load') else load_gltf(os.path.join(src, c['src']))
     cls = classify(S, c['rules'], c.get('default', DET))
     if c.get('fix'): cls = c['fix'](S, cls)
     if os.environ.get('CARS_VIS', '1') == '1' and c.get('vis'):
