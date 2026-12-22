@@ -565,6 +565,35 @@
       info.car_damage = { front_dent_m: +maxF.toFixed(3), events: ev.length };
     } finally { window.removeEventListener('kh:crash', on); }
   });
+  /* ===== 7в. Звук ДТП (власник 22.12: «звучить мультяшно»): подія kh:crash запускає звук; у ньому жодного генератора тону (OscillatorNode) —
+     лише шум у буфері; буфер ≤ 1,5 с; у буфері немає чистого тону довше 50 мс (спектр 1024, крок 256, пік на 15 дБ над сусідами через 2–3 смуги);
+     скло — лише коли glass. Детально — node tools/test/crash-sound.cjs. ===== */
+  step('crash_sound', () => {
+    const A = window.__crashT && __crashT.init(); if (!A) { add('test_broken', { step: 'crash_sound', error: 'немає аудіо (AudioContext / sndInit)' }); return; }
+    const c = G.CARS.find(q => q.kind !== 'tram' && q.kind !== 'bus' && q.g); if (!c) { add('test_broken', { step: 'crash_sound', error: 'нема машини' }); return; }
+    const pp = (window.__game.inCar ? window.__game.inCar.g.position : G.P.position);
+    const oc = A.createOscillator; let nOsc = 0; A.createOscillator = function () { nOsc++; return oc.apply(this, arguments); };
+    const SR = A.sampleRate, W = 1024, HOP = 256;
+    const tone = x => { const fft = (re, im) => { const n = re.length; for (let i = 1, j = 0; i < n; i++) { let b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } } for (let len = 2; len <= n; len <<= 1) { const a = -2 * Math.PI / len, wr = Math.cos(a), wi = Math.sin(a); for (let i = 0; i < n; i += len) { let cr = 1, ci = 0; for (let k = 0; k < len / 2; k++) { const h = i + k + len / 2, ur = re[i + k], ui = im[i + k], vr = re[h] * cr - im[h] * ci, vi = re[h] * ci + im[h] * cr; re[i + k] = ur + vr; im[i + k] = ui + vi; re[h] = ur - vr; im[h] = ui - vi; const t = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = t; } } } };
+      const F = []; let mx = 0; for (let s0 = 0; s0 + W <= x.length + W / 2; s0 += HOP) { const re = new Float64Array(W), im = new Float64Array(W); for (let i = 0; i < W; i++) re[i] = (x[s0 + i] || 0) * (.5 - .5 * Math.cos(2 * Math.PI * i / (W - 1))); fft(re, im); const P = new Float64Array(W / 2); for (let k = 0; k < W / 2; k++) { P[k] = re[k] * re[k] + im[k] * im[k]; mx = Math.max(mx, P[k]); } F.push(P); }
+      let tr = [], best = { ms: 0, hz: 0 }; for (const P of F) { const pk = []; for (let k = 1; k < W / 2 - 3; k++) { const p = P[k]; if (p < mx * 1e-4 || p < P[k - 1] || p < P[k + 1]) continue; const nb = [-3, -2, 2, 3].filter(d => k + d >= 0).map(d => P[k + d]); if (p > 30 * nb.reduce((a, b) => a + b, 0) / nb.length) pk.push(k); }
+        tr = pk.map(k => { const o = tr.find(t => Math.abs(t.k - k) <= 2); return { k, n: o ? o.n + 1 : 1 }; }); for (const t of tr) { const ms = (t.n - 1) * HOP / SR * 1000; if (ms > best.ms) best = { ms, hz: Math.round(t.k * SR / W) }; } } return best; };
+    const res = [];
+    try {
+      for (const [imp, glass] of [[4, false], [12, false], [20, true]]) {
+        window.__crashLast = null; c._crT = 0; __crashT.reset(); const old = c.g.position.clone(); c.g.position.set(pp.x + 2, c.g.position.y, pp.z);
+        window.dispatchEvent(new CustomEvent('kh:crash', { detail: { car: c, x: pp.x + 2, y: pp.y, z: pp.z, imp, hard: false, player: true, other: null, glass } }));
+        c.g.position.copy(old); const L = window.__crashLast;
+        if (!L) { add('crash_sound', { imp, why: 'подія kh:crash не запустила звук аварії' }); continue; }
+        if (!(L.dur <= 1.5)) add('crash_sound', { imp, why: `звук аварії ${L.dur.toFixed(2)} с > 1,5 с` });
+        const t = tone(L.buf); if (t.ms > 50) add('crash_sound', { imp, why: `чистий тон ${t.hz} Гц ${t.ms.toFixed(0)} мс > 50 мс` });
+        if (L.glass !== glass) add('crash_sound', { imp, why: `скло у звуці ${L.glass}, а в події ${glass}` });
+        res.push({ imp, dur: +L.dur.toFixed(2), tone_ms: +t.ms.toFixed(0), glass: L.glass });
+      }
+      if (nOsc) add('crash_sound', { why: `звук аварії створив ${nOsc} генераторів тону (OscillatorNode) — має бути лише шум` });
+      info.crash_sound = { ac_state: A.state, runs: res, oscillators: nOsc };
+    } finally { A.createOscillator = oc; }
+  });
   /* ===== 6а. Маршрути перехожих не йдуть проїжджою частиною: бруківка дороги (OSM area:highway, surface=sett), смуги доріг і (для тротуарів, які гра будує сама) парковки.
      Переходи (точки OSM crossing) не рахуємо. Користувач 20.12: «нпс идут прямо по дороге, это дорога и парковочные места вдоль дороги» ===== */
   step('ped_on_road', () => { const PG = __PATHG, cells = new Map(); let len = 0;

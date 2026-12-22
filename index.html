@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru">
-<head><script>window.__BUILD="20261222090951";window.__CITY="city.json?v=642b92c35f";window.__CITYN=3185238</script><link rel="preload" href="city.json?v=642b92c35f" as="fetch" crossorigin="anonymous">
+<head><script>window.__BUILD="20261222094643";window.__CITY="city.json?v=642b92c35f";window.__CITYN=3185238</script><link rel="preload" href="city.json?v=642b92c35f" as="fetch" crossorigin="anonymous">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Харьков. Город</title>
@@ -3693,7 +3693,7 @@ function sndTick(dt){if(!AC||AC.state!=='running')return;if(!SND)sndInit();if(!S
  // мотор своєї машини
  if(inCar&&!inCar.taxi){const c=inCar,rpm=c.rpm||900,big=!!BIGK[c.kind];const f=rpm/60*(big?1.5:2);S2.e1.frequency.setTargetAtTime(f,t,.05);S2.e2.frequency.setTargetAtTime(f*.5,t,.05);S2.eF.frequency.setTargetAtTime(250+(c.pin>0?c.pin:0)*900+rpm/8,t,.08);const ev=EVK(c.kind);/* електромобілі (Тесли, CPAR.ev) — електромотор, без бензинового гулу (див. evTick у 07b) */S2.eG.gain.setTargetAtTime(ev?0:.035+.05*Math.max(0,c.pin||0),t,.08);try{evTick(ev?c:null,t)}catch(e){}
   const slip=Math.abs(c.vy||0);S2.sqG.gain.setTargetAtTime(slip>2.2&&Math.abs(c.vx||0)>4?Math.min(.05,(slip-2.2)*.02):0,t,.05);
-  /* поки задача машин не шле 'kh:crash' (07b), лишаємо старий «бум» від різкого гальмування; щойно подія є — удар звучить через crashEvt */const sp=Math.abs(c.vx||0);if(!KHC&&S2.ps-sp>5)blip(S2.WH,120,.8,.45,.5,'lowpass');S2.ps=sp}
+  /* старий «бум» від різкого гальмування прибрано (22.12, власник: «мультяшно») — удар звучить лише через подію 'kh:crash' (07b crashEvt) */S2.ps=Math.abs(c.vx||0)}
  else{const ev=inCar&&EVK(inCar.kind);S2.eG.gain.setTargetAtTime(inCar&&!ev?.015:0,t,.2);try{evTick(ev?inCar:null,t,.6)}catch(e){}S2.sqG.gain.setTargetAtTime(0,t,.05);S2.ps=0}
  // кроки по снігу
  if(!inCar&&!P.userData.sit&&pnStepTick(dt,WINTER&&!APT.on&&!(typeof MET!=='undefined'&&MET.on))){S2.lp0=null}else if(!inCar){const p=P.position;if(S2.lp0){const v=Math.hypot(p.x-S2.lp0[0],p.z-S2.lp0[1])/Math.max(dt,1e-3);if(v>.6&&v<12){S2.step-=dt*v;if(S2.step<=0){S2.step=v>4?1.6:.75;stepSnd(WINTER&&!APT.on&&!(typeof MET!=='undefined'&&MET.on))}}}S2.lp0=[p.x,p.z]}else S2.lp0=null;if(!inCar)try{pedSteps(tp,WINTER&&!APT.on&&!(typeof MET!=='undefined'&&MET.on))}catch(e){}
@@ -3843,31 +3843,45 @@ function evTick(c,t,k){const S2=SND;if(!S2||!S2.evW)return;const tc=.12;if(!c){f
 
 /* ===== звук аварії (користувач 21.12: «Бах при аварії не особо реалістично») — замість напису синтез: глухий удар кузова, хрускіт металу й тріск пластику, при сильному ударі — дзвін скла, що сиплеться; гучність і тембр — за силою удару й відстанню.
    Подію зіткнення шле задача машин (08, carHit/moveCar): window 'kh:crash', detail={car,x,y,z,imp,hard,player,other,glass?}; одна на кожну машину пари, тому звук — один на пару (охолодження 0,25 с на машину) */
-let CRASH_T=0,KHC=false;window.__crash=[];
+let CRASH_T=-1,KHC=false;window.__crash=[];
 function crashEvt(e){const now=performance.now();if(!e.a||now-(e.a._crT||0)<250||(e.b&&now-(e.b._crT||0)<250))return false;e.a._crT=now;if(e.b)e.b._crT=now;
  if(e.glass==null)e.glass=e.imp>=11&&Math.random()<Math.min(1,(e.imp-9)/8);if(window.__crash.length>20)window.__crash.shift();window.__crash.push({imp:+e.imp.toFixed(1),wall:!!e.wall,glass:e.glass,ai:!!e.ai});
  try{crashSnd(e)}catch(_){}return true}
-try{window.addEventListener('kh:crash',ev=>{const d=ev.detail||{};KHC=true;if(!d.car||!(d.imp>0))return;/* трафік між собою — лише відчутні удари, не дотики в заторі */const ai=!d.player&&!(d.other&&d.other===inCar);if(d.imp<(ai?3.5:2.5))return;crashEvt({a:d.car,b:d.other||null,imp:d.imp,x:d.x!=null?d.x:d.car.g.position.x,z:d.z!=null?d.z:d.car.g.position.z,wall:!!d.hard,glass:d.glass,ai})})}catch(_){}
-function crashSnd(e){if(!AC||!SND||!SND.WH)return;const t0=AC.currentTime;if(t0-CRASH_T<.06)return;CRASH_T=t0;
- const tp=inCar?inCar.g.position:P.position,d=Math.hypot(e.x-tp.x,e.z-tp.z),mine=inCar&&(e.a===inCar||e.b===inCar);
+/* для автотесту crash_sound */window.__crashT={init:()=>{try{if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();if(!SND)sndInit();try{AC.resume()}catch(_){}}catch(_){}return AC&&SND?AC:null},reset:()=>{CRASH_T=-1}};try{window.addEventListener('kh:crash',ev=>{const d=ev.detail||{};KHC=true;if(!d.car||!(d.imp>0))return;/* трафік між собою — лише відчутні удари, не дотики в заторі */const ai=!d.player&&!(d.other&&d.other===inCar);if(d.imp<(ai?3.5:2.5))return;crashEvt({a:d.car,b:d.other||null,imp:d.imp,x:d.x!=null?d.x:d.car.g.position.x,z:d.z!=null?d.z:d.car.g.position.z,wall:!!d.hard,glass:d.glass,ai})})}catch(_){}
+function crashSnd(e){if(!AC||!SND||!SND.M)return;const t0=AC.currentTime;if(t0-CRASH_T<.06)return;CRASH_T=t0;
+ const tp=inCar?inCar.g.position:P.position,d=Math.hypot(e.x-tp.x,e.z-tp.z),mine=!!(inCar&&(e.a===inCar||e.b===inCar));
  const indoor=(typeof APT!=='undefined'&&APT.on)||(typeof MET!=='undefined'&&MET.on);let v=(mine?1:1/(1+d/8))*(indoor?.25:1);if(v<.012)return;
- const s=Math.max(0,Math.min(1,(e.imp-2)/16));/* сила 0…1 */const R=Math.random,WH=SND.WH;
- /* далекий удар — без верхів (повітря й будинки їх гасять), у приміщенні — ще глухіше */const out=AC.createBiquadFilter();out.type='lowpass';out.frequency.value=indoor?700:Math.max(1300,16000/(1+d/12));const og=AC.createGain();og.gain.value=v;out.connect(og);og.connect(SND.M);
- const nz=(t,dur,type,f,q,vol,att)=>{const b=AC.createBufferSource();b.buffer=WH;const x=AC.createBiquadFilter();x.type=type;x.frequency.value=f;x.Q.value=q;const g=AC.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+(att||.002));g.gain.exponentialRampToValueAtTime(.0004,t+dur);b.connect(x);x.connect(g);g.connect(out);b.start(t,R()*1.6);b.stop(t+dur+.03)};
- const tone=(t,f0,f1,dur,ty,vol)=>{const o=AC.createOscillator();o.type=ty;o.frequency.setValueAtTime(f0,t);if(f1)o.frequency.exponentialRampToValueAtTime(f1,t+dur);const g=AC.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.003);g.gain.exponentialRampToValueAtTime(.0004,t+dur);o.connect(g);g.connect(out);o.start(t);o.stop(t+dur+.03)};
- // 1) глухий удар кузова: низький шум + синус, що «просідає»; у салоні своєї машини — відчутніше
- const bo=mine?1.35:1;nz(t0,.14+.3*s,'lowpass',160+260*s,.9,(.18+.3*s)*bo,.004);tone(t0,95+20*R(),34,.22+.3*s,'sine',(.2+.32*s)*bo);if(e.wall)nz(t0,.09,'bandpass',420,1.2,.12+.12*s);
- // 2) хрускіт металу: серія коротких різких «рвань» листа 0,7–3,5 кГц, гуще й довше при сильному ударі, + дзвін панелей (негармонійні тони)
- const nm=3+Math.round(s*9),sp=.06+.36*s;for(let i=0;i<nm;i++){const t=t0+.004+Math.pow(R(),1.6)*sp;nz(t,.018+.035*R(),'bandpass',700+2800*R(),3+5*R(),(.05+.09*s)*(1-.5*(t-t0)/(sp+.01)))}
- if(s>.15||e.wall){const b=e.wall?260+90*R():380+160*R();for(const[m,a]of[[1,1],[2.76,.55],[5.4,.3],[8.93,.16]])tone(t0+.005,b*m*(1+.01*R()),b*m*.985,.25+.55*s,'sine',.018*a*(.4+s))}
- // скрегіт металу об метал при сильному ударі: короткий «вз-з» з пилки, що повзе вниз
- if(s>.4){const t=t0+.03,o=AC.createOscillator();o.type='sawtooth';o.frequency.setValueAtTime(900+400*R(),t);o.frequency.exponentialRampToValueAtTime(380,t+.25+.2*s);const x=AC.createBiquadFilter();x.type='bandpass';x.frequency.value=1600;x.Q.value=2.5;const g=AC.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.03*s,t+.03);g.gain.exponentialRampToValueAtTime(.0004,t+.3+.2*s);o.connect(x);x.connect(g);g.connect(out);o.start(t);o.stop(t+.55+.2*s)}
- // 3) тріск пластику (бампер, фари): сухі клацання
- const np=2+Math.round(s*6);for(let i=0;i<np;i++)nz(t0+.01+R()*(.05+.2*s),.004+.006*R(),'highpass',2200+2500*R(),.7,.07+.06*s);
- // 4) скло: різкий «дзинь» тріщини, потім осколки сиплються (густо спершу, рідше потім) і дрібно дзвенять об асфальт
- if(e.glass){nz(t0+.012,.05,'highpass',3800,.8,.16);tone(t0+.012,5200+1500*R(),0,.12,'sine',.03);const ng=18+Math.round(s*26),gl=.55+.6*s;for(let i=0;i<ng;i++){const q=Math.pow(R(),2.2),t=t0+.03+q*gl,a=(1-.6*q)*(.012+.022*R());tone(t,3000+5200*R(),0,.025+.06*R(),'sine',a);if(R()<.5)nz(t,.008+.01*R(),'highpass',5000+2500*R(),1.2,a*1.4)}
-  /* осколки на землі трохи пізніше, нижче */for(let i=0;i<8+s*10;i++){const t=t0+.25+R()*(.4+.5*s);tone(t,1900+2200*R(),0,.02+.03*R(),'triangle',.008+.01*R())}}
- setTimeout(()=>{try{og.disconnect()}catch(_){}},3000)}
+ const s=Math.max(0,Math.min(1,(e.imp-2)/16)),sr=AC.sampleRate,x=crashBuf(sr,{s,glass:!!e.glass,wall:!!e.wall,mine}),b=AC.createBuffer(1,x.length,sr);b.getChannelData(0).set(x);
+ /* далекий удар — без верхів (повітря й будинки їх гасять), у приміщенні — ще глухіше */const out=AC.createBiquadFilter();out.type='lowpass';out.frequency.value=indoor?700:Math.max(1300,16000/(1+d/12));out.Q.value=.5;const og=AC.createGain();og.gain.value=v*.55;
+ const src=AC.createBufferSource();src.buffer=b;src.connect(out);out.connect(og);og.connect(SND.M);src.start(t0);window.__crashLast={t:t0,dur:x.length/sr,s,glass:!!e.glass,mine,v,buf:x};src.onended=()=>{try{og.disconnect()}catch(_){}}}
+/*CRASHBUF*/
+/* звук ДТП (переробка 22.12, власник: «звучить мультяшно»). Що було не так: «бум» — синус 95→34 Гц, що «просідає» (пружинний тон), дзвін панелей чистими синусами, скрегіт — пилка, скло — сотні синусів 3–8 кГц (писк), осколки — трикутні тони.
+   Тепер увесь звук — лише шум, без жодного генератора тону; рахується одразу в буфер (до 1,5 с), тому його перевіряє автотест (tools/test/crash-sound.cjs, predeploy crash_sound):
+   1) глухий низький удар — шум крізь низькочастотний фільтр 2-го порядку (~100–200 Гц) з дуже коротким затуханням, плюс «тіло» кузова 250–450 Гц;
+   2) хруст сминаного металу — сотні коротких тріщин (шум 1–6 мс, кожна крізь широку смугу 0,6–4 кГц) густо на початку й рідше далі, під ними рваний шум жерсті; при сильному ударі — скрегіт: смуга шуму 1,5–3 кГц, що повзе вниз, з рваною амплітудою;
+   3) тріск пластику — кілька сухих клацань верхнього шуму;
+   4) скло лише при glass: різкий високий «трісь» і дрібні осколки — короткі (1–4 мс) спалахи шуму 4–9 кГц, густо, потім рідше; осколки на асфальті — тихіше й нижче;
+   гучність і довжина — за силою s (0…1); затухання швидке, без луни. o={s,glass,wall,mine}; повертає Float32Array */
+function crashBuf(sr,o){const s=Math.max(0,Math.min(1,o.s||0)),R=Math.random,N=Math.min(Math.floor(sr*1.45),Math.floor(sr*(.18+.42*s+(o.glass?.3+.45*s:0)))),y=new Float32Array(N),T=n=>Math.floor(n*sr);
+ const bq=(f,q,type)=>{/* біквад RBJ; .set(f) міняє частоту без скидання стану */let b0,b1,b2,a1,a2,x1=0,x2=0,y1=0,y2=0;const set=f=>{const w=2*Math.PI*Math.min(f,sr*.45)/sr,al=Math.sin(w)/(2*q),c=Math.cos(w);if(type==='lp'){b0=(1-c)/2;b1=1-c;b2=b0}else if(type==='hp'){b0=(1+c)/2;b1=-(1+c);b2=b0}else{b0=al;b1=0;b2=-al}const a0=1+al;a1=-2*c/a0;a2=(1-al)/a0;b0/=a0;b1/=a0;b2/=a0};set(f);
+  const F=x=>{const r=b0*x+b1*x1+b2*x2-a1*y1-a2*y2;x2=x1;x1=x;y2=y1;y1=r;return r};F.set=set;return F};
+ const burst=(t,len,f,q,type,amp,tau)=>{/* спалах шуму крізь фільтр, експоненційне затухання */const i0=T(t),n=T(len),F=bq(f,q,type),ta=tau||len/3;for(let i=0;i<n&&i0+i<N;i++){const tt=i/sr,env=Math.min(1,tt/.0006)*Math.exp(-tt/ta);y[i0+i]+=F(R()*2-1)*amp*env}};
+ const mine=o.mine?1.3:1;
+ // 1) глухий удар: низький шум (2 каскади ФНЧ), без тону; «тіло» кузова — широка смуга 250–450 Гц
+ {const n=T(.06+.18*s),A=bq(110+90*s,.6,'lp'),B=bq(110+90*s,.6,'lp'),ta=.022+.05*s,am=(1.6+2.2*s)*mine;for(let i=0;i<n&&i<N;i++){const tt=i/sr;y[i]+=B(A(R()*2-1))*am*Math.min(1,tt/.0015)*Math.exp(-tt/ta)}}
+ burst(0,.05+.1*s,280+170*R(),.7,'bp',(.35+.45*s)*mine,.018+.03*s);if(o.wall)burst(0,.06,500,.8,'bp',.3+.3*s,.02);
+ // 2) хруст металу: тріщини густо спершу, рідше потім
+ const sp=.06+.34*s,nc=25+Math.round(s*150);for(let i=0;i<nc;i++){const q=Math.pow(R(),1.8),t=.002+q*sp;burst(t,.001+.005*R(),600+2600*R(),1+.8*R(),'bp',(.12+.3*s)*(1-.7*q)*(.3+.7*R()))}
+ {/* рваний шум жерсті під тріщинами */const n=T(.04+sp),F=bq(1400+600*R(),.7,'bp'),ta=.03+.12*s;let m=0;for(let i=0;i<n&&i<N;i++){const tt=i/sr;if(i%T(.004)===0)m=R()*R();y[i]+=F(R()*2-1)*(.12+.25*s)*m*Math.min(1,tt/.003)*Math.exp(-tt/ta)}}
+ if(s>.35){/* скрегіт: смуга шуму повзе вниз, рвана амплітуда */const i0=T(.02),n=T(.12+.3*s),f0=2600+500*R(),f1=1300,F=bq(f0,1.3,'bp'),mk=T(.006);let m=0;for(let i=0;i<n&&i0+i<N;i++){const tt=i/sr;if(i%mk===0)m=.3+.7*R();if(i%128===0)F.set(f0*Math.pow(f1/f0,i/n));y[i0+i]+=F(R()*2-1)*.22*s*m*Math.min(1,tt/.02)*Math.exp(-tt/(.06+.1*s))}}
+ // 3) тріск пластику: сухі клацання
+ for(let i=0,np=2+Math.round(s*6);i<np;i++)burst(.008+R()*(.04+.15*s),.0008+.0015*R(),2500+1500*R(),.7,'bp',.25+.25*s);
+ // 4) скло: лише при glass
+ if(o.glass){burst(.008,.04,4500,.7,'hp',1.1+.5*s,.012);const gl=.35+.5*s,ng=60+Math.round(s*120);for(let i=0;i<ng;i++){const q=Math.pow(R(),2),t=.02+q*gl;burst(t,.001+.003*R(),4000+5000*R(),1.2+1.5*R(),'bp',(.18+.32*R())*(1-.6*q))}
+  /* осколки на асфальті: пізніше, рідше, тихіше й нижче */for(let i=0,nk=12+Math.round(s*18);i<nk;i++)burst(.15+R()*(.3+.45*s),.001+.003*R(),2500+3500*R(),1.5,'bp',.08+.12*R())}
+ // м'яке обмеження й короткий хвіст (без луни)
+ const g=.35+.65*s,fo=Math.min(N,T(.02));for(let i=0;i<N;i++){let v=Math.tanh(y[i]*.9)*g;if(i>N-fo)v*=(N-i)/fo;y[i]=v}return y}
+/*/CRASHBUF*/
 /* крок по снігу (переробка 20.12, користувач: «звук ходьби жахливий»). Що було не так: кожен крок — суцільне шипіння білого шуму, підняте до повної гучності, плюс «бум» синусоїди 70 Гц; лише 6 однакових заготовок; голосніше за вулицю.
    Тепер: утоптаний сніг «рипить» окремими короткими тріщинками з власним тоном (резонатор 600–3000 Гц, а не шипіння), кілька голосних і багато тихих; спершу п'ята, потім перекат на носок; під ними м'яке глухе стиснення снігу; без «буму»; 12 заготовок для ходьби й 8 для бігу, однаковий рівень гучності, тихіше в міксі */
 function snowBufs(n,run){const R=AC.sampleRate,out=[],g=new Float32Array(Math.floor(R*.012));for(let k=0;k<n;k++){const len=Math.floor(R*(run?.13:.2)),b=AC.createBuffer(1,len,R),d=b.getChannelData(0);
