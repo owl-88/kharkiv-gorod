@@ -565,6 +565,43 @@
       info.car_damage = { front_dent_m: +maxF.toFixed(3), events: ev.length };
     } finally { window.removeEventListener('kh:crash', on); }
   });
+  /* ===== 7г. Укриття під час повітряної тривоги (власник 22.12): укриттям була лише точка в 45 м від ОДНОГО входу станції, а в самому метро
+     (внутрішні координати станції ≈(-3331,-2600)) після часу «добігти» знімали репутацію; «Майдан Конституції» укриттям не був зовсім.
+     (а) у метро (MET.on) репутація не змінюється після alertGrace; (б) у 10 м від КОЖНОГО входу метро (D.pts t='metro') isInShelter = true;
+     (в) за 300 м від будь-якого метро штраф є. Стан гри повертається. ===== */
+  step('alert_shelter', () => {
+    const T = window.__kwT; if (!T || !T.st()) { add('test_broken', { step: 'alert_shelter', error: 'немає модуля тривоги (__kwT / KWst)' }); return; }
+    const MET = T.met(), AL = T.alert(), st = T.st(), P = G.P.position, S = G.S;
+    const M = D.pts.filter(p => p.t === 'metro'); if (M.length < 10) { add('test_broken', { step: 'alert_shelter', error: 'входів метро в D.pts лише ' + M.length }); return; }
+    const save = { al: { on: AL.on, end: AL.end, next: AL.next }, alerts: S.alerts, rep: st.reputation, srep: S.rep, pen: st.alertPen, grace: st.alertGrace, was: st.wasAlert, isA: st.isAlert, aem: st.alertEndTotalMinutes, acc: T.acc(),
+      met: { on: MET.on, ret: MET.ret, st: MET.st }, p: P.clone(), run: window.running, jl: (window.JLOG || []).length };
+    const res = { entrances: M.length };
+    const runAlert = (setup) => { /* нова тривога; тікаємо кроками по 1 с, поки не мине alertGrace (+5 с) */
+      AL.on = false; T.acc(0); st.alertPen = 0; st.wasAlert = false; T.tick(1.01); setup(); const r0 = st.reputation = 5;
+      AL.on = true; AL.end = 1e12; AL.next = 1e12; let n = 0; T.tick(1.01); n++; const grace = st.alertGrace || 240;
+      while (n < grace + 5 && n < 400) { setup(); T.tick(1.01); n++; } return { grace: Math.round(grace), dRep: +(st.reputation - r0).toFixed(2) }; };
+    try {
+      S.alerts = true;
+      // (а) у метро: внутрішні координати станції; із записаною точкою спуску і без неї
+      for (const ret of [[441, -11], null]) {
+        const r = runAlert(() => { MET.on = true; MET.ret = ret; P.set(-3331, P.y, -2600); });
+        res['metro' + (ret ? '' : '_noret')] = r; if (r.dRep !== 0) add('alert_shelter', { x: -3331, z: -2600, why: `у метро${ret ? '' : ' (без точки спуску)'} під час тривоги знято ${-r.dRep} ★ після ${r.grace} с` });
+      }
+      MET.on = false; MET.ret = save.met.ret;
+      // (б) 10 м від кожного входу, 4 боки
+      let bad = 0; for (const p of M) for (const [dx, dz] of [[10, 0], [-10, 0], [0, 10], [0, -10]]) { const ns = T.shelter(p.x + dx, p.z + dz); if (!ns.isInShelter) { bad++; if (bad <= 15) add('alert_shelter', { x: +(p.x + dx).toFixed(1), z: +(p.z + dz).toFixed(1), why: `у 10 м від входу метро «${p.n || '?'}» — не укриття (до укриття ${ns.distanceMeters} м)` }); } }
+      res.entrances_bad = bad;
+      // (в) точка за ≥ 300 м від будь-якого входу метро й укриття модуля, на землі карти
+      let far = null; for (let x = -1200; x <= 1600 && !far; x += 50) for (let z = -1400; z <= 2200 && !far; z += 50) { if (M.some(p => Math.hypot(p.x - x, p.z - z) < 300)) continue; const ns = T.shelter(x, z); if (ns.distanceMeters >= 300 && ns.distanceMeters < 600 && carEdge(x, z) < 12) far = [x, z, ns.distanceMeters]; } /* на вулиці міста, не на краю карти */
+      if (!far) add('test_broken', { step: 'alert_shelter', error: 'не знайдено точки за 300 м від метро' });
+      else { const r = runAlert(() => { MET.on = false; P.set(far[0], __TH(far[0], far[1]), far[1]); }); res.far = { x: far[0], z: far[1], m: far[2], ...r };
+        if (!(r.dRep < 0)) add('alert_shelter', { x: far[0], z: far[1], why: `за ${far[2]} м від метро тривога минула без штрафу (${r.dRep} ★ за ${r.grace} с)` }); }
+      info.alert_shelter = res;
+    } finally {
+      Object.assign(AL, save.al); S.alerts = save.alerts; MET.on = save.met.on; MET.ret = save.met.ret; MET.st = save.met.st; P.copy(save.p);
+      st.reputation = save.rep; S.rep = save.srep; st.alertPen = save.pen; st.alertGrace = save.grace; st.wasAlert = save.was; st.isAlert = save.isA; st.alertEndTotalMinutes = save.aem; T.acc(save.acc);
+    }
+  });
   /* ===== 7в. Звук ДТП (власник 22.12: «звучить мультяшно»): подія kh:crash запускає звук; у ньому жодного генератора тону (OscillatorNode) —
      лише шум у буфері; буфер ≤ 1,5 с; у буфері немає чистого тону довше 50 мс (спектр 1024, крок 256, пік на 15 дБ над сусідами через 2–3 смуги);
      скло — лише коли glass. Детально — node tools/test/crash-sound.cjs. ===== */

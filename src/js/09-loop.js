@@ -519,7 +519,13 @@ function kwXZ(lat,lng){return{x:(lng-D.lon0)*KWKX(),z:-(lat-D.lat0)*110540}}
 function kwInMap(p){const q=kwXZ(p.lat,p.lng);return q.x>BX1&&q.x<BX2&&q.z>BZ1&&q.z<BZ2}
 function jlog(t){JLOG.push({t,at:Date.now(),d:'День '+S.day+' '+String(Math.floor(S.t/60)).padStart(2,'0')+':'+String(Math.floor(S.t%60)).padStart(2,'0')});if(JLOG.length>60)JLOG.shift();drawJlog();try{localStorage.setItem(KEY+'-jlog',JSON.stringify(JLOG.slice(-60)))}catch(e){}}
 function drawJlog(){const el=$('jlog');if(!el)return;const now=Date.now();el.innerHTML=JLOG.slice(-4).map(j=>`<div style="opacity:${Math.max(0,1-(now-j.at)/14000)}">${esc(j.t)}</div>`).join('')}
-function kwSyncIn(){const tp=inCar?inCar.g.position:P.position;const ll=kwLL(tp.x,tp.z);Object.assign(KWst,{lat:ll.lat,lng:ll.lng,money:S.money,day:S.day,minutesOfDay:Math.floor(S.t),isAlert:!!(ALERT&&ALERT.on)})}
+/* укриття під час тривоги (22.12, власник: у метро знімали репутацію): всередині метро (MET.on — внутрішні координати станції ≈(-3300,-2600)) герой завжди
+   в укритті й для модуля стоїть там, де спустився (MET.ret); укриттям рахується КОЖЕН вхід метро з карти (D.pts t='metro', ≤ 45 м), а не одна точка на станцію */
+let KW_METRO=null;function kwMetroPts(){return KW_METRO||(KW_METRO=D.pts.filter(p=>p.t==='metro'))}
+function kwShelterHook(lat,lng,res){if(MET.on)return Object.assign({},res,{distanceMeters:0,isInShelter:true,inMetro:true});
+ const z=(D.lat0-lat)*110540,x=(lng-D.lon0)*KWKX();let b=null,bd=1e9;for(const p of kwMetroPts()){const d=Math.hypot(p.x-x,p.z-z);if(d<bd){bd=d;b=p}}
+ if(!b||bd>=res.distanceMeters)return null;const dm=Math.round(bd);return Object.assign({},res,{distanceMeters:dm,isInShelter:dm<=45,entrance:[b.x,b.z],shelter:Object.assign({},res.shelter,{name:b.n?'метро «'+b.n+'»':res.shelter.name})})}
+function kwSyncIn(){const tp=MET.on&&MET.ret?{x:MET.ret[0],z:MET.ret[1]}:inCar?inCar.g.position:P.position;const ll=kwLL(tp.x,tp.z);Object.assign(KWst,{lat:ll.lat,lng:ll.lng,money:S.money,day:S.day,minutesOfDay:Math.floor(S.t),isAlert:!!(ALERT&&ALERT.on)})}
 function kwSyncOut(){S.money=Math.round(KWst.money);S.rep=KWst.reputation;S.kwq=KWst.activeQuest;if(KWst.day!==S.day||Math.floor(S.t)!==KWst.minutesOfDay){S.day=KWst.day;S.t=KWst.minutesOfDay+(S.t%1)}kwHud();save()}
 function kwTarget(){const q=KWst&&KWst.activeQuest;if(!q)return null;const id=q.stage==='pickup'?q.pickupId:q.dropoffId;return KW.LANDMARKS.concat(KW.SHELTERS).find(p=>p.id===id)||null}
 function kwGps(){const t=kwTarget();if(!t){if(S.wp&&S.wp.kw)setWp(null);return}const q=kwXZ(t.lat,t.lng);setWp({x:q.x,z:q.z,n:t.name,kw:1})}
@@ -540,7 +546,7 @@ function kwInit(){
  const M=Z.filter(q=>q.metro);for(const sh of KW.SHELTERS){const nm=sh.name.replace(/^.*«|».*$/g,'');const p0=kwXZ(sh.lat,sh.lng);let best=null,bd=500;for(const q of M){if(!(q.metro||'').includes(nm.split(' ').pop()))continue;const d=Math.hypot(q.x-p0.x,q.z-p0.z);if(d<bd){bd=d;best=q}}
   if(best){const ll=kwLL(best.x,best.z);sh.lat=ll.lat;sh.lng=ll.lng;sh.osm=true}sh.inMap=kwInMap(sh)}
  for(const lm of KW.LANDMARKS)lm.inMap=kwInMap(lm);
- KWst={reputation:S.rep!=null?S.rep:5,activeQuest:S.kwq||null};kwSyncIn();
+ KW.shelterHook=kwShelterHook;window.__kwT={shelter:(x,z)=>{const ll=kwLL(x,z);return KW.findNearestShelter(ll.lat,ll.lng)},st:()=>KWst,tick:dt=>kwTick(dt),acc:v=>{if(v!=null)kwAlertAcc=v;return kwAlertAcc},met:()=>MET,alert:()=>ALERT};KWst={reputation:S.rep!=null?S.rep:5,activeQuest:S.kwq||null};kwSyncIn();
  KWC=new KW.KharkivWorldController({state:KWst,onLog:t=>jlog(t),onStateChange:()=>kwSyncOut(),advanceMinutes:d=>{KWst.minutesOfDay+=d;while(KWst.minutesOfDay>=1440){KWst.minutesOfDay-=1440;KWst.day++}}});
  KWC._origAlert=KWC._checkAlertSafety.bind(KWC);KWC._checkAlertSafety=m=>{if(KWst.alertPen)return;const r0=KWst.reputation;KWC._origAlert(m);if(KWst.reputation<r0)KWst.alertPen=1};
  try{const j=JSON.parse(localStorage.getItem(KEY+'-jlog')||'[]');JLOG.length=0;j.forEach(x=>JLOG.push(Object.assign(x,{at:0})))}catch(e){}

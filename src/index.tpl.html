@@ -271,13 +271,24 @@ function findNearestShelter(lat, lng) {
   }
 
   const distanceMeters = Math.round(minDist);
-  return {
+  const res = {
     shelter: nearest,
     distanceMeters,
     etaWalkMinutes: estimateWalkMinutes(distanceMeters, false),
     etaBriskMinutes: estimateWalkMinutes(distanceMeters, true),
     isInShelter: distanceMeters <= 45,
   };
+  /* гра уточнює укриття (22.12, власник): кожен вхід метро з карти, а всередині метро — завжди укриття (09-loop kwShelterHook) */
+  const hook = KharkivWorld.shelterHook;
+  if (typeof hook === 'function') {
+    const r = hook(lat, lng, res);
+    if (r) {
+      r.etaWalkMinutes = estimateWalkMinutes(r.distanceMeters, false);
+      r.etaBriskMinutes = estimateWalkMinutes(r.distanceMeters, true);
+      return r;
+    }
+  }
+  return res;
 }
 
 class KharkivWorldController {
