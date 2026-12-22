@@ -710,17 +710,22 @@ function treeImpostors(TGP){const B=new THREE.Box3();const rt0=R.getRenderTarget
  TGP.forEach((L,gi)=>{if(!L||!L.length)return;B.makeEmpty();for(const im of L){const g=im.geometry;if(!g.boundingBox)g.computeBoundingBox();B.union(g.boundingBox)}if(B.isEmpty())return;
   const y0=Math.min(0,B.min.y),cx=(B.min.x+B.max.x)/2,cz=(B.min.z+B.max.z)/2,S=Math.max(B.max.x-B.min.x,B.max.z-B.min.z,B.max.y-y0)*1.03;
   const oc=new THREE.OrthographicCamera(-S/2,S/2,S/2,-S/2,.1,S*4);oc.position.set(cx,y0+S/2,cz+S*2);oc.lookAt(cx,y0+S/2,cz);
-  const ms=L.map(im=>{const m=new THREE.Mesh(im.geometry,im.material);sc.add(m);return m});
-  const rt=new THREE.WebGLRenderTarget(256,256,{generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat});
-  R.toneMapping=THREE.NoToneMapping;R.setClearColor(0x4a4038,0);R.setRenderTarget(rt);R.clear();R.render(sc,oc);
-  /* частка непрозорих пікселів — для автотесту (порожня текстура = дерева зникли б) */let cov=-1;try{const px=new Uint8Array(64*64*4);R.readRenderTargetPixels(rt,96,96,64,64,px);let k=0;for(let i=3;i<px.length;i+=4)if(px[i]>80)k++;cov=k/(64*64)}catch(e){}
-  for(const m of ms)sc.remove(m);
+  /* взимку голі крони — два знімки: гілки зі снігом (непрозорі) і сітка гілочок (напівпрозора, як об'ємні: alphaTest на малих mip-рівнях заливав крону суцільною бурою «кулею») */
+  const net=L.filter(im=>im.material.transparent),sol=L.filter(im=>!im.material.transparent);
+  const bake=(arr)=>{const ms=arr.map(im=>{const m=new THREE.Mesh(im.geometry,im.material);sc.add(m);return m});
+   const rt=new THREE.WebGLRenderTarget(256,256,{generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat});
+   R.toneMapping=THREE.NoToneMapping;R.setClearColor(0x4a4038,0);R.setRenderTarget(rt);R.clear();R.render(sc,oc);
+   let px=null;try{px=new Uint8Array(64*64*4);R.readRenderTargetPixels(rt,96,96,64,64,px)}catch(e){px=null}
+   for(const m of ms)sc.remove(m);return{rt,px}};
+  const A=bake(sol.length?sol:L),Bn=sol.length&&net.length?bake(net):null;
+  /* частка непрозорих пікселів (обидва знімки разом) — для автотесту: порожня текстура = дерева зникли б, суцільна = «куля» */let cov=-1;if(A.px){let k=0;for(let i=3;i<A.px.length;i+=4)if(A.px[i]>80||Bn&&Bn.px&&Bn.px[i]>80)k++;cov=k/(64*64)}
   const g=new THREE.PlaneGeometry(S,S);g.translate(cx,y0+S/2,0);const nn=g.attributes.normal;for(let i=0;i<nn.count;i++)nn.setXYZ(i,N.x,N.y,N.z);
-  const mt=new THREE.MeshLambertMaterial({map:rt.texture,alphaTest:WINTER?.18:.42,side:THREE.DoubleSide});mt.userData.lin=1;
-  mt.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <project_vertex>',`vec4 cW=modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.);float bS=length(instanceMatrix[0].xyz);
+  const bill=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <project_vertex>',`vec4 cW=modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.);float bS=length(instanceMatrix[0].xyz);
    vec3 rW=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]);rW.y=0.;rW=length(rW)>1e-4?normalize(rW):vec3(1.,0.,0.);
-   vec4 mvPosition=viewMatrix*vec4(cW.xyz+rW*transformed.x*bS+vec3(0.,transformed.y*bS,0.),1.);gl_Position=projectionMatrix*mvPosition;`)};mt.customProgramCacheKey=()=>'treeImp';
-  TIMP[gi]={geo:g,mat:mt,S,cov,rt}});
+   vec4 mvPosition=viewMatrix*vec4(cW.xyz+rW*transformed.x*bS+vec3(0.,transformed.y*bS,0.),1.);gl_Position=projectionMatrix*mvPosition;`)};
+  const mt=new THREE.MeshLambertMaterial({map:A.rt.texture,alphaTest:Bn?.35:WINTER?.18:.42,side:THREE.DoubleSide});mt.userData.lin=1;mt.onBeforeCompile=bill;mt.customProgramCacheKey=()=>'treeImp';
+  let mt2=null;if(Bn){const m0=net[0].material;mt2=new THREE.MeshLambertMaterial({map:Bn.rt.texture,alphaTest:.03,transparent:true,depthWrite:false,opacity:m0.opacity,side:THREE.DoubleSide});mt2.userData.lin=1;mt2.onBeforeCompile=bill;mt2.customProgramCacheKey=()=>'treeImpN'}
+  TIMP[gi]={geo:g,mat:mt,mat2:mt2,S,cov,rt:A.rt}});
  R.setRenderTarget(rt0);R.toneMapping=tm;R.setClearColor(cc,ca)}
 // ================= ПАМЯТНИК ШЕВЧЕНКО =================
 const BRONZE=0x3a3426,GRAN=0x55565a;

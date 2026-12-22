@@ -428,7 +428,8 @@ function chunkInstanced(){const skip=new Set(),impDone=new Set();for(const P of 
    /* дерева: у клітинці — об'ємні ближче TIMP_D, далі — площини-знімки (06 treeImpostors); у всіх шматків виду однакові позиції, тож площини будуємо один раз на вид і клітинку */
    const tg=im.userData.tg;if(tg!==undefined){n.userData.tg=tg;n.userData.r0=r;const T=typeof TIMP!=='undefined'&&TIMP[tg];if(T&&!impDone.has(tg+'|'+k)){impDone.add(tg+'|'+k);const b=new THREE.InstancedMesh(T.geo,T.mat,idx.length),Q=new THREE.Quaternion(),Sc=new THREE.Vector3(),Ps=new THREE.Vector3();
      for(let j=0;j<idx.length;j++){n.getMatrixAt(j,M4);M4.decompose(Ps,Q,Sc);Q.identity();Sc.set(Sc.x,Sc.x,Sc.x);M4.compose(Ps,Q,Sc);b.setMatrixAt(j,M4)}
-     b.frustumCulled=false;b.castShadow=b.receiveShadow=false;b.userData={c:n.userData.c,r0:r,r:r+T.S,far:n.userData.far,imp:1,tg};b.visible=false;scene.add(b);CHUNKS.push(b)}}}
+     b.frustumCulled=false;b.castShadow=b.receiveShadow=false;b.userData={c:n.userData.c,r0:r,r:r+T.S,far:n.userData.far,imp:1,tg};b.visible=false;scene.add(b);CHUNKS.push(b);
+     if(T.mat2){const b2=new THREE.InstancedMesh(T.geo,T.mat2,idx.length);b2.instanceMatrix=b.instanceMatrix;b2.frustumCulled=false;b2.castShadow=b2.receiveShadow=false;b2.userData=Object.assign({},b.userData);b2.visible=false;scene.add(b2);CHUNKS.push(b2)}}}}
   scene.remove(im)}}
 let LIM_BIG=LITE?300:420,LIM_SMALL=LITE?120:170;
 const SMALLS=[];function collectSmall(){const dyn=new Set();for(const c of CARS)dyn.add(c.g);for(const p of PEDS)dyn.add(p.g);dyn.add(P);dyn.add(sky);const B=new THREE.Box3(),S2=new THREE.Sphere();
@@ -438,18 +439,18 @@ let smT=0;function cullSmall(){const cp=cam.position;for(const o of SMALLS){cons
 /* тіні лише там, де їх видно (22.12, тормоза): карта тіней сонця — квадрат ±95 м навколо героя, а шматки дерев (без автоматичного відсікання) малювались у прохід тіней
    до 420 м — ~1 млн зайвих трикутників за кадр. Тепер шматок кидає тінь, лише якщо його сфера перетинає об'єм камери тіней. Будинки й інше відсікає сам three.js. */
 const SHF=new THREE.Sphere();
-function cullChunks(){if(++smT%10===0&&SMALLS.length)cullSmall();PM.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);FR.setFromProjectionMatrix(PM);const cp=cam.position;
+function cullChunks(){if(++smT%10===0&&SMALLS.length)cullSmall();cam.updateMatrixWorld();/* поза камери цього кадру (не попереднього: інакше при фіксованій камері __fc відсікання йшло за камерою героя — дірки в деревах) */PM.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);FR.setFromProjectionMatrix(PM);const cp=cam.position;
  let SF=null;if(sun.castShadow&&R.shadowMap.enabled){sun.updateMatrixWorld();sun.target.updateMatrixWorld();sun.shadow.updateMatrices(sun);SF=sun.shadow.getFrustum()}
  for(const n of CHUNKS){const u=n.userData,dc=Math.hypot(u.c.x-cp.x,u.c.z-cp.z),d=dc-u.r;if(d>u.far||u.tg!==undefined&&(u.imp?dc-u.r0<=TIMP_D:dc-u.r0>TIMP_D)){n.visible=false;continue}SPHt.center.copy(u.c);SPHt.radius=u.r+12;n.visible=d<40||FR.intersectsSphere(SPHt);
   if(u.cs)n.castShadow=!!SF&&SF.intersectsSphere(SPHt)}}
 /* для автотесту (predeploy: trees_far): об'ємні дерева далі порогу, площини ближче, клітинки без жодних дерев, тіні поза картою тіней */
-window.__treeLod=()=>{const cp=cam.position,out={D:TIMP_D,d3far:0,impNear:0,holes:0,shadowOut:0,shadowFar:0,imp:0,d3:0,cells:0,cov:TIMP.map(t=>t?+t.cov.toFixed(3):null)};let SF=null;if(sun.castShadow){sun.updateMatrixWorld();sun.target.updateMatrixWorld();sun.shadow.updateMatrices(sun);SF=sun.shadow.getFrustum()}
+window.__treeLod=()=>{const cp=cam.position,out={D:TIMP_D,d3far:0,impNear:0,holes:0,holeAt:[],shadowOut:0,shadowFar:0,imp:0,d3:0,cells:0,cov:TIMP.map(t=>t?+t.cov.toFixed(3):null)};let SF=null;if(sun.castShadow){sun.updateMatrixWorld();sun.target.updateMatrixWorld();sun.shadow.updateMatrices(sun);SF=sun.shadow.getFrustum()}
  PM.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);FR.setFromProjectionMatrix(PM);const cell=new Map();
  for(const n of CHUNKS){const u=n.userData;if(u.tg===undefined)continue;const dc=Math.hypot(u.c.x-cp.x,u.c.z-cp.z),key=u.tg+'|'+u.c.x.toFixed(2)+'|'+u.c.z.toFixed(2);let e=cell.get(key);if(!e)cell.set(key,e={vis:false,dc,r0:u.r0,far:u.far,imp:null});
   if(u.imp)e.imp=n;if(n.visible){e.vis=true;if(u.imp){out.imp++;if(dc-u.r0<=TIMP_D-1)out.impNear++}else{out.d3++;if(dc-u.r0>TIMP_D+1)out.d3far++}}
   if(n.visible&&n.castShadow){SHF.center.copy(u.c);SHF.radius=u.r+12;if(SF&&!SF.intersectsSphere(SHF))out.shadowOut++;if(dc-u.r>260)out.shadowFar++}}
  /* дірка: клітинка в межах дальності й у кадрі, але не видно ні об'ємних, ні площин */
- for(const e of cell.values()){out.cells++;if(!e.vis&&e.imp&&e.dc-e.r0<e.far-60){SHF.center.copy(e.imp.userData.c);SHF.radius=e.imp.userData.r;if(FR.intersectsSphere(SHF))out.holes++}}
+ for(const e of cell.values()){out.cells++;if(!e.vis&&e.imp&&e.dc-e.r0<e.far-60){SHF.center.copy(e.imp.userData.c);SHF.radius=e.imp.userData.r;if(FR.intersectsSphere(SHF)){out.holes++;if(out.holeAt.length<5)out.holeAt.push([e.imp.userData.tg,Math.round(e.imp.userData.c.x),Math.round(e.imp.userData.c.z),Math.round(e.dc),Math.round(e.r0)])}}}
  return out}
 
 /* справжня арка: у стіні — «вікно» (невидима площина пише глибину раніше за будинок, тож стіна в прорізі не малюється), за ним склепінчастий тунель з підлогою, лампою і світлим виходом у двір; навколо — кам'яне обрамлення. kind 'gate' — неглибока ніша з металевими воротами */
