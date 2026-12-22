@@ -47,9 +47,10 @@ function build(){console.time('build');initH();initLake();HX=D.hx-4;HZ=D.hz-4;if
 
  // площади, парки, вода
  const A={};for(const a of D.areas)(A[a.t]=A[a.t]||[]).push(a.p);
- const gm=new THREE.MeshLambertMaterial({map:grassT});grassT.repeat.set(1,1);
- if(A.park)flat(A.park,.01,new THREE.MeshLambertMaterial({map:snowT}),6);
- if(A.grass)flat(A.grass,.04,gm,8);if(A.flower)flat(A.flower,.046,WINTER?mat(0xe2e0dc):new THREE.MeshLambertMaterial({map:flowerT()}),7);if(A.wood)flat(A.wood,.036,gm,8);
+ const LW=SEASON==='summer'?0xa4b694:0xffffff;/* літо: фото трави (03 grassPhoto) трохи зеленіше й темніше, як на образці 02 */const gm=new THREE.MeshLambertMaterial({map:grassT,color:LW});grassT.repeat.set(1,1);if(SEASON==='summer')grassT.repeat.set(.8,.8);
+ /* парк — власна копія текстури: спільна snowT має repeat 400 від підкладки й давала «кашу» в 1,5 см */const pT=snowT.clone();pT.needsUpdate=true;pT.repeat.set(1,1);if(SEASON==='summer')grassPhoto(pT,.6);
+ if(A.park)flat(A.park,.01,new THREE.MeshLambertMaterial({map:pT,color:LW}),6,null,1);
+ if(A.grass)flat(A.grass,.04,gm,8,null,1);if(A.flower)flat(A.flower,.046,WINTER?mat(0xe2e0dc):new THREE.MeshLambertMaterial({map:flowerT(),color:0xb8b0a8}),7,null,1);if(A.wood)flat(A.wood,.036,gm,8,null,1);
  if(A.plaza){/* площа навколо пам'ятника Шевченку — темна дрібна бруківка (фото), не шахова плитка */const isSh=p=>pip(375,262,p);const shp=A.plaza.filter(isSh),oth=A.plaza.filter(p=>!isSh(p));/* віялова бруківка біля «Держпрому» (метро, вид згори Google від користувача 21.12): світлі й сірі промені від круглого майданчика, дуги через кожні ~8 м */const FC=[209.1,-246.2],isFan=p=>pip(193,-276,p)&&pip(180,-290,p);const fan=oth.filter(isFan);if(fan.length){let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const p of fan)for(const q of p){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);z0=Math.min(z0,q[1]);z1=Math.max(z1,q[1])}const SZ=Math.max(x1-x0,z1-z0)+2,N=1024,k=N/SZ;x0-=1;z0-=1;
   const fT=canvasTex(N,N,(g,w,h)=>{const r=mulberry(23),cx=(FC[0]-x0)*k,cy=(FC[1]-z0)*k,R=Math.hypot(w,h)*1.5,NR=40;g.fillStyle=WINTER?'#b2b6b9':'#bcbfc2';g.fillRect(0,0,w,h);for(let i=0;i<NR;i++){if(i%2)continue;const a0=i/NR*Math.PI*2,a1=(i+1)/NR*Math.PI*2;g.fillStyle=WINTER?'#92969a':'#9a9ea2';g.beginPath();g.moveTo(cx,cy);g.arc(cx,cy,R,a0,a1);g.closePath();g.fill()}
    g.strokeStyle='rgba(60,62,66,.45)';g.lineWidth=2;for(let rr=8*k;rr<R;rr+=8*k){g.beginPath();g.arc(cx,cy,rr,0,7);g.stroke()}g.lineWidth=1;g.strokeStyle='rgba(50,52,56,.22)';for(let rr=.6*k;rr<R/2;rr+=.6*k){g.beginPath();g.arc(cx,cy,rr,0,7);g.stroke()}for(let i=0;i<NR*4;i++){const a=i/(NR*4)*Math.PI*2;g.beginPath();g.moveTo(cx,cy);g.lineTo(cx+Math.cos(a)*R,cy+Math.sin(a)*R);g.stroke()}
@@ -495,7 +496,7 @@ function chunkInstanced(){const skip=new Set(),impDone=new Set();for(const P of 
    cx/=idx.length;cy/=idx.length;cz/=idx.length;let r=0;idx.forEach(i=>{im.getMatrixAt(i,M4);V.setFromMatrixPosition(M4);r=Math.max(r,Math.hypot(V.x-cx,V.z-cz))});
    n.userData.c=new THREE.Vector3(cx,cy,cz);n.userData.r=r+gr*2;n.userData.far=gr>4?LIM_BIG:LIM_SMALL;n.userData.cs=n.castShadow;scene.add(n);CHUNKS.push(n);
    /* дерева: у клітинці — об'ємні ближче TIMP_D, далі — площини-знімки (06 treeImpostors); у всіх шматків виду однакові позиції, тож площини будуємо один раз на вид і клітинку */
-   const tg=im.userData.tg;if(tg!==undefined){n.userData.tg=tg;n.userData.r0=r;const T=typeof TIMP!=='undefined'&&TIMP[tg];if(T&&!impDone.has(tg+'|'+k)){impDone.add(tg+'|'+k);const b=new THREE.InstancedMesh(T.geo,T.mat,idx.length),Q=new THREE.Quaternion(),Sc=new THREE.Vector3(),Ps=new THREE.Vector3();
+   const tg=im.userData.tg;if(tg!==undefined){n.userData.tg=tg;n.userData.r0=r;if(im.userData.lod!==undefined)n.userData.lod=im.userData.lod;const T=typeof TIMP!=='undefined'&&TIMP[tg];if(T&&!impDone.has(tg+'|'+k)){impDone.add(tg+'|'+k);const b=new THREE.InstancedMesh(T.geo,T.mat,idx.length),Q=new THREE.Quaternion(),Sc=new THREE.Vector3(),Ps=new THREE.Vector3();
      for(let j=0;j<idx.length;j++){n.getMatrixAt(j,M4);M4.decompose(Ps,Q,Sc);Q.identity();Sc.set(Sc.x,Sc.x,Sc.x);M4.compose(Ps,Q,Sc);b.setMatrixAt(j,M4)}
      b.frustumCulled=false;b.castShadow=b.receiveShadow=false;b.userData={c:n.userData.c,r0:r,r:r+T.S,far:n.userData.far,imp:1,tg};b.visible=false;scene.add(b);CHUNKS.push(b);
      if(T.mat2){const b2=new THREE.InstancedMesh(T.geo,T.mat2,idx.length);b2.instanceMatrix=b.instanceMatrix;b2.frustumCulled=false;b2.castShadow=b2.receiveShadow=false;b2.userData=Object.assign({},b.userData);b2.visible=false;scene.add(b2);CHUNKS.push(b2)}}}}
@@ -510,7 +511,7 @@ let smT=0;function cullSmall(){const cp=cam.position;for(const o of SMALLS){cons
 const SHF=new THREE.Sphere();
 function cullChunks(){if(++smT%10===0&&SMALLS.length)cullSmall();cam.updateMatrixWorld();/* поза камери цього кадру (не попереднього: інакше при фіксованій камері __fc відсікання йшло за камерою героя — дірки в деревах) */PM.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);FR.setFromProjectionMatrix(PM);const cp=cam.position;
  let SF=null;if(sun.castShadow&&R.shadowMap.enabled){sun.updateMatrixWorld();sun.target.updateMatrixWorld();sun.shadow.updateMatrices(sun);SF=sun.shadow.getFrustum()}
- for(const n of CHUNKS){const u=n.userData,dc=Math.hypot(u.c.x-cp.x,u.c.z-cp.z),d=dc-u.r;if(d>u.far||u.tg!==undefined&&(u.imp?dc-u.r0<=TIMP_D:dc-u.r0>TIMP_D)){n.visible=false;continue}SPHt.center.copy(u.c);SPHt.radius=u.r+12;n.visible=d<40||FR.intersectsSphere(SPHt);
+ for(const n of CHUNKS){const u=n.userData,dc=Math.hypot(u.c.x-cp.x,u.c.z-cp.z),d=dc-u.r;if(d>u.far||u.tg!==undefined&&(u.imp?dc-u.r0<=TIMP_D:dc-u.r0>TIMP_D||u.lod===0&&dc>TIMP_N||u.lod===1&&dc<=TIMP_N)){n.visible=false;continue}SPHt.center.copy(u.c);SPHt.radius=u.r+12;n.visible=d<40||FR.intersectsSphere(SPHt);
   if(u.cs)n.castShadow=!!SF&&SF.intersectsSphere(SPHt)}}
 /* для автотесту (predeploy: trees_far): об'ємні дерева далі порогу, площини ближче, клітинки без жодних дерев, тіні поза картою тіней */
 window.__treeLod=()=>{const cp=cam.position,out={D:TIMP_D,d3far:0,impNear:0,holes:0,holeAt:[],shadowOut:0,shadowFar:0,imp:0,d3:0,cells:0,cov:TIMP.map(t=>t?+t.cov.toFixed(3):null)};let SF=null;if(sun.castShadow){sun.updateMatrixWorld();sun.target.updateMatrixWorld();sun.shadow.updateMatrices(sun);SF=sun.shadow.getFrustum()}

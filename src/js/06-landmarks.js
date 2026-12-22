@@ -660,20 +660,11 @@ function cylSeg(G,ax,ay,az,bx,by,bz,ra,rb,seg){const dx=bx-ax,dy=by-ay,dz=bz-az,
  for(let k=0;k<=1;k++){const r=k?rb:ra,cx=k?bx:ax,cy=k?by:ay,cz=k?bz:az;for(let i=0;i<seg;i++){const an=i/seg*Math.PI*2,c=Math.cos(an),s2=Math.sin(an);const nx=u.x*c+v.x*s2,ny=u.y*c+v.y*s2,nz=u.z*c+v.z*s2;G.pos.push(cx+nx*r,cy+ny*r,cz+nz*r);G.nor.push(nx,ny,nz);G.col.push(...G.c)}}
  for(let i=0;i<seg;i++){const j=(i+1)%seg;G.idx.push(base+i,base+seg+i,base+j,base+j,base+seg+i,base+seg+j)}}
 function geoFrom(G){if(G.col.length&&!G.lin){G.col=G.col.map(lv);G.lin=1}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(G.pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(G.nor,3));if(G.col.length)g.setAttribute('color',new THREE.Float32BufferAttribute(G.col,3));g.setIndex(G.idx);return g}
-function bareTree(seed){const r=mulberry(seed);const G={pos:[],nor:[],col:[],idx:[],c:[.29,.24,.2]};const S2={pos:[],nor:[],col:[],idx:[],c:[.95,.97,.99]};const tips=[];
- const br=(p,d,len,rad,depth)=>{const e=p.clone().addScaledVector(d,len);cylSeg(G,p.x,p.y,p.z,e.x,e.y,e.z,rad,rad*.68,depth<2?6:4);if(WINTER&&depth===1&&d.y>.25)cylSeg(S2,p.x,p.y+rad*.9,p.z,e.x,e.y+rad*.6,e.z,rad*.45,rad*.3,4);
-  if(depth>=3){tips.push(e);return}const n=depth===0?4+Math.floor(r()*2):depth===1?3:2;for(let i=0;i<n;i++){const t=depth===0?.55+r()*.4:.45+r()*.5;const sp=p.clone().addScaledVector(d,len*t);
-   const ang=(depth===0?.55:.45)+r()*.45,rot=r()*Math.PI*2;const perp=new THREE.Vector3(Math.cos(rot),0,Math.sin(rot));const nd=d.clone().multiplyScalar(Math.cos(ang)).addScaledVector(perp,Math.sin(ang));nd.y=Math.max(nd.y,.15);nd.normalize();br(sp,nd,len*(.62+r()*.15),rad*.52,depth+1)}
-  if(depth===0){const e2=e.clone();br(e2,new THREE.Vector3((r()-.5)*.3,1,(r()-.5)*.3).normalize(),len*.55,rad*.6,1)}};
- br(new THREE.Vector3(0,0,0),new THREE.Vector3((r()-.5)*.08,1,(r()-.5)*.08).normalize(),3.4+r()*1.4,.24+r()*.08,0);
- return{wood:geoFrom(G),snow:geoFrom(S2),tips}}
 const LEAF={spring:['#9cc65a','#b5d86a','#7fae45'],summer:['#3f6e2a','#4f8233','#2f5a22','#5e9238'],autumn:['#d9a031','#c8862a','#a8521f','#e0b84a','#8f9a3a']};
 const twigT=canvasTex(256,256,(g,w,h)=>{g.clearRect(0,0,w,h);const r=mulberry(77);const tips=[];const tw=(x,y,a,l,wd,d)=>{if(d>6||l<3){tips.push([x,y]);return}const x2=x+Math.cos(a)*l,y2=y+Math.sin(a)*l;g.strokeStyle=WINTER?`rgba(${56+r()*16},${50+r()*12},${46+r()*10},${.85+r()*.15})`:`rgba(${70+r()*20},${58+r()*15},${48+r()*10},${.75+r()*.25})`;g.lineWidth=WINTER?wd*.6:wd;g.beginPath();g.moveTo(x,y);g.lineTo(x2,y2);g.stroke();
   const n=2+Math.floor(r()*2);for(let i=0;i<n;i++)tw(x2,y2,a+(r()-.5)*1.3,l*(.62+r()*.2),wd*.7,d+1)};for(let i=0;i<(WINTER?7:9);i++)tw(w/2+(r()-.5)*40,h,-Math.PI/2+(r()-.5)*1.4,40+r()*25,3,0);
   if(WINTER){/* сніг лише на гілочках (біля їхніх кінців), а не в повітрі між ними */for(let i=0;i<140;i++){const t=tips[Math.floor(r()*tips.length)];g.fillStyle='rgba(246,249,252,.85)';g.fillRect(t[0]-1+r()*2,t[1]+r()*2,2,1.2)}}
   else{const pal=LEAF[SEASON];const dens=SEASON==='summer'?9000:SEASON==='spring'?5000:6000;for(let i=0;i<dens;i++){const t=tips[Math.floor(r()*tips.length)];const a=r()*6.28,rd=r()*22;const x=t[0]+Math.cos(a)*rd,y=t[1]+Math.sin(a)*rd;if(x<2||x>w-2||y<2||y>h-2)continue;g.fillStyle=pal[Math.floor(r()*pal.length)];g.beginPath();g.ellipse(x,y,2.2+r()*1.5,1.4+r()*1,r()*3,0,7);g.fill()}}},true);twigT.wrapS=twigT.wrapT=THREE.ClampToEdgeWrapping;
-function twigCards(){const pos=[],uv=[],idx=[];let n=0;for(let k=0;k<3;k++){const a=k/3*Math.PI;const cx=Math.cos(a)*3.6,cz=Math.sin(a)*3.6;const y0=3.2,y1=9.5;pos.push(-cx,y0,-cz,cx,y0,cz,cx,y1,cz,-cx,y1,-cz);uv.push(0,0,1,0,1,1,0,1);idx.push(n,n+1,n+2,n,n+2,n+3);n+=4}
- const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();return g}
 // ялинова гілка (блакитна/звичайна ялина, як у харківських скверах): провисла гілка з бічними гілочками, густа хвоя різних відтінків, сніг шапками зверху
 const spruceT=canvasTex(256,128,(g,w,h)=>{g.clearRect(0,0,w,h);const r=mulberry(5);const C=['#26362f','#2f4540','#3b5552','#1e2b26','#46605d','#2c3d38'];const y0=h*.42;
  const br=(x,y,x2,y2,wd)=>{g.strokeStyle='#4a3627';g.lineWidth=wd;g.beginPath();g.moveTo(x,y);g.quadraticCurveTo((x+x2)/2,y-4,x2,y2);g.stroke()};
@@ -697,28 +688,29 @@ function weepGeo(){const G={pos:[],nor:[],col:[],idx:[],c:[.29,.22,.16]};cylSeg(
   G.c=k%3?[.58,.45,.24]:[.5,.38,.2];for(const[rx,y]of pts){const nx=rx,nz=Math.sin(a)*Math.abs(rx/Math.cos(a)||0);const qx=Math.cos(a)*Math.abs(rx),qz=Math.sin(a)*Math.abs(rx);cylSeg(G,px,py,pz,qx,y,qz,.025,.018,4);px=qx;py=y;pz=qz}
   if(WINTER&&k%2){G.c=[.95,.96,.97];cylSeg(G,Math.cos(a)*R1*.8,2.79,Math.sin(a)*R1*.8,Math.cos(a)*R1,2.36,Math.sin(a)*R1,.022,.016,4)}}
  return geoFrom(G)}
-function plantTrees(TP){const T=[0,1,2,3].map(i=>bareTree(101+i*37));const wm=new THREE.MeshLambertMaterial({vertexColors:true}),cm=WINTER?new THREE.MeshLambertMaterial({map:twigT,alphaTest:.03,side:THREE.DoubleSide,transparent:true,depthWrite:false,opacity:.92}):new THREE.MeshLambertMaterial({map:twigT,alphaTest:.35,side:THREE.DoubleSide,transparent:false})/* взимку гілочки напівпрозорі: здалеку голі крони — тонка сіро-бура сітка, крізь яку видно небо, а не суцільні бурі «кулі» (alphaTest на дрібних mip-рівнях заливав крону) */,SG=[spruceGeo(31),spruceGeo(77),spruceGeo(123)],cards=twigCards(),spm=new THREE.MeshLambertMaterial({map:spruceT,alphaTest:.4,side:THREE.DoubleSide});
+function plantTrees(TP){const wm=new THREE.MeshLambertMaterial({vertexColors:true}),cm=WINTER?new THREE.MeshLambertMaterial({map:twigT,alphaTest:.03,side:THREE.DoubleSide,transparent:true,depthWrite:false,opacity:.92}):new THREE.MeshLambertMaterial({map:twigT,alphaTest:.35,side:THREE.DoubleSide,transparent:false})/* взимку гілочки напівпрозорі: здалеку голі крони — тонка сіро-бура сітка, крізь яку видно небо, а не суцільні бурі «кулі» (alphaTest на дрібних mip-рівнях заливав крону) */,SG=[spruceGeo(31),spruceGeo(77),spruceGeo(123)],EZ=ezTrees(cm),spm=new THREE.MeshLambertMaterial({map:spruceT,alphaTest:.4,side:THREE.DoubleSide});
  const groups=[[],[],[],[],[],[],[],[]];TP.forEach((tq)=>{const[x,z]=tq;const h=Math.abs(Math.round(x*13+z*7));const isSpr=!!tq.spr;/* ялини — лише там, де вони є на фото (сад Шевченка); дерева OSM без виду — листяні */  const q0=[x,z,rr()*Math.PI*2,tq.big?1.25+rr()*.55:.78+rr()*.16];/* дерева OSM — середні (висота/крона в OSM не вказані) */if(tq.weep){q0[3]=.9+rr()*.25;groups[7].push(q0);return}if(isSpr&&RP&&roadDist(x,z)<3.4){groups[h%4].push(q0);return}groups[isSpr?4+(h%3):h%4].push(q0)});
  const TGP=[];groups.forEach((L,gi)=>{if(!L.length)return;const set=(im)=>{im.userData.tg=gi;(TGP[gi]||(TGP[gi]=[])).push(im);L.forEach((q,i)=>{DM.position.set(q[0],0,q[1]);DM.rotation.set(0,q[2],0);DM.scale.setScalar(q[3]);DM.updateMatrix();im.setMatrixAt(i,DM.matrix)});im.castShadow=true;im.receiveShadow=true;scene.add(im)};
-  if(gi===7){const wg=weepGeo();set(new THREE.InstancedMesh(wg,wm,L.length));return}if(gi>=4){const sg=SG[gi-4];set(new THREE.InstancedMesh(sg.wood,wm,L.length));const sc=new THREE.InstancedMesh(sg.cards,spm,L.length);set(sc);return}set(new THREE.InstancedMesh(T[gi].wood,wm,L.length));set(new THREE.InstancedMesh(T[gi].snow,wm,L.length));const c=new THREE.InstancedMesh(cards,cm,L.length);set(c);c.castShadow=false});treeImpostors(TGP)}
+  if(gi===7){const wg=weepGeo();set(new THREE.InstancedMesh(wg,wm,L.length));return}if(gi>=4){const sg=SG[gi-4];set(new THREE.InstancedMesh(sg.wood,wm,L.length));const sc=new THREE.InstancedMesh(sg.cards,spm,L.length);set(sc);return}/* листяні — EZ-Tree (06a): кора й листя (узимку — гілки зі снігом і сітка гілочок) */for(const e of EZ[gi]){const im=new THREE.InstancedMesh(e.geo,e.mat,L.length);set(im);im.castShadow=e.shadow;im.userData.lod=e.lod}});treeImpostors(TGP);/* текстури кори й листя вантажаться після старту — знімки далеких дерев переробляємо, коли вони прийшли */if(EZT.ok<EZT.n)EZT.cb.push(()=>treeImpostors(TGP,true))}
 /* далекі дерева (22.12, тормоза: дерева давали половину трикутників кадру, ~0,84 млн з 1,96 далі 150 м). На старті кожен вид дерева (4 голі/листяні, 3 ялини, плакуче)
    «фотографується» збоку в текстуру 256×256 — з гілками, снігом і гілочками/листям, без освітлення (лише власний колір). Далі TIMP_D дерево — одна площина з цим знімком,
    повернута до камери навколо вертикалі (не нахиляється); світло й туман на ній — як у сцені, тінь не кидає (карта тіней сонця покриває лише ~95 м навколо героя). */
-const TIMP=[];const TIMP_D=MOB?130:150;
-function treeImpostors(TGP){const B=new THREE.Box3();const rt0=R.getRenderTarget(),tm=R.toneMapping,cc=R.getClearColor(new THREE.Color()).clone(),ca=R.getClearAlpha();
+const TIMP=[];const TIMP_D=MOB?130:150,TIMP_N=MOB?70:85;/* листяні EZ-Tree: клітинка 120 м з центром ближче TIMP_N — повна деталізація, далі до TIMP_D — середня (06a) */
+function treeImpostors(TGP,again){const B=new THREE.Box3();const rt0=R.getRenderTarget(),tm=R.toneMapping,cc=R.getClearColor(new THREE.Color()).clone(),ca=R.getClearAlpha();
  const sc=new THREE.Scene();sc.add(new THREE.AmbientLight(0xffffff,1));const N=new THREE.Vector3(-.6,.35*1.25,.8).normalize();/* нормаль: збоку від сонця й трохи вгору — сонця ~0,27, неба ~0,7, як у середньому на гілках крони */
- TGP.forEach((L,gi)=>{if(!L||!L.length)return;B.makeEmpty();for(const im of L){const g=im.geometry;if(!g.boundingBox)g.computeBoundingBox();B.union(g.boundingBox)}if(B.isEmpty())return;
+ TGP.forEach((L,gi)=>{if(!L||!L.length)return;L=L.filter(im=>im.userData.lod!==1);B.makeEmpty();for(const im of L){const g=im.geometry;if(!g.boundingBox)g.computeBoundingBox();B.union(g.boundingBox)}if(B.isEmpty())return;
   const y0=Math.min(0,B.min.y),cx=(B.min.x+B.max.x)/2,cz=(B.min.z+B.max.z)/2,S=Math.max(B.max.x-B.min.x,B.max.z-B.min.z,B.max.y-y0)*1.03;
   const oc=new THREE.OrthographicCamera(-S/2,S/2,S/2,-S/2,.1,S*4);oc.position.set(cx,y0+S/2,cz+S*2);oc.lookAt(cx,y0+S/2,cz);
   /* взимку голі крони — два знімки: гілки зі снігом (непрозорі) і сітка гілочок (напівпрозора, як об'ємні: alphaTest на малих mip-рівнях заливав крону суцільною бурою «кулею») */
   const net=L.filter(im=>im.material.transparent),sol=L.filter(im=>!im.material.transparent);
-  const bake=(arr)=>{const ms=arr.map(im=>{const m=new THREE.Mesh(im.geometry,im.material);sc.add(m);return m});
-   const rt=new THREE.WebGLRenderTarget(256,256,{generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat});
+  const bake=(arr,old)=>{const ms=arr.map(im=>{const m=new THREE.Mesh(im.geometry,im.material);sc.add(m);return m});
+   const rt=old||new THREE.WebGLRenderTarget(256,256,{generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat});
    R.toneMapping=THREE.NoToneMapping;R.setClearColor(0x4a4038,0);R.setRenderTarget(rt);R.clear();R.render(sc,oc);
    let px=null;try{px=new Uint8Array(64*64*4);R.readRenderTargetPixels(rt,96,96,64,64,px)}catch(e){px=null}
    for(const m of ms)sc.remove(m);return{rt,px}};
-  const A=bake(sol.length?sol:L),Bn=sol.length&&net.length?bake(net):null;
+  const T0=again&&TIMP[gi];const A=bake(sol.length?sol:L,T0&&T0.rt),Bn=sol.length&&net.length?bake(net,T0&&T0.rt2):null;
   /* частка непрозорих пікселів (обидва знімки разом) — для автотесту: порожня текстура = дерева зникли б, суцільна = «куля» */let cov=-1;if(A.px){let k=0;for(let i=3;i<A.px.length;i+=4)if(A.px[i]>80||Bn&&Bn.px&&Bn.px[i]>80)k++;cov=k/(64*64)}
+  if(T0){T0.cov=cov;return}/* повторний знімок (текстури прийшли): ті самі цілі й матеріали */
   const g=new THREE.PlaneGeometry(S,S);g.translate(cx,y0+S/2,0);const nn=g.attributes.normal;for(let i=0;i<nn.count;i++)nn.setXYZ(i,N.x,N.y,N.z);
   const bill=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <project_vertex>',`vec4 cW=modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.);float bS=length(instanceMatrix[0].xyz);
    vec3 rW=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]);rW.y=0.;rW=length(rW)>1e-4?normalize(rW):vec3(1.,0.,0.);
@@ -729,7 +721,7 @@ vKhW=cW.xyz;vKhN=vec3(0.,1.,0.);
 `)};
   const mt=new THREE.MeshLambertMaterial({map:A.rt.texture,alphaTest:Bn?.35:WINTER?.18:.42,side:THREE.DoubleSide});mt.userData.lin=1;mt.onBeforeCompile=bill;mt.customProgramCacheKey=()=>'treeImp';
   let mt2=null;if(Bn){const m0=net[0].material;mt2=new THREE.MeshLambertMaterial({map:Bn.rt.texture,alphaTest:.03,transparent:true,depthWrite:false,opacity:m0.opacity,side:THREE.DoubleSide});mt2.userData.lin=1;mt2.onBeforeCompile=bill;mt2.customProgramCacheKey=()=>'treeImpN'}
-  TIMP[gi]={geo:g,mat:mt,mat2:mt2,S,cov,rt:A.rt}});
+  TIMP[gi]={geo:g,mat:mt,mat2:mt2,S,cov,rt:A.rt,rt2:Bn&&Bn.rt}});
  R.setRenderTarget(rt0);R.toneMapping=tm;R.setClearColor(cc,ca)}
 // ================= ПАМЯТНИК ШЕВЧЕНКО =================
 const BRONZE=0x3a3426,GRAN=0x55565a;

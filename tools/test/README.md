@@ -122,3 +122,8 @@ node tools/test/predeploy.mjs --out /tmp/predeploy
 спроби відкидаються. Упала вдруге — стоп: `browser_error` = «Частина «…»: Chrome упав удруге (пам'ять Chrome до N МБ)». Пік пам'яті Chrome кожної частини —
 у звіті (розділ «Частини прогону») і в `report.json → info.parts`. Перевірити повтор без справжнього падіння: `PD_FAKE_CRASH='«Тормоза» телефон'`
 (і `PD_FAKE_TWICE=1` — падіння двічі).
+
+## Дерева й газони — швидка перевірка (22.12)
+
+- `trees.mjs` — швидка перевірка дерев і газонів (без повного predeploy): `node tools/test/trees.mjs --repo . --out /tmp/trees --season summer|winter --dev pc|mob|both [--noshots]`.
+  Міряє трикутники «старт біля Держпрому» і «центр карти» як perf, читає `__treeLod()` як trees_far і знімає три види (Дзеркальний струмінь, сад Шевченка, згори від Держпрому).

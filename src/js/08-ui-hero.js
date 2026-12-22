@@ -368,6 +368,7 @@ const CREDITS={photos:[
  ['3D-модель машины Audi A5 и колёса фургона Sprinter (упрощены)', 'Project Chrono (data/vehicle/audi)', 'BSD-3-Clause', 'https://github.com/projectchrono/chrono'],
  ['3D-модель фургона Mercedes-Benz Sprinter (упрощена)', 'Cyberbotics, Webots (projects/vehicles/protos/mercedes_benz)', 'Apache 2.0', 'https://github.com/cyberbotics/webots/tree/master/projects/vehicles/protos/mercedes_benz'],
  ['Движения людей (ходьба, бег, сидение, удары и др.)','Quaternius, «Universal Animation Library»','CC0 1.0','https://quaternius.com/packs/universalanimationlibrary.html'],
+ ['Лиственные деревья (генератор формы)','Daniel Greenheck, EZ-Tree','MIT','https://github.com/dgreenheck/ez-tree'],['Кора и листва деревьев (Bark001, LeafSet023–025), трава газонов (Grass004)','ambientCG','CC0 1.0','https://ambientcg.com/'],
  ['Цены в магазинах и такси','оценка по средним ценам в Харькове, не официальные данные','—','']]};
 function creditsMenu(){const P=CREDITS.photos.map(([w,f,a,l,u])=>`<b>${esc(w)}</b><br><small>${esc(f)} — ${esc(a)}, ${esc(l)}, Wikimedia Commons<br><a href="${u}" target="_blank" rel="noopener">${esc(u.replace('https://',''))}</a></small>`).join('<br>');
  const Dt=CREDITS.data.map(([w,a,l,u])=>`<b>${esc(w)}</b><br><small>${esc(a)}${l&&l!=='—'?', '+esc(l):''}${u?`<br><a href="${u}" target="_blank" rel="noopener">${esc(u.replace('https://',''))}</a>`:''}</small>`).join('<br>');

@@ -36,3 +36,12 @@
 - Кот с анимациями (ходьба, бег, сидит, лежит, спит, ест, мяукает): Vuena, «Free Low Poly Animals» — CC0 1.0 — https://github.com/Vuena/free-low-poly-animals-cc0 (коммит 5193189)
 
 Изменения: модель переведена в данные игры скриптом `tools/animals/convert.py` (две детальности: 7188 и 2452 треугольника, движения 15 кадров в секунду, текстура уменьшена). Окрасы (рыжий, серый, чёрный, белый, трёхцветный) нарисованы для игры. Котов, бабушек у подъездов, лавки, прилавки и ёлочные базары ставит `src/js/07e-dvory.js`; лавки и прилавки сделаны в коде игры. Отключить: `?nodvory`.
+
+## Лиственные деревья, кора, листва и трава (`models/trees/`, `src/js/00a-eztree.js`, `src/js/06a-eztree.js`)
+
+- Генератор деревьев EZ-Tree: Daniel Greenheck (dgreenheck/ez-tree, коммит dcf309b) — MIT — https://github.com/dgreenheck/ez-tree. Перенесён на three.js r128 без изменения формы деревьев; текст лицензии MIT — в начале `src/js/00a-eztree.js`.
+- Кора: ambientCG, Bark001 — CC0 1.0 — https://ambientcg.com/view?id=Bark001
+- Листва (липа, клён, тополь): ambientCG, LeafSet023, LeafSet024, LeafSet025 — CC0 1.0 — https://ambientcg.com/view?id=LeafSet023
+- Трава газонов летом: ambientCG, Grass004 — CC0 1.0 — https://ambientcg.com/view?id=Grass004
+
+Текстуры уменьшены до 512 px, листва — только альфа-атлас цвета.
