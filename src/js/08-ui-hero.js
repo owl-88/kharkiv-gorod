@@ -121,7 +121,7 @@ function closeMenu(){$('menu').classList.remove('on');for(const k in K)K[k]=0}
    Тепер: «Продолжить» — головна кнопка згори, поруч «Настройки»; плитки «В городе» (задания, дом, такси, журнал) і «Персонаж» (сумка, внешность);
    рідкісне й службове (источники и авторы, АДМИН) — дрібно внизу; «Начать заново» окремо внизу, з підтвердженням. Нічого не прибрано.
    Кожна кнопка має data-k — за ним її шукає тест tools/test/pause-menu.mjs (і перевірка pause_menu у predeploy) ===== */
-function pauseItems(){const it={go:['Продолжить',null],set:['Настройки',settingsMenu,'звук, управление, камера, качество'],
+function pauseItems(){const it={go:['Продолжить',null],set:['Настройки',settingsMenu,'звук, управление, графика'],
   quest:['Задания Харькова',kwQuestMenu,'репутация, гривны, метки GPS'],
   home:S.home?['Домой: '+S.home.ad,()=>{setWp({n:'Дом',x:S.home.x,z:S.home.z});sub('Метка GPS — ваш дом.')},'метка GPS на карте']:['Указать свой дом',()=>homeMenuIngame(),'адрес на карте центра'],
   taxi:inCar&&!inCar.taxi?['Работа таксистом',shiftMenu,'клавиша E']:['Вызвать такси',callTaxi,'клавиша T'],

@@ -30,6 +30,7 @@ const LAYOUT = (keys) => {
   if (go && go.w < Math.max(...R.map(q => q.w)) * 0.6) bad.push('«Продолжить» не главная (узкая)');
   if (rs && R.some(q => q.k !== 'reset' && !['cred', 'adm'].includes(q.k) && q.b > rs.y + 1)) bad.push('«Начать заново» не внизу');
   for (const k of ['cred', 'adm', 'reset']) { const b = box.querySelector(`[data-k="${k}"]`); if (b && !b.closest('.pz-foot')) bad.push(k + ' не в нижней строке'); }
+  const ft = R.filter(q => ['cred', 'adm', 'reset'].includes(q.k)); if (ft.length && Math.max(...ft.map(q => q.y)) - Math.min(...ft.map(q => q.y)) > 2) bad.push('нижняя строка (источники, АДМИН, начать заново) в два ряда');
   for (const b of bs) { const s = b.querySelector('small'); if (s && s.scrollWidth > s.clientWidth + 1 && getComputedStyle(s).textOverflow !== 'ellipsis') bad.push(`подпись «${b.textContent.slice(0, 20)}» вылезает`); }
   return { bad, n: R.length, coarse, W, H };
 };
