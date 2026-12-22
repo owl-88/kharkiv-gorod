@@ -659,6 +659,30 @@
       info.car_damage = { front_dent_m: +maxF.toFixed(3), events: ev.length };
     } finally { window.removeEventListener('kh:crash', on); }
   });
+  /* ===== 7ґ. Вітрини (власник 22.12, Римарська, 6: у проїзді у двір вітрина стала «скляною стіною» на другому поверсі).
+     Кожна вітрина (рама набору, вітрина «конструктора», вітринна смуга фасаду): (а) низ не вище 4 м над тротуаром перед нею (не на другому поверсі);
+     (б) не в проїзді чи під аркою: у 1,5 м перед вітриною — не будинок / частина з min_height (арка над проїздом), і жодна дорога чи доріжка в 3 м від вітрини
+         не проходить крізь сам будинок (глибше 1 м від стіни);
+     (в) не на дверях (рами й вітрини «конструктора»; намальована смуга — під дверима): від дверей — не ближче за пів ширини вітрини + 0,6 м. ===== */
+  step('shop_windows', () => {
+    const W = window.__SHOPW, DL = window.__DOORL || [];
+    if (!W || !W.length) { add('test_broken', { step: 'shop_windows', error: 'немає списку вітрин (__SHOPW)' }); return; }
+    const edgeD = (x, z, poly) => { let m = 1e9; for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length], dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz || 1; let t = ((x - a[0]) * dx + (z - a[1]) * dz) / L2; t = Math.max(0, Math.min(1, t)); m = Math.min(m, Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z)); } return m; };
+    const segIn = (a, b, poly) => { for (let t = .05; t < 1; t += .1) { const x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t; if (pip(x, z, poly) && edgeD(x, z, poly) > 1) return true; } return false; };
+    const LN = D.roads.concat(D.paths), MB = D.b.filter(b => b.p && b.m > 1); const seen = new Set(); let nH = 0, nP = 0, nD = 0;
+    const nearSeg = []; // індекс доріг грубою сіткою 20 м
+    const G = new Map(); for (const r of LN) for (let i = 1; i < r.p.length; i++) { const a = r.p[i - 1], b = r.p[i]; const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / 10)); for (let k = 0; k <= n; k++) { const key = Math.floor((a[0] + (b[0] - a[0]) * k / n) / 20) + ',' + Math.floor((a[1] + (b[1] - a[1]) * k / n) / 20); if (!G.has(key)) G.set(key, new Set()); G.get(key).add([a, b]); } }
+    for (const w of W) { const [x, z, yb, yt, ww, nx, nz, kind, poly] = w; const key = Math.round(x * 2) + ',' + Math.round(z * 2); if (seen.has(key)) continue; seen.add(key);
+      const g = __TH(x + nx * .8, z + nz * .8);
+      if (yb - g > 4) { nH++; add('shop_windows', { x: +x.toFixed(1), z: +z.toFixed(1), kind, why: `вітрина вище першого поверху: низ на ${(yb - g).toFixed(1)} м над тротуаром` }); continue; }
+      const fx = x + nx * 1.5, fz = z + nz * 1.5; let cov = false;
+      for (const b of MB) { if (b.p === poly) continue; if (pip(fx, fz, b.p)) { cov = true; break; } }
+      if (!cov && poly) { const ks = Math.floor(x / 20) + ',' + Math.floor(z / 20); for (const sg of (G.get(ks) || [])) { const [a, b] = sg; const dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz || 1; let t = ((x - a[0]) * dx + (z - a[1]) * dz) / L2; t = Math.max(0, Math.min(1, t)); if (Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z) < 3 && segIn(a, b, poly)) { cov = true; break; } } }
+      if (cov) { nP++; add('shop_windows', { x: +x.toFixed(1), z: +z.toFixed(1), kind, why: 'вітрина в проїзді / під аркою (перед нею інший будинок або дорога заходить у будинок)' }); continue; }
+      if (kind !== 'band') for (const d of DL) { if (!d) continue; if (Math.hypot(d.x - x, d.z - z) < ww / 2 + .6) { nD++; add('shop_windows', { x: +x.toFixed(1), z: +z.toFixed(1), kind, why: 'вітрина на дверях' }); break; } }
+    }
+    info.shop_windows = { checked: seen.size, high: nH, passage: nP, door: nD };
+  });
   /* ===== 7г. Укриття під час повітряної тривоги (власник 22.12): укриттям була лише точка в 45 м від ОДНОГО входу станції, а в самому метро
      (внутрішні координати станції ≈(-3331,-2600)) після часу «добігти» знімали репутацію; «Майдан Конституції» укриттям не був зовсім.
      (а) у метро (MET.on) репутація не змінюється після alertGrace; (б) у 10 м від КОЖНОГО входу метро (D.pts t='metro') isInShelter = true;
