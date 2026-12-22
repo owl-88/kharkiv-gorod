@@ -1,24 +1,25 @@
 
-function houseKit(b,K){if(K.h)b.h=K.h;const p=b.p,H=b.h;let cx=0,cz=0;for(const q of p){cx+=q[0];cz+=q[1]}cx/=p.length;cz/=p.length;const y0=EXB!=null?EXB:(HG?THmin(p):0);
+function houseKit(b,K){let kBase=null;if(K.h)b.h=K.h;const p=b.p,H=b.h;let cx=0,cz=0;for(const q of p){cx+=q[0];cz+=q[1]}cx/=p.length;cz/=p.length;const y0=EXB!=null?EXB:(HG?THmin(p):0);
  const gf=K.gf||Math.min(5,Math.max(3.4,H*.2)),att=K.att||.9;const W=hx3(K.wall),T=hx3(K.trim||'#f1ece2'),B=hx3(K.base||K.wall),DK=hx3('#2a2623'),RS=hx3(K.rust||'#000');const Gm={pos:[],nor:[],col:[],idx:[],lin:0},Gg={pos:[],nor:[],col:[],idx:[]};
- /* стіни — з фактурою штукатурки й рельєфом (stuccoMat, 00-core), а не однотонні «пластикові» (скарга власника 21.12) */const wm=stuccoMat(K.wall);if(!K.noWall)extrude(p,0,H,[roofM,wm]);if(K.base&&K.base!==K.wall)extrude(p,0,gf,[roofM,stuccoMat(K.base,{polygonOffset:true,polygonOffsetFactor:-.5,polygonOffsetUnits:-1})]);
+ /* перший поверх кожного вуличного фасаду — від рівня свого тротуару (04-build edgeGF, власник 22.12): на ребрі з вищою вулицею вікна, пояс і цоколь піднімаються на dy[i] */const kDy=HG&&EXB!=null&&typeof edgeGF==='function'?edgeGF(p,y0,y0+H,gf+2):null;b.p._gf={G:y0,dy:kDy};
+ /* стіни — з фактурою штукатурки й рельєфом (stuccoMat, 00-core), а не однотонні «пластикові» (скарга власника 21.12) */const wm=stuccoMat(K.wall);if(!K.noWall)extrude(p,0,H,[roofM,wm]);if(K.base&&K.base!==K.wall)kBase=extrude(p,0,gf,[roofM,stuccoMat(K.base,{polygonOffset:true,polygonOffsetFactor:-.5,polygonOffsetUnits:-1})]);if(kDy&&kBase)edgeShift(kBase,p,kDy,'top');
  const nf=Math.max(1,Math.round((H-gf-att)/(K.fh||3.4))),fh=(H-gf-att)/nf;const GL=hx3('#22313b');const RV=mulberry(Math.round(cx*13+cz*7)|0);
  for(let i=0;i<p.length;i++){const A=p[i],C=p[(i+1)%p.length],L=Math.hypot(C[0]-A[0],C[1]-A[1]);if(L<2.4)continue;const ux=(C[0]-A[0])/L,uz=(C[1]-A[1])/L;let nx=-uz,nz=ux;if(pip((A[0]+C[0])/2+nx*.4,(A[1]+C[1])/2+nz*.4,p)){nx=-nx;nz=-nz}
   const at=(u,y,e)=>[A[0]+ux*u+nx*e,y,A[1]+uz*u+nz*e];const box=(u,y,e,w,h,d,c)=>{const q=at(u,y,e);const v=.94+RV()*.07;/* ліпнина не ідеально однакова: ±3–4 % тону — не «пластик» */oBox(Gm,q[0],q[1],q[2],ux,uz,nx,nz,w,h,d,[c[0]*v,c[1]*v,c[2]*v])};const gq=(u,y,w,h)=>{/* скло на 3,5 см від стіни; рами й наличники виступають на 3–4 см перед склом — без z-конфлікту по краях */const q=at(u,y,.035);oQuad(Gg,q[0],q[1],q[2],ux,uz,nx,nz,w,h,GL)};
   const street=roadDist((A[0]+C[0])/2+nx*5,(A[1]+C[1])/2+nz*5)<16;const bayW=K.bay||3.2;const n=Math.max(1,Math.round(L/bayW)),bw=L/n;
   // карниз, парапет, пояс над першим поверхом
-  box(L/2,H-att+.22,.25,L+.5,.44,.5,T);box(L/2,H-att+.5,.36,L+.7,.14,.72,T);box(L/2,gf,.1,L+.2,.22,.2,T);
-  if(K.stripe){for(let y=.6;y<(K.stripe==='all'?H-att:gf);y+=.5)box(L/2,y,.02,L,.05,.04,RS)}else for(let y=.5;y<gf-.2;y+=.5)box(L/2,y,.02,L,.04,.04,hx3('#000'));
-  if(K.bands)for(let f=1;f<nf;f++)box(L/2,gf+f*fh,.06,L,.14,.12,T);
-  if(K.pil&&n>1)for(let k=0;k<=n;k++)box(k*bw,(gf+H-att)/2,.07,.38,H-att-gf,.14,T);
-  if(K.cols&&n>1){const r=K.colR||.32;Gm.c=T;for(let k=0;k<=n;k++){const q=at(k*bw,0,.45);cylSeg(Gm,q[0],gf+K.colFrom*fh,q[2],q[0],H-att,q[2],r,r*.9,8);const ln=Gm.pos.length/3;}while(Gm.col.length<Gm.pos.length)Gm.col.push(T[0],T[1],T[2])}
+  box(L/2,H-att+.22,.25,L+.5,.44,.5,T);box(L/2,H-att+.5,.36,L+.7,.14,.72,T);box(L/2,gf+E,.1,L+.2,.22,.2,T);
+  if(K.stripe){for(let y=.6+E;y<(K.stripe==='all'?H-att:gf+E);y+=.5)box(L/2,y,.02,L,.05,.04,RS)}else for(let y=.5+E;y<gf+E-.2;y+=.5)box(L/2,y,.02,L,.04,.04,hx3('#000'));
+  if(K.bands)for(let f=1;f<nf;f++)if(gf+E+f*fh<H-att-.3)box(L/2,gf+E+f*fh,.06,L,.14,.12,T);
+  if(K.pil&&n>1)for(let k=0;k<=n;k++)box(k*bw,(gf+E+H-att)/2,.07,.38,H-att-gf-E,.14,T);
+  if(K.cols&&n>1){const r=K.colR||.32;Gm.c=T;for(let k=0;k<=n;k++){const q=at(k*bw,0,.45);cylSeg(Gm,q[0],gf+E+K.colFrom*fh,q[2],q[0],H-att,q[2],r,r*.9,8);const ln=Gm.pos.length/3;}while(Gm.col.length<Gm.pos.length)Gm.col.push(T[0],T[1],T[2])}
   // перший поверх
   const gAt=u=>{const q=at(u,0,.5);return (HG?TH(q[0],q[2]):0)-y0};// рівень землі біля стіни (на схилі вікна не ховаються під тротуар)
-  for(let k=0;k<n;k++){const u=(k+.5)*bw;const shop=street&&K.shop!==false;const ww=Math.min(bw*.7,K.gw||2.4),wh=Math.min(gf*.62,2.6),yc=gf*.46;if(yc-wh/2<gAt(u)+.12)continue;
+  for(let k=0;k<n;k++){const u=(k+.5)*bw;const shop=street&&K.shop!==false;const ww=Math.min(bw*.7,K.gw||2.4),wh=Math.min(gf*.62,2.6),yc=gf*.46+E;if(yc-wh/2<gAt(u)+.12)continue;
    if(K.gwin==='arch'){gq(u,yc,ww,wh);const r2=ww/2;for(let a=0;a<6;a++){const t1=Math.PI*a/6,t2=Math.PI*(a+1)/6;const x1=Math.cos(t1)*r2,y1=Math.sin(t1)*r2,x2=Math.cos(t2)*r2,y2=Math.sin(t2)*r2;const q=at(u,0,.035);const b0=Gg.pos.length/3;Gg.pos.push(q[0],yc+wh/2,q[2],q[0]+ux*x1,yc+wh/2+y1,q[2]+uz*x1,q[0]+ux*x2,yc+wh/2+y2,q[2]+uz*x2);Gg.nor.push(nx,0,nz,nx,0,nz,nx,0,nz);Gg.col.push(...GL,...GL,...GL);Gg.idx.push(b0,b0+2,b0+1);box(u+(x1+x2)/2,yc+wh/2+(y1+y2)/2,.06,Math.hypot(x2-x1,y2-y1)+.06,.2,.14,T)}box(u-ww/2-.08,yc,.06,.16,wh,.14,T);box(u+ww/2+.08,yc,.06,.16,wh,.14,T)}
    else{gq(u,yc,ww,wh);box(u,yc+wh/2+.1,.06,ww+.3,.18,.16,DK);box(u-ww/2,yc,.05,.1,wh,.1,DK);box(u+ww/2,yc,.05,.1,wh,.1,DK);if(shop&&k%2===0)box(u,yc-wh/2+.05,.05,ww,.1,.1,DK)}}
   // поверхи
-  for(let f=0;f<nf;f++){const y=gf+f*fh,top=f===nf-1;for(let k=0;k<n;k++){const u=(k+.5)*bw;const ww=Math.min(bw*.5,K.ww||1.25),wh=Math.min(fh*.58,K.wh||1.85),yc=y+fh*.48;if(yc-wh/2-.2<gAt(u)+.12)continue;
+  for(let f=0;f<nf;f++){const y=gf+E+f*fh,top=f===nf-1;for(let k=0;k<n;k++){const u=(k+.5)*bw;const ww=Math.min(bw*.5,K.ww||1.25),wh=Math.min(fh*.58,K.wh||1.85),yc=y+fh*.48;if(yc-wh/2-.2<gAt(u)+.12||yc+wh/2+.6>H-att)continue;
     gq(u,yc,ww,wh);box(u,yc,.075,.06,wh,.05,T);box(u,yc+wh*.18,.075,ww,.05,.05,T);// імпост і фрамуга
     box(u-ww/2-.06,yc,.07,.13,wh+.1,.14,T);box(u+ww/2+.06,yc,.07,.13,wh+.1,.14,T);box(u,yc-wh/2-.08,.12,ww+.38,.12,.24,T);// наличник і підвіконня
     const tp=(K.top&&K.top[f])||K.win||'rect';
