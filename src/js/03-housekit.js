@@ -10,7 +10,7 @@ function houseKit(b,K){let kBase=null;if(K.h)b.h=K.h;const p=b.p,H=b.h;let cx=0,
   // карниз, парапет, пояс над першим поверхом
   box(L/2,H-att+.22,.25,L+.5,.44,.5,T);box(L/2,H-att+.5,.36,L+.7,.14,.72,T);box(L/2,gf+E,.1,L+.2,.22,.2,T);
   if(K.stripe){for(let y=.6+E;y<(K.stripe==='all'?H-att:gf+E);y+=.5)box(L/2,y,.02,L,.05,.04,RS)}else for(let y=.5+E;y<gf+E-.2;y+=.5)box(L/2,y,.02,L,.04,.04,hx3('#000'));
-  if(K.bands)for(let f=1;f<nf;f++)if(gf+E+f*fh<H-att-.3)box(L/2,gf+E+f*fh,.06,L,.14,.12,T);
+  if(K.bands)for(let f=1;f<nf;f++)if(!E||gf+E+f*fh<H-att-.3)box(L/2,gf+E+f*fh,.06,L,.14,.12,T);
   if(K.pil&&n>1)for(let k=0;k<=n;k++)box(k*bw,(gf+E+H-att)/2,.07,.38,H-att-gf-E,.14,T);
   if(K.cols&&n>1){const r=K.colR||.32;Gm.c=T;for(let k=0;k<=n;k++){const q=at(k*bw,0,.45);cylSeg(Gm,q[0],gf+E+K.colFrom*fh,q[2],q[0],H-att,q[2],r,r*.9,8);const ln=Gm.pos.length/3;}while(Gm.col.length<Gm.pos.length)Gm.col.push(T[0],T[1],T[2])}
   // перший поверх
@@ -18,12 +18,13 @@ function houseKit(b,K){let kBase=null;if(K.h)b.h=K.h;const p=b.p,H=b.h;let cx=0,
   /* вітрина — лише на справжню вулицю (residential і вище); у дворі й проїзді — звичайне вікно (власник 22.12, Римарська, 6) */const shopSt=street&&K.shop!==false&&RP&&roadRankNear((A[0]+C[0])/2+nx*5,(A[1]+C[1])/2+nz*5,12)>=2;
   const gqS=(u,y,w,h)=>{/* скло вітрини з відблиском неба: зверху світліше, донизу темніше */gq(u,y,w,h);const c=Gg.col,L=c.length;const TOP=[.50,.60,.68],BOT=[.10,.14,.18];for(let v=0;v<4;v++){const q=v>=2?TOP:BOT;c[L-12+v*3]=q[0];c[L-12+v*3+1]=q[1];c[L-12+v*3+2]=q[2]}};
   for(let k=0;k<n;k++){const u=(k+.5)*bw;const q0=at(u,0,0);if(b._ds&&Math.hypot(b._ds.x-q0[0],b._ds.z-q0[2])<Math.min(bw*.7,K.gw||2.4)/2+.9)continue;/* не на дверях */
-   if(!shopSt){/* звичайне вікно першого поверху: рама, наличник, підвіконня */const ww=Math.min(bw*.5,K.ww||1.25),wh=Math.min(gf*.5,K.wh||1.85),yc=gf*.5+E;if(yc-wh/2-.2<gAt(u)+.12)continue;gq(u,yc,ww,wh);box(u,yc,.075,.06,wh,.05,T);box(u-ww/2-.06,yc,.07,.13,wh+.1,.14,T);box(u+ww/2+.06,yc,.07,.13,wh+.1,.14,T);box(u,yc+wh/2+.08,.07,ww+.3,.12,.14,T);box(u,yc-wh/2-.08,.12,ww+.38,.12,.24,T);continue}
-   const shop=true;const ww=Math.min(bw*.7,K.gw||2.4),wh=Math.min(gf*.62,2.6),yc=gf*.46+E;if(yc-wh/2<gAt(u)+.12)continue;if(typeof shopSpotOK==='function'&&HG&&!shopSpotOK(q0[0],q0[2],nx,nz,p,y0+yc-wh/2))continue;if(window.__SHOPW){const q=at(u,0,0);window.__SHOPW.push([q[0],q[2],y0+yc-wh/2,y0+yc+wh/2,ww,nx,nz,'houseKit',p])}
+   const okS=shopSt&&!(typeof shopSpotOK==='function'&&HG&&!shopSpotOK(q0[0],q0[2],nx,nz,p,y0+gf*.46+E-Math.min(gf*.62,2.6)/2));/* де вітрині не місце (проїзд, арка, урвище) — звичайне вікно, а не порожня стіна */
+   if(!okS){/* звичайне вікно першого поверху: рама, наличник, підвіконня */const ww=Math.min(bw*.5,K.ww||1.25),wh=Math.min(gf*.5,K.wh||1.85),yc=gf*.5+E;if(yc-wh/2-.2<gAt(u)+.12)continue;gqS(u,yc,ww,wh);box(u,yc,.075,.06,wh,.05,T);box(u-ww/2-.06,yc,.07,.13,wh+.1,.14,T);box(u+ww/2+.06,yc,.07,.13,wh+.1,.14,T);box(u,yc+wh/2+.08,.07,ww+.3,.12,.14,T);box(u,yc-wh/2-.08,.12,ww+.38,.12,.24,T);continue}
+   const shop=true;const ww=Math.min(bw*.7,K.gw||2.4),wh=Math.min(gf*.62,2.6),yc=gf*.46+E;if(yc-wh/2<gAt(u)+.12)continue;if(window.__SHOPW){const q=at(u,0,0);window.__SHOPW.push([q[0],q[2],y0+yc-wh/2,y0+yc+wh/2,ww,nx,nz,'houseKit',p])}
    if(K.gwin==='arch'){gqS(u,yc,ww,wh);box(u,yc-wh/2-.12,.12,ww+.4,.12,.26,T);const r2=ww/2;for(let a=0;a<6;a++){const t1=Math.PI*a/6,t2=Math.PI*(a+1)/6;const x1=Math.cos(t1)*r2,y1=Math.sin(t1)*r2,x2=Math.cos(t2)*r2,y2=Math.sin(t2)*r2;const q=at(u,0,.035);const b0=Gg.pos.length/3;Gg.pos.push(q[0],yc+wh/2,q[2],q[0]+ux*x1,yc+wh/2+y1,q[2]+uz*x1,q[0]+ux*x2,yc+wh/2+y2,q[2]+uz*x2);Gg.nor.push(nx,0,nz,nx,0,nz,nx,0,nz);Gg.col.push(...GL,...GL,...GL);Gg.idx.push(b0,b0+2,b0+1);box(u+(x1+x2)/2,yc+wh/2+(y1+y2)/2,.06,Math.hypot(x2-x1,y2-y1)+.06,.2,.14,T)}box(u-ww/2-.08,yc,.06,.16,wh,.14,T);box(u+ww/2+.08,yc,.06,.16,wh,.14,T)}
    else{gqS(u,yc,ww,wh);/* рама з усіх боків, імпост, підвіконня з каменю — як вітрини на вулиці */box(u,yc+wh/2+.1,.06,ww+.3,.18,.16,DK);box(u-ww/2,yc,.05,.1,wh,.1,DK);box(u+ww/2,yc,.05,.1,wh,.1,DK);box(u,yc-wh/2-.04,.05,ww+.1,.1,.1,DK);box(u,yc+wh*.22,.05,ww,.06,.08,DK);box(u,yc-wh/2-.16,.12,ww+.4,.12,.26,T)}}
   // поверхи
-  for(let f=0;f<nf;f++){const y=gf+E+f*fh,top=f===nf-1;for(let k=0;k<n;k++){const u=(k+.5)*bw;const ww=Math.min(bw*.5,K.ww||1.25),wh=Math.min(fh*.58,K.wh||1.85),yc=y+fh*.48;if(yc-wh/2-.2<gAt(u)+.12||yc+wh/2+.6>H-att)continue;
+  for(let f=0;f<nf;f++){const y=gf+E+f*fh,top=f===nf-1;for(let k=0;k<n;k++){const u=(k+.5)*bw;const ww=Math.min(bw*.5,K.ww||1.25),wh=Math.min(fh*.58,K.wh||1.85),yc=y+fh*.48;if(yc-wh/2-.2<gAt(u)+.12||(E>0&&yc+wh/2+.6>H-att))continue;/* верхній поверх не влазить лише коли фасад піднято (E>0); без підйому — як було */
     gq(u,yc,ww,wh);box(u,yc,.075,.06,wh,.05,T);box(u,yc+wh*.18,.075,ww,.05,.05,T);// імпост і фрамуга
     box(u-ww/2-.06,yc,.07,.13,wh+.1,.14,T);box(u+ww/2+.06,yc,.07,.13,wh+.1,.14,T);box(u,yc-wh/2-.08,.12,ww+.38,.12,.24,T);// наличник і підвіконня
     const tp=(K.top&&K.top[f])||K.win||'rect';
