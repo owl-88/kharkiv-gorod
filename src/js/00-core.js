@@ -188,4 +188,4 @@ const roofM=mat(WINTER?0xedf1f5:0x6f757b);
 const UVG={generateTopUV(g,v,a,b,c){return[new THREE.Vector2(v[a*3],v[a*3+1]),new THREE.Vector2(v[b*3],v[b*3+1]),new THREE.Vector2(v[c*3],v[c*3+1])]},
  generateSideWallUV(g,v,a,b,c,d){const ax=v[a*3],ay=v[a*3+1],bx=v[b*3],by=v[b*3+1];let dx=bx-ax,dy=by-ay;const L=Math.hypot(dx,dy)||1;dx/=L;dy/=L;const u=i=>v[i*3]*dx+v[i*3+1]*dy;
   return[new THREE.Vector2(u(a),v[a*3+2]),new THREE.Vector2(u(b),v[b*3+2]),new THREE.Vector2(u(c),v[c*3+2]),new THREE.Vector2(u(d),v[d*3+2])]}};
-let EXB=null;const PLINTH=new THREE.MeshLambertMaterial({color:0x8d8780});
+let EXB=null;/* цоколь будинку на схилі: сірий камінь блоками 1 × 0,5 м (UV у метрах, плитка 4 м), раніше — однотонний «пластик» */const PLINTH=(()=>{const t=canvasTex(256,256,(g)=>{g.drawImage(grainCv(256,256,23,[64,32]),0,0)});t.repeat.set(1/4,1/4);return RMat({color:0x8d8780,map:t},3,4,0x0b0b0b)})();

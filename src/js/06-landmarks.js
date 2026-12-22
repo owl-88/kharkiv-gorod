@@ -1,5 +1,5 @@
 
-function opera(b,cx,cz){const p=b.p;const R=Math.sqrt(p.reduce((s,q)=>s+(q[0]-cx)**2+(q[1]-cz)**2,0)/p.length);
+function opera(b,cx,cz){/* туф: блоки tuffT + зерно й плями бетону (множенням, видно й на телефоні), на ПК — рельєф (tuffM з 04-build — плаский Lambert, тест facade_flat) */const tuffR=(()=>{const t=canvasTex(256,256,g=>{g.drawImage(tuffT.image,0,0);g.globalCompositeOperation='multiply';g.drawImage(grainCv(256,256,31),0,0)});t.repeat.copy(tuffT.repeat);return RMat({map:t},3,4,0x0b0b0b)})();const p=b.p;const R=Math.sqrt(p.reduce((s,q)=>s+(q[0]-cx)**2+(q[1]-cz)**2,0)/p.length);
  // фасад к Сумской
  let fx=1,fz=0,bd=1e9;for(const r of D.roads){if(r.n!=='Сумська вулиця')continue;for(let i=1;i<r.p.length;i++){const[d,px,pz]=segD(cx,cz,r.p[i-1][0],r.p[i-1][1],r.p[i][0],r.p[i][1]);if(d<bd){bd=d;fx=(px-cx)/d;fz=(pz-cz)/d}}}
  const B0=9,B1=27;
@@ -7,16 +7,16 @@ function opera(b,cx,cz){const p=b.p;const R=Math.sqrt(p.reduce((s,q)=>s+(q[0]-cx
  extrude(scaleP(p,cx,cz,1-11/R),0,B0,[darkM,opGlassM]);
  {const sh=new THREE.Shape(scaleP(p,cx,cz,1.002).map(([x,z])=>new THREE.Vector2(x,-z)));const sg=new THREE.ShapeGeometry(sh);sg.rotateX(Math.PI/2);const so=new THREE.Mesh(sg,mat(0x2c2925,{side:THREE.DoubleSide}));so.position.y=(EXB||0)+B0-.03;so.userData.dr=1;scene.add(so);
   const fl=new THREE.ShapeGeometry(new THREE.Shape(scaleP(p,cx,cz,1-.5/R).map(([x,z])=>new THREE.Vector2(x,-z))));fl.rotateX(-Math.PI/2);const fo=new THREE.Mesh(fl,mat(0x77736d));fo.position.y=(EXB||0)+.08;fo.userData.dr=1;fo.receiveShadow=true;scene.add(fo)}
- extrude(p,B0,B1,[roofM,tuffM]);extrude(scaleP(p,cx,cz,1+.25/R),B1-2.2,B1,[roofM,tuffM]);
+ extrude(p,B0,B1,[roofM,tuffR]);extrude(scaleP(p,cx,cz,1+.25/R),B1-2.2,B1,[roofM,tuffR]);
  // массивные опоры под «сундуком»
  const piers=[];for(let i=0;i<p.length;i++){const a=p[i],c=p[(i+1)%p.length];const L=Math.hypot(c[0]-a[0],c[1]-a[1]);if(L<10)continue;const n=Math.max(1,Math.round(L/9));for(let k=0;k<=n;k++){const t=k/n;const x=a[0]+(c[0]-a[0])*t,z=a[1]+(c[1]-a[1])*t;const px=cx+(x-cx)*(1-2.4/R),pz=cz+(z-cz)*(1-2.4/R);piers.push([px,pz,Math.atan2(c[0]-a[0],c[1]-a[1])]);addPoly([[px-1.1,pz-1.1],[px+1.1,pz-1.1],[px+1.1,pz+1.1],[px-1.1,pz+1.1]],B0,null)}}
- inst(BOX,tuffM,piers,(q,o)=>{o.position.set(q[0],B0/2,q[1]);o.rotation.y=q[2];o.scale.set(2.2,B0,2.2)});
+ inst(BOX,tuffR,piers,(q,o)=>{o.position.set(q[0],B0/2,q[1]);o.rotation.y=q[2];o.scale.set(2.2,B0,2.2)});
  // тёмные вертикальные «зубцы» по низу фасада
  const teeth=[];for(let i=0;i<p.length;i++){const a=p[i],c=p[(i+1)%p.length];const L=Math.hypot(c[0]-a[0],c[1]-a[1]);if(L<6)continue;let nx=-(c[1]-a[1])/L,nz=(c[0]-a[0])/L;if(pip((a[0]+c[0])/2+nx,(a[1]+c[1])/2+nz,p)){nx=-nx;nz=-nz}const n=Math.floor(L/4.2);for(let k=1;k<n;k++){const t=k/n;teeth.push([a[0]+(c[0]-a[0])*t+nx*.18,a[1]+(c[1]-a[1])*t+nz*.18,Math.atan2(c[0]-a[0],c[1]-a[1])])}}
  inst(BOX,darkM,teeth,(q,o)=>{o.position.set(q[0],B0+3.3,q[1]);o.rotation.y=q[2];o.scale.set(.45,6.4,.5)});
  // стеклянный фонарь на крыше и сценическая коробка сзади
  extrude(scaleP(p,cx+fx*R*.12,cz+fz*R*.12,.42),B1,B1+3.5,[skyM,skyM]);
- const bx=cx-fx*R*.38,bz=cz-fz*R*.38;extrude(scaleP(p,bx,bz,.38).map(q=>[q[0]-cx+bx,q[1]-cz+bz]),B1,B1+12,[roofM,tuffM]);
+ const bx=cx-fx*R*.38,bz=cz-fz*R*.38;extrude(scaleP(p,bx,bz,.38).map(q=>[q[0]-cx+bx,q[1]-cz+bz]),B1,B1+12,[roofM,tuffR]);
  // площадь с белыми фонтанами-колоннами перед театром
  const ox=cx+fx*(R+9),oz=cz+fz*(R+9);const tx=-fz,tz=fx;const W=mat(0xf4f4f2);for(let i=-3;i<=3;i++){const x=ox+tx*i*7.5,z=oz+tz*i*7.5;if(blocked(x,z,1.5)||roadDist(x,z)<1)continue;
   mesh(CYL,W,x,4.2,z,.42,8.4,.42);for(let k=0;k<8;k++){const a=k/8*Math.PI*2;mesh(BOX,mat(0xe2e2df),x+Math.cos(a)*.42,4.2,z+Math.sin(a)*.42,.06,8.2,.06,null,true)}mesh(BOX,W,x,8.6,z,1.5,.35,1.5);mesh(BOX,W,x,8.95,z,1.15,.35,1.15);mesh(CYL,mat(0x8a8f94),x,.2,z,1.6,.4,1.6);addPoly([[x-.6,z-.6],[x+.6,z-.6],[x+.6,z+.6],[x-.6,z+.6]],9,'fountain')}
@@ -236,7 +236,7 @@ function palacPratsi(){if(palacPratsi.done)return;palacPratsi.done=1;const L=45.
   for(const sd of[-1,1]){g.fillStyle=C;g.fillRect((mid+sd*bay*2.5-bay*1.6)*sx,Y(9.3),bay*3.2*sx,.9*sy)}});
  const y0=TH(X,Z0+L/2)-.3;const m=new THREE.Mesh(new THREE.PlaneGeometry(L,H+.3),new THREE.MeshLambertMaterial({map:tx,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}));m.rotation.y=-Math.PI/2;m.position.set(X,y0+(H+.3)/2,Z0+L/2);m.userData.dr=1;scene.add(m)}
 function platinumPlaza(b){const p=b.p,H=22,G1=4.6;const gt=canvasTex(256,256,(g,w,h)=>{const r=mulberry(72);for(let y=0;y<4;y++)for(let x=0;x<6;x++){const warm=r()<.14;const gr=g.createLinearGradient(0,y*64,0,y*64+64);gr.addColorStop(0,warm?'#b9846a':'#8ea0ad');gr.addColorStop(1,warm?'#8f5c47':'#5d6f7c');g.fillStyle=gr;g.fillRect(x*w/6,y*64,w/6,64)}g.fillStyle='#3d4247';for(let x=0;x<=6;x++)g.fillRect(x*w/6-1.5,0,3,h);for(let y=0;y<=4;y++)g.fillRect(0,y*64-2,w,4)});gt.wrapS=gt.wrapT=THREE.RepeatWrapping;gt.repeat.set(1/7.2,1/14.4);
- const GL=new THREE.MeshLambertMaterial({map:gt,emissive:0x0d1418}),GR=mat(0x8c9196),GR2=mat(0x6d7277),ST=mat(0xd9dbdc);
+ /* скло з рельєфом рам і відблиском на ПК (було пласке Lambert — тест facade_flat) */const GL=RMat({map:gt,emissive:0x0d1418},2,30,0x2a2f33),GR=mat(0x8c9196),GR2=mat(0x6d7277),ST=mat(0xd9dbdc);
  extrude(p,0,G1,[GR,new THREE.MeshLambertMaterial({color:0x2c3a44})]);extrude(scaleP(p,p.reduce((a,q)=>a+q[0],0)/p.length,p.reduce((a,q)=>a+q[1],0)/p.length,1.0),G1,H,[GR,GL]);extrude(scaleP(p,p.reduce((a,q)=>a+q[0],0)/p.length,p.reduce((a,q)=>a+q[1],0)/p.length,1.01),H-1.4,H,[GR,GR]);
  /* фасад до Сумської — ребро з найменшою відстанню до дороги */let f=null;for(let i=0;i<p.length;i++){const A=p[i],C=p[(i+1)%p.length],L=Math.hypot(C[0]-A[0],C[1]-A[1]);if(L<12)continue;let nx=-(C[1]-A[1])/L,nz=(C[0]-A[0])/L;const mx=(A[0]+C[0])/2,mz=(A[1]+C[1])/2;if(pip(mx+nx*.4,mz+nz*.4,p)){nx=-nx;nz=-nz}const rd=roadDist(mx+nx*6,mz+nz*6);if(!f||rd<f.rd)f={rd,cx:mx,cz:mz,nx,nz,L}}if(!f)return;
  const g=facGroup(f,0);const W=f.L;for(let k=0;k<=Math.round(W/6);k++)mesh(BOX,ST,-W/2+k*W/Math.round(W/6),G1/2,.25,.7,G1,.5,g);/* пілони вітрин */
