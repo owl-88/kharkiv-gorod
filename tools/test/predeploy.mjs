@@ -42,7 +42,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { serve, openGame } from './lib.mjs';
 import { checkPauseMenu } from './pause-menu.lib.mjs';
@@ -95,9 +95,21 @@ let browserOk = false;
 if (!checks.code_errors) {
   const { srv, url } = await serve(repo, { '/index.html': built, '/city.json': path.join(tmp, 'city.json') }) /* карта — свіжа збірка з src/city.json, не стара копія в корені */;
   let g;
+  /* частини прогону — по черзі, у кожної свій Chrome; якщо Chrome упав («Target crashed» — зазвичай брак пам'яті), частину повторюємо один раз
+     на новому Chrome, знахідки першої спроби відкидаємо; упав удруге — стоп із назвою частини (власник 23.12). Пік пам'яті Chrome кожної частини — у звіті */
+  const CRASH = /Target crashed|Target closed|has been closed|Page crashed|browser has disconnected/i;
+  info.parts = {}; info.retries = [];
+  const memNow = () => { try { return Math.round(parseInt(execSync("ps -eo rss,comm | awk '/chrom/{s+=$1} END{print s+0}'").toString()) / 1024); } catch (e) { return 0; } };
+  const part = async (name, fn) => { for (let a = 1; a <= 2; a++) { const snap = JSON.stringify(checks); let peak = 0; const tm = setInterval(() => { peak = Math.max(peak, memNow()); }, 1500); const t0 = Date.now();
+      try { if (process.env.PD_FAKE_CRASH === name && (a === 1 || process.env.PD_FAKE_TWICE)) throw new Error('Target crashed (PD_FAKE_CRASH — перевірка повтору)'); await fn(); clearInterval(tm); info.parts[name] = { attempt: a, s: Math.round((Date.now() - t0) / 1000), mem_peak_mb: peak }; try { g && await g.browser.close(); } catch (e) {} g = null; return; }
+      catch (e) { clearInterval(tm); const m = String(e && e.message || e); try { g && await g.browser.close(); } catch (_) {} g = null;
+        for (const k of Object.keys(checks)) delete checks[k]; Object.assign(checks, JSON.parse(snap));
+        info.parts[name] = { attempt: a, s: Math.round((Date.now() - t0) / 1000), mem_peak_mb: peak, error: m.slice(0, 200) };
+        if (CRASH.test(m) && a === 1) { info.retries.push({ part: name, error: m.slice(0, 200), mem_peak_mb: peak }); console.error(`Частина «${name}»: Chrome упав (${m.slice(0, 60)}), пам'ять до ${peak} МБ — новий Chrome і повтор`); continue; }
+        throw new Error(`Частина «${name}»: ${CRASH.test(m) ? 'Chrome упав удруге' : 'помилка'} (пам'ять Chrome до ${peak} МБ) — ${m.slice(0, 300)}`); } } };
   try {
     info.part = PART;
-    if (PART !== 'stream') {
+    if (PART !== 'stream') await part('перевірки', async () => {
     g = await openGame(url, { query: '?check&nostream&nofree&noao' });
     info.load_s = g.loadSec;
     await g.page.evaluate(() => { document.querySelectorAll('[data-lp]').forEach(e => e.remove()); begin(null, 'derzh'); });
@@ -121,24 +133,10 @@ if (!checks.code_errors) {
     Object.assign(info, res.info);
     for (const e of g.errors.slice(0, nErr)) put('code_errors', { where: 'сторінка', error: e.slice(0, 400) });
     for (const e of g.consoleErrors.slice(0, nCon)) if (!/net::ERR_|Failed to load resource/.test(e)) put('code_errors', { where: 'консоль', error: e });
-    }
+    });
     browserOk = true;
-    // потоковий режим (як у грі): будівлі не злиті, дрібні частини ховаються за відстанню — «висять здалеку» перевіряємо ще й тут
-    if (g) { await g.browser.close(); g = null; }
-    g = await openGame(url, { query: '?check&nofree&noao' });
-    await g.page.evaluate(() => { document.querySelectorAll('[data-lp]').forEach(e => e.remove()); begin(null, 'derzh'); window.__perfStart = [__game.P.position.x, __game.P.position.z]; window.__only = ['float_far']; });
-    await g.page.waitForTimeout(5000);
-    const rs = JSON.parse(await g.page.evaluate(fs.readFileSync(path.join(here, 'predeploy.page.js'), 'utf8')));
-    for (const it of (rs.checks.floating_far || { items: [] }).items) put('floating_far', Object.assign({ mode: 'потоковий' }, it));
-    for (const it of (rs.checks.test_broken || { items: [] }).items) put('test_broken', it);
-    info.far_checked_stream = rs.info.far_checked;
-    /* ---- perf: тормоза на ПК 21.12 (347 повних Тесл з тінями, ~6 млн трикутників). Трикутники в кадрі (максимум за 10 кадрів) біля «Держпрому»
-       і з камерою на центр карти — ПК 1600×900 до 2,0 млн, телефон 390×844 (UA iPhone) до 1,5 млн (пороги — власник 21.12); детальних припаркованих
-       Тесл не більше, ніж їх ближче 160 м; якість примусово «висока» (тіні, повний масштаб) — авто-якість у безголовому Chrome сама падає до «низької» і ховала тіні (22.12: було 1,68 млн замість 2,42) (телефон 90 м); далекі Тесли без тіней; Тесла в русі далі порогу — проста ---- */
-    /* частини прогону йдуть по черзі, одна гра в пам'яті за раз: (1) перевірки (без потоку) → (2) потоковий режим: «висять здалеку» + «Тормоза» ПК на тій самій
-       завантаженій грі (вікно 1600×900, без перезавантаження) → (3) «Тормоза» телефон (окреме завантаження: інший браузер-ідентифікатор). Було 4 завантаження гри, стало 3 (власник 22.12) */
     const IPH = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
-    for (const [dev, vp, ua, lim] of [['ПК', { width: 1600, height: 900 }, null, PERF.pc], ['телефон', { width: 390, height: 844 }, IPH, PERF.mob]]) {
+    const perfOne = async (dev, vp, ua, lim) => {
       const t0p = Date.now();
       if (!ua && g) { /* ПК — та сама гра, що й потоковий прогін: лише вікно 1600×900 і герой назад на старт біля «Держпрому» */
         await g.page.setViewportSize(vp);
@@ -173,8 +171,24 @@ if (!checks.code_errors) {
       for (const it of await checkPauseMenu(g.page, dev === 'ПК' ? 'pc' : 'mob')) put('pause_menu', Object.assign({ device: dev }, it));
       if (r.q !== 'high') put('test_broken', { step: 'perf', error: dev + ': якість не «висока» (' + r.q + ') — замір не найгірший' });
       if (dev === 'телефон' && r.mob !== true) put('test_broken', { step: 'perf', error: 'телефон не визначився (MOB=false) — порог телефону не перевірено' });
-      await g.browser.close(); g = null;
-    }
+    };
+    await part('потік + «Тормоза» ПК', async () => {
+    // потоковий режим (як у грі): будівлі не злиті, дрібні частини ховаються за відстанню — «висять здалеку» перевіряємо ще й тут
+    g = await openGame(url, { query: '?check&nofree&noao' });
+    await g.page.evaluate(() => { document.querySelectorAll('[data-lp]').forEach(e => e.remove()); begin(null, 'derzh'); window.__perfStart = [__game.P.position.x, __game.P.position.z]; window.__only = ['float_far']; });
+    await g.page.waitForTimeout(5000);
+    const rs = JSON.parse(await g.page.evaluate(fs.readFileSync(path.join(here, 'predeploy.page.js'), 'utf8')));
+    for (const it of (rs.checks.floating_far || { items: [] }).items) put('floating_far', Object.assign({ mode: 'потоковий' }, it));
+    for (const it of (rs.checks.test_broken || { items: [] }).items) put('test_broken', it);
+    info.far_checked_stream = rs.info.far_checked;
+    /* ---- perf: тормоза на ПК 21.12 (347 повних Тесл з тінями, ~6 млн трикутників). Трикутники в кадрі (максимум за 10 кадрів) біля «Держпрому»
+       і з камерою на центр карти — ПК 1600×900 до 2,0 млн, телефон 390×844 (UA iPhone) до 1,5 млн (пороги — власник 21.12); детальних припаркованих
+       Тесл не більше, ніж їх ближче 160 м; якість примусово «висока» (тіні, повний масштаб) — авто-якість у безголовому Chrome сама падає до «низької» і ховала тіні (22.12: було 1,68 млн замість 2,42) (телефон 90 м); далекі Тесли без тіней; Тесла в русі далі порогу — проста ---- */
+    /* частини прогону йдуть по черзі, одна гра в пам'яті за раз: (1) перевірки (без потоку) → (2) потоковий режим: «висять здалеку» + «Тормоза» ПК на тій самій
+       завантаженій грі (вікно 1600×900, без перезавантаження) → (3) «Тормоза» телефон (окреме завантаження: інший браузер-ідентифікатор). Було 4 завантаження гри, стало 3 (власник 22.12) */
+      await perfOne('ПК', { width: 1600, height: 900 }, null, PERF.pc);
+    });
+    await part('«Тормоза» телефон', async () => { await perfOne('телефон', { width: 390, height: 844 }, IPH, PERF.mob); });
   } catch (e) {
     info.browser_error = String(e && e.message || e).slice(0, 800);
   } finally { try { g && await g.browser.close(); } catch (e) {} srv.close(); }
@@ -198,6 +212,7 @@ const report = { ok: !fail && browserOk, rows, info, checks };
 fs.writeFileSync(path.join(outDir, 'report.json'), JSON.stringify(report, null, 1));
 let md = `# Автотесты перед выкладкой\n\n${report.ok ? 'Можно выкладывать.' : 'Выкладка остановлена.'}\n\n| Проверка | Найдено | Допуск | Итог |\n|---|---|---|---|\n`;
 for (const r of rows) md += `| ${r.name} | ${r.n}${r.new_places ? ' (нових місць: ' + r.new_places + ')' : ''} | ${r.allow} | ${r.status} |\n`;
+if (info.parts && Object.keys(info.parts).length) { md += `\n## Частини прогону (кожна — свій Chrome)\n`; for (const [n, q] of Object.entries(info.parts)) md += `- ${n}: ${q.s ?? '?'} с, пам'ять Chrome до ${q.mem_peak_mb} МБ${q.attempt > 1 ? ', з другої спроби' : ''}${q.error ? ' — ' + q.error : ''}\n`; for (const r of info.retries || []) md += `- повтор «${r.part}»: ${r.error}\n`; }
 for (const k in newAt) if (newAt[k].length) { md += `\n## Нові місця, яких немає в known.json → places.${k} (${newAt[k].length})\n`; for (const it of newAt[k].slice(0, 20)) md += '- ' + JSON.stringify(it) + '\n'; }
 if (!browserOk) md += `\nБраузерная часть не выполнена: ${info.browser_error || 'из-за ошибок кода выше'}\n`;
 for (const r of rows) if (r.n) { md += `\n## ${r.name} (${r.n})\n`; for (const it of checks[r.k].items.slice(0, 15)) md += '- ' + JSON.stringify(it) + '\n'; if (r.n > 15) md += `- … ещё ${r.n - 15}, все в report.json\n`; }
