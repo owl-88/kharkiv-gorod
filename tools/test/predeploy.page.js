@@ -872,6 +872,19 @@
       const srt = Float32Array.from(L).sort(), M = srt[srt.length >> 1]; let n = 0, s1 = 0, s2 = 0; for (const v of L) if (Math.abs(v - M) < 35) { n++; s1 += v; s2 += v * v; }
       const mu = s1 / n, sd = Math.sqrt(Math.max(0, s2 / n - mu * mu)); r = { cv: sd / Math.max(1, mu), wall_share: n / L.length }; } catch (e) { r = { err: String(e).slice(0, 80) }; }
     C.set(t.image, r); return r; }; })();
+  /* ---- sett_kept: бруківка лишається бруківкою (власник 22.12: «брущатка у нас должна остаться», «ты баги возвращаешь»). Кожна вулиця з бруківкою в OSM (surface=sett, і майдан Свободи)
+     посередині своїх відрізків зверху має бруківку, а не асфальт: щонайменше 70 % точок (на перехрестях асфальт поперечної вулиці законний — точки біля вузлів не беремо). ---- */
+  step('sett_kept', () => {
+    const SM = m => m && (m === MDN.mats.cwS || m === MDN.mats.settR || (m.map && (m.map === MDN.mats.settR.map || (MDN.mats.cwS.map && m.map.image === MDN.mats.cwS.map.image) || (typeof settT !== 'undefined' && m.map === settT))));
+    let roads = 0, pts = 0, ok = 0;
+    for (const r of D.roads) { if (r.s !== 'sett' && r.s0 !== 'sett') continue; let n = 0, s = 0, wx = 0, wz = 0, why = '';
+      for (let i = 1; i < r.p.length; i++) { const a = r.p[i - 1], b = r.p[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 8) continue;
+        for (const f of [.35, .5, .65]) { const x = a[0] + (b[0] - a[0]) * f, z = a[1] + (b[1] - a[1]) * f; const h = groundTop(x, z); if (!h) continue; n++; if (SM(h.object.material)) s++; else if (!why) { wx = x; wz = z; const m = h.object.material; why = m.map && m.map.image && m.map.image.width ? 'текстура ' + m.map.image.width + '×' + m.map.image.height : 'колір #' + (m.color ? m.color.getHexString() : '?'); } } }
+      if (n < 3) continue; roads++; pts += n; ok += s;
+      if (s < n * .7) add('sett_kept', { where: r.n || r.t, why: 'бруківка зверху лише в ' + s + ' з ' + n + ' точок (решта — ' + why + ')', x: r1(wx), z: r1(wz) }); }
+    info.sett_kept = { roads, points: pts, cobble: ok };
+    if (roads < 5) add('test_broken', { step: 'sett_kept', error: 'вулиць з бруківкою знайдено лише ' + roads });
+  });
   step('facade_flat', () => {
     scene.updateMatrixWorld(true); const MS = []; /* лише окремі стіни: злиті на все місто деталі з вершинними кольорами (карнизи, дахи, лиштви) і величезні поверхні (рельєф, дороги) пропускаємо — промінь крізь них дуже повільний, а стіна за ними та сама */
     scene.traverse(o => { if (!o.isMesh || !o.visible || !o.geometry || o.isInstancedMesh || o.isSkinnedMesh) return; const ms = Array.isArray(o.material) ? o.material : [o.material]; if (ms.every(m => !m || m.vertexColors || m.transparent)) return; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); const s = o.geometry.boundingSphere.clone().applyMatrix4(o.matrixWorld); if (s.radius > 150) return; MS.push([o, s]); });
