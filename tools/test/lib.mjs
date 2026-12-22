@@ -39,6 +39,9 @@ export async function openGame(url, { query = '', timeout = 600000, viewport = {
   const page = await browser.newPage(Object.assign({ viewport }, userAgent ? { userAgent, isMobile, hasTouch: isMobile } : {}));
   // мова — без вікна вибору; нове збереження не підтягується (чистий профіль браузера)
   await page.addInitScript(() => { try { localStorage.setItem('kh-lang', 'kh'); } catch (e) {} });
+  /* у тестовому прогоні (?check) — Math.random із фіксованим seed: перехожі, трафік і припарковані щоразу ті самі (ped_crowds «плавав» 8–11 при порозі 10).
+     Seed міняють лише свідомо: інший seed — інші натовпи, і допуск у known.json може не збігтися */
+  await page.addInitScript(() => { if (!/[?&]check/.test(location.search)) return; let a = 20261221; Math.random = () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; window.__seeded = 20261221; });
   const errors = [], consoleErrors = [];
   page.on('pageerror', e => errors.push(String(e && e.message || e)));
   page.on('console', m => { if (m.type() === 'error') consoleErrors.push(m.text().slice(0, 300)); });
