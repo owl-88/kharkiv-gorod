@@ -944,6 +944,59 @@
     info.water_not_grass = { areas: nAreas, points: pts.length, ok, ms: Math.round(performance.now() - t0w) };
     if (pts.length < 50) add('test_broken', { step: 'water_not_grass', error: 'мало точек на воде: ' + pts.length });
   });
+  /* ---- paving_not_grass: на мощених площах видно плитку, а не газон чи землю (owl 22.12 «тут плитка а не газон» — перед «Держпромом»).
+     Точки всередині кожної площі OSM (plaza/square/sett/monument) і площі перед віялом «Держпрому» (__FWD), ≥1,5 м від краю,
+     не в будинку і не на клумбі чи газоні, розміченому в OSM. Промінь згори: перша велика горизонтальна поверхня — не газон,
+     а під площею не відкритий рельєф (рельєф за замовчуванням — газон). ---- */
+  step('paving_not_grass', () => {
+    const t0p = performance.now(), rc = new THREE.Raycaster(), dn = new THREE.Vector3(0, -1, 0), V = new THREE.Vector3(), nm = new THREE.Matrix3();
+    const PA = p => Math.abs(p.reduce((s, q, i) => { const n = p[(i + 1) % p.length]; return s + q[0] * n[1] - n[0] * q[1]; }, 0)) / 2;
+    const segD = (x, z, p) => { let m = 1e9; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length], dx = b[0] - a[0], dz = b[1] - a[1], L = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / L)); m = Math.min(m, Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z)); } return m; };
+    const isRvTerr = m => m && m.customProgramCacheKey && /rv/.test(String(m.customProgramCacheKey()));
+    const green = D.areas.filter(a => /^(grass|flower|park|wood|pitch|water)$/.test(a.t)).map(a => { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const [x, z] of a.p) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); } return { p: a.p, x0, x1, z0, z1 }; });
+    const inGreen = (x, z) => green.some(a => x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1 && pip(x, z, a.p));
+    const polys = [];
+    for (const a of D.areas) if (/^(plaza|square|sett|monument)$/.test(a.t)) polys.push({ p: a.p, n: a.n || a.t, A: PA(a.p) });
+    /* площа перед віялом «Держпрому» в OSM не розмічена — її контур тут свій (той самий, що FWD у 04-build.js), щоб тест ловив і зникнення самої плитки */
+    const FWD = [[127,-297],[137,-270],[157,-249],[177,-232],[190,-212],[202,-200],[222,-202],[240,-240],[290,-300],[318,-335],[322,-352],[300,-372],[265,-405],[245,-418],[215,-418],[205,-395],[200,-370],[190,-340],[165,-332]];
+    polys.push({ p: FWD, n: 'площадь перед «Держпромом»', A: PA(FWD), fwd: 1 });
+    const pts = [];
+    for (const w of polys) {
+      let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const [x, z] of w.p) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+      const st = Math.max(3, Math.sqrt(w.A / 50)); let k = 0; // ~50 точок на площу: досить, щоб побачити газон ≥10 %, і швидко
+      for (let x = x0 + st / 2; x < x1; x += st) for (let z = z0 + st / 2; z < z1; z += st) {
+        if (!pip(x, z, w.p) || segD(x, z, w.p) < 1.5 || inGreen(x, z) || inBuilding(x, z)) continue;
+        pts.push([x, z, w]); k++;
+      }
+      w.k = k;
+    }
+    let X0 = 1e9, Z0 = 1e9, X1 = -1e9, Z1 = -1e9; for (const [x, z] of pts) { X0 = Math.min(X0, x); X1 = Math.max(X1, x); Z0 = Math.min(Z0, z); Z1 = Math.max(Z1, z); }
+    const C = 32, grid = new Map(), bb = new THREE.Box3();
+    scene.traverseVisible(o => { if (!o.isMesh || o.isInstancedMesh || !o.geometry || !o.geometry.attributes.position) return;
+      const m0 = Array.isArray(o.material) ? o.material[0] : o.material; if (isRvTerr(m0) || o.geometry.attributes.position.count > 1e6) return; // рельєф = газон за замовчуванням: «нічого над ним» і є помилка; злиті на всю карту стіни (~20 млн вершин) — не покриття, а промінь крізь них — хвилини
+      bb.setFromObject(o); if (bb.isEmpty() || bb.max.x < X0 || bb.min.x > X1 || bb.max.z < Z0 || bb.min.z > Z1) return;
+      for (let i = Math.floor(Math.max(bb.min.x, X0) / C); i <= Math.floor(Math.min(bb.max.x, X1) / C); i++) for (let j = Math.floor(Math.max(bb.min.z, Z0) / C); j <= Math.floor(Math.min(bb.max.z, Z1) / C); j++) { const k = i + ',' + j; (grid.get(k) || grid.set(k, []).get(k)).push(o); } });
+    const bad = new Map(); let ok = 0;
+    for (const [x, z, w] of pts) {
+      rc.set(V.set(x, 400, z), dn); rc.far = 900;
+      const hits = rc.intersectObjects(grid.get(Math.floor(x / C) + ',' + Math.floor(z / C)) || [], false).sort((a, b) => a.distance - b.distance);
+      let res = 'земля (газон)'; const gy = TH(x, z);
+      for (const h of hits) {
+        const o = h.object, m = Array.isArray(o.material) ? o.material[h.face ? h.face.materialIndex : 0] : o.material;
+        if (!h.face || o === window.GROUND) continue;
+        nm.getNormalMatrix(o.matrixWorld); const ny = h.face.normal.clone().applyMatrix3(nm).normalize().y;
+        o.geometry.boundingSphere || o.geometry.computeBoundingSphere();
+        const R = o.geometry.boundingSphere.radius * Math.max(o.scale.x, o.scale.z);
+        if (Math.abs(h.point.y - gy) > 2.5 || (m && m.isShaderMaterial)) continue; // небо, підкладка далеко внизу, дахи — не покриття площі
+        if (Math.abs(ny) > .85 && (R > 25 || o.userData.dr)) { res = m && m.map && m.map === G.grassT ? 'газон' : null; break; } // dr — покриття, накинуте на рельєф шматками (кожен шматок малий)
+      }
+      if (res) { const key = w.n + '|' + r1(w.p[0][0]) + '|' + res; const b = bad.get(key) || { name: w.n, what: res, pts: 0, of: w.k, x: r1(x), z: r1(z), m2: Math.round(w.A) }; b.pts++; bad.set(key, b); } else ok++;
+    }
+    /* окремі точки на стику (клумба без розмітки, шов) — не баг; баг — коли газону ≥ 3 точок або ≥ 10 % площі */
+    for (const b of bad.values()) if (b.pts >= 3 || b.pts / (b.of || 1) >= .1) add('paving_not_grass', b);
+    info.paving_not_grass = { areas: polys.length, points: pts.length, ok, ms: Math.round(performance.now() - t0p) };
+    if (pts.length < 100) add('test_broken', { step: 'paving_not_grass', error: 'мало точек на площадях: ' + pts.length });
+  });
 
   /* ---- car_jam: купа машин, що завмерла (баг owl 22.12, перехрестя проспекту Науки: заїжджали на зайняте перехрестя, упиралися кузовами й стояли).
      150 с трафіку всього міста без пішоходів і без героя на дорозі (щоб ніхто, крім машин, не тримав). Знахідка: машина стоїть поспіль понад 90 с не на червоне
@@ -954,16 +1007,25 @@
     if (AI.length < 20) { add('test_broken', { step: 'car_jam', error: 'мало машин міста: ' + AI.length }); return; }
     const sv = G.CARS.map(c => ({ c, w: c.w, i: c.i, d: c.d, s: c.s, segL: c.segL, p: c.g.position.clone(), r: c.g.rotation.y, sp: c.sp, nx: c.nx, nxk: c.nxk }));
     const pv = G.PEDS.map(p => p.g.visible); G.PEDS.forEach(p => p.g.visible = false); P.position.x += 5000;
-    const still = new Map(), long = new Map();
+    const still = new Map(), long = new Map(), outL = new Map(), outR = new Map();
+    /* точна відстань до краю проїжджої частини: по відрізках осей вулиць (roadDist бере точки-зразки через ≤6 м і на 3 м від осі завищує до 1,2 м) */
+    const SG = new Map(), sgk = (i, j) => i * 100003 + j; for (const rd of G.D.roads) { const w = rd.w || 6; for (let i = 1; i < rd.p.length; i++) { const A = rd.p[i - 1], B = rd.p[i]; const i0 = Math.floor((Math.min(A[0], B[0]) - w) / 20), i1 = Math.floor((Math.max(A[0], B[0]) + w) / 20), j0 = Math.floor((Math.min(A[1], B[1]) - w) / 20), j1 = Math.floor((Math.max(A[1], B[1]) + w) / 20); if ((i1 - i0 + 1) * (j1 - j0 + 1) > 400) continue; for (let ii = i0; ii <= i1; ii++) for (let jj = j0; jj <= j1; jj++) { const kk = sgk(ii, jj); (SG.get(kk) || SG.set(kk, []).get(kk)).push([A[0], A[1], B[0], B[1], w / 2]); } } }
+    const edgeD = (x, z) => { let bd = 1e9; const c = SG.get(sgk(Math.floor(x / 20), Math.floor(z / 20))); if (c) for (const [ax, az, bx, bz, h] of c) { const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2)); const d = Math.hypot(ax + dx * t - x, az + dz * t - z) - h; if (d < bd) bd = d; } return bd; };
     try {
       for (let k = 0; k < 150 * 20; k++) {
         for (const c of AI) aiCar(c, .05); for (const c of TR) { try { __tramTick(c, .05); } catch (e) {} }
         for (const c of AI) { const t = (c.sp || 0) < .3 && !(c.sd >= 0) ? (still.get(c) || 0) + .05 : 0; still.set(c, t); if (t > 90 && !long.has(c)) long.set(c, [c.g.position.x, c.g.position.z]); }
+        /* car_out_of_lane — ПОКИ НЕ БЛОКУЄ (23.12: на main 14 з 25 легкових за 150 с виходять кутом кузова за бордюр, головне — після повороту кузов на 6–7 м збоку від своєї точки смуги, причину ще шукаємо; крім того roadDist міряє від точок-зразків вулиці й на кривих завищує — спершу точніша міра краю, потім блокуюча). (owl 22.12 «Где он едет?» — Клочківська, зустрічна машина лівими колесами на тротуарі): раз на секунду з 5-ї кути кузова (знахідка — 3 с поспіль: дуга на перехресті на мить зрізає кут, а в owl машина стояла на тротуарі)
+           кожної легкової, що їде, не далі 0,4 м за край проїжджої частини (стрічки вулиць — відрізки осей, edgeD; площі-проїжджі частини й латки перехресть — свої) */
+        if (k % 20 === 0 && k >= 100) for (const c of AI) { if ((c.sp || 0) < .5 || outL.has(c) || (c.L || 4.4) > 6) continue; /* автобус і тролейбус на розі зрізають кут — окремо */ const x = c.g.position.x, z = c.g.position.z, r = c.g.rotation.y, ca = Math.cos(r), sa = Math.sin(r), hw = (c.W || 1.9) / 2, hl = (c.L || 4.4) / 2 - .3;
+          let mx = 0; for (const [a2, b2] of [[-hw, -hl], [hw, -hl], [hw, hl], [-hw, hl]]) { const qx = x + a2 * ca + b2 * sa, qz = z - a2 * sa + b2 * ca; if (!inCWAll(qx, qz, 0) && !(typeof inFill === 'function' && inFill(qx, qz))) mx = Math.max(mx, edgeD(qx, qz)); }
+          const ok = mx <= .4, run = ok ? 0 : (outR.get(c) || 0) + 1; outR.set(c, run); if (run >= 3) outL.set(c, { what: c.kind || 'машина', why: 'кут кузова за ' + r1(mx) + ' м від краю проїжджої частини 3 с поспіль', x: r1(x), z: r1(z), t: Math.round(k / 20) }); }
       }
+      { let n = 0; for (const o of outL.values()) if (++n <= 12) add('car_out_of_lane', o); }
       let n = 0; for (const [c, q] of long) if (++n <= 8) add('car_jam', { case: 'стоїть понад 90 с', what: c.kind || 'машина', x: r1(q[0]), z: r1(q[1]) });
       const st = AI.filter(c => (still.get(c) || 0) > 45), used = new Set(); let cl = 0;
       for (const a of st) { if (used.has(a)) continue; const grp = st.filter(b => Math.hypot(b.g.position.x - a.g.position.x, b.g.position.z - a.g.position.z) < 15); if (grp.length >= 4) { grp.forEach(b => used.add(b)); if (++cl <= 5) add('car_jam', { case: 'купа машин стоїть понад 45 с', cars: grp.length, x: r1(a.g.position.x), z: r1(a.g.position.z) }); } }
-      info.car_jam = { cars: AI.length, trams: TR.length, over90: long.size, over45_end: st.length, clusters: cl };
+      info.car_jam = { out_of_lane: outL.size, cars: AI.length, trams: TR.length, over90: long.size, over45_end: st.length, clusters: cl };
     } finally {
       G.PEDS.forEach((p, i) => p.g.visible = pv[i]); P.position.x = keep[0]; P.position.z = keep[1];
       for (const k of sv) { Object.assign(k.c, { w: k.w, i: k.i, d: k.d, s: k.s, segL: k.segL, sp: k.sp, nx: k.nx, nxk: k.nxk, kv: null, kw: 0, stun: 0, ign: 0, jt: 0 }); k.c.g.position.copy(k.p); k.c.g.rotation.y = k.r; }

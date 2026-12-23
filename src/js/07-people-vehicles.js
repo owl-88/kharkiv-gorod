@@ -241,7 +241,7 @@ function carLightsTick(dt){const on=LC.on||0;BEAMM.opacity=.45*on;POOLM.opacity=
 // движение ИИ по графу: на полосе справа
 const SPD={primary:13,secondary:11,tertiary:10,residential:7,unclassified:7,living_street:5,primary_link:8,secondary_link:8,tertiary_link:8};
 function placeOn(c,soft){const w=ROADG.list[c.w],a=w.p[c.i],b=w.p[c.i+c.d];if(!a||!b)return;const dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz)||1;c.segL=L;if(soft)return;const off=w.o?0:Math.min(w.w/4,3.3);const ux=dx/L,uz=dz/L;
- c.g.position.x=a[0]+ux*c.s-uz*off;c.g.position.z=a[1]+uz*c.s+ux*off;const want=Math.atan2(ux,uz);let da=want-c.g.rotation.y;da=Math.atan2(Math.sin(da),Math.cos(da));c.g.rotation.y+=da*.25}
+ c.g.position.x=a[0]+ux*c.s-uz*off;c.g.position.z=a[1]+uz*c.s+ux*off;c.g.rotation.y=Math.atan2(ux,uz)/* одразу вздовж смуги: раніше лише чверть повороту — нова машина стояла під кутом ~2 рад, розверталась дугою R≈4 м і їхала за 6 м від смуги, кутом через бордюр (owl 22.12 «Где он едет?», Клочківська; car_out_of_lane) */}
 /* куди можна з вузла: без розвороту тією ж дорогою; розворот на перехресті (кут > 135°: на зустрічну половину проспекту, на дублікат дороги) — лише коли іншого шляху нема.
    Власник 21.12 (відео): Тесла розверталась посеред перехрестя й їхала боком через смуги. Автотест tools/test/car-uturn.cjs */
 function carTurn(c,pk){const G=ROADG,w=G.list[c.w],ni=c.i+c.d,a=w.p[c.i],b=w.p[ni],q=G.list[pk[0]].p[pk[1]+pk[2]];if(!a||!b||!q)return 0;const ux=b[0]-a[0],uz=b[1]-a[1],vx=q[0]-b[0],vz=q[1]-b[1];return Math.atan2(ux*vz-uz*vx,ux*vx+uz*vz)}
