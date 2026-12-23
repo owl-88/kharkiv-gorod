@@ -255,7 +255,24 @@ function nextSeg(c){const G=ROADG,w=G.list[c.w];const ni=c.i+c.d;const id=w.r[ni
  for(const[wi,i]of G.node.get(id)||[]){const ww=G.list[wi];if(i<ww.p.length-1&&!(wi===c.w&&i===ni-1*c.d+0&&c.d===-1&&false))opts.push([wi,i,1]);if(i>0&&!ww.o)opts.push([wi,i,-1])}
  let fw=carOpts(c,opts,ni);
  /* напрямок обрано заздалегідь (щоб увімкнути поворотник), якщо він ще можливий */const key=c.w+':'+c.i+':'+c.d;let pick=c.nxk===key&&c.nx&&fw.some(q=>q[0]===c.nx[0]&&q[1]===c.nx[1]&&q[2]===c.nx[2])?c.nx:fw.length?fw[Math.floor(Math.random()*fw.length)]:null;c.nx=null;c.nxk=null;c.blink=0;
- if(!pick){if(!w.o){c.d=-c.d;c.i=ni;c.s=0;return}c.i=0;c.d=1;c.s=0;return}c.w=pick[0];c.i=pick[1];c.d=pick[2];c.s=0}
+ if(!pick){if(!w.o){c.d=-c.d;c.i=ni;c.s=0;return}trRespawn(c);return}c.w=pick[0];c.i=pick[1];c.d=pick[2];c.s=0}
+/* кінець односторонньої без продовження (край карти): раніше машина стрибала на початок тієї ж вулиці — а це часто середина перехрестя (затор car_jam 23.12:
+   початок w116 — злиття біля (−41, −553), машини з'являлись там на інших і стояли купою). Тепер — на вільне місце подалі від героя, як під час розстановки трафіку */
+/* густота трафіку (owl 23.12, вулиця Юри Зойфера: «уменьшить количество машин на дороге в одном квадрате»): не більше TR_CAP машин міста на квадраті 40×40 м.
+   Раз на 2 с зайві з переповненого квадрата, що далі 200 м від героя (їх не видно зблизька), переїжджають на вільне місце; поруч із героєм нікого не прибираємо на очах. */
+const TR_CAP=6,TR_CELL=40,trCell=(x,z)=>Math.floor(x/TR_CELL)*100003+Math.floor(z/TR_CELL);let TR_DENS=null;
+function trDensity(){const m=new Map();for(const o of CARS){if(!o.ai||o.cop||o===inCar||o.kind==='tram')continue;const k=trCell(o.g.position.x,o.g.position.z);m.set(k,(m.get(k)||0)+1)}return m}
+function trThin(){const tp=inCar?inCar.g.position:P.position;TR_DENS=trDensity();const byC=new Map();
+ for(const o of CARS){if(!o.ai||o.cop||o===inCar||o.kind==='tram'||o.kv)continue;const k=trCell(o.g.position.x,o.g.position.z);if((TR_DENS.get(k)||0)<=TR_CAP)continue;(byC.get(k)||byC.set(k,[]).get(k)).push(o)}
+ for(const[k,L]of byC){let n=TR_DENS.get(k);L.sort((a,b)=>Math.hypot(b.g.position.x-tp.x,b.g.position.z-tp.z)-Math.hypot(a.g.position.x-tp.x,a.g.position.z-tp.z));
+  for(const o of L){if(n<=TR_CAP)break;if(Math.hypot(o.g.position.x-tp.x,o.g.position.z-tp.z)<200)break;if(trRespawn(o,240)){n--;TR_DENS.set(k,n)}}}
+ TR_DENS=null}
+function trRespawn(c,minFar){const G=ROADG,tp=inCar?inCar.g.position:P.position;let best=null;const dens=TR_DENS||trDensity();minFar=minFar||160;
+ for(let k=0;k<60;k++){const wi=Math.floor(Math.random()*G.list.length),w=G.list[wi];if(!w||w.p.length<2||!SPD[w.t])continue;const d=w.o?1:(Math.random()<.5?1:-1),i=Math.floor(Math.random()*(w.p.length-1)),ii=d>0?i:i+1;
+  const a=w.p[ii],b=w.p[ii+d];if(!a||!b)continue;const L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<16)continue;const sx=a[0]+(b[0]-a[0])*.5,sz=a[1]+(b[1]-a[1])*.5;
+  if((dens.get(trCell(sx,sz))||0)>=TR_CAP-1)continue;if(CARS.some(o=>o!==c&&Math.hypot(o.g.position.x-sx,o.g.position.z-sz)<14))continue;const far=Math.hypot(sx-tp.x,sz-tp.z)>minFar;if(minFar>160&&!far)continue;best=[wi,ii,d,L*.5,sx,sz];if(far)break}
+ if(!best){if(minFar<=160)c.sp=0;return false}/* вільного місця нема — стоїть у кінці вулиці й пробує знову */
+ c.w=best[0];c.i=best[1];c.d=best[2];c.s=best[3];c.segL=null;c.nx=null;c.nxk=null;c.blink=0;c.place0=1;c.sp=Math.min(c.sp||0,5);c.g.visible=Math.abs(best[4]-tp.x)<330&&Math.abs(best[5]-tp.z)<330;return true}
 // автобуси на перонах Автостанції №2: стоять у «кишенях» (service-доріжки OSM), передом до навісів
 function as2Buses(){const bays=D.roads.filter(r=>r.t==='service'&&r.p.length===2&&r.p.every(([x,z])=>x>-352&&x<-315&&z>1180&&z<1226));let k=0;for(const r of bays.sort((a,b)=>a.p[0][0]-b.p[0][0])){if(k++%2)continue;let[A,B]=r.p;if(A[1]>B[1])[A,B]=[B,A];const L=Math.hypot(B[0]-A[0],B[1]-A[1]),ux=(B[0]-A[0])/L,uz=(B[1]-A[1])/L;const x=B[0]-ux*7.5,z=B[1]-uz*7.5;const c=car(x,z,Math.atan2(ux,uz),0xeeeeea,'bus12','Міжміський автобус');c.ai=false;c.parkedBus=1}}
 // ===== місто-мільйонник: люди й машини тримаються біля гравця. Хто відійшов далеко (пішохід > 220 м, машина > 380 м) — тихо переноситься на тротуар/дорогу за 50–300 м, бажано за спиною камери =====
