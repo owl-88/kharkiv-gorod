@@ -36,6 +36,11 @@ export async function checkZabory(page, dev, { log = () => {} } = {}) {
   log(`${dev}: навігатор після квартири: ${JSON.stringify(nav)}`);
   if (nav.err) out.push({ why: 'навигатор после выхода из квартиры или метро ломает игру: ' + nav.err });
   else if (!nav.ok) out.push({ why: 'навигатор после выхода из квартиры или метро не строит маршрут заново' });
+  // ---- вихід з квартири (23.12): дім без x/z (лише двері dx/nx, як у записі з homesList) ставив героя в undefined — камера щокадру падала з «isVector3» (знайдено цим тестом на телефоні)
+  const apt = await ev(() => { if (typeof enterApt !== 'function' || typeof exitApt !== 'function') return { skip: 1 }; const keep = S.home, px = P.position.x, pz = P.position.z, kr = APT.ret, res = []; try { for (const [nm, h] of [['двері без x/z', { ad: 'Тест, 1', dx: px + 3, dz: pz, nx: 0, nz: 1, rooms: 1 }], ['звичайний дім', { ad: 'Тест, 1', x: px + 3, z: pz + 1.6, dx: px + 3, dz: pz, nx: 0, nz: 1, rooms: 1 }]]) { S.home = h; enterApt(); exitApt(); const x = P.position.x, z = P.position.z; res.push({ nm, x, z, ok: typeof x === 'number' && isFinite(x) && isFinite(z) && Math.hypot(x - px - 3, z - pz - 1.6) < 3 }); P.position.set(px, surfBase(px, pz), pz) } return { res } } catch (e) { return { err: String(e && e.message || e) } } finally { if (APT.on) try { exitApt() } catch (e) { } S.home = keep; APT.ret = kr; P.position.set(px, surfBase(px, pz), pz) } });
+  log(`${dev}: вихід з квартири: ${JSON.stringify(apt)}`);
+  if (apt.err) out.push({ why: 'выход из квартиры ломает игру: ' + apt.err });
+  else for (const q of apt.res || []) if (!q.ok) out.push({ why: `после выхода из квартиры (${q.nm}) герой не у подъезда: x ${q.x}, z ${q.z}` });
   // ---- 4: герой і огорожі різної висоти (тимчасові огорожі на вільному місці біля старту)
   const cases = [
     { k: 'f', h: .3, how: 'walk', pass: true, name: 'забор 0,3 м — переступить на ходу' },

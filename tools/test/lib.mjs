@@ -43,7 +43,7 @@ export async function openGame(url, { query = '', timeout = 600000, viewport = {
      Seed міняють лише свідомо: інший seed — інші натовпи, і допуск у known.json може не збігтися */
   await page.addInitScript(() => { if (!/[?&]check/.test(location.search)) return; let a = 20261221; Math.random = () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; window.__seeded = 20261221; });
   const errors = [], consoleErrors = [];
-  page.on('pageerror', e => errors.push(String(e && e.message || e)));
+  page.on('pageerror', e => errors.push(String(e && e.message || e) + (process.env.PD_STACK && e && e.stack ? ' @ ' + String(e.stack).split('\n').slice(1, 6).map(q => q.trim()).join(' < ') : '')));
   page.on('console', m => { if (m.type() === 'error') consoleErrors.push(m.text().slice(0, 300)); });
   const three = process.env.THREE_JS;
   if (three) await page.route(/cdnjs\.cloudflare\.com\/ajax\/libs\/three\.js\/r128\/three\.min\.js/, r => r.fulfill({ body: fs.readFileSync(three), contentType: 'text/javascript' }));
