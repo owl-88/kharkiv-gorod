@@ -31,6 +31,11 @@ export async function checkZabory(page, dev, { log = () => {} } = {}) {
   if (d.gaps.length > GAP_MAX) out.push({ why: `разрывов забора без дороги, дорожки и парковки ${d.gaps.length} (можно не больше ${GAP_MAX}): ` + d.gaps.slice(0, 5).join('; ') });
   if (d.low) out.push({ why: `забор ниже 0,35 м: ${d.low} (например ${d.lowEx})` });
   if (!d.lift) out.push({ why: 'заборы не подняты на высоту плитки тротуара (fenLift не сработал)' });
+  // ---- навігатор після квартири / метро (23.12: маршрут скинуто, мітка та сама — navTick кожен кадр падав на P_.length, і гра стояла; знайдено цим тестом у predeploy на телефоні)
+  const nav = await ev(() => { const keep = S.wp, kp = NAV.pts, kw = NAV.wp; try { const x = P.position.x + 120, z = P.position.z + 80; S.wp = { x, z }; navTick(.05); NAV.pts = null; NAV.t = 5; navTick(.05); return { ok: !!NAV.pts } } catch (e) { return { err: String(e && e.message || e) } } finally { S.wp = keep; NAV.pts = kp; NAV.wp = kw; try { navTick(.05) } catch (e) { } } });
+  log(`${dev}: навігатор після квартири: ${JSON.stringify(nav)}`);
+  if (nav.err) out.push({ why: 'навигатор после выхода из квартиры или метро ломает игру: ' + nav.err });
+  else if (!nav.ok) out.push({ why: 'навигатор после выхода из квартиры или метро не строит маршрут заново' });
   // ---- 4: герой і огорожі різної висоти (тимчасові огорожі на вільному місці біля старту)
   const cases = [
     { k: 'f', h: .3, how: 'walk', pass: true, name: 'забор 0,3 м — переступить на ходу' },
