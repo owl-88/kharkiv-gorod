@@ -48,5 +48,25 @@ function obhExtras(){const k=OBH.katol;if(!k)return;const y0=THmin(k.p)+k.top,r=
  const cr=mat(0xd9b24a);mesh(BOX,cr,0,.8+17+.9,0,.12,1.8,.12,g);mesh(BOX,cr,0,.8+17+1.2,0,.9,.12,.12,g);
  OBH.katol.spireTop=y0+.8+17+1.8;OBH.katol.y0=y0}
 /* підключення без правок у 09-loop: виправлення даних одразу після завантаження міста, доробки — після build() */
+/* «Пам'ятник засновникам міста» (козак Харко, Церетелі, 2004) на початку проспекту Науки: в OSM лише майданчик — бронзовий вершник ~6 м
+   зі списом, щитом і луком на гранітному постаменті ~7 м (опис: travelsinua). Кінь і вершник спрощені, дивиться вздовж проспекту. */
+function obhZasn(){const A=D.areas.find(a=>a.t==='monument'&&/засновникам/.test(a.n||''));if(!A)return;const[cx,cz]=obhC(A.p);
+ let ang=0,bd=1e9;for(const r of D.roads||[]){const P=r.p||r.pts;if(!P)continue;for(let i=0;i+1<P.length;i++){const a=P[i],b=P[i+1];const dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz);if(L<1)continue;const t=Math.max(0,Math.min(1,((cx-a[0])*dx+(cz-a[1])*dz)/L/L));const d=Math.hypot(a[0]+dx*t-cx,a[1]+dz*t-cz);if(d<bd){bd=d;ang=Math.atan2(dx,dz)}}}
+ if(Math.cos(ang)<0)ang+=Math.PI;/* обличчям на південь — до центру міста */
+ const G=new THREE.MeshPhongMaterial({color:0x6d6a66,specular:0x333333,shininess:12}),G2=mat(0x55524f),M=new THREE.MeshPhongMaterial({color:0x5b4a30,specular:0x9a8460,shininess:45});
+ const g=new THREE.Group();g.position.set(cx,0,cz);g.rotation.y=ang;scene.add(g);g.userData.obhZasn=1;
+ mesh(BOX,G2,0,-.05,0,4.6,1.1,7.6,g);mesh(BOX,G2,0,.65,0,4,.3,7,g);mesh(BOX,G,0,4,0,3.1,6.4,5.8,g);mesh(BOX,G2,0,7.35,0,3.5,.3,6.2,g);
+ const s=new THREE.Group();s.position.y=7.5;s.scale.setScalar(2.2);g.add(s);
+ mesh(SPH,M,0,1.35,0,.38,.42,.92,s);for(const[x,z]of[[.2,.62],[-.2,.62],[.2,-.62],[-.2,-.62]])mesh(CYL,M,x,.6,z,.08,1.2,.08,s);
+ const nk=mesh(CYL,M,0,1.78,.82,.15,.75,.19,s);nk.rotation.x=.65;const hd=mesh(BOX,M,0,2.08,1.12,.16,.22,.52,s);hd.rotation.x=.45;
+ const tl=mesh(CONE,M,0,1.05,-1.0,.1,.8,.1,s);tl.rotation.x=-2.6;
+ mesh(CYL,M,0,2.12,0,.17,.7,.17,s);mesh(SPH,M,0,2.62,0,.13,.14,.13,s);mesh(CONE,M,0,2.82,0,.13,.26,.13,s);
+ for(const x of[.22,-.22]){const l=mesh(CYL,M,x,1.55,.12,.07,.6,.07,s);l.rotation.x=.4}
+ const sp=mesh(CYL6,M,.3,2.5,.5,.025,3.2,.025,s);sp.rotation.x=.35;const st=mesh(CONE,M,.3,3.98,1.03,.05,.25,.05,s);st.rotation.x=.35;
+ const sh=mesh(CYL,M,-.32,2.15,.08,.32,.05,.32,s);sh.rotation.z=Math.PI/2;
+ const q=mesh(CYL,M,.12,2.3,-.2,.05,.55,.05,s);q.rotation.x=-.4;const bw=mesh(BOX,M,-.08,2.3,-.22,.03,.9,.03,s);bw.rotation.z=.6;
+ const c=Math.cos(ang),sn=Math.sin(ang),fp=[[-2.3,-3.8],[2.3,-3.8],[2.3,3.8],[-2.3,3.8]].map(([x,z])=>[cx+x*c+z*sn,cz-x*sn+z*c]);addPoly(fp,14,'Пам\'ятник засновникам міста');
+ OBH.zasn={x:cx,z:cz}}
+
 {const lc0=loadCity;loadCity=async function(){return fixObhod(await lc0.apply(this,arguments))};
- const b0=build;build=function(){const r=b0.apply(this,arguments);try{obhExtras()}catch(e){console.warn('obhExtras',e)}return r}}
+ const b0=build;build=function(){const r=b0.apply(this,arguments);try{obhExtras()}catch(e){console.warn('obhExtras',e)}try{obhZasn()}catch(e){console.warn('obhZasn',e)}return r}}

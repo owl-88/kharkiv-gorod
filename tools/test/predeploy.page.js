@@ -1148,6 +1148,12 @@
     let na = 0;
     for (const b of D.b) { if (b.part || b.k !== 'apartments' || !((b.fl || 0) >= 6 || area(b.p) > 300)) continue; na++;
       if (b.h < 6) { const [x, z] = cen(b.p); add('low_apartments', { where: b.ad || b.n || 'без адреси', why: 'висота ' + b.h + ' м' + (b.fl ? ', квартир ' + b.fl : ''), x: r1(x), z: r1(z) }); } }
+    // founders_monument: на початку проспекту Науки — бронзовий вершник на постаменті, верх ≥ 12 м над землею (було лише плитка)
+    { const A = D.areas.find(a => a.t === 'monument' && /засновникам/.test(a.n || ''));
+      if (!A) add('test_broken', { step: 'obhod_22_12', error: 'майданчик памʼятника засновникам не знайдено' });
+      else { const [x, z] = cen(A.p); let zg = null; scene.traverse(o => { if (o.userData && o.userData.obhZasn) zg = o; });
+        if (!zg) add('founders_monument', { why: 'памʼятника немає, лише плитка', x: r1(x), z: r1(z) });
+        else { BB.setFromObject(zg); const top = BB.max.y - TH(x, z); if (top < 12 || Math.hypot((BB.min.x + BB.max.x) / 2 - x, (BB.min.z + BB.max.z) / 2 - z) > 3 || BB.min.y - TH(x, z) > .3) add('founders_monument', { why: 'памʼятник не на місці або низький (верх ' + r1(top) + ' м)', x: r1(x), z: r1(z) }); } } }
     info.obhod_22_12 = { apartments: na };
     if (na < 100) add('test_broken', { step: 'obhod_22_12', error: 'багатоквартирних знайдено лише ' + na });
   });
