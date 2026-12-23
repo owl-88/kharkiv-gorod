@@ -10,7 +10,7 @@ function freeStatic(){if(/[?&]nofree/.test(location.search))return;const dyn=new
  if(!MOB&&!LITE)try{const fc=[];scene.traverse(o=>{if(o.isMesh&&o.frustumCulled&&o.visible){fc.push(o);o.frustumCulled=false}});R.render(scene,cam);for(const o of fc)o.frustumCulled=true}catch(e){console.warn(e)}/* на телефоні без пікового кадру — копії звільняються поступово, коли об'єкти потрапляють у кадр */
  window.__freed=[nG,nT]}
 /* об'ємні деталі звичайних класичних будинків (замість пласких коробок): двоступінчастий карниз, міжповерховий поясок над першим поверхом, цоколь; одна спільна геометрія з вершинними кольорами */
-const ORN={pos:[],col:[]};function ornRing(p,y0,h,low,base,dyA){let ar=0;for(let i=0;i<p.length;i++){const q=p[i],n=p[(i+1)%p.length];ar+=q[0]*n[1]-n[0]*q[1]}const sg=ar>0?-1:1;const N=p.length;
+const ORN={pos:[],col:[]};function ornRing(p,y0,h,low,base,dyA,up){let ar=0;for(let i=0;i<p.length;i++){const q=p[i],n=p[(i+1)%p.length];ar+=q[0]*n[1]-n[0]*q[1]}const sg=ar>0?-1:1;const N=p.length;
  const off=(d)=>p.map((q,i)=>{const a=p[(i-1+N)%N],c=p[(i+1)%N];let n1x=-(q[1]-a[1]),n1z=q[0]-a[0],n2x=-(c[1]-q[1]),n2z=c[0]-q[0];const l1=Math.hypot(n1x,n1z)||1,l2=Math.hypot(n2x,n2z)||1;n1x/=l1;n1z/=l1;n2x/=l2;n2z/=l2;let mx=n1x+n2x,mz=n1z+n2z;const ml=Math.hypot(mx,mz)||1;mx/=ml;mz/=ml;const k=Math.min(2.5,1/Math.max(.4,mx*n1x+mz*n1z));return[q[0]+sg*mx*d*k,q[1]+sg*mz*d*k]});
  const C=new THREE.Color(base),T=C.clone().lerp(new THREE.Color(0xf4f0e6),.55),D2=C.clone().multiplyScalar(.78);
  const ring=(d,ya0,yb0,col,sh)=>{const o=off(d),P=ORN.pos,K=ORN.col;const push=(v,c)=>{P.push(v[0],v[1],v[2]);K.push(c.r,c.g,c.b)};
@@ -20,9 +20,9 @@ const ORN={pos:[],col:[]};function ornRing(p,y0,h,low,base,dyA){let ar=0;for(let
    tri(A,B,B2);tri(A,B2,A2);tri(I,A2,B2);tri(I,B2,J);tri(Ib,Jb,B);tri(Ib,B,A)}};
  const Y=y0+h;kitCornice(p,N,sg,off,Y,h,T);/* карниз — профіль із модульйонами (Quaternius, CC0) */
  if(low>=3&&low<h-3)ring(.1,y0+low-.08,y0+low+.14,T,1);/* поясок над першим поверхом */
- ring(.07,y0-.3,y0+.55,D2)/* цоколь */}
+ if(!up)ring(.07,y0-.3,y0+.55,D2)/* цоколь (у частини, що стоїть на іншій, — нема) */}
 /* об'ємні вікна звичайних класичних і сталінських будинків: підвіконня (зимою зі снігом), бічні лиштви, над вікнами класики — сандрик; стоять точно над намальованими вікнами фасадної текстури (крок 4 м, поверх 3,3 м) */
-function winRing(p,y0,low,h,base,style,all,dyA){if(style==='stalinP')style='stalin';if(style!=='classic'&&style!=='stalin')return;let ar=0;for(let i=0;i<p.length;i++){const q=p[i],n=p[(i+1)%p.length];ar+=q[0]*n[1]-n[0]*q[1]}const sg=ar>0?-1:1;
+function winRing(p,y0,low,top,base,style,all,dyA,wg){if(style==='stalinP')style='stalin';if(!wg||!wg.sill||(style!=='classic'&&style!=='stalin'))return;let ar=0;for(let i=0;i<p.length;i++){const q=p[i],n=p[(i+1)%p.length];ar+=q[0]*n[1]-n[0]*q[1]}const sg=ar>0?-1:1,sgU=ar>0?1:-1;/* ExtrudeGeometry обертає контур, що йде проти годинникової: тоді u текстури йде від кінця ребра */
  const C=new THREE.Color(base),T=C.clone().lerp(new THREE.Color(0xf4f0e6),.55),F=new THREE.Color(style==='stalin'?0xddd6c8:0xe9e3d7),S=WINTER?new THREE.Color(0xf2f5f8):T,U=T.clone().multiplyScalar(.72),P=ORN.pos,K=ORN.col;
  const q4=(a,b,c,d,col)=>{for(const v of[a,b,c,a,c,d]){P.push(v[0],v[1],v[2]);K.push(col.r,col.g,col.b)}};
  /* брусок уздовж стіни: s0..s1 по стіні, висота ya..yb, виступ d; лице, верх, низ і торці */
@@ -33,17 +33,22 @@ function winRing(p,y0,low,h,base,style,all,dyA){if(style==='stalinP')style='stal
  const ped=(ax,az,ux,uz,nx,nz,sc,ya,yb,d,cf,ct)=>{const X=(s,o)=>ax+ux*s+nx*o,Z=(s,o)=>az+uz*s+nz*o;const pt=(s,o,y)=>[X(s,o),y,Z(s,o)];
   const l0=pt(sc-1.25,d,ya),r0=pt(sc+1.25,d,ya),t0=pt(sc,d,yb),l1=pt(sc-1.25,0,ya),r1=pt(sc+1.25,0,ya),t1=pt(sc,0,yb);
   for(const v of[l0,r0,t0]){P.push(v[0],v[1],v[2]);K.push(cf.r,cf.g,cf.b)}q4(l1,l0,t0,t1,ct);q4(t1,t0,r0,r1,ct);q4(l1,r1,r0,l0,U)};
- const fl=[];for(let f=y0+low;f+3.2<=y0+h+.05;f+=3.3)fl.push(f);if(!fl.length)return;
- for(let i=0;i<p.length;i++){const A=p[i],B=p[(i+1)%p.length],L=Math.hypot(B[0]-A[0],B[1]-A[1]);if(L<3.4)continue;const ux=(B[0]-A[0])/L,uz=(B[1]-A[1])/L;const nx=sg*-uz,nz=sg*ux;
-  const mx=(A[0]+B[0])/2,mz=(A[1]+B[1])/2;if(!all&&!(RP&&roadDist(mx+nx*4,mz+nz*4)<16))continue;/* на телефоні — лише фасади до вулиці */
-  /* u — та сама координата, що в UV стіни (UVG: проєкція на напрям ребра у площині форми x,-z) */
-  const du=ux,dv=-uz,uA=A[0]*du+(-A[1])*dv;let s=((2-uA)%4+4)%4;
-  const e=dyA?dyA[i]:0;/* перший поверх ребра піднятий (edgeGF) — вікна вище на стільки ж, верхній поверх, що не влазить, — без рам */
-  for(;s<=L-1.6;s+=4){if(s<1.6)continue;for(const f0 of fl){const f=f0+e;if(f+3.2>y0+h+.05)continue;
-   bar(A[0],A[1],ux,uz,nx,nz,s-1.22,s+1.22,f+.42,f+.53,.17,T,S);/* підвіконня */
-   bar(A[0],A[1],ux,uz,nx,nz,s-1.1,s-.93,f+.56,f+2.75,.06,F,F);bar(A[0],A[1],ux,uz,nx,nz,s+.93,s+1.1,f+.56,f+2.75,.06,F,F);/* лиштви */
-   if(style==='classic'){const ut=(ar>0?1:-1)*(uA+s),bi=Math.floor((((ut%16)+16)%16)/4);/* як у текстурі: через вікно — трикутний фронтон, інакше прямий сандрик */
-    if(bi%2)ped(A[0],A[1],ux,uz,nx,nz,s,f+2.8,f+3.22,.13,T,S);else kitPut(KIT.l,A[0]+ux*s,A[1]+uz*s,ux,uz,nx,nz,sg,f+2.79,KLX,1.05,2,T,WINTER?S:null)}}}}}/* прямий сандрик → клинчаста перемичка з замковим каменем (Quaternius, CC0), розтягнута до ширини вікна */
+ const H=top-low,sum=wg===WG.sum,kar=wg===WG.kar;if(H<wg.rows[0][1])return;
+ /* s — місце на ребрі, де текстура має u (з урахуванням напряму u) */
+ const sAt=(u,uA,L,cb)=>{let s=((sgU*u-uA)%wg.pu+wg.pu)%wg.pu-wg.pu;for(;s<=L+wg.pu;s+=wg.pu)cb(s)};/* і на період раніше/пізніше — вікна, обрізані кутом */
+ for(let i=0;i<p.length;i++){const A=p[i],B=p[(i+1)%p.length],L=Math.hypot(B[0]-A[0],B[1]-A[1]);if(L<2)continue;const ux=(B[0]-A[0])/L,uz=(B[1]-A[1])/L;const nx=sg*-uz,nz=sg*ux;
+  const mx=(A[0]+B[0])/2,mz=(A[1]+B[1])/2;if(!all&&!openFront(mx+nx*4,mz+nz*4))continue;/* на телефоні — лише фасади до вулиці чи площі */
+  const uA=A[0]*ux+A[1]*uz;/* u — та сама координата, що в UV стіни (UVG: проєкція на напрям ребра) */
+  const e=dyA?dyA[i]:0;/* перший поверх ребра піднятий (edgeGF) — текстура й вікна вище на стільки ж */
+  const es=edgeSc(wg,H,e),Hv=H-es.n*wg.pv;/* UV верху ребра (edgeShift): цілі поверхи, sc — розтяг текстури */const fl=[];for(let k=0;k*wg.pv<Hv;k++)for(const[a,b]of(sum?wg.glass:wg.rows))if(k*wg.pv+b<=Hv+.01)fl.push([y0+low+e+(k*wg.pv+a)/es.sc,y0+low+e+(k*wg.pv+b)/es.sc]);if(!fl.length)continue;
+  if(sum){/* пара вікон модерну: спільне підвіконня й карниз над лиштвою, як на фото */sAt(.36,uA,L,s0=>{const s1=s0+sgU*3.7,lo=Math.max(.15,Math.min(s0,s1)),hi=Math.min(L-.15,Math.max(s0,s1));if(hi-lo<1.4)return;/* пара біля кута стіни — частина підвіконня й карниза, скільки видно вікна */
+    for(const[ya]of fl){bar(A[0],A[1],ux,uz,nx,nz,lo+.33,hi-.33,ya-.13,ya,.15,T,S);bar(A[0],A[1],ux,uz,nx,nz,lo,hi,ya+3.15/es.sc,ya+3.4/es.sc,.2,T,S)}});continue}
+  for(const[c,hw]of wg.cols)sAt(c,uA,L,s=>{const l=Math.max(.1,s-hw-.12),r=Math.min(L-.1,s+hw+.12);if(r-l<.8)return;const full=s-hw-.25>=0&&s+hw+.25<=L;/* вікно біля кута, обрізане ребром у текстурі, — лише підвіконня видимої частини */for(const[ya,yb]of fl){
+   bar(A[0],A[1],ux,uz,nx,nz,l,r,ya-.13,ya-.02,.17,T,S);/* підвіконня */
+   if(s-hw-.22>=0)bar(A[0],A[1],ux,uz,nx,nz,s-hw-.22,s-hw-.05,ya+.01,yb,.06,F,F);if(s+hw+.22<=L)bar(A[0],A[1],ux,uz,nx,nz,s+hw+.05,s+hw+.22,ya+.01,yb,.06,F,F);/* лиштви */
+   if(!full)continue;if(kar)bar(A[0],A[1],ux,uz,nx,nz,s-hw-.18,s+hw+.18,yb+.02,yb+.16,.09,T,S);/* перемичка сталінки */
+   else if(style==='classic'){const ut=sgU*(uA+s),bi=Math.floor((((ut%16)+16)%16)/4);/* як у текстурі: через вікно — трикутний фронтон, інакше прямий сандрик */
+    if(bi%2)ped(A[0],A[1],ux,uz,nx,nz,s,yb+.05,yb+.47,.13,T,S);else kitPut(KIT.l,A[0]+ux*s,A[1]+uz*s,ux,uz,nx,nz,sg,yb+.04,KLX,1.05,2,T,WINTER?S:null)}}})}}
 /* деталі з набору Quaternius «Downtown City MegaKit» (CC0, дані KIT у 03k-kit.js): трикутники набору (x уздовж стіни, y, виступ) → у спільну геометрію ORN; fx — зміна x (розтяг), зверху сніг узимку */
 const KSNOW=new THREE.Color(0xf2f5f8);
 function kitPut(a,ax,az,ux,uz,nx,nz,sg,y0,fx,sy,sd,col,top){const P=ORN.pos,K=ORN.col,v=new Array(9);for(let i=0;i<a.length;i+=9){for(let k=0;k<9;k+=3){const x=fx(a[i+k]),d=a[i+k+2]*sd;v[k]=ax+ux*x+nx*d;v[k+1]=y0+a[i+k+1]*sy;v[k+2]=az+uz*x+nz*d}
@@ -55,7 +60,7 @@ function kitCornice(p,N,sg,off,Y,h,T){const s=Math.min(.95,Math.max(.55,h/21)),C
  for(let k=0;k+2<C.length;k+=2){const ya=yb+C[k]*s,yc=yb+C[k+2]*s,oa=OF[k/2],oc=OF[k/2+1];const dd=C[k+3]-C[k+1],dy=C[k+2]-C[k],ln=Math.hypot(dd,dy)||1;const col=-dd/ln>.55?S:dy/ln<-.3||dd/ln>.55?U:T;/* верх — сніг, низ — у тіні */
   for(let i=0;i<N;i++){const j=(i+1)%N,A=[oa[i][0],ya,oa[i][1]],B=[oa[j][0],ya,oa[j][1]],A2=[oc[i][0],yc,oc[i][1]],B2=[oc[j][0],yc,oc[j][1]];for(const q of[A,B,B2,A,B2,A2]){P.push(q[0],q[1],q[2]);K.push(col.r,col.g,col.b)}}}
  const id=x=>x;for(let i=0;i<N;i++){const A=p[i],B=p[(i+1)%N],L=Math.hypot(B[0]-A[0],B[1]-A[1]);if(L<s*2.2)continue;const ux=(B[0]-A[0])/L,uz=(B[1]-A[1])/L,nx=sg*-uz,nz=sg*ux;
-  if(MOB&&!(RP&&roadDist((A[0]+B[0])/2+nx*4,(A[1]+B[1])/2+nz*4)<16))continue;
+  if(MOB&&!openFront((A[0]+B[0])/2+nx*4,(A[1]+B[1])/2+nz*4))continue;
   const n=Math.max(1,Math.round((L-s*1.3)/s)),st=(L-s*1.3)/n;for(let k=0;k<=n;k++){const t=s*.65+k*st;kitPut(KIT.m,A[0]+ux*t,A[1]+uz*t,ux,uz,nx,nz,sg,yb,x=>x*s,s,s,U,null)}}}
 const KLX=x=>{const a=Math.abs(x);return a<=.2?x:Math.sign(x)*(.2+(a-.2)*1.98)};
 /* вітрини магазинів у першому поверсі: металева рама набору (Quaternius, CC0) над кожним намальованим склом текстури 'shop' (крок 4 м, скло 2,6 × 3,1 м); лише фасади до вулиці */

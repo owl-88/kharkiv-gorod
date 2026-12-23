@@ -1137,6 +1137,49 @@
     for (const it of seen.values()) add('facade_flat', it);
   });
 
+  /* ---- cut_windows / flat_upper (owl 23.12: «Что с верхними этажами?», «проверь по всей карте… Окна не должны быть обрезаны»).
+     Кожна стіна з намальованими вікнами (матеріал фасаду з сіткою userData.wg, 03w-okna.js): UV стіни в метрах, v від низу стіни.
+     cut_windows — верх стіни (найбільше v вертикального трикутника) посеред ряду вікон: вікно обрізане дахом.
+     flat_upper — стіна ≥ 6 м з хоча б одним повним рядом вікон без жодної деталі рельєфу (підвіконня, лиштви — злита геометрія ROOFMAT) у смузі 0,35 м перед нею
+     вище першого поверху, або без карниза біля верху. Місця — x, z середини стіни; допуск — за місцями (known.json → places). ---- */
+  step('cut_windows', () => {
+    scene.updateMatrixWorld(true); const v3 = new THREE.Vector3(), W = [];
+    scene.traverse(o => { if (!o.isMesh || !o.geometry || !o.geometry.attributes.uv || o.isInstancedMesh) return; const ms = Array.isArray(o.material) ? o.material : [o.material]; if (!ms.some(m => m && m.userData && m.userData.wg)) return;
+      const g = o.geometry, P = g.attributes.position, U = g.attributes.uv, idx = g.index; const groups = g.groups && g.groups.length ? g.groups : [{ start: 0, count: idx ? idx.count : P.count, materialIndex: 0 }];
+      for (const gr of groups) { const m = ms[gr.materialIndex] || ms[0]; const wg = m && m.userData && m.userData.wg; if (!wg) continue;
+        for (let t = gr.start; t + 2 < gr.start + gr.count; t += 3) { const vi = [0, 1, 2].map(k => idx ? idx.getX(t + k) : t + k); const pw = vi.map(i => v3.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld).clone());
+          const ys = pw.map(q => q.y); if (Math.max(...ys) - Math.min(...ys) < .5) continue; /* дах чи підлога */
+          let top = 0; for (let k = 1; k < 3; k++) if (ys[k] > ys[top]) top = k; const bot = ys.indexOf(Math.min(...ys));
+          W.push({ wg, top: pw[top], vTop: U.getY(vi[top]), vBot: U.getY(vi[bot]), yBot: ys[bot], a: pw, mi: m.userData.wg === wg }); } } });
+    const seen = new Set(); let walls = 0, cut = 0;
+    for (const w of W) { const k = Math.round(w.top.x) + ',' + Math.round(w.top.z) + ',' + Math.round(w.top.y); if (seen.has(k)) continue; seen.add(k); walls++;
+      const H = w.vTop, f = ((H % w.wg.pv) + w.wg.pv) % w.wg.pv; const row = w.wg.rows.find(([a, b]) => f > a + .05 && f < b - .05);
+      if (row) { cut++; if (!seen.has('c' + Math.round(w.top.x / 4) + ',' + Math.round(w.top.z / 4))) { seen.add('c' + Math.round(w.top.x / 4) + ',' + Math.round(w.top.z / 4)); add('cut_windows', { why: 'верх стіни на ' + r1(f) + ' м висоти ряду вікон ' + row[0] + '–' + row[1] + ' м', x: r1(w.top.x), z: r1(w.top.z) }); } } }
+    info.cut_windows = { walls, cut };
+    if (walls < 500) add('test_broken', { step: 'cut_windows', error: 'стін із сіткою вікон знайдено лише ' + walls + ' (матеріали без userData.wg?)' });
+    window.__WGW = W; });
+  step('flat_upper', () => {
+    const W = window.__WGW || []; delete window.__WGW; if (!W.length) return;
+    /* вершини рельєфу (ROOFMAT: карнизи, підвіконня, лиштви, дахи) — у сітку 2 × 2 м */
+    const CS = 2, GR = new Map(); let nv = 0; const v3 = new THREE.Vector3();
+    scene.traverse(o => { if (!o.isMesh || !o.geometry || !o.material || !o.material.vertexColors || o.isInstancedMesh) return; const P = o.geometry.attributes.position; if (!P) return; const ident = o.matrixWorld.equals(new THREE.Matrix4());
+      for (let i = 0; i < P.count; i++) { if (ident) { v3.set(P.getX(i), P.getY(i), P.getZ(i)); } else v3.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); const k = Math.floor(v3.x / CS) + ',' + Math.floor(v3.z / CS); let a = GR.get(k); if (!a) GR.set(k, a = []); a.push(v3.x, v3.y, v3.z); nv++; } });
+    const seen = new Set(); let walls = 0, flat = 0, nocor = 0;
+    for (const w of W) { if (!w.wg.sill) continue; const pts = w.a; let A = null, B = null, best = 0; for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) { const d = Math.hypot(pts[i].x - pts[j].x, pts[i].z - pts[j].z); if (d > best) { best = d; A = pts[i]; B = pts[j]; } }
+      if (best < 6) continue; const key = [A.x, A.z, B.x, B.z].map(Math.round).sort().join(','); if (seen.has(key)) continue; seen.add(key);
+      const Hh = w.vTop - w.vBot; if (Hh < w.wg.rows[0][1] + .1) continue; /* жодного повного ряду вікон */
+      const ux = (B.x - A.x) / best, uz = (B.z - A.z) / best, yTop = w.top.y, yLow = w.yBot; walls++;
+      let rel = 0, cor = 0; const x0 = Math.min(A.x, B.x) - 2, x1 = Math.max(A.x, B.x) + 2, z0 = Math.min(A.z, B.z) - 2, z1 = Math.max(A.z, B.z) + 2;
+      for (let i = Math.floor(x0 / CS); i <= Math.floor(x1 / CS) && !(rel && cor); i++) for (let j = Math.floor(z0 / CS); j <= Math.floor(z1 / CS); j++) { const a = GR.get(i + ',' + j); if (!a) continue;
+        for (let q = 0; q < a.length; q += 3) { const dx = a[q] - A.x, dz = a[q + 2] - A.z, t = dx * ux + dz * uz; if (t < .1 * best || t > .9 * best) continue; const dn = Math.abs(dx * uz - dz * ux); const y = a[q + 1];
+          if (dn < .35 && y > yLow + .3 && y < yTop - .6) rel++; if (dn < 1.3 && y > yTop - 1.6 && y < yTop + .4) cor++; } }
+      const mx = r1((A.x + B.x) / 2), mz = r1((A.z + B.z) / 2);
+      if (!rel) { flat++; add('flat_upper', { why: 'верхні поверхи — пласка картинка: жодного підвіконня чи лиштви', wall_m: r1(best), x: mx, z: mz }); }
+      else if (!cor) { nocor++; add('flat_upper', { why: 'немає карниза вгорі стіни', wall_m: r1(best), x: mx, z: mz }); } }
+    info.flat_upper = { walls, flat, no_cornice: nocor, relief_vertices: nv };
+    if (walls < 300) add('test_broken', { step: 'flat_upper', error: 'стін із вікнами ≥ 6 м знайдено лише ' + walls });
+  });
+
   /* ---- hero_sink: герой стоїть на покритті, а не по коліно в асфальті (власник 21.12: «Провалился..» на Клочківській). 
      Точки на проїжджій частині й тротуарах (Клочківська — обовʼязково): промінь згори — верх видимого покриття дороги/тротуару; ноги героя (surfBase, як у 09-loop) не нижче за нього більш ніж на 3 см.
      road_patches: суцільна площа-асфальт (CWASP) — лише на майдані Свободи; деінде дорога стрічками, як 19.12 (без сірих латок і шарів на майдані Конституції). ---- */
