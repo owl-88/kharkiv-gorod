@@ -219,6 +219,8 @@ for (const k of [...GATING, ...['bumps', 'buried', 'onroad'].filter(k => !GATING
   rows.push({ k, name: NAMES[k] || k, n, allow: newAt[k] ? allow + ' (місця)' : allow, status: !gate ? (n ? 'warn' : 'ok') : bad ? 'FAIL' : 'ok', new_places: nNew || undefined });
 }
 if (!browserOk && !checks.code_errors) fail = true;
+/* частина прогону впала й не відновилась (23.12: «Тормоза» телефон упала на тесті заборів, а звіт казав «Можно выкладывать» — перевірки телефону не дійшли) */
+for (const [n, q] of Object.entries(info.parts || {})) if (q && q.error) { fail = true; (checks.test_broken = checks.test_broken || { n: 0, items: [] }); checks.test_broken.items.push({ step: n, error: q.error }); checks.test_broken.n++; }
 if (PART !== 'all') fail = true; /* часткова перевірка — не дозвіл на викладку */
 const report = { ok: !fail && browserOk, rows, info, checks };
 fs.writeFileSync(path.join(outDir, 'report.json'), JSON.stringify(report, null, 1));

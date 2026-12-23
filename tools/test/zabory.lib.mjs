@@ -51,12 +51,13 @@ export async function checkZabory(page, dev, { log = () => {} } = {}) {
   const spot = await ev(() => { try { if (typeof APT !== 'undefined' && APT.on && typeof exitApt === 'function') exitApt() } catch (e) { }
     const free = (x, z) => { if (!isFinite(x) || !isFinite(z) || blocked(x, z, 4.5)) return false; const b = surfBase(x, z); if (!isFinite(b)) return false; for (let i = -4; i <= 4; i += 2) for (let j = -4; j <= 4; j += 2) if (Math.abs(surfBase(x + i, z + j) - b) > .5 || roadDist(x + i, z + j) < 1 || carEdge(x + i, z + j) < 1 || blocked(x + i, z + j, .5)) return false; return true };
     /* у predeploy тест іде в потоковому режимі після «Тормозів»: герой стоїть там, куди його поставив останній вид, а далекі квартали можуть бути ще не підвантажені (крок гри там падав на null.length) — повертаємо героя на старт біля «Держпрому», де все підвантажено */
-    const ps = window.__perfStart; if (ps && isFinite(ps[0])) P.position.set(ps[0], surfBase(ps[0], ps[1]), ps[1]);
-    const x0 = isFinite(P.position.x) ? P.position.x : 0, z0 = isFinite(P.position.z) ? P.position.z : 0;
-    for (let r = 4; r < 120; r += 3) for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2, x = x0 + Math.sin(a) * r, z = z0 + Math.cos(a) * r; if (free(x, z)) return { x, z } }
-    const G = []; for (let x = -1600; x <= 1600; x += 20) for (let z = -1600; z <= 1600; z += 20) { const d = Math.hypot(x - x0, z - z0); if (d < 300) G.push([x, z, d]) } G.sort((a, b) => a[2] - b[2]);
-    for (const [x, z] of G) if (free(x, z)) return { x, z }; return null });
-  if (!spot) { const st = await ev(() => ({ x: +P.position.x.toFixed(1), z: +P.position.z.toFixed(1), apt: typeof APT !== 'undefined' && !!APT.on, car: typeof inCar !== 'undefined' && !!inCar, run: typeof running !== 'undefined' && !!running })); out.push({ why: 'нет свободного места для проверки прыжка через забор (герой ' + JSON.stringify(st) + ')', test: 1 }); return out }
+    /* центри пошуку: старт «Тормозів» (__perfStart), вхід метро «Держпром» (старт гри), герой. У частині «Тормоза» телефон __perfStart немає, а герой після виду на центр карти — там, де місця нема (23.12) */
+    const C = [], ps = window.__perfStart; if (ps && isFinite(ps[0])) C.push(ps); const m = typeof Z !== 'undefined' && Z.find && Z.find(q => q.metro && /Держпром/.test(q.metro)); C.push(m ? [m.x, m.z + 3] : [-60, -290]); const hp = P && P.position; if (hp && isFinite(hp.x) && isFinite(hp.z)) C.push([hp.x, hp.z]);
+    for (const [x0, z0] of C) { P.position.set(x0, surfBase(x0, z0), z0);
+      for (let r = 4; r < 120; r += 3) for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2, x = x0 + Math.sin(a) * r, z = z0 + Math.cos(a) * r; if (free(x, z)) return { x, z } }
+      const G = []; for (let x = -1600; x <= 1600; x += 20) for (let z = -1600; z <= 1600; z += 20) { const d = Math.hypot(x - x0, z - z0); if (d < 300) G.push([x, z, d]) } G.sort((a, b) => a[2] - b[2]);
+      for (const [x, z] of G) if (free(x, z)) return { x, z } } return null });
+  if (!spot) { const st = await ev(() => ({ x: P && P.position && P.position.x, z: P && P.position && P.position.z, apt: typeof APT !== 'undefined' && !!APT.on, car: typeof inCar !== 'undefined' && !!inCar, run: typeof running !== 'undefined' && !!running })); out.push({ why: 'нет свободного места для проверки прыжка через забор (герой ' + JSON.stringify(st) + ')', test: 1 }); return out }
   for (const c of cases) {
     const r = await ev(({ c, spot, dev }) => new Promise(res => {
       const cx = spot.x, cz = spot.z; const o = addPoly([[cx - 3, cz], [cx + 3, cz]], c.h, null); o.tree = 1; o.fen = c.k; o.fh = c.h; o.fid = -1;
