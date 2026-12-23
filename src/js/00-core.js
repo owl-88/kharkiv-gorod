@@ -88,8 +88,8 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 // ---------- сезон как в реальности (по киевскому времени) ----------
 const MONTH=+new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Kyiv',month:'numeric'}).format(new Date());
 const SEASON_DATE=[12,1,2].includes(MONTH)?'winter':[3,4,5].includes(MONTH)?'spring':[6,7,8].includes(MONTH)?'summer':'autumn';
-/* сезон: за замовчуванням — як у реальності; гравець може вибрати літо або зиму (налаштування kh-season, ?season=summer|winter), діє після перезавантаження */
-const SEASON_PICK=(()=>{const q=(location.search.match(/[?&]season=(summer|winter|auto)/)||[])[1];if(q)return q;try{return localStorage.getItem('kh-season')||'auto'}catch(e){return'auto'}})();
+/* сезон: за замовчуванням — як у реальності; адмін може вибрати літо або зиму (адмін-меню → Время и погода, kh-season; для тестів ?season=summer|winter), діє після перезавантаження */
+const SEASON_PICK=(()=>{const q=(location.search.match(/[?&]season=(summer|winter|auto)/)||[])[1];if(q)return q;try{/* вибір сезону — лише адміну (герой «бог», 09 admSeason); звичайний гравець завжди «як зараз», навіть якщо колись вибрав інше в старих налаштуваннях */const h=JSON.parse(localStorage.getItem('kharkiv-hero')||'null');if(!h||String(h.name||'').trim().toLowerCase()!=='бог')return'auto';return localStorage.getItem('kh-season')||'auto'}catch(e){return'auto'}})();
 const SEASON=SEASON_PICK==='summer'||SEASON_PICK==='winter'?SEASON_PICK:SEASON_DATE;const WINTER=SEASON==='winter';
 /* місяць у грі: якщо вибрано не той сезон, що зараз, — липень (літо) або січень (зима): від нього висота сонця, дата на екрані, ялинка */
 const GMONTH=SEASON===SEASON_DATE?MONTH:SEASON==='summer'?7:1;
