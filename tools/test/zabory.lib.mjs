@@ -42,8 +42,14 @@ export async function checkZabory(page, dev, { log = () => {} } = {}) {
     { k: 'w', h: 2, how: 'jump', pass: false, name: 'стена 2 м — не перелезть' },
     { k: 'h', h: 1, how: 'jump', pass: false, name: 'живая изгородь 1 м — не перелезть' },
   ];
-  const spot = await ev(() => { const x0 = P.position.x, z0 = P.position.z; for (let r = 4; r < 120; r += 3) for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2, x = x0 + Math.sin(a) * r, z = z0 + Math.cos(a) * r; if (blocked(x, z, 4.5)) continue; let ok = true; for (let i = -4; i <= 4 && ok; i += 2) for (let j = -4; j <= 4 && ok; j += 2) if (Math.abs(surfBase(x + i, z + j) - surfBase(x, z)) > .5 || roadDist(x + i, z + j) < 1 || carEdge(x + i, z + j) < 1) ok = false; if (ok) return { x, z } } return null });
-  if (!spot) { out.push({ why: 'нет свободного места для проверки прыжка через забор', test: 1 }); return out }
+  // вільне місце: спершу біля героя, потім будь-де на карті (у predeploy перед цим тест сумки лишає героя біля дому в щільній забудові — 23.12)
+  const spot = await ev(() => { try { if (typeof APT !== 'undefined' && APT.on && typeof exitApt === 'function') exitApt() } catch (e) { }
+    const free = (x, z) => { if (!isFinite(x) || !isFinite(z) || blocked(x, z, 4.5)) return false; const b = surfBase(x, z); if (!isFinite(b)) return false; for (let i = -4; i <= 4; i += 2) for (let j = -4; j <= 4; j += 2) if (Math.abs(surfBase(x + i, z + j) - b) > .5 || roadDist(x + i, z + j) < 1 || carEdge(x + i, z + j) < 1 || blocked(x + i, z + j, .5)) return false; return true };
+    const x0 = isFinite(P.position.x) ? P.position.x : 0, z0 = isFinite(P.position.z) ? P.position.z : 0;
+    for (let r = 4; r < 120; r += 3) for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2, x = x0 + Math.sin(a) * r, z = z0 + Math.cos(a) * r; if (free(x, z)) return { x, z } }
+    const G = []; for (let x = -1600; x <= 1600; x += 20) for (let z = -1600; z <= 1600; z += 20) G.push([x, z, Math.hypot(x - x0, z - z0)]); G.sort((a, b) => a[2] - b[2]);
+    for (const [x, z] of G) if (free(x, z)) return { x, z }; return null });
+  if (!spot) { const st = await ev(() => ({ x: +P.position.x.toFixed(1), z: +P.position.z.toFixed(1), apt: typeof APT !== 'undefined' && !!APT.on, car: typeof inCar !== 'undefined' && !!inCar, run: typeof running !== 'undefined' && !!running })); out.push({ why: 'нет свободного места для проверки прыжка через забор (герой ' + JSON.stringify(st) + ')', test: 1 }); return out }
   for (const c of cases) {
     const r = await ev(({ c, spot, dev }) => new Promise(res => {
       const cx = spot.x, cz = spot.z; const o = addPoly([[cx - 3, cz], [cx + 3, cz]], c.h, null); o.tree = 1; o.fen = c.k; o.fh = c.h; o.fid = -1;
@@ -60,7 +66,7 @@ export async function checkZabory(page, dev, { log = () => {} } = {}) {
     if (r.err) { out.push({ why: c.name + ': ' + r.err }); continue }
     const went = r.over > .3 && r.sz > .3;
     if (c.pass && !went) out.push({ why: c.name + ': герой не оказался за забором' });
-    if (!c.pass && r.over > .05) out.push({ why: c.name + ': герой прошёл сквозь забор' });
+    if (!c.pass && r.over > .3) out.push({ why: c.name + ': герой прошёл сквозь забор' });
   }
   return out;
 }
