@@ -534,13 +534,19 @@
     try {
       let n = 0;
       for (const kind of ['tram', 'bus']) {
-        const o = CS.find(c => c.kind === kind && c.g.visible) || CS.find(c => c.kind === kind); if (!o) continue;
-        o.g.visible = true; for (const c of CS) if (c !== o && c !== me) c.g.visible = false; me.g.visible = true;
-        const gap = ((o.W || 2.5) + (me.W || 1.8)) / 2 + .8; /* сусідня смуга: між бортами 0,8 м */
-        let side = null; for (const sd of [gap, -gap]) { const r = drive(o, sd, -((o.L || 15) / 2 + 3)); if (r) { side = sd; n++;
-          if (r.stops) add('car_collision', { where: 'поруч із ' + (kind === 'tram' ? 'трамваєм' : 'автобусом'), why: 'машина в сусідній смузі зупиняється без дотику (' + r.stops + ' з 120 кроків, проїхала ' + r.moved + ' м)', x: r.x, z: r.z });
-          break; } }
-        if (side == null) continue;
+        /* усі трамваї/автобуси цього виду, видимі першими: перший знайдений міг стояти там, де з обох боків тісно (дерево, зупинка, край карти) —
+           тоді перевірка падала «не знайшлося вільного місця» навмання (23.12). Перевіряємо першого, біля якого є вільна сусідня смуга. */
+        const cand = CS.filter(c => c.kind === kind).sort((a, b) => (b.g.visible ? 1 : 0) - (a.g.visible ? 1 : 0));
+        let o = null, side = null;
+        for (const q of cand.slice(0, 12)) {
+          q.g.visible = true; for (const c of CS) if (c !== q && c !== me) c.g.visible = false; me.g.visible = true;
+          const gap = ((q.W || 2.5) + (me.W || 1.8)) / 2 + .8; /* сусідня смуга: між бортами 0,8 м */
+          for (const sd of [gap, -gap]) { const r = drive(q, sd, -((q.L || 15) / 2 + 3)); if (r) { side = sd; o = q; n++;
+            if (r.stops) add('car_collision', { where: 'поруч із ' + (kind === 'tram' ? 'трамваєм' : 'автобусом'), why: 'машина в сусідній смузі зупиняється без дотику (' + r.stops + ' з 120 кроків, проїхала ' + r.moved + ' м)', x: r.x, z: r.z });
+            break; } }
+          if (o) break;
+        }
+        if (!o) continue;
         /* контроль: наїзд ззаду має зупиняти */
         const h = o.g.rotation.y, fx = Math.sin(h), fz = Math.cos(h), back = (o.L || 15) / 2 + (me.L || 4.2) / 2 + 1;
         me.g.position.set(o.g.position.x - fx * back, me.g.position.y, o.g.position.z - fz * back); me.g.rotation.y = h; let hit = false;
