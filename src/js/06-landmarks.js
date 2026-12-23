@@ -958,7 +958,7 @@ function hideParked(q){const z=new THREE.Matrix4().makeScale(0,0,0);const P=PK[q
 // ================= ХАРЬКОВ СЕГОДНЯ =================
 function today(){
 
- const sh=DOORL.filter(()=>rr()<.16);for(const d of sh){const ax=d.nz,az=-d.nx;/* табличка 1,9 м уздовж стіни: збоку від дверей, де стіна є на всю її ширину (біля кута будинку висіла в повітрі, тест floating_objects 23.12) */const onW=s=>!d.b||!d.b.p||[-1.05,0,1.05].every(t=>pip(d.x+ax*(s+t)-d.nx*.35,d.z+az*(s+t)-d.nz*.35,d.b.p));const s=[1.9,-1.9].find(onW);if(s===undefined)continue;sign('УКРИТТЯ →',d.x+ax*s+d.nx*.06,3.2,d.z+az*s+d.nz*.06,d.a,'#1f5fbf','#fff',1.9,false)}
+ const sh=DOORL.filter(()=>rr()<.16);for(const d of sh){const ax=d.nz,az=-d.nx;/* табличка 1,9 м уздовж стіни: збоку від дверей, де стіна є на всю її ширину (біля кута будинку висіла в повітрі, тест floating_objects 23.12) */const top=d.b&&d.b.p?THmin(d.b.p)+d.b.h:1e9;/* і не вище за дах: на схилі до Лопані стіна біля дверей буває нижча за 3,5 м */const onW=s=>!d.b||!d.b.p||([-1.05,0,1.05].every(t=>pip(d.x+ax*(s+t)-d.nx*.35,d.z+az*(s+t)-d.nz*.35,d.b.p))&&TH(d.x+ax*s,d.z+az*s)+3.6<top);const s=[1.9,-1.9].find(onW);if(s===undefined)continue;sign('УКРИТТЯ →',d.x+ax*s+d.nx*.06,3.2,d.z+az*s+d.nz*.06,d.a,'#1f5fbf','#fff',1.9,false)}
  const bags=[];const bagAt=(x,z,a,len,rows)=>{const ax=Math.cos(a),az=-Math.sin(a);const n=Math.round(len/.62);for(let r=0;r<rows;r++)for(let i=0;i<n-r%2;i++){const o=(i-(n-1)/2+(r%2)*.5)*.62;bags.push([x+ax*o,z+az*o,.13+r*.25,a+(rr()-.5)*.15])}};
  DOORL.filter(()=>rr()<.07).forEach(d=>{const ax=d.nz,az=-d.nx;bagAt(d.x+d.nx*.5+ax*3.4,d.z+d.nz*.5+az*3.4,d.a,2.6,5)});
  Z.filter(q=>q.metro).forEach((z,i)=>{if(i%2===0)bagAt(z.x-3,z.z-2,Math.PI/2,2.4,4)});
