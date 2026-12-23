@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru">
-<head><script>window.__BUILD="20261223015550";window.__CITY="city.json?v=642b92c35f";window.__CITYN=3185238</script><link rel="preload" href="city.json?v=642b92c35f" as="fetch" crossorigin="anonymous">
+<head><script>window.__BUILD="20261223023301";window.__CITY="city.json?v=642b92c35f";window.__CITYN=3185238</script><link rel="preload" href="city.json?v=642b92c35f" as="fetch" crossorigin="anonymous">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Харьков. Город</title>
@@ -1207,6 +1207,1708 @@ const UVG={generateTopUV(g,v,a,b,c){return[new THREE.Vector2(v[a*3],v[a*3+1]),ne
  generateSideWallUV(g,v,a,b,c,d){const ax=v[a*3],ay=v[a*3+1],bx=v[b*3],by=v[b*3+1];let dx=bx-ax,dy=by-ay;const L=Math.hypot(dx,dy)||1;dx/=L;dy/=L;const u=i=>v[i*3]*dx+v[i*3+1]*dy;
   return[new THREE.Vector2(u(a),v[a*3+2]),new THREE.Vector2(u(b),v[b*3+2]),new THREE.Vector2(u(c),v[c*3+2]),new THREE.Vector2(u(d),v[d*3+2])]}};
 let EXB=null;/* цоколь будинку на схилі: сірий камінь блоками 1 × 0,5 м (UV у метрах, плитка 4 м), раніше — однотонний «пластик» */const PLINTH=(()=>{const t=canvasTex(256,256,(g)=>{g.drawImage(grainCv(256,256,23,[64,32]),0,0)});t.repeat.set(1/4,1/4);return RMat({color:0x8d8780,map:t},3,4,0x0b0b0b)})();
+/*@@MOD:00a-eztree@@*//*! EZ-Tree, перенесён на three.js r128 для «Харьков. Город».
+ * Оригинал: https://github.com/dgreenheck/ez-tree (src/lib, коммит dcf309b)
+ *
+ * MIT License
+ * 
+ * Copyright (c) 2024 Daniel Greenheck
+ * 
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ * 
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ * 
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory;
+  else root.EZTree = factory(root.THREE);
+})(typeof self !== 'undefined' ? self : this, function (THREE) {
+'use strict';
+const Billboard = {
+  Single: 'single',
+  Double: 'double',
+};
+
+const TreeType = {
+  Deciduous: 'deciduous',
+  Evergreen: 'evergreen',
+};
+
+class TreeOptions {
+  constructor() {
+    this.seed = 0;
+    // Зима (добавлено для «Харьков. Город»): снег сверху на ветках
+    this.snow = { amount: 0, color: 0xf2f5f8, minUp: 0.15 };
+    this.type = TreeType.Deciduous;
+
+    // Bark parameters
+    this.bark = {
+      // Informational identifier carried through presets. The library does not
+      // consume this field; the host app uses it to resolve which texture set
+      // to assign to `maps` below.
+      type: 'Bark001',
+
+      // Texture maps supplied by the caller. Each entry is a THREE.Texture or
+      // null. When `textured` is true, non-null maps are applied to the
+      // material; null maps fall back to the tint color for that channel.
+      maps: {
+        color: null,
+        ao: null,
+        normal: null,
+        roughness: null,
+      },
+
+      // Tint of the tree trunk
+      tint: 0xffffff,
+
+      // Use face normals for shading instead of vertex normals
+      flatShading: false,
+
+      // Apply texture to bark
+      textured: true,
+
+      // Scale for the texture
+      textureScale: { x: 1, y: 1 },
+    };
+
+    // Branch parameters
+    this.branch = {
+      // Number of branch recursion levels. 0 = trunk only
+      levels: 3,
+
+      // Angle of the child branches relative to the parent branch (degrees)
+      angle: {
+        1: 70,
+        2: 60,
+        3: 60,
+      },
+
+      // Number of children per branch level
+      children: {
+        0: 7,
+        1: 7,
+        2: 5,
+      },
+
+      // External force encouraging tree growth in a particular direction
+      force: {
+        direction: { x: 0, y: 1, z: 0 },
+        strength: 0.01,
+      },
+
+      // Amount of curling/twisting at each branch level
+      gnarliness: {
+        0: 0.15,
+        1: 0.2,
+        2: 0.3,
+        3: 0.02,
+      },
+
+      // Length of each branch level
+      length: {
+        0: 20,
+        1: 20,
+        2: 10,
+        3: 1,
+      },
+
+      // Radius of each branch level
+      radius: {
+        0: 1.5,
+        1: 0.7,
+        2: 0.7,
+        3: 0.7,
+      },
+
+      // Number of sections per branch level
+      sections: {
+        0: 12,
+        1: 10,
+        2: 8,
+        3: 6,
+      },
+
+      // Number of radial segments per branch level
+      segments: {
+        0: 8,
+        1: 6,
+        2: 4,
+        3: 3,
+      },
+
+      // Defines where child branches start forming on the parent branch
+      start: {
+        1: 0.4,
+        2: 0.3,
+        3: 0.3,
+      },
+
+      // Taper at each branch level
+      taper: {
+        0: 0.7,
+        1: 0.7,
+        2: 0.7,
+        3: 0.7,
+      },
+
+      // Amount of twist at each branch level
+      twist: {
+        0: 0,
+        1: 0,
+        2: 0,
+        3: 0,
+      },
+    };
+
+    // Leaf parameters
+    this.leaves = {
+      // Informational identifier (e.g. 'oak', 'ash'). Library does not consume
+      // it; the host app uses it to resolve which texture to assign to `map`.
+      type: 'oak',
+
+      // Color map supplied by the caller. THREE.Texture or null.
+      // When null, leaves render as a flat tinted quad.
+      map: null,
+
+      // Whether to use single or double/perpendicular billboards
+      billboard: Billboard.Double,
+
+      // Angle of leaves relative to parent branch (degrees)
+      angle: 10,
+
+      // Number of leaves
+      count: 1,
+
+      // Where leaves start to grow on the length of the branch (0 to 1)
+      start: 0,
+
+      // Size of the leaves
+      size: 2.5,
+
+      // Variance in leaf size between each instance
+      sizeVariance: 0.7,
+
+      // Tint color for the leaves
+      tint: 0xffffff,
+
+      // Controls transparency of leaf texture
+      alphaTest: 0.5,
+
+      // Calculates custom normals to imply a rounded canopy shape
+      roundedNormals: true,
+    };
+
+    // Trellis parameters
+    this.trellis = {
+      // Whether trellis is enabled
+      enabled: false,
+
+      // Position of trellis (z is distance from tree)
+      position: { x: 0, y: 0, z: -2 },
+
+      // Width of trellis grid (X direction)
+      width: 10,
+
+      // Height of trellis grid (Y direction)
+      height: 20,
+
+      // Distance between grid lines
+      spacing: 2,
+
+      // Force parameters
+      force: {
+        // How strongly branches bend toward trellis
+        strength: 0.02,
+        // Maximum distance at which trellis affects branches
+        maxDistance: 3,
+        // Distance falloff exponent (1 = linear, 2 = quadratic)
+        falloff: 1,
+      },
+
+      // Radius of trellis cylinders
+      cylinderRadius: 0.05,
+
+      // Whether to show trellis geometry
+      visible: true,
+
+      // Color of trellis
+      color: 0x8b4513,
+    };
+  }
+
+  /**
+   * Copies the values from source into this object
+   * @param {TreeOptions} source 
+   */
+  copy(source, target = this) {
+    for (let key in source) {
+      if (source.hasOwnProperty(key) && target.hasOwnProperty(key)) {
+        const value = source[key];
+        // Assign THREE.Texture (and any non-plain object) by reference rather
+        // than recursing — recursion would walk a Texture's internals.
+        if (value !== null && typeof value === 'object' && value.constructor === Object) {
+          this.copy(value, target[key]);
+        } else {
+          target[key] = value;
+        }
+      }
+    }
+  }
+}
+class RNG {
+  m_w = 123456789;
+  m_z = 987654321;
+  mask = 0xffffffff;
+
+  constructor(seed) {
+    this.m_w = (123456789 + seed) & this.mask;
+    this.m_z = (987654321 - seed) & this.mask;
+  }
+
+  /**
+   * Returns a random number between min and max
+   */
+  random(max = 1, min = 0) {
+    this.m_z = (36969 * (this.m_z & 65535) + (this.m_z >> 16)) & this.mask;
+    this.m_w = (18000 * (this.m_w & 65535) + (this.m_w >> 16)) & this.mask;
+    let result = ((this.m_z << 16) + (this.m_w & 65535)) >>> 0;
+    result /= 4294967296;
+
+    return (max - min) * result + min;
+  }
+}
+
+
+class Branch {
+  /**
+   * Generates a new branch
+   * @param {THREE.Vector3} origin The starting point of the branch
+   * @param {THREE.Euler} orientation The starting orientation of the branch
+   * @param {number} length The length of the branch
+   * @param {number} radius The radius of the branch at its starting point
+   */
+  constructor(
+    origin = new THREE.Vector3(),
+    orientation = new THREE.Euler(),
+    length = 0,
+    radius = 0,
+    level = 0,
+    sectionCount = 0,
+    segmentCount = 0,
+  ) {
+    this.origin = origin.clone();
+    this.orientation = orientation.clone();
+    this.length = length;
+    this.radius = radius;
+    this.level = level;
+    this.sectionCount = sectionCount;
+    this.segmentCount = segmentCount;
+  }
+}
+
+const TreePreset = {
+  "Ash Small": {"seed":26867,"type":"deciduous","bark":{"type":"Bark001","tint":13552830,"flatShading":false,"textured":true,"textureScale":{"x":0.5,"y":5}},"branch":{"levels":2,"angle":{"1":48,"2":75,"3":60},"children":{"0":10,"1":3,"2":3},"force":{"direction":{"x":0,"y":1,"z":0},"strength":0.01},"gnarliness":{"0":0.11,"1":0.09,"2":0.05,"3":0.09},"length":{"0":23.87,"1":18,"2":5.59,"3":4.6},"radius":{"0":0.81,"1":0.56,"2":0.76,"3":0.7},"sections":{"0":12,"1":10,"2":10,"3":10},"segments":{"0":8,"1":6,"2":4,"3":3},"start":{"1":0.53,"2":0.33,"3":0},"taper":{"0":0.7,"1":0.7,"2":0.7,"3":0.7},"twist":{"0":0.3,"1":-0.07,"2":0,"3":0}},"leaves":{"type":"ash","billboard":"double","angle":55,"count":30,"start":0,"size":2.05,"sizeVariance":0.717,"tint":16777215,"alphaTest":0.5},"trellis":{"enabled":false}},
+  "Ash Medium": {"seed":36330,"type":"deciduous","bark":{"type":"Bark001","tint":13552830,"flatShading":false,"textured":true,"textureScale":{"x":0.5,"y":5.0}},"branch":{"levels":3,"angle":{"1":48,"2":75,"3":60},"children":{"0":7,"1":4,"2":3},"force":{"direction":{"x":0,"y":1,"z":0},"strength":0.01},"gnarliness":{"0":0.03,"1":0.25,"2":0.2,"3":0.09},"length":{"0":43.47,"1":27.14,"2":9.51,"3":4.6},"radius":{"0":2,"1":0.63,"2":0.76,"3":0.7},"sections":{"0":12,"1":8,"2":6,"3":4},"segments":{"0":12,"1":6,"2":4,"3":3},"start":{"1":0.23,"2":0.33,"3":0},"taper":{"0":0.7,"1":0.7,"2":0.7,"3":0.7},"twist":{"0":0.09,"1":-0.07,"2":0,"3":0}},"leaves":{"type":"ash","billboard":"double","angle":55,"count":16,"start":0,"size":2.67,"sizeVariance":0.72,"tint":16777215,"alphaTest":0.5},"trellis":{"enabled":false}},
+  "Ash Large": {"seed":29919,"type":"deciduous","bark":{"type":"Bark001","tint":13552830,"flatShading":false,"textured":true,"textureScale":{"x":0.5,"y":5}},"branch":{"levels":3,"angle":{"1":39,"2":39,"3":51},"children":{"0":10,"1":4,"2":3},"force":{"direction":{"x":0,"y":1,"z":0},"strength":0.01},"gnarliness":{"0":-0.05,"1":0.2,"2":0.16,"3":0.049999999999999996},"length":{"0":45,"1":29.42,"2":15.3,"3":4.6},"radius":{"0":3.03,"1":0.53,"2":0.79,"3":1.11},"sections":{"0":12,"1":8,"2":6,"3":4},"segments":{"0":8,"1":6,"2":4,"3":3},"start":{"1":0.32,"2":0.34,"3":0},"taper":{"0":0.7,"1":0.6199999999999999,"2":0.7599999999999999,"3":0},"twist":{"0":0.09,"1":-0.07,"2":0,"3":0}},"leaves":{"type":"ash","billboard":"double","angle":30,"count":10,"start":0.01,"size":4.62,"sizeVariance":0.72,"tint":16777215,"alphaTest":0.5},"trellis":{"enabled":false}},
+  "Aspen Small": {"seed":36330,"type":"deciduous","bark":{"type":"Bark002","tint":16777215,"flatShading":false,"textured":true,"textureScale":{"x":1,"y":1}},"branch":{"levels":2,"angle":{"1":70,"2":35,"3":7},"children":{"0":4,"1":3,"2":3},"force":{"direction":{"x":0,"y":1,"z":0},"strength":0.010869565217391311},"gnarliness":{"0":0.04,"1":-0.010000000000000007,"2":0.12,"3":0.02},"length":{"0":23.99,"1":3.36,"2":7.699999999999999,"3":1},"radius":{"0":0.36999999999999994,"1":0.41,"2":0.7,"3":0.7},"sections":{"0":12,"1":10,"2":8,"3":6},"segments":{"0":8,"1":6,"2":4,"3":3},"start":{"1":0.44999999999999996,"2":0.32999999999999996,"3":0},"taper":{"0":0.37,"1":0.13,"2":0.7,"3":0.7},"twist":{"0":0,"1":0,"2":0,"3":0}},"leaves":{"type":"aspen","billboard":"double","angle":30,"count":13,"start":0.2,"size":2.5,"sizeVariance":0.7,"tint":16775778,"alphaTest":0.5},"trellis":{"enabled":false}},
+  "Aspen Medium": {"seed":18020,"type":"deciduous","bark":{"type":"Bark002","tint":16777215,"flatShading":false,"textured":true,"textureScale":{"x":1,"y":1}},"branch":{"levels":2,"angle":{"1":75,"2":32,"3":7},"children":{"0":10,"1":3,"2":3},"force":{"direction":{"x":0,"y":1,"z":0},"strength":0.0148},"gnarliness":{"0":0.05,"1":0.12,"2":0.12,"3":0.02},"length":{"0":50,"1":6.07,"2":11.19,"3":1},"radius":{"0":0.72,"1":0.41,"2":0.7,"3":0.7},"sections":{"0":12,"1":10,"2":8,"3":6},"segments":{"0":8,"1":6,"2":4,"3":3},"start":{"1":0.59,"2":0.35,"3":0},"taper":{"0":0.37,"1":0.13,"2":0.7,"3":0.7},"twist":{"0":0,"1":0,"2":0,"3":0}},"leaves":{"type":"aspen","billboard":"double","angle":30,"count":11,"start":0.124,"size":2.5,"sizeVariance":0.7,"tint":16775778,"alphaTest":0.5},"trellis":{"enabled":false}},
+  "Aspen Large": {"seed":30631,"type":"deciduous","bark":{"type":"Bark002","tint":16777215,"flatShading":false,"textured":true,"textureScale":{"x":1,"y":1}},"branch":{"levels":2,"angle":{"1":47,"2":63,"3":7},"children":{"0":10,"1":6,"2":0},"force":{"direction":{"x":0,"y":1,"z":0},"strength":0.021739130434782622},"gnarliness":{"0":0.05,"1":-0.030000000000000006,"2":0.12,"3":0.02},"length":{"0":69.60000000000001,"1":18.56,"2":11.19,"3":1},"radius":{"0":1.11,"1":0.5800000000000001,"2":0.7,"3":0.7},"sections":{"0":12,"1":10,"2":8,"3":6},"segments":{"0":8,"1":6,"2":4,"3":3},"start":{"1":0.62,"2":0.049999999999999975,"3":0},"taper":{"0":0.7000000000000001,"1":0.13,"2":0.7,"3":0.7},"twist":{"0":0,"1":0,"2":0,"3":0}},"leaves":{"type":"aspen","billboard":"double","angle":36,"count":20,"start":0.15217391304347827,"size":3.4782608695652173,"sizeVariance":0.7,"tint":16580390,"alphaTest":0.5},"trellis":{"enabled":false}},
+  "Bush 1": {"seed":45590,"type":"deciduous","bark":{"type":"Bark001","tint":13552830,"flatShading":false,"textured":true,"textureScale":{"x":0.5,"y":5}},"branch":{"levels":3,"angle":{"1":21.521739130434785,"2":62.608695652173914,"3":60},"children":{"0":7,"1":3,"2":2},"force":{"direction":{"x":0,"y":1,"z":0},"strength":0.0},"gnarliness":{"0":0.11,"1":0.09,"2":0.05,"3":0.09},"length":{"0":0.1,"1":15.302173913043479,"2":5.59,"3":4.6},"radius":{"0":0.5793478260869566,"1":0.9521739130434783,"2":0.76,"3":0.7},"sections":{"0":6,"1":6,"2":10,"3":10},"segments":{"0":4,"1":4,"2":4,"3":3},"start":{"1":0.53,"2":0.33,"3":0},"taper":{"0":0.7,"1":0.7,"2":0.7,"3":0.7},"twist":{"0":0.3,"1":-0.07,"2":0,"3":0}},"leaves":{"type":"ash","billboard":"double","angle":55,"count":12,"start":0,"size":2.4456521739130435,"sizeVariance":0.717,"tint":14745557,"alphaTest":0.5},"trellis":{"enabled":false}},
+  "Bush 2": {"seed":45590,"type":"deciduous","bark":{"type":"Bark001","tint":13552830,"flatShading":false,"textured":true,"textureScale":{"x":0.5,"y":5}},"branch":{"levels":2,"angle":{"1":19.565217391304348,"2":27.39130434782609,"3":60},"children":{"0":10,"1":3,"2":2},"force":{"direction":{"x":0,"y":1,"z":0},"strength":0},"gnarliness":{"0":0.021739130434782594,"1":0.10869565217391308,"2":0.05,"3":0.09},"length":{"0":0.1,"1":19.645652173913046,"2":7.701086956521739,"3":4.6},"radius":{"0":0.5793478260869566,"1":0.9521739130434783,"2":0.76,"3":0.7},"sections":{"0":3,"1":4,"2":10,"3":10},"segments":{"0":4,"1":4,"2":4,"3":3},"start":{"1":0.6413043478260869,"2":0.7065217391304348,"3":0},"taper":{"0":0.7,"1":0.7,"2":0.7,"3":0.7},"twist":{"0":0.3586956521739131,"1":-0.043478260869565244,"2":0,"3":0}},"leaves":{"type":"aspen","billboard":"double","angle":55,"count":7,"start":0,"size":2.4456521739130435,"sizeVariance":0.717,"tint":14745557,"alphaTest":0.5},"trellis":{"enabled":false}},
+  "Bush 3": {"seed":31343,"type":"evergreen","bark":{"type":"Bark001","tint":13552830,"flatShading":false,"textured":true,"textureScale":{"x":0.5,"y":5}},"branch":{"levels":3,"angle":{"1":66.52173913043478,"2":52.82608695652174,"3":0},"children":{"0":13,"1":4,"2":4},"force":{"direction":{"x":0,"y":1,"z":0},"strength":0},"gnarliness":{"0":0.05434782608695654,"1":0.06521739130434778,"2":0.05,"3":0.09},"length":{"0":10.958695652173914,"1":21.81739130434783,"2":13.130434782608695,"3":5.529347826086957},"radius":{"0":0.5793478260869566,"1":0.9521739130434783,"2":0.6858695652173914,"3":0.7391304347826086},"sections":{"0":4,"1":3,"2":3,"3":10},"segments":{"0":3,"1":3,"2":3,"3":3},"start":{"1":0.14130434782608695,"2":0.29347826086956524,"3":0},"taper":{"0":0.7,"1":0.7,"2":0.7,"3":0.7},"twist":{"0":0.3,"1":-0.03260869565217389,"2":0,"3":0}},"leaves":{"type":"pine","billboard":"double","angle":54,"count":3,"start":0.15217391304347827,"size":3.0434782608695654,"sizeVariance":0.45652173913043476,"tint":10339327,"alphaTest":0.5},"trellis":{"enabled":false}},
+  "Oak Small": {"seed":30895,"type":"deciduous","bark":{"type":"Bark001","tint":16774097,"flatShading":false,"textured":true,"textureScale":{"x":1,"y":10}},"branch":{"levels":3,"angle":{"1":54,"2":58,"3":32},"children":{"0":4,"1":2,"2":3},"force":{"direction":{"x":0,"y":1,"z":0},"strength":0.01},"gnarliness":{"0":0.07,"1":-0.08,"2":0.11,"3":0.09},"length":{"0":28.08,"1":4.55,"2":9.78,"3":7.16},"radius":{"0":1,"1":1.02,"2":0.69,"3":1.19},"sections":{"0":16,"1":9,"2":8,"3":1},"segments":{"0":7,"1":5,"2":3,"3":3},"start":{"1":0.49,"2":0.06,"3":0.12},"taper":{"0":0.73,"1":0.42,"2":0.69,"3":0.75},"twist":{"0":-0.23,"1":0.42,"2":0,"3":0}},"leaves":{"type":"oak","billboard":"double","angle":42,"count":14,"start":0.16,"size":1.38,"sizeVariance":0.7,"tint":14013901,"alphaTest":0.5},"trellis":{"enabled":false}},
+  "Oak Medium": {"seed":35729,"type":"deciduous","bark":{"type":"Bark001","tint":16774097,"flatShading":false,"textured":true,"textureScale":{"x":1,"y":10}},"branch":{"levels":3,"angle":{"1":54,"2":58,"3":32},"children":{"0":6,"1":4,"2":3},"force":{"direction":{"x":0,"y":1,"z":0},"strength":0.02},"gnarliness":{"0":0,"1":-0.1,"2":-0.15,"3":0.09},"length":{"0":37.24,"1":11.08,"2":12.39,"3":7.16},"radius":{"0":1.41,"1":0.9,"2":0.69,"3":1.19},"sections":{"0":8,"1":6,"2":3,"3":1},"segments":{"0":7,"1":5,"2":3,"3":3},"start":{"1":0.49,"2":0.06,"3":0.12},"taper":{"0":0.73,"1":0.42,"2":0.69,"3":0.75},"twist":{"0":-0.23,"1":0.42,"2":0,"3":0}},"leaves":{"type":"oak","billboard":"double","angle":42,"count":18,"start":0.16,"size":2.5,"sizeVariance":0.7,"tint":14013901,"alphaTest":0.5},"trellis":{"enabled":false}},
+  "Oak Large": {"seed":23399,"type":"deciduous","bark":{"type":"Bark001","tint":16774097,"flatShading":false,"textured":true,"textureScale":{"x":1,"y":10}},"branch":{"levels":3,"angle":{"1":54,"2":43,"3":32},"children":{"0":9,"1":5,"2":3},"force":{"direction":{"x":0,"y":1,"z":0},"strength":0.02},"gnarliness":{"0":-0.04,"1":0.16,"2":-0.06,"3":0.09},"length":{"0":47.7,"1":29.39,"2":17.62,"3":7.16},"radius":{"0":3,"1":0.69,"2":0.69,"3":1.19},"sections":{"0":16,"1":9,"2":8,"3":3},"segments":{"0":12,"1":5,"2":3,"3":3},"start":{"1":0.35,"2":0.1,"3":0.0},"taper":{"0":0.73,"1":0.42,"2":0.69,"3":0.75},"twist":{"0":-0.23,"1":0.42,"2":0,"3":0}},"leaves":{"type":"oak","billboard":"double","angle":36,"count":10,"start":0.16,"size":4.5,"sizeVariance":0.7,"tint":14013901,"alphaTest":0.5},"trellis":{"enabled":false}},
+  "Pine Small": {"seed":11744,"type":"evergreen","bark":{"type":"Bark003","tint":16777215,"flatShading":false,"textured":true,"textureScale":{"x":1,"y":1}},"branch":{"levels":1,"angle":{"1":117,"2":60,"3":60},"children":{"0":91,"1":7,"2":5},"force":{"direction":{"x":0,"y":1,"z":0},"strength":0},"gnarliness":{"0":0.05,"1":0.08,"2":0,"3":0},"length":{"0":39.55,"1":12.12,"2":10,"3":1},"radius":{"0":0.55,"1":0.41,"2":0.7,"3":0.7},"sections":{"0":12,"1":10,"2":8,"3":6},"segments":{"0":8,"1":6,"2":4,"3":3},"start":{"1":0.16,"2":0.3,"3":0.3},"taper":{"0":0.7,"1":0.7,"2":0.7,"3":0.7},"twist":{"0":0,"1":0,"2":0,"3":0}},"leaves":{"type":"pine","billboard":"double","angle":10,"count":21,"start":0,"size":0.965,"sizeVariance":0.7,"tint":16777215,"alphaTest":0.3},"trellis":{"enabled":false}},
+  "Pine Medium": {"seed":13977,"type":"evergreen","bark":{"type":"Bark003","tint":16777215,"flatShading":false,"textured":true,"textureScale":{"x":1,"y":1}},"branch":{"levels":1,"angle":{"1":110,"2":16,"3":60},"children":{"0":82,"1":3,"2":5},"force":{"direction":{"x":0,"y":1,"z":0},"strength":-0.003},"gnarliness":{"0":0.05,"1":0.08,"2":0,"3":0},"length":{"0":50,"1":23.87,"2":14.08,"3":1},"radius":{"0":1.05,"1":0.36,"2":0.7,"3":0.7},"sections":{"0":12,"1":10,"2":8,"3":6},"segments":{"0":8,"1":6,"2":4,"3":3},"start":{"1":0.27,"2":0.14,"3":0.3},"taper":{"0":0.7,"1":0.7,"2":0.7,"3":0.7},"twist":{"0":0,"1":0,"2":0,"3":0}},"leaves":{"type":"pine","billboard":"double","angle":39,"count":30,"start":0.09,"size":1.435,"sizeVariance":0.201,"tint":16777215,"alphaTest":0.3},"trellis":{"enabled":false}},
+  "Pine Large": {"seed":44166,"type":"evergreen","bark":{"type":"Bark003","tint":16777215,"flatShading":false,"textured":true,"textureScale":{"x":1,"y":1}},"branch":{"levels":1,"angle":{"1":129.1304347826087,"2":16,"3":60},"children":{"0":100,"1":3,"2":0},"force":{"direction":{"x":0,"y":1,"z":0},"strength":0.009000000000000001},"gnarliness":{"0":0.05,"1":0.08,"2":0,"3":0},"length":{"0":65.25217391304348,"1":34.84782608695652,"2":27.246739130434783,"3":1},"radius":{"0":1.271739130434783,"1":0.366304347826087,"2":0.7,"3":0.7},"sections":{"0":12,"1":10,"2":8,"3":6},"segments":{"0":8,"1":6,"2":4,"3":3},"start":{"1":0.29347826086956524,"2":0.14,"3":0.3},"taper":{"0":0.7,"1":0.7,"2":0.7,"3":0.7},"twist":{"0":0,"1":0,"2":0,"3":0}},"leaves":{"type":"pine","billboard":"double","angle":17,"count":18,"start":0.07608695652173914,"size":2.608695652173913,"sizeVariance":0.201,"tint":16777215,"alphaTest":0.3},"trellis":{"enabled":false}},
+  "Trellis": {"seed":41563,"type":"deciduous","bark":{"type":"Bark001","tint":16777215,"flatShading":false,"textured":true,"textureScale":{"x":1,"y":8}},"branch":{"levels":3,"angle":{"1":26,"2":79,"3":0},"children":{"0":7,"1":5,"2":1},"force":{"direction":{"x":0,"y":1,"z":0},"strength":0.026},"gnarliness":{"0":0,"1":0.02,"2":-0.41,"3":0.09},"length":{"0":4.8,"1":16.9,"2":11.3,"3":11.1},"radius":{"0":0.27,"1":0.71,"2":0.84,"3":0.48},"sections":{"0":6,"1":12,"2":10,"3":4},"segments":{"0":3,"1":3,"2":3,"3":3},"start":{"1":0.19,"2":0.1,"3":0.06},"taper":{"0":0.6,"1":0.5,"2":0.5,"3":0.5},"twist":{"0":-0.02,"1":-0.01,"2":0.09,"3":0}},"leaves":{"type":"ash","billboard":"single","angle":30,"count":13,"start":0,"size":1.7,"sizeVariance":0.5,"tint":15204310,"alphaTest":0.5},"trellis":{"enabled":true,"position":{"x":0,"y":0,"z":1.3},"width":20,"height":32,"spacing":4,"force":{"strength":0.014,"maxDistance":18.2,"falloff":1.3},"cylinderRadius":0.08,"visible":true,"color":5519173}}
+};
+function loadPreset(name) {
+  const preset = TreePreset[name];
+  return preset ? JSON.parse(JSON.stringify(preset)) : new TreeOptions();
+}
+
+
+/**
+ * Trellis structure for guiding tree branch growth
+ * Creates a grid of cylinders that branches can be attracted to
+ */
+class Trellis extends THREE.Group {
+  /**
+   * @param {Object} options Trellis configuration
+   */
+  constructor(options) {
+    super();
+    this.name = 'Trellis';
+    this.options = options;
+    this.material = null;
+    this.hCylinderGeo = null;
+    this.vCylinderGeo = null;
+  }
+
+  /**
+   * Generate the trellis geometry
+   */
+  generate() {
+    const t = this.options;
+
+    // Clear existing geometry
+    this.dispose();
+
+    this.material = new THREE.MeshStandardMaterial({
+      color: t.color,
+      roughness: 0.8,
+    });
+
+    // Create shared cylinder geometries
+    this.hCylinderGeo = new THREE.CylinderGeometry(
+      t.cylinderRadius,
+      t.cylinderRadius,
+      t.width,
+      8
+    );
+    this.hCylinderGeo.rotateZ(Math.PI / 2);
+
+    this.vCylinderGeo = new THREE.CylinderGeometry(
+      t.cylinderRadius,
+      t.cylinderRadius,
+      t.height,
+      8
+    );
+
+    // Horizontal lines
+    const hLineCount = Math.floor(t.height / t.spacing) + 1;
+    for (let i = 0; i < hLineCount; i++) {
+      const y = i * t.spacing;
+      const mesh = new THREE.Mesh(this.hCylinderGeo, this.material);
+      mesh.position.set(t.position.x, t.position.y + y, t.position.z);
+      this.add(mesh);
+    }
+
+    // Vertical lines
+    const vLineCount = Math.floor(t.width / t.spacing) + 1;
+    for (let i = 0; i < vLineCount; i++) {
+      const x = -t.width / 2 + i * t.spacing;
+      const mesh = new THREE.Mesh(this.vCylinderGeo, this.material);
+      mesh.position.set(t.position.x + x, t.position.y + t.height / 2, t.position.z);
+      this.add(mesh);
+    }
+  }
+
+  /**
+   * Find the nearest point on the trellis grid to a given position
+   * @param {THREE.Vector3} position
+   * @returns {THREE.Vector3}
+   */
+  getNearestPoint(position) {
+    const t = this.options;
+    const trellisX = t.position.x;
+    const trellisY = t.position.y;
+    const trellisZ = t.position.z;
+
+    // Trellis bounds
+    const minX = trellisX - t.width / 2;
+    const maxX = trellisX + t.width / 2;
+    const minY = trellisY;
+    const maxY = trellisY + t.height;
+
+    // Clamp position to trellis bounds for projection
+    const clampedX = Math.max(minX, Math.min(maxX, position.x));
+    const clampedY = Math.max(minY, Math.min(maxY, position.y));
+
+    // Find nearest horizontal line (Y = constant)
+    const nearestHLineY = Math.round((clampedY - minY) / t.spacing) * t.spacing + minY;
+    const finalHLineY = Math.max(minY, Math.min(maxY, nearestHLineY));
+
+    // Find nearest vertical line (X = constant)
+    const nearestVLineX = Math.round((clampedX - minX) / t.spacing) * t.spacing + minX;
+    const finalVLineX = Math.max(minX, Math.min(maxX, nearestVLineX));
+
+    // Point on nearest horizontal line (X can vary along the line)
+    const pointOnHLine = new THREE.Vector3(clampedX, finalHLineY, trellisZ);
+
+    // Point on nearest vertical line (Y can vary along the line)
+    const pointOnVLine = new THREE.Vector3(finalVLineX, clampedY, trellisZ);
+
+    // Return whichever is closer
+    const distH = position.distanceTo(pointOnHLine);
+    const distV = position.distanceTo(pointOnVLine);
+
+    return distH < distV ? pointOnHLine : pointOnVLine;
+  }
+
+  /**
+   * Clean up geometry and materials
+   */
+  dispose() {
+    this.children.forEach(child => {
+      if (child.geometry) {
+        child.geometry = null;
+      }
+    });
+    this.clear();
+
+    if (this.hCylinderGeo) {
+      this.hCylinderGeo.dispose();
+      this.hCylinderGeo = null;
+    }
+    if (this.vCylinderGeo) {
+      this.vCylinderGeo.dispose();
+      this.vCylinderGeo = null;
+    }
+    if (this.material) {
+      this.material.dispose();
+      this.material = null;
+    }
+  }
+}
+
+
+
+
+
+
+
+
+class Tree extends THREE.Group {
+  /**
+   * @type {RNG}
+   */
+  rng;
+
+  /**
+   * @type {TreeOptions}
+   */
+  options;
+
+  /**
+   * @type {Branch[]}
+   */
+  branchQueue = [];
+
+  /**
+   * @param {TreeOptions} params
+   */
+  constructor(options = new TreeOptions()) {
+    super();
+    this.name = 'Tree';
+    this.branchesMesh = new THREE.Mesh();
+    this.leavesMesh = new THREE.Mesh();
+    this.trellisMesh = null;
+    this.lod = null;
+    this.skeleton = null;
+    this.add(this.branchesMesh);
+    this.add(this.leavesMesh);
+    this.options = options;
+  }
+
+  update(elapsedTime) {
+    const leafShader = this.leavesMesh.material.userData.shader;
+    if (leafShader) {
+      leafShader.uniforms.uTime.value = elapsedTime;
+    }
+  }
+
+  /**
+   * Loads a preset tree from JSON 
+   * @param {string} preset 
+   */
+  loadPreset(name) {
+    const json = loadPreset(name);
+    this.loadFromJson(json);
+  }
+
+  /**
+   * Loads a tree from JSON
+   * @param {TreeOptions} json 
+   */
+  loadFromJson(json) {
+    this.options.copy(json);
+    this.generate();
+  }
+
+  /**
+   * @typedef {Object} LODDetail
+   * @property {number} [sectionStride=1] Sample every Nth section ring; the
+   *   first and last rings are always kept so branch endpoints stay put
+   * @property {number} [segmentFactor=1] Radial segment multiplier;
+   *   segments = max(3, round(segmentCount * segmentFactor))
+   * @property {number} [leafStride=1] Keep every Nth leaf
+   * @property {number} [leafScale=1] Size multiplier for the kept leaves,
+   *   typically 1/sqrt(kept fraction) to preserve canopy coverage
+   * @property {string} [billboard] Billboard mode override for this level
+   *   ('single' or 'double'); defaults to options.leaves.billboard
+   */
+
+  /**
+   * @typedef {Object} LODLevel
+   * @property {number} distance Camera distance at which this level activates
+   * @property {number} [hysteresis] Switch hysteresis as a fraction of distance
+   * @property {LODDetail} [detail] Meshing detail for this level
+   */
+
+  /**
+   * Default levels for generateLODs(). LOD1 is roughly 40% of the full
+   * triangle count, LOD2 roughly 20%.
+   * @type {LODLevel[]}
+   */
+  static defaultLODLevels = [
+    { distance: 0, detail: {} },
+    {
+      distance: 100,
+      hysteresis: 0.05,
+      detail: {
+        sectionStride: 3,
+        segmentFactor: 0.75,
+        leafStride: 2,
+        // Slightly under the area-preserving sqrt(2): individual leaves are
+        // still resolvable at this distance, so a full compensation reads as
+        // "bigger leaves" rather than "same canopy".
+        leafScale: 1.25,
+      },
+    },
+    {
+      distance: 250,
+      hysteresis: 0.05,
+      detail: {
+        sectionStride: 6,
+        segmentFactor: 0.4,
+        leafStride: 2,
+        // Deliberately under-compensated: full coverage compensation for the
+        // thinning + single billboard would need 2x scale, which reads as
+        // balloon leaves. A slightly sparser canopy with natural-size leaves
+        // looks better at this distance (fogged, 250+ units in the demo).
+        leafScale: 1.3,
+        billboard: Billboard.Single,
+      },
+    },
+  ];
+
+  /**
+   * Generate a new tree
+   */
+  generate() {
+    this.#clearLOD();
+    this.#generateSkeleton();
+
+    const buffers = this.#meshSkeleton();
+    this.branches = buffers.branches;
+    this.leaves = buffers.leaves;
+
+    this.createBranchesGeometry();
+    this.createLeavesGeometry();
+    this.createTrellis();
+  }
+
+  /**
+   * Generates the tree as a set of levels of detail hosted in a THREE.LOD
+   * object inside this group. The renderer switches levels automatically
+   * based on camera distance. All levels share one bark and one leaf
+   * material, so update() animates wind at every level.
+   * @param {LODLevel[]} levels Level descriptors, in any order
+   */
+  generateLODs(levels = Tree.defaultLODLevels) {
+    this.#clearLOD();
+    this.#generateSkeleton();
+
+    const barkMaterial = this.#createBarkMaterial();
+    const leafMaterial = this.#createLeafMaterial();
+
+    this.lod = new THREE.LOD();
+    this.lod.name = 'TreeLOD';
+
+    // THREE.LOD sorts its levels by distance internally, so sort here too and
+    // let the nearest level own the reused meshes regardless of input order.
+    const ordered = [...levels].sort(
+      (a, b) => (a.distance ?? 0) - (b.distance ?? 0),
+    );
+
+    ordered.forEach((level, index) => {
+      const buffers = this.#meshSkeleton(level.detail ?? {});
+
+      let branchesMesh, leavesMesh;
+      if (index === 0) {
+        // Reuse the existing meshes for the closest level so update(),
+        // traversal and the vertex/triangle count getters keep working.
+        this.branches = buffers.branches;
+        this.leaves = buffers.leaves;
+        branchesMesh = this.branchesMesh;
+        leavesMesh = this.leavesMesh;
+        branchesMesh.geometry.dispose();
+        branchesMesh.material.dispose();
+        leavesMesh.geometry.dispose();
+        leavesMesh.material.dispose();
+      } else {
+        branchesMesh = new THREE.Mesh();
+        leavesMesh = new THREE.Mesh();
+      }
+
+      branchesMesh.geometry = this.#buildBufferGeometry(buffers.branches);
+      branchesMesh.material = barkMaterial;
+      leavesMesh.geometry = this.#buildBufferGeometry(buffers.leaves);
+      leavesMesh.material = leafMaterial;
+
+      for (const mesh of [branchesMesh, leavesMesh]) {
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+      }
+
+      const group = new THREE.Group();
+      group.add(branchesMesh, leavesMesh);
+      this.lod.addLevel(group, level.distance ?? 0, level.hysteresis ?? 0);
+    });
+
+    this.add(this.lod);
+    this.createTrellis();
+  }
+
+  /**
+   * Builds branch and leaf geometry at the given detail level without
+   * modifying the tree's own meshes. Useful for external instancing or
+   * custom LOD systems. Reuses the current skeleton, generating one first
+   * if none exists.
+   * @param {LODDetail} detail
+   * @returns {{ branches: THREE.BufferGeometry, leaves: THREE.BufferGeometry }}
+   */
+  createGeometry(detail = {}) {
+    if (!this.skeleton) {
+      this.#generateSkeleton();
+    }
+    const buffers = this.#meshSkeleton(detail);
+    return {
+      branches: this.#buildBufferGeometry(buffers.branches),
+      leaves: this.#buildBufferGeometry(buffers.leaves),
+    };
+  }
+
+  /**
+   * Tears down any LOD state and restores the flat branches/leaves meshes
+   * as direct children, so generate() behaves as if LODs never existed.
+   */
+  #clearLOD() {
+    if (!this.lod) return;
+
+    this.lod.levels.forEach((level) => {
+      for (const mesh of level.object.children) {
+        // One level reuses branchesMesh/leavesMesh; their geometry and the
+        // shared materials are disposed by whichever generate path runs next.
+        if (mesh === this.branchesMesh || mesh === this.leavesMesh) continue;
+        mesh.geometry.dispose();
+      }
+    });
+
+    this.remove(this.lod);
+    this.lod = null;
+    this.add(this.branchesMesh, this.leavesMesh);
+  }
+
+  /**
+   * Grows the tree skeleton: the section frames of every branch and the
+   * placement of every leaf. All RNG consumption happens here, so any
+   * number of meshing passes can run against one skeleton without changing
+   * the tree's shape.
+   */
+  #generateSkeleton() {
+    this.skeleton = {
+      branches: [],
+      leaves: [],
+    };
+
+    this.rng = new RNG(this.options.seed);
+
+    // Create the trunk of the tree first
+    this.branchQueue.push(
+      new Branch(
+        new THREE.Vector3(),
+        new THREE.Euler(),
+        this.options.branch.length[0],
+        this.options.branch.radius[0],
+        0,
+        this.options.branch.sections[0],
+        this.options.branch.segments[0],
+      ),
+    );
+
+    while (this.branchQueue.length > 0) {
+      const branch = this.branchQueue.shift();
+      this.#growBranch(branch);
+    }
+  }
+
+  /**
+   * Meshes the current skeleton into geometry buffers at the given detail.
+   * Consumes no RNG, so it can run repeatedly with different detail specs.
+   * @param {LODDetail} detail
+   */
+  #meshSkeleton(detail = {}) {
+    const sectionStride = Math.max(1, Math.floor(detail.sectionStride ?? 1));
+    const segmentFactor = detail.segmentFactor ?? 1;
+    const leafStride = Math.max(1, Math.floor(detail.leafStride ?? 1));
+    const leafScale = detail.leafScale ?? 1;
+    const billboard = detail.billboard ?? this.options.leaves.billboard;
+
+    const branches = {
+      verts: [],
+      normals: [],
+      indices: [],
+      uvs: [],
+      windFactor: []
+    };
+
+    const leaves = {
+      verts: [],
+      normals: [],
+      indices: [],
+      uvs: [],
+    };
+
+    // «Харьков. Город»: maxLevel — дальній рівень без найтонших гілок
+    const maxLevel = detail.maxLevel ?? Infinity;
+    for (const skeletonBranch of this.skeleton.branches) {
+      if (skeletonBranch.level > maxLevel) continue;
+      this.#meshBranch(branches, skeletonBranch, sectionStride, segmentFactor);
+    }
+
+    for (let i = 0; i < this.skeleton.leaves.length; i += leafStride) {
+      this.#meshLeaf(leaves, this.skeleton.leaves[i], leafScale, billboard);
+    }
+
+    return { branches, leaves };
+  }
+
+  /**
+   * Grows a branch's skeleton, queueing child branches and recording leaf
+   * placements. Consumes RNG in the exact order of the original interleaved
+   * generator so seeds keep producing identical trees.
+   * @param {Branch} branch
+   * @returns
+   */
+  #growBranch(branch) {
+    let sectionOrientation = branch.orientation.clone();
+    let sectionOrigin = branch.origin.clone();
+    let sectionLength =
+      branch.length /
+      branch.sectionCount /
+      (this.options.type === 'Deciduous' ? this.options.branch.levels - 1 : 1);
+
+    // This information is used for generating child branches after the branch
+    // geometry has been constructed
+    let sections = [];
+
+    for (let i = 0; i <= branch.sectionCount; i++) {
+      let sectionRadius = branch.radius;
+
+      // If final section of final level, set radius to effecively zero
+      if (
+        i === branch.sectionCount &&
+        branch.level === this.options.branch.levels
+      ) {
+        sectionRadius = 0.001;
+      } else if (this.options.type === TreeType.Deciduous) {
+        sectionRadius *=
+          1 - this.options.branch.taper[branch.level] * (i / branch.sectionCount);
+      } else if (this.options.type === TreeType.Evergreen) {
+        // Evergreens do not have a terminal branch so they have a taper of 1
+        sectionRadius *= 1 - (i / branch.sectionCount);
+      }
+
+      // Use this information later on when generating child branches
+      sections.push({
+        origin: sectionOrigin.clone(),
+        orientation: sectionOrientation.clone(),
+        radius: sectionRadius,
+      });
+
+      sectionOrigin.add(
+        new THREE.Vector3(0, sectionLength, 0).applyEuler(sectionOrientation),
+      );
+
+      // Perturb the orientation of the next section randomly. The higher the
+      // gnarliness, the larger potential perturbation
+      const gnarliness =
+        Math.max(1, 1 / Math.sqrt(sectionRadius)) *
+        this.options.branch.gnarliness[branch.level];
+
+      sectionOrientation.x += this.rng.random(gnarliness, -gnarliness);
+      sectionOrientation.z += this.rng.random(gnarliness, -gnarliness);
+
+      // Apply growth force to the branch
+      const qSection = new THREE.Quaternion().setFromEuler(sectionOrientation);
+
+      const qTwist = new THREE.Quaternion().setFromAxisAngle(
+        new THREE.Vector3(0, 1, 0),
+        this.options.branch.twist[branch.level],
+      );
+
+      qSection.multiply(qTwist);
+
+      // Rotate the section's growth direction toward force.direction (positive
+      // strength) or away from it (negative). The (sectionUp × target) axis
+      // makes force.direction behave as a real world axis: when sectionUp is
+      // already aligned with target the rotation is zero, so a vertical trunk
+      // with force=(0,1,0) doesn't get gnarliness drift amplified — the old
+      // slerp form was degenerate at qForce=identity and pushed branches in
+      // whatever random direction the section had drifted.
+      const sectionUp = new THREE.Vector3(0, 1, 0).applyQuaternion(qSection);
+      const target = new THREE.Vector3()
+        .copy(this.options.branch.force.direction)
+        .normalize();
+      const axis = new THREE.Vector3().crossVectors(sectionUp, target);
+      const sinFull = axis.length();
+      if (sinFull > 1e-6) {
+        axis.divideScalar(sinFull);
+        const fullAngle = Math.atan2(sinFull, sectionUp.dot(target));
+        const step = this.options.branch.force.strength / sectionRadius;
+        const clamped = Math.max(-fullAngle, Math.min(fullAngle, step));
+        qSection.premultiply(
+          new THREE.Quaternion().setFromAxisAngle(axis, clamped),
+        );
+      }
+
+      // Apply trellis force if enabled
+      if (this.options.trellis.enabled) {
+        const trellisResult = this.calculateTrellisForce(sectionOrigin, sectionRadius);
+        if (trellisResult) {
+          const qTrellis = new THREE.Quaternion().setFromUnitVectors(
+            new THREE.Vector3(0, 1, 0),
+            trellisResult.direction,
+          );
+          qSection.rotateTowards(qTrellis, trellisResult.strength);
+        }
+      }
+
+      sectionOrientation.setFromQuaternion(qSection);
+    }
+
+    this.skeleton.branches.push({
+      sections,
+      segmentCount: branch.segmentCount,
+      baseRadius: branch.radius,
+      level: branch.level,
+    });
+
+    // Deciduous trees have a terminal branch that grows out of the
+    // end of the parent branch
+    if (this.options.type === 'deciduous') {
+      const lastSection = sections[sections.length - 1];
+
+      if (branch.level < this.options.branch.levels) {
+        this.branchQueue.push(
+          new Branch(
+            lastSection.origin,
+            lastSection.orientation,
+            this.options.branch.length[branch.level + 1],
+            lastSection.radius,
+            branch.level + 1,
+            // Section count and segment count must be same as parent branch
+            // since the child branch is growing from the end of the parent branch
+            branch.sectionCount,
+            branch.segmentCount,
+          ),
+        );
+      } else {
+        this.#recordLeaf(lastSection.origin, lastSection.orientation);
+      }
+    }
+
+    // If we are on the last branch level, generate leaves
+    if (branch.level === this.options.branch.levels) {
+      this.generateLeaves(sections);
+    } else if (branch.level < this.options.branch.levels) {
+      this.generateChildBranches(
+        this.options.branch.children[branch.level],
+        branch.level + 1,
+        sections);
+    }
+  }
+
+  /**
+   * Generate branches from a parent branch
+   * @param {number} count The number of child branches to generate
+   * @param {number} level The level of the child branches
+   * @param {{
+   *  origin: THREE.Vector3,
+   *  orientation: THREE.Euler,
+   *  radius: number
+   * }[]} sections The parent branch's sections
+   * @returns
+   */
+  generateChildBranches(count, level, sections) {
+    const radialOffset = this.rng.random();
+    const startMin = this.options.branch.start[level];
+    const heightStep = (1.0 - startMin) / count;
+    const angleSlots = this.shuffledIndices(count);
+
+    for (let i = 0; i < count; i++) {
+      // Stratified sampling along the parent's length: jitter within slot [i, i+1]
+      // so children are spread evenly but not perfectly periodic.
+      let childBranchStart = startMin + (i + this.rng.random()) * heightStep;
+
+      // Find which sections are on either side of the child branch origin point
+      // so we can determine the origin, orientation and radius of the branch
+      const sectionIndex = Math.floor(childBranchStart * (sections.length - 1));
+      let sectionA, sectionB;
+      sectionA = sections[sectionIndex];
+      if (sectionIndex === sections.length - 1) {
+        sectionB = sectionA;
+      } else {
+        sectionB = sections[sectionIndex + 1];
+      }
+
+      // Find normalized distance from section A to section B (0 to 1)
+      const alpha =
+        (childBranchStart - sectionIndex / (sections.length - 1)) /
+        (1 / (sections.length - 1));
+
+      // Linearly interpolate origin from section A to section B
+      const childBranchOrigin = new THREE.Vector3().lerpVectors(
+        sectionA.origin,
+        sectionB.origin,
+        alpha,
+      );
+
+      // Linearly interpolate radius
+      const childBranchRadius =
+        this.options.branch.radius[level] *
+        ((1 - alpha) * sectionA.radius + alpha * sectionB.radius);
+
+      // Linearlly interpolate the orientation
+      const qA = new THREE.Quaternion().setFromEuler(sectionA.orientation);
+      const qB = new THREE.Quaternion().setFromEuler(sectionB.orientation);
+      const parentOrientation = new THREE.Euler().setFromQuaternion(
+        qB.slerp(qA, alpha),
+      );
+
+      // Stratified radial angle: each child gets a 2π/count slot, jittered ±½ slot.
+      // angleSlots[i] randomly permutes slot assignment so that the height slot
+      // and angle slot are uncorrelated — otherwise evergreens (where branch
+      // length depends on height) spiral their longest branches to a fixed side.
+      const radialJitter = this.rng.random(0.5, -0.5);
+      const radialAngle = 2.0 * Math.PI * (radialOffset + (angleSlots[i] + radialJitter) / count);
+      const q1 = new THREE.Quaternion().setFromAxisAngle(
+        new THREE.Vector3(1, 0, 0),
+        this.options.branch.angle[level] / (180 / Math.PI),
+      );
+      const q2 = new THREE.Quaternion().setFromAxisAngle(
+        new THREE.Vector3(0, 1, 0),
+        radialAngle,
+      );
+      const q3 = new THREE.Quaternion().setFromEuler(parentOrientation);
+
+      const childBranchOrientation = new THREE.Euler().setFromQuaternion(
+        q3.multiply(q2.multiply(q1)),
+      );
+
+      let childBranchLength =
+        this.options.branch.length[level] *
+        (this.options.type === TreeType.Evergreen
+          ? 1.0 - childBranchStart
+          : 1.0);
+
+      this.branchQueue.push(
+        new Branch(
+          childBranchOrigin,
+          childBranchOrientation,
+          childBranchLength,
+          childBranchRadius,
+          level,
+          this.options.branch.sections[level],
+          this.options.branch.segments[level],
+        ),
+      );
+    }
+  }
+
+  /**
+   * Logic for spawning child branches from a parent branch's section
+   * @param {{
+  *  origin: THREE.Vector3,
+  *  orientation: THREE.Euler,
+  *  radius: number
+  * }[]} sections The parent branch's sections
+  * @returns
+  */
+  generateLeaves(sections) {
+    const radialOffset = this.rng.random();
+    const count = this.options.leaves.count;
+    const startMin = this.options.leaves.start;
+    const heightStep = (1.0 - startMin) / count;
+    const angleSlots = this.shuffledIndices(count);
+
+    for (let i = 0; i < count; i++) {
+      // Stratified sampling along the parent's length.
+      let leafStart = startMin + (i + this.rng.random()) * heightStep;
+
+      // Find which sections are on either side of the child branch origin point
+      // so we can determine the origin, orientation and radius of the branch
+      const sectionIndex = Math.floor(leafStart * (sections.length - 1));
+      let sectionA, sectionB;
+      sectionA = sections[sectionIndex];
+      if (sectionIndex === sections.length - 1) {
+        sectionB = sectionA;
+      } else {
+        sectionB = sections[sectionIndex + 1];
+      }
+
+      // Find normalized distance from section A to section B (0 to 1)
+      const alpha =
+        (leafStart - sectionIndex / (sections.length - 1)) /
+        (1 / (sections.length - 1));
+
+      // Linearly interpolate origin from section A to section B
+      const leafOrigin = new THREE.Vector3().lerpVectors(
+        sectionA.origin,
+        sectionB.origin,
+        alpha,
+      );
+
+      // Linearlly interpolate the orientation
+      const qA = new THREE.Quaternion().setFromEuler(sectionA.orientation);
+      const qB = new THREE.Quaternion().setFromEuler(sectionB.orientation);
+      const parentOrientation = new THREE.Euler().setFromQuaternion(
+        qB.slerp(qA, alpha),
+      );
+
+      // Stratified radial angle with permuted slot assignment.
+      // See generateChildBranches for rationale.
+      const radialJitter = this.rng.random(0.5, -0.5);
+      const radialAngle = 2.0 * Math.PI * (radialOffset + (angleSlots[i] + radialJitter) / count);
+      const q1 = new THREE.Quaternion().setFromAxisAngle(
+        new THREE.Vector3(1, 0, 0),
+        this.options.leaves.angle / (180 / Math.PI),
+      );
+      const q2 = new THREE.Quaternion().setFromAxisAngle(
+        new THREE.Vector3(0, 1, 0),
+        radialAngle,
+      );
+      const q3 = new THREE.Quaternion().setFromEuler(parentOrientation);
+
+      const leafOrientation = new THREE.Euler().setFromQuaternion(
+        q3.multiply(q2.multiply(q1)),
+      );
+
+      this.#recordLeaf(leafOrigin, leafOrientation);
+    }
+  }
+
+  /**
+  * Records a leaf placement in the skeleton. The size variance is sampled
+  * here so the meshing passes stay RNG-free.
+  * @param {THREE.Vector3} origin The starting point of the leaf
+  * @param {THREE.Euler} orientation The orientation of the leaf
+  */
+  #recordLeaf(origin, orientation) {
+    const size =
+      this.options.leaves.size *
+      (1 +
+        this.rng.random(
+          this.options.leaves.sizeVariance,
+          -this.options.leaves.sizeVariance,
+        ));
+
+    this.skeleton.leaves.push({
+      origin: origin.clone(),
+      orientation: orientation.clone(),
+      size,
+    });
+  }
+
+  /**
+  * Emits the quad geometry for one skeleton leaf into the buffers
+  * @param {{verts: number[], normals: number[], indices: number[], uvs: number[]}} buffers
+  * @param {{origin: THREE.Vector3, orientation: THREE.Euler, size: number}} leaf
+  * @param {number} scale Size multiplier for this detail level
+  * @param {string} billboard Billboard mode for this detail level
+  */
+  #meshLeaf(buffers, leaf, scale, billboard) {
+    let i = buffers.verts.length / 3;
+
+    const { origin, orientation } = leaf;
+
+    // Width and length of the leaf quad
+    const leafSize = leaf.size * scale;
+
+    const W = leafSize;
+    const L = leafSize;
+
+    const createLeaf = (rotation) => {
+      // Create quad vertices
+      const v = [
+        new THREE.Vector3(-W / 2, L, 0),
+        new THREE.Vector3(-W / 2, 0, 0),
+        new THREE.Vector3(W / 2, 0, 0),
+        new THREE.Vector3(W / 2, L, 0),
+      ].map((v) =>
+        v
+          .applyEuler(new THREE.Euler(0, rotation, 0))
+          .applyEuler(orientation)
+          .add(origin),
+      );
+
+      buffers.verts.push(
+        v[0].x,
+        v[0].y,
+        v[0].z,
+        v[1].x,
+        v[1].y,
+        v[1].z,
+        v[2].x,
+        v[2].y,
+        v[2].z,
+        v[3].x,
+        v[3].y,
+        v[3].z,
+      );
+
+      const n = new THREE.Vector3(0, 0, 1).applyEuler(orientation);
+
+      // The normal vectors are an average of the direction of the leaf and the directions to the individual vertices.
+      // This creates a nice rounded shape while maintaining the canopy shape as a whole.
+      const roundedNormals = this.options.leaves.roundedNormals;
+      let n1 = roundedNormals ? new THREE.Vector3().copy(n).add(v[0]).sub(origin).normalize() : n;
+      let n2 = roundedNormals ? new THREE.Vector3().copy(n).add(v[1]).sub(origin).normalize() : n;
+      let n3 = roundedNormals ? new THREE.Vector3().copy(n).add(v[2]).sub(origin).normalize() : n;
+      let n4 = roundedNormals ? new THREE.Vector3().copy(n).add(v[3]).sub(origin).normalize() : n;
+
+      buffers.normals.push(
+        n1.x,
+        n1.y,
+        n1.z,
+        n2.x,
+        n2.y,
+        n2.z,
+        n3.x,
+        n3.y,
+        n3.z,
+        n4.x,
+        n4.y,
+        n4.z,
+      );
+      buffers.uvs.push(0, 1, 0, 0, 1, 0, 1, 1);
+      buffers.indices.push(i, i + 1, i + 2, i, i + 2, i + 3);
+      i += 4;
+    };
+
+    createLeaf(0);
+    if (billboard === Billboard.Double) {
+      createLeaf(Math.PI / 2);
+    }
+  }
+
+  /**
+   * Fisher-Yates shuffle of [0..count-1] using the tree's RNG so results stay
+   * seed-reproducible.
+   * @param {number} count
+   * @returns {number[]}
+   */
+  shuffledIndices(count) {
+    const arr = Array.from({ length: count }, (_, k) => k);
+    for (let k = count - 1; k > 0; k--) {
+      const r = Math.floor(this.rng.random() * (k + 1));
+      [arr[k], arr[r]] = [arr[r], arr[k]];
+    }
+    return arr;
+  }
+
+  /**
+   * Emits the ring geometry and indices for one skeleton branch
+   * @param {{verts: number[], normals: number[], indices: number[], uvs: number[]}} buffers
+   * @param {{sections: {origin: THREE.Vector3, orientation: THREE.Euler, radius: number}[], segmentCount: number, baseRadius: number}} skeletonBranch
+   * @param {number} sectionStride Sample every Nth section ring
+   * @param {number} segmentFactor Radial segment multiplier
+   */
+  #meshBranch(buffers, skeletonBranch, sectionStride, segmentFactor) {
+    const { sections, segmentCount, baseRadius } = skeletonBranch;
+
+    // Terminal branches inherit the parent's segmentCount, so parent and
+    // child resolve to the same reduced count and junctions stay sealed.
+    const segments = Math.max(3, Math.round(segmentCount * segmentFactor));
+
+    // Number of texture wraps around the branch's circumference. Scaling with
+    // the branch's base radius keeps bark feature size roughly consistent
+    // across thick trunks and thin twigs. Held constant for the whole branch
+    // so tapered sections share a wrap count and don't twist the texture
+    // longitudinally.
+    const wrapsX = Math.max(
+      1,
+      Math.round(baseRadius * this.options.bark.textureScale.x),
+    );
+
+    // Sample every Nth ring, always keeping the first and last so branch
+    // endpoints (and parent/child junctions) stay put across detail levels.
+    const sampled = [];
+    for (let i = 0; i < sections.length; i += sectionStride) {
+      sampled.push(sections[i]);
+    }
+    if ((sections.length - 1) % sectionStride !== 0) {
+      sampled.push(sections[sections.length - 1]);
+    }
+
+    // Used later for geometry index generation
+    const indexOffset = buffers.verts.length / 3;
+
+    for (let k = 0; k < sampled.length; k++) {
+      const section = sampled[k];
+
+      // Create the segments that make up this section.
+      let first;
+      for (let j = 0; j < segments; j++) {
+        let angle = (2.0 * Math.PI * j) / segments;
+
+        // Create the segment vertex
+        const vertex = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle))
+          .multiplyScalar(section.radius)
+          .applyEuler(section.orientation)
+          .add(section.origin);
+
+        const normal = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle))
+          .applyEuler(section.orientation)
+          .normalize();
+
+        // uv.y alternates by sampled ring position rather than original
+        // section index, so section skipping keeps the 0/1 tiling pattern.
+        const uv = new THREE.Vector2(
+          (j / segments) * wrapsX,
+          (k % 2 === 0) ? 0 : 1,
+        );
+
+        buffers.verts.push(...Object.values(vertex));
+        buffers.normals.push(...Object.values(normal));
+        buffers.uvs.push(...Object.values(uv));
+
+        if (j === 0) {
+          first = { vertex, normal, uv };
+        }
+      }
+
+      // Duplicate the first vertex so there is continuity in the UV mapping.
+      // u=wrapsX maps to the same texel as u=0 since wrapsX is an integer.
+      buffers.verts.push(...Object.values(first.vertex));
+      buffers.normals.push(...Object.values(first.normal));
+      buffers.uvs.push(wrapsX, first.uv.y);
+    }
+
+    // Build geometry for each section of the branch (cylinder without end caps)
+    let v1, v2, v3, v4;
+    const N = segments + 1;
+    for (let i = 0; i < sampled.length - 1; i++) {
+      // Build the quad for each segment of the section
+      for (let j = 0; j < segments; j++) {
+        v1 = indexOffset + i * N + j;
+        // The last segment wraps around back to the starting segment, so omit j + 1 term
+        v2 = indexOffset + i * N + (j + 1);
+        v3 = v1 + N;
+        v4 = v2 + N;
+        buffers.indices.push(v1, v3, v2, v2, v3, v4);
+      }
+    }
+  }
+
+  /**
+   * Builds a BufferGeometry from raw attribute buffers
+   * @param {{verts: number[], normals: number[], indices: number[], uvs: number[]}} buffers
+   * @returns {THREE.BufferGeometry}
+   */
+  #buildBufferGeometry(buffers) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute(
+      'position',
+      new THREE.BufferAttribute(new Float32Array(buffers.verts), 3),
+    );
+    g.setAttribute(
+      'normal',
+      new THREE.BufferAttribute(new Float32Array(buffers.normals), 3),
+    );
+    g.setAttribute(
+      'uv',
+      new THREE.BufferAttribute(new Float32Array(buffers.uvs), 2),
+    );
+    g.setIndex(
+      new THREE.BufferAttribute(new Uint16Array(buffers.indices), 1),
+    );
+    g.computeBoundingSphere();
+    return g;
+  }
+
+  /**
+   * Creates the bark material from the current options
+   * @returns {THREE.MeshStandardMaterial}
+   */
+  #createBarkMaterial() {
+    const mat = new THREE.MeshStandardMaterial({
+      name: 'branches',
+      flatShading: this.options.bark.flatShading,
+      color: new THREE.Color(this.options.bark.tint),
+      metalness: 0.0,
+      roughness: 1.0,
+    });
+
+    const snow = this.options.snow;
+    if (snow && snow.amount > 0) {
+      mat.onBeforeCompile = (shader) => {
+        shader.uniforms.uSnow = { value: snow.amount };
+        shader.uniforms.uSnowColor = { value: new THREE.Color(snow.color ?? 0xf2f5f8) };
+        shader.uniforms.uSnowMinUp = { value: snow.minUp ?? 0.15 };
+        shader.vertexShader = 'varying float vSnowUp;\n' + shader.vertexShader.replace(
+          '#include <defaultnormal_vertex>',
+          '#include <defaultnormal_vertex>\n  vSnowUp = inverseTransformDirection(transformedNormal, viewMatrix).y;'
+        );
+        shader.fragmentShader = 'varying float vSnowUp;\nuniform float uSnow;\nuniform vec3 uSnowColor;\nuniform float uSnowMinUp;\n' +
+          shader.fragmentShader.replace(
+            '#include <map_fragment>',
+            '#include <map_fragment>\n  float snowK = uSnow * smoothstep(uSnowMinUp, uSnowMinUp + 0.3, vSnowUp);\n  diffuseColor.rgb = mix(diffuseColor.rgb, uSnowColor, snowK);'
+          );
+      };
+      // разный код шейдера для снежной и бесснежной коры
+      mat.customProgramCacheKey = () => 'eztree-snow';
+    }
+
+    if (this.options.bark.textured) {
+      // textureScale.x is baked into UVs during meshing (wrapsX), so only
+      // the Y axis needs runtime scaling on the texture itself.
+      const scale = this.options.bark.textureScale;
+      const maps = this.options.bark.maps;
+      const apply = (texture) => {
+        if (!texture) return null;
+        texture.wrapS = THREE.RepeatWrapping;
+        texture.wrapT = THREE.RepeatWrapping;
+        texture.repeat.x = 1;
+        texture.repeat.y = 1 / scale.y;
+        return texture;
+      };
+      if (maps.color) mat.map = apply(maps.color);
+      if (maps.ao) mat.aoMap = apply(maps.ao);
+      if (maps.normal) mat.normalMap = apply(maps.normal);
+      if (maps.roughness) {
+        mat.roughnessMap = apply(maps.roughness);
+        // Point metalnessMap at the same texture: metalness stays 0 because
+        // the metalness factor is 0, and GLTFExporter reuses the texture
+        // as-is instead of synthesizing a merged metal/rough PNG (and
+        // warning about it) when the two slots differ.
+        mat.metalnessMap = mat.roughnessMap;
+      }
+    }
+
+    return mat;
+  }
+
+  /**
+   * Generates the geometry for the branches
+   */
+  createBranchesGeometry() {
+    this.branchesMesh.geometry.dispose();
+    this.branchesMesh.geometry = this.#buildBufferGeometry(this.branches);
+    this.branchesMesh.material.dispose();
+    this.branchesMesh.material = this.#createBarkMaterial();
+    this.branchesMesh.castShadow = true;
+    this.branchesMesh.receiveShadow = true;
+  }
+
+  /**
+   * Creates the leaf material, including the wind sway vertex shader, from
+   * the current options
+   * @returns {THREE.MeshStandardMaterial}
+   */
+  #createLeafMaterial() {
+    const mat = new THREE.MeshStandardMaterial({
+      name: 'leaves',
+      map: this.options.leaves.map ?? null,
+      color: new THREE.Color(this.options.leaves.tint),
+      side: THREE.DoubleSide,
+      alphaTest: this.options.leaves.alphaTest,
+      metalness: 0.0,
+      roughness: 1.0,
+      dithering: true
+    });
+
+    // Add custom shader code for branch swaying
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uTime = { value: 0 };
+      shader.uniforms.uWindStrength = { value: new THREE.Vector3(0.5, 0, 0.5) };
+      shader.uniforms.uWindFrequency = { value: 0.5 };
+      shader.uniforms.uWindScale = { value: 70 };
+      shader.uniforms.uCustomNormals = { value: this.options.leaves.roundedNormals };
+
+      shader.vertexShader = `
+        uniform float uTime;
+        uniform vec3 uWindStrength;
+        uniform float uWindFrequency;
+        uniform float uWindScale;
+        ` + shader.vertexShader;
+
+      // Add code for simplex noise
+      shader.vertexShader = shader.vertexShader.replace(
+        `void main() {`,
+        `
+        // GLSL Simplex Noise 3D
+        // Source: https://github.com/ashima/webgl-noise
+
+        vec3 mod289(vec3 x) {
+            return x - floor(x * (1.0 / 289.0)) * 289.0;
+        }
+
+        vec4 mod289(vec4 x) {
+            return x - floor(x * (1.0 / 289.0)) * 289.0;
+        }
+
+        vec4 permute(vec4 x) {
+            return mod289(((x*34.0)+1.0)*x);
+        }
+
+        vec4 taylorInvSqrt(vec4 r) {
+            return 1.79284291400159 - 0.85373472095314 * r;
+        }
+
+        vec3 fade(vec3 t) {
+            return t*t*t*(t*(t*6.0-15.0)+10.0);
+        }
+
+        // Classic Simplex Noise 3D
+        float simplex3(vec3 v) {
+            const vec2  C = vec2(1.0/6.0, 1.0/3.0);
+            const vec4  D = vec4(0.0, 0.5, 1.0, 2.0);
+
+            // First corner
+            vec3 i  = floor(v + dot(v, C.yyy) );
+            vec3 x0 = v - i + dot(i, C.xxx);
+
+            // Other corners
+            vec3 g = step(x0.yzx, x0.xyz);
+            vec3 l = 1.0 - g;
+            vec3 i1 = min( g.xyz, l.zxy );
+            vec3 i2 = max( g.xyz, l.zxy );
+
+            //  x0 = x0 - 0. + 0.0 * C 
+            vec3 x1 = x0 - i1 + C.xxx;
+            vec3 x2 = x0 - i2 + C.yyy; // 2.0 * C.x = 1/3 = C.y
+            vec3 x3 = x0 - D.yyy;      // -1.0 + 3.0 * C.x = -0.5
+
+            // Permutations
+            i = mod289(i);
+            vec4 p = permute( permute( permute( 
+                        i.z + vec4(0.0, i1.z, i2.z, 1.0 ))
+                      + i.y + vec4(0.0, i1.y, i2.y, 1.0 )) 
+                      + i.x + vec4(0.0, i1.x, i2.x, 1.0 ));
+
+            // Gradients: 7x7 points over a square, mapped onto an octahedron.
+            // The ring size 17*17 = 289 is close to the mapping's singularity.
+            float n_ = 0.142857142857; // 1.0/7.0
+            vec3  ns = n_ * D.wyz - D.xzx;
+
+            vec4 j = p - 49.0 * floor(p * ns.z * ns.z);  //  mod(p,7*7)
+
+            vec4 x_ = floor(j * ns.z);
+            vec4 y_ = floor(j - 7.0 * x_ );    // mod(j,N)
+
+            vec4 x = x_ *ns.x + ns.yyyy;
+            vec4 y = y_ *ns.x + ns.yyyy;
+            vec4 h = 1.0 - abs(x) - abs(y);
+
+            vec4 b0 = vec4( x.xy, y.xy );
+            vec4 b1 = vec4( x.zw, y.zw );
+
+            vec4 s0 = floor(b0)*2.0 + 1.0;
+            vec4 s1 = floor(b1)*2.0 + 1.0;
+            vec4 sh = -step(h, vec4(0.0));
+
+            vec4 a0 = b0.xzyw + s0.xzyw*sh.xxyy ;
+            vec4 a1 = b1.xzyw + s1.xzyw*sh.zzww ;
+
+            vec3 g0 = vec3(a0.xy,h.x);
+            vec3 g1 = vec3(a0.zw,h.y);
+            vec3 g2 = vec3(a1.xy,h.z);
+            vec3 g3 = vec3(a1.zw,h.w);
+
+            // Normalise gradients
+            vec4 norm = taylorInvSqrt(vec4(dot(g0,g0), dot(g1,g1), dot(g2,g2), dot(g3,g3)));
+            g0 *= norm.x;
+            g1 *= norm.y;
+            g2 *= norm.z;
+            g3 *= norm.w;
+
+            // Mix contributions from the four corners
+            vec4 m = max(0.6 - vec4(dot(x0,x0), dot(x1,x1), dot(x2,x2), dot(x3,x3)), 0.0);
+            m = m * m;
+            return 42.0 * dot( m*m, vec4( dot(g0,x0), dot(g1,x1), 
+                                          dot(g2,x2), dot(g3,x3) ) );
+        }
+          
+        void main() {`,
+      );
+
+      shader.vertexShader = shader.vertexShader.replace(
+        `#include <project_vertex>`,
+        `
+        vec4 mvPosition = vec4(transformed, 1.0);
+        #ifdef USE_INSTANCING
+        mvPosition = instanceMatrix * mvPosition;
+        #endif
+
+        float windOffset = 2.0 * 3.14 * simplex3(mvPosition.xyz / uWindScale);
+        vec3 windSway = uv.y * uWindStrength * (
+          0.5 * sin(uTime * uWindFrequency + windOffset) +
+          0.3 * sin(2.0 * uTime * uWindFrequency + 1.3 * windOffset) +
+          0.2 * sin(5.0 * uTime * uWindFrequency + 1.5 * windOffset)
+        );
+        mvPosition.xyz += windSway;
+
+        mvPosition = modelViewMatrix * mvPosition;
+        gl_Position = projectionMatrix * mvPosition;
+        `
+      );
+
+      // Skip the backface normal flip in normal_fragment_begin when using custom normals
+      shader.fragmentShader = `uniform bool uCustomNormals;\n` + shader.fragmentShader.replace(
+        '#include <normal_fragment_begin>',
+        THREE.ShaderChunk.normal_fragment_begin.replace(
+          'normal = normal * faceDirection;',
+          'if (!uCustomNormals) { normal = normal * faceDirection; }'
+        )
+      );
+
+      // Non-enumerable so JSON serialization (e.g. GLTFExporter's userData
+      // pass) skips the live shader object — Texture uniforms inside it are
+      // not serializable. update() still reads userData.shader normally.
+      Object.defineProperty(mat.userData, 'shader', {
+        value: shader,
+        configurable: true,
+        enumerable: false,
+      });
+    };
+
+    return mat;
+  }
+
+  /**
+   * Generates the geometry for the leaves
+   */
+  createLeavesGeometry() {
+    this.leavesMesh.geometry.dispose();
+    this.leavesMesh.geometry = this.#buildBufferGeometry(this.leaves);
+    this.leavesMesh.material.dispose();
+    this.leavesMesh.material = this.#createLeafMaterial();
+    this.leavesMesh.castShadow = true;
+    this.leavesMesh.receiveShadow = true;
+  }
+
+  /**
+   * Create or update the trellis geometry
+   */
+  createTrellis() {
+    // Remove old trellis if exists
+    if (this.trellisMesh) {
+      this.remove(this.trellisMesh);
+      this.trellisMesh.dispose();
+      this.trellisMesh = null;
+    }
+
+    // Create new trellis if enabled and visible
+    if (this.options.trellis.enabled && this.options.trellis.visible) {
+      this.trellisMesh = new Trellis(this.options.trellis);
+      this.trellisMesh.generate();
+      this.add(this.trellisMesh);
+    }
+  }
+
+  /**
+   * Find the nearest point on the trellis grid to a given position
+   * @param {THREE.Vector3} position
+   * @returns {THREE.Vector3}
+   */
+  getNearestTrellisPoint(position) {
+    const t = this.options.trellis;
+    const trellisX = t.position.x;
+    const trellisY = t.position.y;
+    const trellisZ = t.position.z;
+
+    // Trellis bounds
+    const minX = trellisX - t.width / 2;
+    const maxX = trellisX + t.width / 2;
+    const minY = trellisY;
+    const maxY = trellisY + t.height;
+
+    // Clamp position to trellis bounds for projection
+    const clampedX = Math.max(minX, Math.min(maxX, position.x));
+    const clampedY = Math.max(minY, Math.min(maxY, position.y));
+
+    // Find nearest horizontal line (Y = constant)
+    const nearestHLineY = Math.round((clampedY - minY) / t.spacing) * t.spacing + minY;
+    const finalHLineY = Math.max(minY, Math.min(maxY, nearestHLineY));
+
+    // Find nearest vertical line (X = constant)
+    const nearestVLineX = Math.round((clampedX - minX) / t.spacing) * t.spacing + minX;
+    const finalVLineX = Math.max(minX, Math.min(maxX, nearestVLineX));
+
+    // Point on nearest horizontal line (X can vary along the line)
+    const pointOnHLine = new THREE.Vector3(clampedX, finalHLineY, trellisZ);
+
+    // Point on nearest vertical line (Y can vary along the line)
+    const pointOnVLine = new THREE.Vector3(finalVLineX, clampedY, trellisZ);
+
+    // Return whichever is closer
+    const distH = position.distanceTo(pointOnHLine);
+    const distV = position.distanceTo(pointOnVLine);
+
+    return distH < distV ? pointOnHLine : pointOnVLine;
+  }
+
+  /**
+   * Calculate the force vector toward the nearest trellis point
+   * @param {THREE.Vector3} position Current section position
+   * @param {number} radius Current section radius
+   * @returns {{ direction: THREE.Vector3, strength: number } | null}
+   */
+  calculateTrellisForce(position, radius) {
+    const trellis = this.options.trellis;
+    const nearestPoint = this.getNearestTrellisPoint(position);
+
+    const distance = position.distanceTo(nearestPoint);
+
+    // Only apply force within max distance
+    if (distance > trellis.force.maxDistance) return null;
+    if (distance < 0.001) return null; // Avoid division by zero
+
+    // Calculate direction toward trellis
+    const direction = new THREE.Vector3()
+      .subVectors(nearestPoint, position)
+      .normalize();
+
+    // Calculate strength with distance falloff
+    // Closer = stronger force, scaled by inverse radius (like existing force)
+    const distanceFactor = 1 - Math.pow(
+      distance / trellis.force.maxDistance,
+      trellis.force.falloff,
+    );
+    const strength = trellis.force.strength * distanceFactor / radius;
+
+    return { direction, strength };
+  }
+
+  get vertexCount() {
+    return (this.branches.verts.length + this.leaves.verts.length) / 3;
+  }
+
+  get triangleCount() {
+    return (this.branches.indices.length + this.leaves.indices.length) / 3;
+  }
+}
+
+return { Tree, Trellis, TreePreset, TreeOptions, Billboard, TreeType, loadPreset };
+});
 /*@@MOD:01-terrain@@*/
 function extrude(pts,y0,y1,mats){try{const m=extrude0(pts,y0,y1,mats);if(m&&HG){m.position.y+=EXB!=null?EXB:THmin(pts);m.userData.dr=1;
   // дом на склоне: низ стен опускаем до тротуара в каждой точке — витрины идут вниз вместе с улицей, без серой «подставки»
@@ -1602,8 +3304,9 @@ function curb3D(list){const pos=[];const Q=(a,b,c,d)=>pos.push(...a,...b,...c,..
   Q([f0[0],.06,f0[1]],[f1[0],.06,f1[1]],[f1[0],.215,f1[1]],[f0[0],.215,f0[1]]);Q([f0[0],.215,f0[1]],[f1[0],.215,f1[1]],[b1[0],.215,b1[1]],[b0[0],.215,b0[1]])}}}
  if(!pos.length)return;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(new Float32Array(pos.length/3*2),2));g.computeVertexNormals();
  for(const gg of drapeGeo(g,6)){gg.computeVertexNormals();const m=new THREE.Mesh(gg,M_curb);m.receiveShadow=true;m.userData.dr=1;scene.add(m)}}
-function flat(polys,y,m2,uvScale,uvf){const geos=[];const pos=[],uv=[],idx=[];let n=0;for(const p of polys){if(p.length<3)continue;const s=new THREE.Shape(p.map(([x,z])=>new THREE.Vector2(x,-z)));const g=new THREE.ShapeGeometry(s);const a=g.attributes.position.array;const ix=g.index?g.index.array:null;
-  for(let i=0;i<a.length;i+=3){pos.push(a[i],y,-a[i+1]);if(uvf)uv.push(...uvf(a[i],-a[i+1]));else uv.push(a[i]/uvScale,-a[i+1]/uvScale)}if(ix)for(let i=0;i<ix.length;i+=3)idx.push(ix[i]+n,ix[i+2]+n,ix[i+1]+n);n+=a.length/3}
+/* up: грані лицем угору. Без нього трикутники дивляться вниз і з DoubleSide Lambert світить їх як зворотні — лише розсіяне світло, без сонця й тіней (через це газони були майже чорні, 22.12). Газонам up=1; іншим поверхням поки як було (знахідка в tools/test/findings-trees.md) */
+function flat(polys,y,m2,uvScale,uvf,up){const geos=[];const pos=[],uv=[],idx=[];let n=0;for(const p of polys){if(p.length<3)continue;const s=new THREE.Shape(p.map(([x,z])=>new THREE.Vector2(x,-z)));const g=new THREE.ShapeGeometry(s);const a=g.attributes.position.array;const ix=g.index?g.index.array:null;
+  for(let i=0;i<a.length;i+=3){pos.push(a[i],y,-a[i+1]);if(uvf)uv.push(...uvf(a[i],-a[i+1]));else uv.push(a[i]/uvScale,-a[i+1]/uvScale)}if(ix)for(let i=0;i<ix.length;i+=3)if(up)idx.push(ix[i]+n,ix[i+1]+n,ix[i+2]+n);else idx.push(ix[i]+n,ix[i+2]+n,ix[i+1]+n);n+=a.length/3}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('normal',new THREE.Float32BufferAttribute(new Float32Array(pos.length).map((v,i)=>i%3===1?1:0),3));g.setIndex(idx);
  m2.side=THREE.DoubleSide;let m0=null;for(const gg of drapeGeo(g,7)){const m=new THREE.Mesh(gg,m2);m.receiveShadow=m2!==M_plain;m.userData.dr=1;scene.add(m);m0=m0||m}return m0}
 
@@ -1626,6 +3329,12 @@ function islPaveT(){return canvasTex(256,256,(g,w,h)=>{const r=mulberry(91);g.fi
  for(let i=0;i<2500;i++){g.fillStyle=`rgba(0,0,0,${r()*.08})`;g.fillRect(r()*w,r()*h,1+r()*2,1+r()*2)}})}
 const grassT=canvasTex(256,256,(g,w,h)=>{if(WINTER){g.fillStyle='#e9eef1';g.fillRect(0,0,w,h);for(let i=0;i<900;i++){g.fillStyle=`rgba(${70+Math.random()*40},${100+Math.random()*40},${60+Math.random()*30},${Math.random()*.35})`;g.fillRect(Math.random()*w,Math.random()*h,2,3)}}
  else{const[c1,c2]=GRC[SEASON];g.fillStyle=c2;g.fillRect(0,0,w,h);if(SEASON==='summer'){/* літо: трава не «неонова» — плями темнішої й вигорілої трави, як на фото проспекту Науки */for(let i=0;i<60;i++){const x=Math.random()*w,y=Math.random()*h,r=12+Math.random()*40;g.fillStyle=Math.random()<.55?`rgba(40,60,28,${.15+Math.random()*.25})`:`rgba(140,135,80,${.08+Math.random()*.16})`;g.beginPath();g.ellipse(x,y,r,r*.7,Math.random()*3,0,7);g.fill()}}for(let i=0;i<6000;i++){g.fillStyle=Math.random()<.5?c1:SEASON==='summer'?`rgba(120,150,72,${Math.random()*.35})`:`rgba(150,190,90,${Math.random()*.4})`;g.fillRect(Math.random()*w,Math.random()*h,1,2+Math.random()*4)}if(SEASON==='autumn')for(let i=0;i<900;i++){g.fillStyle=rp(['#c8862a','#d9a031','#a8521f','#e0b84a','#8a4a1a']);g.fillRect(Math.random()*w,Math.random()*h,3+Math.random()*2,2)}}});
+/* літо (22.12, owl: «Дома и деревья», образець 02): газони, парки й земля — фото трави ambientCG Grass004 (CC0) замість намальованих рисок; полотно 1024 = 4×4 фото + великі м'які плями (повтор не видно), одна клітинка полотна = 10 м на всіх поверхнях. Узимку — сніг як був */
+const GPH={c:null,t:[]};function grassPhoto(t,rep){if(SEASON!=='summer')return t;if(rep)t.repeat.set(rep,rep);if(GPH.c){t.image=GPH.c;t.needsUpdate=true}else GPH.t.push(t);
+ if(!GPH.im){GPH.im=new Image();GPH.im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=1024;const g=c.getContext('2d');for(let i=0;i<4;i++)for(let j=0;j<4;j++)g.drawImage(GPH.im,i*256,j*256,256,256);
+  const r=mulberry(57);for(let k=0;k<26;k++){const x=r()*1024,y=r()*1024,R=90+r()*220,dk=r()<.6;for(const dx of[-1024,0,1024])for(const dy of[-1024,0,1024]){const gr=g.createRadialGradient(x+dx,y+dy,0,x+dx,y+dy,R);gr.addColorStop(0,dk?'rgba(28,44,18,.30)':'rgba(150,140,80,.16)');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(x+dx-R,y+dy-R,2*R,2*R)}}
+  GPH.c=c;for(const q of GPH.t.splice(0)){q.image=c;q.needsUpdate=true}};GPH.im.src='models/trees/trava.jpg'}return t}
+grassPhoto(snowT);grassPhoto(grassT);
 // плитка: в Харькове дорожки и тротуары зимой расчищены — чистая, чуть влажная (темнее), без снежных пятен
 const paveT=canvasTex(256,256,(g,w,h)=>{g.fillStyle=WINTER?'#9ea3a7':'#a9adb1';g.fillRect(0,0,w,h);for(let i=0;i<800;i++){g.fillStyle=`rgba(0,0,0,${Math.random()*.08})`;g.fillRect(Math.random()*w,Math.random()*h,3,3)}g.strokeStyle='rgba(70,75,80,.35)';for(let i=0;i<=16;i++){g.beginPath();g.moveTo(i*16,0);g.lineTo(i*16,h);g.moveTo((i%2)*8,i*16);g.lineTo(w,i*16);g.stroke()}
  if(WINTER)for(let i=0;i<30;i++){g.fillStyle=`rgba(40,45,50,${.05+Math.random()*.08})`;g.beginPath();g.ellipse(Math.random()*w,Math.random()*h,6+Math.random()*20,3+Math.random()*10,Math.random()*3,0,7);g.fill()}else if(SEASON==='autumn')for(let i=0;i<120;i++){g.fillStyle=rp(['#c8862a','#d9a031','#a8521f']);g.fillRect(Math.random()*w,Math.random()*h,4,3)}});
@@ -1732,7 +3441,7 @@ function buildTerrain(){if(HG){// рельеф земли — сетка по к
   LOWR=new Float32Array(HG.nx*HG.nz);for(const r of D.roads){const w=(r.l?Math.max(6,r.l*3.4):7)/2+5;for(let q=1;q<r.p.length;q++){const a=r.p[q-1],b=r.p[q];const i0=Math.max(0,Math.floor((Math.min(a[0],b[0])-w-HG.x0)/HG.st)),i1=Math.min(HG.nx-1,Math.ceil((Math.max(a[0],b[0])+w-HG.x0)/HG.st)),j0=Math.max(0,Math.floor((Math.min(a[1],b[1])-w-HG.z0)/HG.st)),j1=Math.min(HG.nz-1,Math.ceil((Math.max(a[1],b[1])+w-HG.z0)/HG.st));
    for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const x=HG.x0+i*HG.st,z=HG.z0+j*HG.st;if(segD(x,z,a[0],a[1],b[0],b[1])[0]<w)LOWR[j*HG.nx+i]=.35}}}
   const nx=HG.nx,nz=HG.nz,st=HG.st;const pos=new Float32Array(nx*nz*3),uv=new Float32Array(nx*nz*2);for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const k=j*nx+i,x=HG.x0+i*st,z=HG.z0+j*st;pos[k*3]=x;pos[k*3+1]=HG.a[k]-.03-(LOWR?LOWR[k]:0);pos[k*3+2]=z;uv[k*2]=x/10;uv[k*2+1]=-z/10}
-  const tT=snowT.clone();tT.needsUpdate=true;tT.repeat.set(1,1);const tm=new THREE.MeshLambertMaterial({map:tT,polygonOffset:true,polygonOffsetFactor:2,polygonOffsetUnits:4});
+  const tT=snowT.clone();tT.needsUpdate=true;tT.repeat.set(1,1);grassPhoto(tT);const tm=new THREE.MeshLambertMaterial({map:tT,color:SEASON==='summer'?0xa4b694:0xffffff,polygonOffset:true,polygonOffsetFactor:2,polygonOffsetUnits:4});
   if(NKP){const pts=NKP.slice(0,64);const U={nkP:{value:pts.map(([x,z])=>new THREE.Vector2(x,z)).concat(Array(64-pts.length).fill(new THREE.Vector2()))},nkN:{value:pts.length}};
    tm.onBeforeCompile=sh=>{Object.assign(sh.uniforms,U);sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWP;').replace('#include <project_vertex>','#include <project_vertex>\nvWP=(modelMatrix*vec4(transformed,1.)).xyz;');
     sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWP;uniform vec2 nkP[64];uniform int nkN;').replace('void main() {','void main() {\n{bool c=false;int j=nkN-1;for(int i=0;i<64;i++){if(i>=nkN)break;vec2 a=nkP[i],b=nkP[j];if(((a.y>vWP.z)!=(b.y>vWP.z))&&(vWP.x<(b.x-a.x)*(vWP.z-a.y)/(b.y-a.y)+a.x))c=!c;j=i;}if(c)discard;}')}}/* під «Нікольським» землю не малюємо — там поверхи будівлі */rvPatch(tm);const TS=32;
@@ -1886,9 +3595,10 @@ function build(){console.time('build');initH();initLake();HX=D.hx-4;HZ=D.hz-4;if
 
  // площади, парки, вода
  const A={};for(const a of D.areas)(A[a.t]=A[a.t]||[]).push(a.p);
- const gm=new THREE.MeshLambertMaterial({map:grassT});grassT.repeat.set(1,1);
- if(A.park)flat(A.park,.01,new THREE.MeshLambertMaterial({map:snowT}),6);
- if(A.grass)flat(A.grass,.04,gm,8);if(A.flower)flat(A.flower,.046,WINTER?mat(0xe2e0dc):new THREE.MeshLambertMaterial({map:flowerT()}),7);if(A.wood)flat(A.wood,.036,gm,8);
+ const LW=SEASON==='summer'?0xa4b694:0xffffff;/* літо: фото трави (03 grassPhoto) трохи зеленіше й темніше, як на образці 02 */const gm=new THREE.MeshLambertMaterial({map:grassT,color:LW});grassT.repeat.set(1,1);if(SEASON==='summer')grassT.repeat.set(.8,.8);
+ /* парк — власна копія текстури: спільна snowT має repeat 400 від підкладки й давала «кашу» в 1,5 см */const pT=snowT.clone();pT.needsUpdate=true;pT.repeat.set(1,1);if(SEASON==='summer')grassPhoto(pT,.6);
+ if(A.park)flat(A.park,.01,new THREE.MeshLambertMaterial({map:pT,color:LW}),6,null,1);
+ if(A.grass)flat(A.grass,.04,gm,8,null,1);if(A.flower)flat(A.flower,.046,WINTER?mat(0xe2e0dc):new THREE.MeshLambertMaterial({map:flowerT(),color:0xb8b0a8}),7,null,1);if(A.wood)flat(A.wood,.036,gm,8,null,1);
  if(A.plaza){/* площа навколо пам'ятника Шевченку — темна дрібна бруківка (фото), не шахова плитка */const isSh=p=>pip(375,262,p);const shp=A.plaza.filter(isSh),oth=A.plaza.filter(p=>!isSh(p));/* віялова бруківка біля «Держпрому» (метро, вид згори Google від користувача 21.12): світлі й сірі промені від круглого майданчика, дуги через кожні ~8 м */const FC=[209.1,-246.2],isFan=p=>pip(193,-276,p)&&pip(180,-290,p);const fan=oth.filter(isFan);if(fan.length){let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const p of fan)for(const q of p){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);z0=Math.min(z0,q[1]);z1=Math.max(z1,q[1])}const SZ=Math.max(x1-x0,z1-z0)+2,N=1024,k=N/SZ;x0-=1;z0-=1;
   const fT=canvasTex(N,N,(g,w,h)=>{const r=mulberry(23),cx=(FC[0]-x0)*k,cy=(FC[1]-z0)*k,R=Math.hypot(w,h)*1.5,NR=40;g.fillStyle=WINTER?'#b2b6b9':'#bcbfc2';g.fillRect(0,0,w,h);for(let i=0;i<NR;i++){if(i%2)continue;const a0=i/NR*Math.PI*2,a1=(i+1)/NR*Math.PI*2;g.fillStyle=WINTER?'#92969a':'#9a9ea2';g.beginPath();g.moveTo(cx,cy);g.arc(cx,cy,R,a0,a1);g.closePath();g.fill()}
    g.strokeStyle='rgba(60,62,66,.45)';g.lineWidth=2;for(let rr=8*k;rr<R;rr+=8*k){g.beginPath();g.arc(cx,cy,rr,0,7);g.stroke()}g.lineWidth=1;g.strokeStyle='rgba(50,52,56,.22)';for(let rr=.6*k;rr<R/2;rr+=.6*k){g.beginPath();g.arc(cx,cy,rr,0,7);g.stroke()}for(let i=0;i<NR*4;i++){const a=i/(NR*4)*Math.PI*2;g.beginPath();g.moveTo(cx,cy);g.lineTo(cx+Math.cos(a)*R,cy+Math.sin(a)*R);g.stroke()}
@@ -2334,7 +4044,7 @@ function chunkInstanced(){const skip=new Set(),impDone=new Set();for(const P of 
    cx/=idx.length;cy/=idx.length;cz/=idx.length;let r=0;idx.forEach(i=>{im.getMatrixAt(i,M4);V.setFromMatrixPosition(M4);r=Math.max(r,Math.hypot(V.x-cx,V.z-cz))});
    n.userData.c=new THREE.Vector3(cx,cy,cz);n.userData.r=r+gr*2;n.userData.far=gr>4?LIM_BIG:LIM_SMALL;n.userData.cs=n.castShadow;scene.add(n);CHUNKS.push(n);
    /* дерева: у клітинці — об'ємні ближче TIMP_D, далі — площини-знімки (06 treeImpostors); у всіх шматків виду однакові позиції, тож площини будуємо один раз на вид і клітинку */
-   const tg=im.userData.tg;if(tg!==undefined){n.userData.tg=tg;n.userData.r0=r;const T=typeof TIMP!=='undefined'&&TIMP[tg];if(T&&!impDone.has(tg+'|'+k)){impDone.add(tg+'|'+k);const b=new THREE.InstancedMesh(T.geo,T.mat,idx.length),Q=new THREE.Quaternion(),Sc=new THREE.Vector3(),Ps=new THREE.Vector3();
+   const tg=im.userData.tg;if(tg!==undefined){n.userData.tg=tg;n.userData.r0=r;if(im.userData.lod!==undefined)n.userData.lod=im.userData.lod;const T=typeof TIMP!=='undefined'&&TIMP[tg];if(T&&!impDone.has(tg+'|'+k)){impDone.add(tg+'|'+k);const b=new THREE.InstancedMesh(T.geo,T.mat,idx.length),Q=new THREE.Quaternion(),Sc=new THREE.Vector3(),Ps=new THREE.Vector3();
      for(let j=0;j<idx.length;j++){n.getMatrixAt(j,M4);M4.decompose(Ps,Q,Sc);Q.identity();Sc.set(Sc.x,Sc.x,Sc.x);M4.compose(Ps,Q,Sc);b.setMatrixAt(j,M4)}
      b.frustumCulled=false;b.castShadow=b.receiveShadow=false;b.userData={c:n.userData.c,r0:r,r:r+T.S,far:n.userData.far,imp:1,tg};b.visible=false;scene.add(b);CHUNKS.push(b);
      if(T.mat2){const b2=new THREE.InstancedMesh(T.geo,T.mat2,idx.length);b2.instanceMatrix=b.instanceMatrix;b2.frustumCulled=false;b2.castShadow=b2.receiveShadow=false;b2.userData=Object.assign({},b.userData);b2.visible=false;scene.add(b2);CHUNKS.push(b2)}}}}
@@ -2349,7 +4059,7 @@ let smT=0;function cullSmall(){const cp=cam.position;for(const o of SMALLS){cons
 const SHF=new THREE.Sphere();
 function cullChunks(){if(++smT%10===0&&SMALLS.length)cullSmall();cam.updateMatrixWorld();/* поза камери цього кадру (не попереднього: інакше при фіксованій камері __fc відсікання йшло за камерою героя — дірки в деревах) */PM.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);FR.setFromProjectionMatrix(PM);const cp=cam.position;
  let SF=null;if(sun.castShadow&&R.shadowMap.enabled){sun.updateMatrixWorld();sun.target.updateMatrixWorld();sun.shadow.updateMatrices(sun);SF=sun.shadow.getFrustum()}
- for(const n of CHUNKS){const u=n.userData,dc=Math.hypot(u.c.x-cp.x,u.c.z-cp.z),d=dc-u.r;if(d>u.far||u.tg!==undefined&&(u.imp?dc-u.r0<=TIMP_D:dc-u.r0>TIMP_D)){n.visible=false;continue}SPHt.center.copy(u.c);SPHt.radius=u.r+12;n.visible=d<40||FR.intersectsSphere(SPHt);
+ for(const n of CHUNKS){const u=n.userData,dc=Math.hypot(u.c.x-cp.x,u.c.z-cp.z),d=dc-u.r;if(d>u.far||u.tg!==undefined&&(u.imp?dc-u.r0<=TIMP_D:dc-u.r0>TIMP_D||u.lod===0&&dc>TIMP_N||u.lod===1&&dc<=TIMP_N)){n.visible=false;continue}SPHt.center.copy(u.c);SPHt.radius=u.r+12;n.visible=d<40||FR.intersectsSphere(SPHt);
   if(u.cs)n.castShadow=!!SF&&SF.intersectsSphere(SPHt)}}
 /* для автотесту (predeploy: trees_far): об'ємні дерева далі порогу, площини ближче, клітинки без жодних дерев, тіні поза картою тіней */
 window.__treeLod=()=>{const cp=cam.position,out={D:TIMP_D,d3far:0,impNear:0,holes:0,holeAt:[],shadowOut:0,shadowFar:0,imp:0,d3:0,cells:0,cov:TIMP.map(t=>t?+t.cov.toFixed(3):null)};let SF=null;if(sun.castShadow){sun.updateMatrixWorld();sun.target.updateMatrixWorld();sun.shadow.updateMatrices(sun);SF=sun.shadow.getFrustum()}
@@ -3193,20 +4903,11 @@ function cylSeg(G,ax,ay,az,bx,by,bz,ra,rb,seg){const dx=bx-ax,dy=by-ay,dz=bz-az,
  for(let k=0;k<=1;k++){const r=k?rb:ra,cx=k?bx:ax,cy=k?by:ay,cz=k?bz:az;for(let i=0;i<seg;i++){const an=i/seg*Math.PI*2,c=Math.cos(an),s2=Math.sin(an);const nx=u.x*c+v.x*s2,ny=u.y*c+v.y*s2,nz=u.z*c+v.z*s2;G.pos.push(cx+nx*r,cy+ny*r,cz+nz*r);G.nor.push(nx,ny,nz);G.col.push(...G.c)}}
  for(let i=0;i<seg;i++){const j=(i+1)%seg;G.idx.push(base+i,base+seg+i,base+j,base+j,base+seg+i,base+seg+j)}}
 function geoFrom(G){if(G.col.length&&!G.lin){G.col=G.col.map(lv);G.lin=1}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(G.pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(G.nor,3));if(G.col.length)g.setAttribute('color',new THREE.Float32BufferAttribute(G.col,3));g.setIndex(G.idx);return g}
-function bareTree(seed){const r=mulberry(seed);const G={pos:[],nor:[],col:[],idx:[],c:[.29,.24,.2]};const S2={pos:[],nor:[],col:[],idx:[],c:[.95,.97,.99]};const tips=[];
- const br=(p,d,len,rad,depth)=>{const e=p.clone().addScaledVector(d,len);cylSeg(G,p.x,p.y,p.z,e.x,e.y,e.z,rad,rad*.68,depth<2?6:4);if(WINTER&&depth===1&&d.y>.25)cylSeg(S2,p.x,p.y+rad*.9,p.z,e.x,e.y+rad*.6,e.z,rad*.45,rad*.3,4);
-  if(depth>=3){tips.push(e);return}const n=depth===0?4+Math.floor(r()*2):depth===1?3:2;for(let i=0;i<n;i++){const t=depth===0?.55+r()*.4:.45+r()*.5;const sp=p.clone().addScaledVector(d,len*t);
-   const ang=(depth===0?.55:.45)+r()*.45,rot=r()*Math.PI*2;const perp=new THREE.Vector3(Math.cos(rot),0,Math.sin(rot));const nd=d.clone().multiplyScalar(Math.cos(ang)).addScaledVector(perp,Math.sin(ang));nd.y=Math.max(nd.y,.15);nd.normalize();br(sp,nd,len*(.62+r()*.15),rad*.52,depth+1)}
-  if(depth===0){const e2=e.clone();br(e2,new THREE.Vector3((r()-.5)*.3,1,(r()-.5)*.3).normalize(),len*.55,rad*.6,1)}};
- br(new THREE.Vector3(0,0,0),new THREE.Vector3((r()-.5)*.08,1,(r()-.5)*.08).normalize(),3.4+r()*1.4,.24+r()*.08,0);
- return{wood:geoFrom(G),snow:geoFrom(S2),tips}}
 const LEAF={spring:['#9cc65a','#b5d86a','#7fae45'],summer:['#3f6e2a','#4f8233','#2f5a22','#5e9238'],autumn:['#d9a031','#c8862a','#a8521f','#e0b84a','#8f9a3a']};
 const twigT=canvasTex(256,256,(g,w,h)=>{g.clearRect(0,0,w,h);const r=mulberry(77);const tips=[];const tw=(x,y,a,l,wd,d)=>{if(d>6||l<3){tips.push([x,y]);return}const x2=x+Math.cos(a)*l,y2=y+Math.sin(a)*l;g.strokeStyle=WINTER?`rgba(${56+r()*16},${50+r()*12},${46+r()*10},${.85+r()*.15})`:`rgba(${70+r()*20},${58+r()*15},${48+r()*10},${.75+r()*.25})`;g.lineWidth=WINTER?wd*.6:wd;g.beginPath();g.moveTo(x,y);g.lineTo(x2,y2);g.stroke();
   const n=2+Math.floor(r()*2);for(let i=0;i<n;i++)tw(x2,y2,a+(r()-.5)*1.3,l*(.62+r()*.2),wd*.7,d+1)};for(let i=0;i<(WINTER?7:9);i++)tw(w/2+(r()-.5)*40,h,-Math.PI/2+(r()-.5)*1.4,40+r()*25,3,0);
   if(WINTER){/* сніг лише на гілочках (біля їхніх кінців), а не в повітрі між ними */for(let i=0;i<140;i++){const t=tips[Math.floor(r()*tips.length)];g.fillStyle='rgba(246,249,252,.85)';g.fillRect(t[0]-1+r()*2,t[1]+r()*2,2,1.2)}}
   else{const pal=LEAF[SEASON];const dens=SEASON==='summer'?9000:SEASON==='spring'?5000:6000;for(let i=0;i<dens;i++){const t=tips[Math.floor(r()*tips.length)];const a=r()*6.28,rd=r()*22;const x=t[0]+Math.cos(a)*rd,y=t[1]+Math.sin(a)*rd;if(x<2||x>w-2||y<2||y>h-2)continue;g.fillStyle=pal[Math.floor(r()*pal.length)];g.beginPath();g.ellipse(x,y,2.2+r()*1.5,1.4+r()*1,r()*3,0,7);g.fill()}}},true);twigT.wrapS=twigT.wrapT=THREE.ClampToEdgeWrapping;
-function twigCards(){const pos=[],uv=[],idx=[];let n=0;for(let k=0;k<3;k++){const a=k/3*Math.PI;const cx=Math.cos(a)*3.6,cz=Math.sin(a)*3.6;const y0=3.2,y1=9.5;pos.push(-cx,y0,-cz,cx,y0,cz,cx,y1,cz,-cx,y1,-cz);uv.push(0,0,1,0,1,1,0,1);idx.push(n,n+1,n+2,n,n+2,n+3);n+=4}
- const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();return g}
 // ялинова гілка (блакитна/звичайна ялина, як у харківських скверах): провисла гілка з бічними гілочками, густа хвоя різних відтінків, сніг шапками зверху
 const spruceT=canvasTex(256,128,(g,w,h)=>{g.clearRect(0,0,w,h);const r=mulberry(5);const C=['#26362f','#2f4540','#3b5552','#1e2b26','#46605d','#2c3d38'];const y0=h*.42;
  const br=(x,y,x2,y2,wd)=>{g.strokeStyle='#4a3627';g.lineWidth=wd;g.beginPath();g.moveTo(x,y);g.quadraticCurveTo((x+x2)/2,y-4,x2,y2);g.stroke()};
@@ -3230,28 +4931,29 @@ function weepGeo(){const G={pos:[],nor:[],col:[],idx:[],c:[.29,.22,.16]};cylSeg(
   G.c=k%3?[.58,.45,.24]:[.5,.38,.2];for(const[rx,y]of pts){const nx=rx,nz=Math.sin(a)*Math.abs(rx/Math.cos(a)||0);const qx=Math.cos(a)*Math.abs(rx),qz=Math.sin(a)*Math.abs(rx);cylSeg(G,px,py,pz,qx,y,qz,.025,.018,4);px=qx;py=y;pz=qz}
   if(WINTER&&k%2){G.c=[.95,.96,.97];cylSeg(G,Math.cos(a)*R1*.8,2.79,Math.sin(a)*R1*.8,Math.cos(a)*R1,2.36,Math.sin(a)*R1,.022,.016,4)}}
  return geoFrom(G)}
-function plantTrees(TP){const T=[0,1,2,3].map(i=>bareTree(101+i*37));const wm=new THREE.MeshLambertMaterial({vertexColors:true}),cm=WINTER?new THREE.MeshLambertMaterial({map:twigT,alphaTest:.03,side:THREE.DoubleSide,transparent:true,depthWrite:false,opacity:.92}):new THREE.MeshLambertMaterial({map:twigT,alphaTest:.35,side:THREE.DoubleSide,transparent:false})/* взимку гілочки напівпрозорі: здалеку голі крони — тонка сіро-бура сітка, крізь яку видно небо, а не суцільні бурі «кулі» (alphaTest на дрібних mip-рівнях заливав крону) */,SG=[spruceGeo(31),spruceGeo(77),spruceGeo(123)],cards=twigCards(),spm=new THREE.MeshLambertMaterial({map:spruceT,alphaTest:.4,side:THREE.DoubleSide});
+function plantTrees(TP){const wm=new THREE.MeshLambertMaterial({vertexColors:true}),cm=WINTER?new THREE.MeshLambertMaterial({map:twigT,alphaTest:.03,side:THREE.DoubleSide,transparent:true,depthWrite:false,opacity:.92}):new THREE.MeshLambertMaterial({map:twigT,alphaTest:.35,side:THREE.DoubleSide,transparent:false})/* взимку гілочки напівпрозорі: здалеку голі крони — тонка сіро-бура сітка, крізь яку видно небо, а не суцільні бурі «кулі» (alphaTest на дрібних mip-рівнях заливав крону) */,SG=[spruceGeo(31),spruceGeo(77),spruceGeo(123)],EZ=ezTrees(cm),spm=new THREE.MeshLambertMaterial({map:spruceT,alphaTest:.4,side:THREE.DoubleSide});
  const groups=[[],[],[],[],[],[],[],[]];TP.forEach((tq)=>{const[x,z]=tq;const h=Math.abs(Math.round(x*13+z*7));const isSpr=!!tq.spr;/* ялини — лише там, де вони є на фото (сад Шевченка); дерева OSM без виду — листяні */  const q0=[x,z,rr()*Math.PI*2,tq.big?1.25+rr()*.55:.78+rr()*.16];/* дерева OSM — середні (висота/крона в OSM не вказані) */if(tq.weep){q0[3]=.9+rr()*.25;groups[7].push(q0);return}if(isSpr&&RP&&roadDist(x,z)<3.4){groups[h%4].push(q0);return}groups[isSpr?4+(h%3):h%4].push(q0)});
  const TGP=[];groups.forEach((L,gi)=>{if(!L.length)return;const set=(im)=>{im.userData.tg=gi;(TGP[gi]||(TGP[gi]=[])).push(im);L.forEach((q,i)=>{DM.position.set(q[0],0,q[1]);DM.rotation.set(0,q[2],0);DM.scale.setScalar(q[3]);DM.updateMatrix();im.setMatrixAt(i,DM.matrix)});im.castShadow=true;im.receiveShadow=true;scene.add(im)};
-  if(gi===7){const wg=weepGeo();set(new THREE.InstancedMesh(wg,wm,L.length));return}if(gi>=4){const sg=SG[gi-4];set(new THREE.InstancedMesh(sg.wood,wm,L.length));const sc=new THREE.InstancedMesh(sg.cards,spm,L.length);set(sc);return}set(new THREE.InstancedMesh(T[gi].wood,wm,L.length));set(new THREE.InstancedMesh(T[gi].snow,wm,L.length));const c=new THREE.InstancedMesh(cards,cm,L.length);set(c);c.castShadow=false});treeImpostors(TGP)}
+  if(gi===7){const wg=weepGeo();set(new THREE.InstancedMesh(wg,wm,L.length));return}if(gi>=4){const sg=SG[gi-4];set(new THREE.InstancedMesh(sg.wood,wm,L.length));const sc=new THREE.InstancedMesh(sg.cards,spm,L.length);set(sc);return}/* листяні — EZ-Tree (06a): кора й листя (узимку — гілки зі снігом і сітка гілочок) */for(const e of EZ[gi]){const im=new THREE.InstancedMesh(e.geo,e.mat,L.length);set(im);im.castShadow=e.shadow;im.userData.lod=e.lod}});treeImpostors(TGP);/* текстури кори й листя вантажаться після старту — знімки далеких дерев переробляємо, коли вони прийшли */if(EZT.ok<EZT.n)EZT.cb.push(()=>treeImpostors(TGP,true))}
 /* далекі дерева (22.12, тормоза: дерева давали половину трикутників кадру, ~0,84 млн з 1,96 далі 150 м). На старті кожен вид дерева (4 голі/листяні, 3 ялини, плакуче)
    «фотографується» збоку в текстуру 256×256 — з гілками, снігом і гілочками/листям, без освітлення (лише власний колір). Далі TIMP_D дерево — одна площина з цим знімком,
    повернута до камери навколо вертикалі (не нахиляється); світло й туман на ній — як у сцені, тінь не кидає (карта тіней сонця покриває лише ~95 м навколо героя). */
-const TIMP=[];const TIMP_D=MOB?130:150;
-function treeImpostors(TGP){const B=new THREE.Box3();const rt0=R.getRenderTarget(),tm=R.toneMapping,cc=R.getClearColor(new THREE.Color()).clone(),ca=R.getClearAlpha();
+const TIMP=[];const TIMP_D=MOB?130:150,TIMP_N=MOB?70:85;/* листяні EZ-Tree: клітинка 120 м з центром ближче TIMP_N — повна деталізація, далі до TIMP_D — середня (06a) */
+function treeImpostors(TGP,again){const B=new THREE.Box3();const rt0=R.getRenderTarget(),tm=R.toneMapping,cc=R.getClearColor(new THREE.Color()).clone(),ca=R.getClearAlpha();
  const sc=new THREE.Scene();sc.add(new THREE.AmbientLight(0xffffff,1));const N=new THREE.Vector3(-.6,.35*1.25,.8).normalize();/* нормаль: збоку від сонця й трохи вгору — сонця ~0,27, неба ~0,7, як у середньому на гілках крони */
- TGP.forEach((L,gi)=>{if(!L||!L.length)return;B.makeEmpty();for(const im of L){const g=im.geometry;if(!g.boundingBox)g.computeBoundingBox();B.union(g.boundingBox)}if(B.isEmpty())return;
+ TGP.forEach((L,gi)=>{if(!L||!L.length)return;L=L.filter(im=>im.userData.lod!==1);B.makeEmpty();for(const im of L){const g=im.geometry;if(!g.boundingBox)g.computeBoundingBox();B.union(g.boundingBox)}if(B.isEmpty())return;
   const y0=Math.min(0,B.min.y),cx=(B.min.x+B.max.x)/2,cz=(B.min.z+B.max.z)/2,S=Math.max(B.max.x-B.min.x,B.max.z-B.min.z,B.max.y-y0)*1.03;
   const oc=new THREE.OrthographicCamera(-S/2,S/2,S/2,-S/2,.1,S*4);oc.position.set(cx,y0+S/2,cz+S*2);oc.lookAt(cx,y0+S/2,cz);
   /* взимку голі крони — два знімки: гілки зі снігом (непрозорі) і сітка гілочок (напівпрозора, як об'ємні: alphaTest на малих mip-рівнях заливав крону суцільною бурою «кулею») */
   const net=L.filter(im=>im.material.transparent),sol=L.filter(im=>!im.material.transparent);
-  const bake=(arr)=>{const ms=arr.map(im=>{const m=new THREE.Mesh(im.geometry,im.material);sc.add(m);return m});
-   const rt=new THREE.WebGLRenderTarget(256,256,{generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat});
+  const bake=(arr,old)=>{const ms=arr.map(im=>{const m=new THREE.Mesh(im.geometry,im.material);sc.add(m);return m});
+   const rt=old||new THREE.WebGLRenderTarget(256,256,{generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat});
    R.toneMapping=THREE.NoToneMapping;R.setClearColor(0x4a4038,0);R.setRenderTarget(rt);R.clear();R.render(sc,oc);
    let px=null;try{px=new Uint8Array(64*64*4);R.readRenderTargetPixels(rt,96,96,64,64,px)}catch(e){px=null}
    for(const m of ms)sc.remove(m);return{rt,px}};
-  const A=bake(sol.length?sol:L),Bn=sol.length&&net.length?bake(net):null;
+  const T0=again&&TIMP[gi];const A=bake(sol.length?sol:L,T0&&T0.rt),Bn=sol.length&&net.length?bake(net,T0&&T0.rt2):null;
   /* частка непрозорих пікселів (обидва знімки разом) — для автотесту: порожня текстура = дерева зникли б, суцільна = «куля» */let cov=-1;if(A.px){let k=0;for(let i=3;i<A.px.length;i+=4)if(A.px[i]>80||Bn&&Bn.px&&Bn.px[i]>80)k++;cov=k/(64*64)}
+  if(T0){T0.cov=cov;return}/* повторний знімок (текстури прийшли): ті самі цілі й матеріали */
   const g=new THREE.PlaneGeometry(S,S);g.translate(cx,y0+S/2,0);const nn=g.attributes.normal;for(let i=0;i<nn.count;i++)nn.setXYZ(i,N.x,N.y,N.z);
   const bill=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <project_vertex>',`vec4 cW=modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.);float bS=length(instanceMatrix[0].xyz);
    vec3 rW=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]);rW.y=0.;rW=length(rW)>1e-4?normalize(rW):vec3(1.,0.,0.);
@@ -3262,7 +4964,7 @@ vKhW=cW.xyz;vKhN=vec3(0.,1.,0.);
 `)};
   const mt=new THREE.MeshLambertMaterial({map:A.rt.texture,alphaTest:Bn?.35:WINTER?.18:.42,side:THREE.DoubleSide});mt.userData.lin=1;mt.onBeforeCompile=bill;mt.customProgramCacheKey=()=>'treeImp';
   let mt2=null;if(Bn){const m0=net[0].material;mt2=new THREE.MeshLambertMaterial({map:Bn.rt.texture,alphaTest:.03,transparent:true,depthWrite:false,opacity:m0.opacity,side:THREE.DoubleSide});mt2.userData.lin=1;mt2.onBeforeCompile=bill;mt2.customProgramCacheKey=()=>'treeImpN'}
-  TIMP[gi]={geo:g,mat:mt,mat2:mt2,S,cov,rt:A.rt}});
+  TIMP[gi]={geo:g,mat:mt,mat2:mt2,S,cov,rt:A.rt,rt2:Bn&&Bn.rt}});
  R.setRenderTarget(rt0);R.toneMapping=tm;R.setClearColor(cc,ca)}
 // ================= ПАМЯТНИК ШЕВЧЕНКО =================
 const BRONZE=0x3a3426,GRAN=0x55565a;
@@ -3567,6 +5269,40 @@ const PG={};function pgeo(){if(PG.coat)return PG;const L=(pts,n)=>new THREE.Lath
  PG.coat=L([[0,-.02],[.2,-.02],[.205,.12],[.19,.32],[.2,.48],[.215,.56],[.2,.62],[.12,.66],[0,.67]]);PG.coatF=L([[0,-.5],[.24,-.5],[.215,-.2],[.19,.1],[.19,.32],[.2,.48],[.215,.56],[.2,.62],[.12,.66],[0,.67]]);PG.skirtM=L([[0,-.22],[.205,-.22],[.205,0],[0,0]]);
  PG.limb=new THREE.CylinderGeometry(1,.86,1,10);PG.ball=new THREE.SphereGeometry(1,12,9);PG.head=new THREE.SphereGeometry(1,16,12);
  PG.shoe=(()=>{const g=new THREE.SphereGeometry(1,10,8,0,Math.PI*2,0,Math.PI/2);g.scale(1,1,1);return g})();PG.collar=new THREE.TorusGeometry(.1,.035,6,14);return PG}
+/*@@MOD:06a-eztree@@*/
+// ================= ЛИСТЯНІ ДЕРЕВА EZ-Tree (22.12, owl: «Дома и деревья») =================
+/* Замість саморобних голих дерев з хрестом із гілочок-карток («пластик», образці owl 21.12) — дерева з генератора EZ-Tree (dgreenheck/ez-tree, MIT;
+   перенесено на three.js r128 у модулі 00a-eztree, ліцензія — CREDITS.md). Чотири види: липа, клен, тополя (осика за формою), ще одна липа іншого зросту.
+   Кора — ambientCG Bark001 (CC0), листя — гілочки з ambientCG LeafSet023/024/025 (CC0), models/trees/. Улітку — густа крона з гілочок листя,
+   узимку — голі гілки зі снігом зверху на гілках (за нормаллю, без листя) і напівпрозора сітка тонких гілочок (twigT, як було), щоб крона не була «скелетом».
+   Геометрія генерується один раз на старті (насіння фіксоване — дерева однакові щоразу), далі інстанси й клітинки 120 м як і раніше; далі TIMP_D — плоскі знімки (treeImpostors). */
+const EZT={tex:{},n:0,ok:0,cb:[]};
+function ezTex(f){if(EZT.tex[f])return EZT.tex[f];EZT.n++;const done=()=>{EZT.ok++;if(EZT.ok===EZT.n)for(const c of EZT.cb.splice(0))c()};
+ const t=new THREE.TextureLoader().load('models/trees/'+f,done,undefined,done);t.encoding=THREE.sRGBEncoding;t.anisotropy=MOB?2:4;EZT.tex[f]=t;return t}
+/* висота виду (м, без масштабу інстансу: середні 0,78–0,94, великі 1,25–1,8) */
+const EZK=[{p:'Oak Medium',seed:4021,leaf:'lipa-1',H:12,tint:0xb5c4a0},{p:'Ash Medium',seed:771,leaf:'klen-1',H:12.5,tint:0xa9b996},{p:'Aspen Medium',seed:9113,leaf:'topol-1',H:14,tint:0xb3c2a2},{p:'Oak Medium',seed:5310,leaf:'lipa-2',H:10.5,tint:0xa8b896}];
+function ezKind(k){const o=EZTree.loadPreset(k.p);o.seed=k.seed;
+ /* менше кілець і граней (дерево бачимо не ближче кількох метрів), менше, але більших пучків листя (у текстурі гілочка з 5–9 листками) */
+ o.branch.sections={0:7,1:4,2:3,3:1};o.branch.segments={0:7,1:5,2:3,3:3};
+ o.leaves.count=Math.max(4,Math.round(o.leaves.count*.12));o.leaves.size*=1.6;/* пучків менше, ніж у пресеті, і більші; при 1,6 крона має просвіти (знімок здалеку не «куля», trees_far cov 0,86–0,93) */o.leaves.sizeVariance=.45;
+ if(WINTER){/* зима: замість листя — сітка гілочок; менша, щоб крона не була суцільною (trees_far cov) і не скидалася на хвою */o.leaves.count=Math.max(2,Math.round(o.leaves.count*.5));o.leaves.size*=.95;o.leaves.start=.35}
+ /* два рівні: ближче TIMP_N — повний, до TIMP_D — кожне друге кільце, менше граней, без найтонших гілок, кожен третій пучок (більший, одна площина) — ~1 тис. трикутників на дерево замість ~5 тис. */const t=new EZTree.Tree(o),g=t.createGeometry({}),m=t.createGeometry({sectionStride:2,segmentFactor:.6,leafStride:3,leafScale:2,billboard:'single',maxLevel:2});g.branches.computeBoundingBox();const s=k.H/g.branches.boundingBox.max.y;for(const q of[g.branches,g.leaves,m.branches,m.leaves])q.scale(s,s,s);
+ if(WINTER){/* сніг лежить на верхніх боках гілок (не на стовбурі): частка за нахилом нормалі, з плямами */for(const G of[g.branches,m.branches]){const n=G.attributes.normal,p=G.attributes.position,a=new Float32Array(n.count);
+  for(let i=0;i<n.count;i++){const y=n.getY(i),h=p.getY(i);const u=Math.min(1,Math.max(0,(y-.18)/.4));a[i]=u*u*(3-2*u)*(h>2.2?1:0)*(.75+.25*Math.sin(p.getX(i)*7.1+p.getZ(i)*5.3))}G.setAttribute('aSnow',new THREE.BufferAttribute(a,1))}}
+ return{near:g,mid:m}}
+const EZM={};
+function ezBark(){if(EZM.bark)return EZM.bark;const t=ezTex('bark.jpg');t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(1,.5);
+ const m=LIN(new THREE.MeshLambertMaterial({map:t,color:WINTER?0x9a948c:0x8d877e}));
+ if(WINTER){m.onBeforeCompile=function(sh){THREE.Material.prototype.onBeforeCompile.call(this,sh);
+  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float aSnow;varying float vSnow;').replace('#include <begin_vertex>','#include <begin_vertex>\nvSnow=aSnow;');
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vSnow;').replace('#include <map_fragment>','#include <map_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.89,.93),vSnow);')};m.customProgramCacheKey=()=>'ezBarkSnow'}
+ return EZM.bark=m}
+/* листя: двобічне, але світло — за «округлими» нормалями крони з обох боків (інакше тильний бік пучка темний і крона в плямах) */
+function ezLeaf(k){const key='leaf'+k.leaf;if(EZM[key])return EZM[key];const m=LIN(new THREE.MeshLambertMaterial({map:ezTex(k.leaf+'.png'),color:k.tint,alphaTest:.5,side:THREE.DoubleSide}));
+ m.onBeforeCompile=function(sh){THREE.Material.prototype.onBeforeCompile.call(this,sh);sh.fragmentShader=sh.fragmentShader.replace('( gl_FrontFacing ) ? vIndirectFront : vIndirectBack','vIndirectFront').replace('( gl_FrontFacing ) ? vLightFront : vLightBack','vLightFront')};m.customProgramCacheKey=()=>'ezLeaf';
+ return EZM[key]=m}
+/* для plantTrees: [{geo,mat,shadow,lod}] на кожен вид 0..3; lod 0 — ближче TIMP_N, 1 — від TIMP_N до TIMP_D (тінь кидає лише ближній рівень) */
+function ezTrees(twigMat){return EZK.map(k=>{const G=ezKind(k),lm=WINTER?twigMat:ezLeaf(k);return[{geo:G.near.branches,mat:ezBark(),shadow:true,lod:0},{geo:G.near.leaves,mat:lm,shadow:!WINTER,lod:0},{geo:G.mid.branches,mat:ezBark(),shadow:false,lod:1},{geo:G.mid.leaves,mat:lm,shadow:false,lod:1}]})}
 /*@@MOD:06z-people3d@@*/
 // ================= 3D-ЛЮДИ =================
 /* Тіла: Quaternius «Universal Base Characters» (CC0), рухи: Quaternius «Universal Animation Library» (CC0), див. CREDITS.md.
@@ -5368,6 +7104,7 @@ const CREDITS={photos:[
  ['3D-модель машины Audi A5 и колёса фургона Sprinter (упрощены)', 'Project Chrono (data/vehicle/audi)', 'BSD-3-Clause', 'https://github.com/projectchrono/chrono'],
  ['3D-модель фургона Mercedes-Benz Sprinter (упрощена)', 'Cyberbotics, Webots (projects/vehicles/protos/mercedes_benz)', 'Apache 2.0', 'https://github.com/cyberbotics/webots/tree/master/projects/vehicles/protos/mercedes_benz'],
  ['Движения людей (ходьба, бег, сидение, удары и др.)','Quaternius, «Universal Animation Library»','CC0 1.0','https://quaternius.com/packs/universalanimationlibrary.html'],
+ ['Лиственные деревья (генератор формы)','Daniel Greenheck, EZ-Tree','MIT','https://github.com/dgreenheck/ez-tree'],['Кора и листва деревьев (Bark001, LeafSet023–025), трава газонов (Grass004)','ambientCG','CC0 1.0','https://ambientcg.com/'],
  ['Цены в магазинах и такси','оценка по средним ценам в Харькове, не официальные данные','—','']]};
 function creditsMenu(){const P=CREDITS.photos.map(([w,f,a,l,u])=>`<b>${esc(w)}</b><br><small>${esc(f)} — ${esc(a)}, ${esc(l)}, Wikimedia Commons<br><a href="${u}" target="_blank" rel="noopener">${esc(u.replace('https://',''))}</a></small>`).join('<br>');
  const Dt=CREDITS.data.map(([w,a,l,u])=>`<b>${esc(w)}</b><br><small>${esc(a)}${l&&l!=='—'?', '+esc(l):''}${u?`<br><a href="${u}" target="_blank" rel="noopener">${esc(u.replace('https://',''))}</a>`:''}</small>`).join('<br>');
