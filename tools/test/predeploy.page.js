@@ -944,6 +944,27 @@
     info.water_not_grass = { areas: nAreas, points: pts.length, ok, ms: Math.round(performance.now() - t0w) };
     if (pts.length < 50) add('test_broken', { step: 'water_not_grass', error: 'мало точек на воде: ' + pts.length });
   });
+  /* ---- trees_on_walk: дерево стовбуром на тротуарі чи доріжці (owl 23.12 «Деревья на тротуаре», проспект Незалежності, «Проверь по всей карте»).
+     Кожне дерево гри (__TP): стовбур ±0,45 м не на смузі тротуару (walkH) поза широким тротуаром біля дороги і не на доріжці OSM (не тротуарі);
+     дерево на широкому тротуарі (__vfill) — лише в лунці (t.pit). До виправлення: 755 на тротуарах і доріжках, 281 у плитці без лунки. ---- */
+  step('trees_on_walk', () => {
+    const TPs = window.__TP || [], VF = (window.__vfill && window.__vfill.lines) || [], C = 20, FG = new Map(), PG = new Map();
+    const put = (G, a, b, h) => { for (let i = Math.floor((Math.min(a[0], b[0]) - h) / C); i <= Math.floor((Math.max(a[0], b[0]) + h) / C); i++) for (let j = Math.floor((Math.min(a[1], b[1]) - h) / C); j <= Math.floor((Math.max(a[1], b[1]) + h) / C); j++) { const k = i + ',' + j; (G.get(k) || G.set(k, []).get(k)).push([a, b, h]); } };
+    const sd = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], L = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / L)); return Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z); };
+    const near = (G, x, z, m) => { for (const [a, b, h] of G.get(Math.floor(x / C) + ',' + Math.floor(z / C)) || []) if (sd(x, z, a, b) < h + m) return true; return false; };
+    for (const [p, w] of VF) for (let i = 1; i < p.length; i++) put(FG, p[i - 1], p[i], w / 2);
+    const PW = t => t === 'pedestrian' ? 3.5 : t === 'steps' ? 1.5 : t === 'path' ? .9 : 1.3;
+    for (const f of D.paths) { if (f.sw) continue; for (let i = 1; i < f.p.length; i++) put(PG, f.p[i - 1], f.p[i], PW(f.t)); }
+    const wH = window.__walkH; let nw = 0, np = 0, nf = 0;
+    for (const t of TPs) { const [x, z] = t;
+      let w = false; for (const [dx, dz] of [[0, 0], [.4, 0], [-.4, 0], [0, .4], [0, -.4]]) if (wH(x + dx, z + dz) > 0 && !near(FG, x + dx, z + dz, -.02)) { w = true; break; }
+      if (w) { nw++; add('trees_on_walk', { where: 'тротуар', x: r1(x), z: r1(z) }); continue; }
+      if (near(PG, x, z, .4)) { np++; add('trees_on_walk', { where: 'доріжка', x: r1(x), z: r1(z) }); continue; }
+      if (near(FG, x, z, 0) && !t.pit) { nf++; add('trees_on_walk', { where: 'широкий тротуар без лунки', x: r1(x), z: r1(z) }); } }
+    info.trees_on_walk = { trees: TPs.length, walk: nw, path: np, fill_no_pit: nf, pits: TPs.filter(t => t.pit).length, off: window.__treesOff || null };
+    if (TPs.length < 1000) add('test_broken', { step: 'trees_on_walk', error: 'мало дерев у __TP: ' + TPs.length });
+  });
+
   /* ---- paving_not_grass: на мощених площах видно плитку, а не газон чи землю (owl 22.12 «тут плитка а не газон» — перед «Держпромом»).
      Точки всередині кожної площі OSM (plaza/square/sett/monument) і площі перед віялом «Держпрому» (__FWD), ≥1,5 м від краю,
      не в будинку і не на клумбі чи газоні, розміченому в OSM. Промінь згори: перша велика горизонтальна поверхня — не газон,
