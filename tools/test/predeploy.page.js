@@ -11,9 +11,9 @@
   const out = {}, info = {}, undo = [];
   const add = (k, item) => { (out[k] = out[k] || []).push(item); };
   const r1 = v => Math.round(v * 10) / 10;
-  const T0 = performance.now(), lap = {}; let tl = T0; const mark = k => { const t = performance.now(); lap[k] = Math.round(t - tl); tl = t; };
+  const T0 = performance.now(), lap = {}; let tl = T0; const heap = {}; const mark = k => { const t = performance.now(); lap[k] = Math.round(t - tl); tl = t; try { heap[k] = Math.round(performance.memory.usedJSHeapSize / 1048576); } catch (e) {} };
   // помилка самого тесту — окремо від помилок гри
-  const step = (name, fn) => { if (window.__only && !window.__only.includes(name)) return; try { fn(); } catch (e) { add('test_broken', { step: name, error: String(e && e.stack || e).slice(0, 400) }); } mark(name); };
+  const seen = [], ran = []; const step = (name, fn) => { seen.push(name); if (window.__only && !window.__only.includes(name)) return; if (window.__skip && window.__skip.includes(name)) return; ran.push(name); try { fn(); } catch (e) { add('test_broken', { step: name, error: String(e && e.stack || e).slice(0, 400) }); } mark(name); };
 
   /* ---- будівлі: полігони колізій, щоб відрізнити «будинок» від паркану, лавки, дерева ---- */
   const BP = new Map(); for (const b of D.b) if (!b.hid) BP.set(b.p, b);
@@ -1008,8 +1008,11 @@
      світло, або 4+ машини стоять понад 45 с у колі 15 м наприкінці. Порог 0. ---- */
   step('car_jam', () => {
     const P = G.P, keep = [P.position.x, P.position.z];
+    /* трафік УСЬОГО міста незалежно від порядку кроків: гра показує лише машини в 330 м від героя (25 біля «Держпрому»), а після інших кроків прогону видно
+       всі (~150) — окремий прогін car_jam (повтор затору, 23.12) інакше ганяв би 25 замість 150. На час кроку показуємо всі машини міста й трамваї, потім як було */
+    const vis0 = G.CARS.map(c => [c, c.g.visible]); for (const c of G.CARS) if (c !== window.inCar && !c.cop && (c.ai || c.kind === 'tram')) c.g.visible = true;
     const V = G.CARS.filter(c => c.g.visible && c !== window.inCar), AI = V.filter(c => c.ai && !c.cop), TR = V.filter(c => c.kind === 'tram');
-    if (AI.length < 20) { add('test_broken', { step: 'car_jam', error: 'мало машин міста: ' + AI.length }); return; }
+    if (AI.length < 20) { for (const [c, v] of vis0) c.g.visible = v; add('test_broken', { step: 'car_jam', error: 'мало машин міста: ' + AI.length }); return; }
     const sv = G.CARS.map(c => ({ c, w: c.w, i: c.i, d: c.d, s: c.s, segL: c.segL, p: c.g.position.clone(), r: c.g.rotation.y, sp: c.sp, nx: c.nx, nxk: c.nxk }));
     const pv = G.PEDS.map(p => p.g.visible); G.PEDS.forEach(p => p.g.visible = false); P.position.x += 5000;
     const still = new Map(), long = new Map(), outL = new Map(), outR = new Map();
@@ -1034,6 +1037,7 @@
     } finally {
       G.PEDS.forEach((p, i) => p.g.visible = pv[i]); P.position.x = keep[0]; P.position.z = keep[1];
       for (const k of sv) { Object.assign(k.c, { w: k.w, i: k.i, d: k.d, s: k.s, segL: k.segL, sp: k.sp, nx: k.nx, nxk: k.nxk, kv: null, kw: 0, stun: 0, ign: 0, jt: 0 }); k.c.g.position.copy(k.p); k.c.g.rotation.y = k.r; }
+      for (const [c, v] of vis0) c.g.visible = v;
     }
   });
 
@@ -1283,6 +1287,6 @@
   try { if (__met.on) metExit(); P.position.copy(p0); } catch (e) {}
 
   const checks = {}; for (const k in out) checks[k] = { n: out[k].length, items: out[k] };
-  info.ms = lap; info.total_s = Math.round((performance.now() - T0) / 1000);
+  info.ms = lap; info.heap_mb = heap; info.steps_seen = seen; info.steps_ran = ran; info.total_s = Math.round((performance.now() - T0) / 1000);
   return JSON.stringify({ checks, info });
 })()

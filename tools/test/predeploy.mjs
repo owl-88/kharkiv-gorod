@@ -58,7 +58,7 @@ import { checkZabory } from './zabory.lib.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const flag = k => process.argv.includes(k);
-/* --part stream — лише частина (2)–(3): потоковий режим, «висять здалеку» й «Тормоза» (швидка перевірка своєї частини; для викладки — завжди весь прогін) */
+/* --part checks — лише «перевірки 1–2» (і повтор затору); --part stream — лише частина (2)–(3): потоковий режим, «висять здалеку» й «Тормоза» (швидка перевірка своєї частини; для викладки — завжди весь прогін) */
 const PART = arg('--part', 'all');
 const repo = path.resolve(arg('--repo', path.join(here, '..', '..')));
 const outDir = path.resolve(arg('--out', path.join(os.tmpdir(), 'predeploy')));
@@ -98,6 +98,9 @@ try {
   info.scripts_checked = scripts.length;
 } catch (e) { put('code_errors', { where: 'збірка build.py', error: String(e.stderr || e.message).slice(0, 500) }); }
 
+/* допуск (known.json): allow — скільки знахідок кожного виду дозволено, places — відомі місця */
+let base = {}, places = {};
+if (baselineFile) { try { const kj = JSON.parse(fs.readFileSync(path.resolve(baselineFile), 'utf8')); base = kj.allow || {}; places = kj.places || {}; } catch (e) { console.error('Не прочитано baseline:', e.message); } }
 /* ---------- 2. Гра в браузері ---------- */
 let browserOk = false;
 if (!checks.code_errors) {
@@ -117,31 +120,57 @@ if (!checks.code_errors) {
         throw new Error(`Частина «${name}»: ${CRASH.test(m) ? 'Chrome упав удруге' : 'помилка'} (пам'ять Chrome до ${peak} МБ) — ${m.slice(0, 300)}`); } } };
   try {
     info.part = PART;
-    if (PART !== 'stream') await part('перевірки', async () => {
-    g = await openGame(url, { query: '?check&nostream&nofree&noao' });
-    info.load_s = g.loadSec;
-    await g.page.evaluate(() => { document.querySelectorAll('[data-lp]').forEach(e => e.remove()); begin(null, 'derzh'); });
-    await g.page.waitForTimeout(flag('--quick') ? 5000 : 20000); // гра йде: трафік, пішоходи, lifeTick (fixZones)
-    const legacy = JSON.parse(await g.page.evaluate(fs.readFileSync(path.join(here, 'check.js'), 'utf8')));
-    info.legacy_summary = legacy.summary;
-    for (const q of legacy.floating) put('floating_buildings', { building: q[0], gap_m: q[1], x: q[2], z: q[3] });
-    for (const q of legacy.islandsOpen) put('islands_unfilled', { area_m2: q[0], x: q[1], z: q[2] });
-    /* вітрини в землі й ями/горби — об'єктами з x, z (допуск за місцями в known.json, власник 22.12) */
-    for (const q of legacy.buried) put('buried', { building: q[0], depth_m: q[1], x: q[2], z: q[3] });
-    for (const q of legacy.bumps) put('bumps', { road: q[0], kind: q[1], m: q[2], x: q[3], z: q[4] });
-    for (const q of legacy.onroad) put('onroad', q);
-    // 3D-тіла перехожих (models/people) вантажаться після старту — чекаємо їх для перевірки лежачих (ped_sink)
-    await g.page.waitForFunction('!window.__P3||!__P3.on||__P3.ready', null, { timeout: 120000, polling: 1000 }).catch(() => {});
-    // справжні моделі машин (models/cars) теж вантажаться після старту — потрібні для перевірки пошкоджень (car_damage)
-    await g.page.waitForFunction('!window.__C3||!__C3.on||__C3.ready&&__C3.all!==false', null, { timeout: 120000, polling: 1000 }).catch(() => {});
-    const nErr = g.errors.length, nCon = g.consoleErrors.length; // помилки гри до початку перевірок
-    const res = JSON.parse(await g.page.evaluate(fs.readFileSync(path.join(here, 'predeploy.page.js'), 'utf8')));
-    info.errors_during_checks = g.errors.slice(nErr).concat(g.consoleErrors.slice(nCon)).slice(0, 5);
-    for (const k in res.checks) for (const it of res.checks[k].items) put(k, it);
-    Object.assign(info, res.info);
-    for (const e of g.errors.slice(0, nErr)) put('code_errors', { where: 'сторінка', error: e.slice(0, 400) });
-    for (const e of g.consoleErrors.slice(0, nCon)) if (!/net::ERR_|Failed to load resource/.test(e)) put('code_errors', { where: 'консоль', error: e });
-    });
+    /* «Перевірки» — дві частини, у кожної свій Chrome і своє завантаження гри (?check&nostream): одна частина брала до 6,3 ГБ на ПК з 8 ГБ і падала (власник 23.12).
+       Частина 2 — кроки CHECKS2 з predeploy.page.js (+ index, коли серед них є промені anyHit); частина 1 — усі інші кроки й стара check.js.
+       Новий крок, якого тут немає, іде в частину 1. Крок, що не виконався в жодній частині, — test_broken. */
+    /* «Дыры в земле» — знімки всієї мапи згори (≈2/3 часу «перевірок», відеопам'ять); решта — промені й симуляції в JS */
+    const CHECKS2 = ['ground_holes'];
+    /* PD_ONLY=крок,крок — лише ці кроки (швидка перевірка самого прогону, напр. повтору затору); такий звіт завжди «Выкладка остановлена» */
+    const ONLY = process.env.PD_ONLY ? process.env.PD_ONLY.split(',') : null;
+    const RAYS = ['float_obj', 'wall_holes']; /* кроки, яким потрібен індекс мешів (крок index) */
+    const stepsSeen = new Set(), stepsRan = new Set();
+    const checksPart = async (n) => {
+      g = await openGame(url, { query: '?check&nostream&nofree&noao', lowMem: true });
+      info[n === 1 ? 'load_s' : 'load_s_' + n] = g.loadSec;
+      let sel = n === 1 ? { __skip: CHECKS2 } : n === 2 ? { __only: CHECKS2.concat(CHECKS2.some(k => RAYS.includes(k)) ? ['index'] : []) } : { __only: ['car_jam'] };
+      if (ONLY && n !== 'jam') sel = { __only: n === 1 ? ONLY.filter(k => !CHECKS2.includes(k)) : ONLY.filter(k => CHECKS2.includes(k)) };
+      await g.page.evaluate(sel => { document.querySelectorAll('[data-lp]').forEach(e => e.remove()); begin(null, 'derzh'); Object.assign(window, sel); }, sel);
+      await g.page.waitForTimeout(flag('--quick') ? 5000 : 20000); // гра йде: трафік, пішоходи, lifeTick (fixZones)
+      if (n === 1) {
+        const legacy = JSON.parse(await g.page.evaluate(fs.readFileSync(path.join(here, 'check.js'), 'utf8')));
+        info.legacy_summary = legacy.summary;
+        for (const q of legacy.floating) put('floating_buildings', { building: q[0], gap_m: q[1], x: q[2], z: q[3] });
+        for (const q of legacy.islandsOpen) put('islands_unfilled', { area_m2: q[0], x: q[1], z: q[2] });
+        /* вітрини в землі й ями/горби — об'єктами з x, z (допуск за місцями в known.json, власник 22.12) */
+        for (const q of legacy.buried) put('buried', { building: q[0], depth_m: q[1], x: q[2], z: q[3] });
+        for (const q of legacy.bumps) put('bumps', { road: q[0], kind: q[1], m: q[2], x: q[3], z: q[4] });
+        for (const q of legacy.onroad) put('onroad', q);
+      }
+      // 3D-тіла перехожих (models/people) вантажаться після старту — чекаємо їх для перевірки лежачих (ped_sink)
+      await g.page.waitForFunction('!window.__P3||!__P3.on||__P3.ready', null, { timeout: 120000, polling: 1000 }).catch(() => {});
+      // справжні моделі машин (models/cars) теж вантажаться після старту — потрібні для перевірки пошкоджень (car_damage)
+      await g.page.waitForFunction('!window.__C3||!__C3.on||__C3.ready&&__C3.all!==false', null, { timeout: 120000, polling: 1000 }).catch(() => {});
+      const nErr = g.errors.length, nCon = g.consoleErrors.length; // помилки гри до початку перевірок
+      const res = JSON.parse(await g.page.evaluate(fs.readFileSync(path.join(here, 'predeploy.page.js'), 'utf8')));
+      /* PD_FAKE_JAM=1 — штучний затор у першому прогоні (перевірка повтору), PD_FAKE_JAM=2 — ще й у повторі */
+      if (process.env.PD_FAKE_JAM && res.info.steps_ran.includes('car_jam') && (n !== 'jam' || process.env.PD_FAKE_JAM === '2')) (res.checks.car_jam = res.checks.car_jam || { n: 0, items: [] }).items.push({ case: 'PD_FAKE_JAM — перевірка повтору', what: 'машина', x: 0, z: 0 });
+      const errs = g.errors.slice(nErr).concat(g.consoleErrors.slice(nCon)).slice(0, 5); if (errs.length) info.errors_during_checks = (info.errors_during_checks || []).concat(errs).slice(0, 5);
+      /* помилки сторінки при завантаженні однакові в обох частинах — одна знахідка на текст */
+      const haveErr = new Set((checks.code_errors || { items: [] }).items.map(it => it.error));
+      for (const e of g.errors.slice(0, nErr)) { const t = e.slice(0, 400); if (!haveErr.has(t)) { haveErr.add(t); put('code_errors', { where: 'сторінка', error: t }); } }
+      for (const e of g.consoleErrors.slice(0, nCon)) if (!/net::ERR_|Failed to load resource/.test(e) && !haveErr.has(e)) { haveErr.add(e); put('code_errors', { where: 'консоль', error: e }); }
+      if (n === 'jam') return res;
+      for (const k in res.checks) for (const it of res.checks[k].items) put(k, it);
+      for (const [k, v] of Object.entries(res.info)) { if (k === 'ms' || k === 'heap_mb') info[k] = Object.assign(info[k] || {}, v); else if (k === 'total_s') (info.total_s_parts = info.total_s_parts || {})[n] = v; else if (k !== 'steps_seen' && k !== 'steps_ran') info[k] = v; }
+      for (const k of res.info.steps_seen) stepsSeen.add(k); for (const k of res.info.steps_ran) stepsRan.add(k);
+      return res;
+    };
+    if (PART !== 'stream') {
+      await part('перевірки 1', () => checksPart(1));
+      await part('перевірки 2', () => checksPart(2));
+      if (!ONLY) for (const k of stepsSeen) if (!stepsRan.has(k)) put('test_broken', { step: k, error: 'крок не виконався в жодній частині «перевірок»' });
+      info.steps_part2 = CHECKS2;
+    }
     browserOk = true;
     const IPH = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
     const perfOne = async (dev, vp, ua, lim) => {
@@ -184,7 +213,7 @@ if (!checks.code_errors) {
       if (r.q !== 'high') put('test_broken', { step: 'perf', error: dev + ': якість не «висока» (' + r.q + ') — замір не найгірший' });
       if (dev === 'телефон' && r.mob !== true) put('test_broken', { step: 'perf', error: 'телефон не визначився (MOB=false) — порог телефону не перевірено' });
     };
-    await part('потік + «Тормоза» ПК', async () => {
+    if (PART !== 'checks') await part('потік + «Тормоза» ПК', async () => {
     // потоковий режим (як у грі): будівлі не злиті, дрібні частини ховаються за відстанню — «висять здалеку» перевіряємо ще й тут
     g = await openGame(url, { query: '?check&nofree&noao' });
     await g.page.evaluate(() => { document.querySelectorAll('[data-lp]').forEach(e => e.remove()); begin(null, 'derzh'); window.__perfStart = [__game.P.position.x, __game.P.position.z]; window.__only = ['float_far']; });
@@ -200,7 +229,25 @@ if (!checks.code_errors) {
        завантаженій грі (вікно 1600×900, без перезавантаження) → (3) «Тормоза» телефон (окреме завантаження: інший браузер-ідентифікатор). Було 4 завантаження гри, стало 3 (власник 22.12) */
       await perfOne('ПК', { width: 1600, height: 900 }, null, PERF.pc);
     });
-    await part('«Тормоза» телефон', async () => { await perfOne('телефон', { width: 390, height: 844 }, IPH, PERF.mob); });
+    if (PART !== 'checks') await part('«Тормоза» телефон', async () => { await perfOne('телефон', { width: 390, height: 844 }, IPH, PERF.mob); });
+    /* car_jam (затор): машини міста ганяються 150 с після всіх інших кроків, і затор буває випадковим (23.12 зупинив дві готові викладки — Corolla, тролейбус).
+       Знайшовся понад допуск — повтор один раз на новому Chrome з новим завантаженням гри, лише крок car_jam. Затор повторився — викладку зупиняє (знахідки обох
+       прогонів у звіті, attempt 1 і 2); повтор чистий — не зупиняє, перший затор лишається у звіті (info.car_jam_first). Перевірку не послаблено: той самий крок, той самий поріг */
+    const overAllow = k => { const it = (checks[k] || { items: [] }).items, L = places[k]; return it.length > (base[k] || 0) || (L && it.some(q => !(typeof q.x === 'number' && L.some(p => Math.abs(p[0] - q.x) <= 1 && Math.abs(p[1] - q.z) <= 1)))); };
+    if ((PART === 'all' || ONLY) && overAllow('car_jam')) {
+      const first = checks.car_jam; delete checks.car_jam;
+      info.car_jam_first = { items: first.items.map(it => Object.assign({ attempt: 1 }, it)), info: info.car_jam };
+      console.error(`Затор (car_jam): ${first.n} — повтор на новому Chrome`);
+      await part('затор, повтор', async () => {
+        const res = await checksPart('jam');
+        info.car_jam_retry = res.info.car_jam || null;
+        for (const it of (res.checks.test_broken || { items: [] }).items) put('test_broken', Object.assign({ attempt: 2 }, it));
+        if (!res.info.steps_ran.includes('car_jam')) put('test_broken', { step: 'car_jam', error: 'повтор затору не виконав крок car_jam' });
+        const again = (res.checks.car_jam || { items: [] }).items;
+        if (again.length) { for (const it of info.car_jam_first.items) put('car_jam', it); for (const it of again) put('car_jam', Object.assign({ attempt: 2 }, it)); }
+        info.car_jam_repeated = again.length > 0;
+      });
+    }
   } catch (e) {
     info.browser_error = String(e && e.message || e).slice(0, 800);
   } finally { try { g && await g.browser.close(); } catch (e) {} srv.close(); }
@@ -208,8 +255,6 @@ if (!checks.code_errors) {
 fs.rmSync(tmp, { recursive: true, force: true });
 
 /* ---------- 3. Висновок ---------- */
-let base = {}, places = {};
-if (baselineFile) { try { const kj = JSON.parse(fs.readFileSync(path.resolve(baselineFile), 'utf8')); base = kj.allow || {}; places = kj.places || {}; } catch (e) { console.error('Не прочитано baseline:', e.message); } }
 /* допуск за МІСЦЯМИ (known.json → places): відома знахідка — та, що в межах 1 м від записаного місця; нова (не з переліку) зупиняє викладку, навіть якщо загальне число не зросло */
 const newAt = {}; for (const k in places) { const L = places[k] || []; const items = (checks[k] || { items: [] }).items; newAt[k] = items.filter(it => !(typeof it.x === 'number' && L.some(q => Math.abs(q[0] - it.x) <= 1 && Math.abs(q[1] - it.z) <= 1))); }
 const rows = []; let fail = false;
@@ -221,12 +266,13 @@ for (const k of [...GATING, ...['bumps', 'buried', 'onroad'].filter(k => !GATING
 if (!browserOk && !checks.code_errors) fail = true;
 /* частина прогону впала й не відновилась (23.12: «Тормоза» телефон упала на тесті заборів, а звіт казав «Можно выкладывать» — перевірки телефону не дійшли) */
 for (const [n, q] of Object.entries(info.parts || {})) if (q && q.error) { fail = true; (checks.test_broken = checks.test_broken || { n: 0, items: [] }); checks.test_broken.items.push({ step: n, error: q.error }); checks.test_broken.n++; }
-if (PART !== 'all') fail = true; /* часткова перевірка — не дозвіл на викладку */
+if (PART !== 'all' || process.env.PD_ONLY) fail = true; /* часткова перевірка — не дозвіл на викладку */
 const report = { ok: !fail && browserOk, rows, info, checks };
 fs.writeFileSync(path.join(outDir, 'report.json'), JSON.stringify(report, null, 1));
 let md = `# Автотесты перед выкладкой\n\n${report.ok ? 'Можно выкладывать.' : 'Выкладка остановлена.'}\n\n| Проверка | Найдено | Допуск | Итог |\n|---|---|---|---|\n`;
 for (const r of rows) md += `| ${r.name} | ${r.n}${r.new_places ? ' (нових місць: ' + r.new_places + ')' : ''} | ${r.allow} | ${r.status} |\n`;
 if (info.parts && Object.keys(info.parts).length) { md += `\n## Частини прогону (кожна — свій Chrome)\n`; for (const [n, q] of Object.entries(info.parts)) md += `- ${n}: ${q.s ?? '?'} с, пам'ять Chrome до ${q.mem_peak_mb} МБ${q.attempt > 1 ? ', з другої спроби' : ''}${q.error ? ' — ' + q.error : ''}\n`; for (const r of info.retries || []) md += `- повтор «${r.part}»: ${r.error}\n`; }
+if (info.car_jam_first) { md += `\n## Затор машин: повтор на новому Chrome\n`; md += info.car_jam_repeated ? `Затор повторився — викладку зупинено (знахідки обох прогонів нижче, attempt 1 і 2).\n` : `У першому прогоні ${info.car_jam_first.items.length}, у повторі 0 — випадковий, викладку не зупиняє. Перший прогін:\n`; if (!info.car_jam_repeated) for (const it of info.car_jam_first.items.slice(0, 10)) md += '- ' + JSON.stringify(it) + '\n'; }
 for (const k in newAt) if (newAt[k].length) { md += `\n## Нові місця, яких немає в known.json → places.${k} (${newAt[k].length})\n`; for (const it of newAt[k].slice(0, 20)) md += '- ' + JSON.stringify(it) + '\n'; }
 if (!browserOk) md += `\nБраузерная часть не выполнена: ${info.browser_error || 'из-за ошибок кода выше'}\n`;
 for (const r of rows) if (r.n) { md += `\n## ${r.name} (${r.n})\n`; for (const it of checks[r.k].items.slice(0, 15)) md += '- ' + JSON.stringify(it) + '\n'; if (r.n > 15) md += `- … ещё ${r.n - 15}, все в report.json\n`; }

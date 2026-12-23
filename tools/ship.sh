@@ -1,6 +1,9 @@
 # сборка и выкладка: ship.sh "сообщение"
 set -e
 cd /home/claude/kharkiv-gorod
+# лише з main (23.12: ship.sh запустили з гілки nyzki — тести пройшли, а push пішов не в main). Гілку спершу влий у main, потім ship.sh
+BR=$(git rev-parse --abbrev-ref HEAD)
+[ "$BR" = main ] || { echo "Викладку зупинено: ship.sh запущено з гілки «$BR», а не з main. Влий гілку в main (git checkout main && git merge $BR) і запусти ship.sh знову"; exit 1; }
 # свіжий main перед збіркою й тестами: інакше push відхилять, якщо поки йшли тести, хтось виклав своє (23.12)
 git pull -q --rebase --autostash origin main
 # src/ — єдине джерело правок; стару копію /home/claude/proj/game/index.html більше не розкладаємо (вона затирала б src/ — 21.12)
@@ -9,8 +12,8 @@ python3 build.py
 for t in tools/test/touch-logic.cjs tools/test/car-collision.cjs tools/test/car-ev.cjs tools/test/crash-sound.cjs tools/test/car-uturn.cjs tools/test/season-admin.cjs; do node $t || { echo "Викладку зупинено тестом $t"; exit 1; }; done
 BL=""; [ -f tools/test/known.json ] && BL="--baseline tools/test/known.json"
 PLAYWRIGHT_CORE=${PLAYWRIGHT_CORE:-/tmp/pw/node_modules/playwright-core} THREE_JS=${THREE_JS:-/tmp/pw/node_modules/three/build/three.min.js} node tools/test/predeploy.mjs $BL --out /tmp/predeploy || { echo "Викладку зупинено автотестами: звіт /tmp/predeploy/report.md"; grep -o '"browser_error":"[^"]*"' /tmp/predeploy/report.json 2>/dev/null | head -1; exit 1; }
-# частини прогону: кожна — свій Chrome; «Target crashed» — новий Chrome і повтор цієї частини один раз (tools/test/predeploy.mjs, part); пам'ять кожної — у звіті
-grep -A4 "Частини прогону" /tmp/predeploy/report.md 2>/dev/null
+# частини прогону: кожна — свій Chrome («перевірки 1», «перевірки 2», потік, телефон; «затор, повтор» — лише коли затор знайшовся); «Target crashed» — новий Chrome і повтор цієї частини один раз (tools/test/predeploy.mjs, part); пам'ять кожної — у звіті
+grep -A7 "Частини прогону" /tmp/predeploy/report.md 2>/dev/null
 git add -A
 git diff --cached --quiet || git -c user.name="owl-88" -c user.email="owl-88@users.noreply.github.com" commit -q -m "$1
 
