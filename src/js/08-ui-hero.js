@@ -547,6 +547,6 @@ function streetAt(x,z){let best='',bd=14;for(const r of D.roads.concat(D.paths.f
 // ================= ЦИКЛ =================
 const snowGeo=new THREE.BufferGeometry();const SN=2200,sa=new Float32Array(SN*3);for(let i=0;i<SN;i++){sa[i*3]=Math.random()*160-80;sa[i*3+1]=Math.random()*50;sa[i*3+2]=Math.random()*160-80}
 snowGeo.setAttribute('position',new THREE.BufferAttribute(sa,3));const snow=new THREE.Points(snowGeo,new THREE.PointsMaterial({color:0xffffff,size:.22,transparent:true,opacity:.85}));snow.visible=WINTER;snow.frustumCulled=false;scene.add(snow);
-let last=performance.now(),saveT=0,cullT=0,streetT=0,phase=0,curStreet='';
+let last=performance.now(),saveT=0,cullT=0,thinT=0,streetT=0,phase=0,curStreet='';
 const DAY=new THREE.Color(WINTER?0xd3dbe3:SEASON==='summer'?0xbcd4ea:0xc8d2dc),NIGHT=new THREE.Color(0x0c1422),DUSK=new THREE.Color(0x8a7a92),TOPD=new THREE.Color(WINTER?0x5f86b5:0x3f78c0),TOPN=new THREE.Color(0x03070f),tmpC=new THREE.Color();
 /* якість графіки: авто (за частотою кадрів), високе, середнє, низьке (= спрощений режим); вибір запам'ятовується */
