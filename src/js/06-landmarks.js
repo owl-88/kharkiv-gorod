@@ -972,7 +972,7 @@ function streetLife(){
  let SGG=null;const signGrid=()=>{if(SGG)return SGG;SGG=new Map();for(const q of window.__signX||[]){if(q[5]==null||q[6]>10)continue;const k=Math.floor(q[2]/8)+','+Math.floor(q[3]/8);(SGG.get(k)||SGG.set(k,[]).get(k)).push(q)}return SGG};
  const nearSign=(x,z)=>{const G=signGrid(),i=Math.floor(x/8),j=Math.floor(z/8);for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++)for(const q of G.get(a+','+b)||[]){const dx=x-q[2],dz=z-q[3],c=Math.cos(q[4]),s=Math.sin(q[4]),u=dx*c-dz*s,v=dx*s+dz*c;if(Math.abs(u)<q[5]/2+.45&&Math.abs(v)<1.1)return true}return false};
  const nearWall=(x,z)=>{const o=blocked(x,z,.6);return!!o&&o!==true&&!o.tree&&o.name!=='car'&&(o.h||0)>=2.5};
- function trollPoleOK(x,z){if(blocked(x,z,.3)||nearWall(x,z)||nearSign(x,z)||roadDist(x,z)<.5||carEdge(x,z)<.5)return false;for(const[ox,oz]of[[0,0],[.5,0],[-.5,0],[0,.5],[0,-.5]])if(inCWAll(x+ox,z+oz,0)||inFill(x+ox,z+oz))return false;return true}
+ function trollPoleOK(x,z){if(blocked(x,z,.3)||nearWall(x,z)||nearSign(x,z)||roadDist(x,z)<.5||carEdge(x,z)<.5||onIsland(x,z))return false;/* і не на острівці (owl 23.12) */for(const[ox,oz]of[[0,0],[.5,0],[-.5,0],[0,.5],[0,-.5]])if(inCWAll(x+ox,z+oz,0)||inFill(x+ox,z+oz))return false;return true}
  {const TR=new Set();for(const r of D.routes||[])if(r.k==='troll')for(const w of r.w)TR.add(String(w));const tw=[],tp=[],tub=[];const SEG=8,SP=32,ARM=7.5;let nArm=0,nSpan=0;
   const tube=(ax,ay,az,bx,by,bz,rr)=>tub.push([ax,ay,az,bx,by,bz,rr]);
   const pole=(x,z,tx,tz)=>{const g=TH(x,z);tube(x,g,z,x,g+1.1,z,.26);tube(x,g+1.1,z,x,g+8.3,z,.12);
