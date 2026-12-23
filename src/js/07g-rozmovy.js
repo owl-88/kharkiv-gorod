@@ -137,9 +137,9 @@ function rzFree(p){return p&&p.g&&p.g.visible&&p.g.parent&&!p.free&&!p.crowd&&!p
 
 /* ---------- розмова вдвох ---------- */
 function rzStart(a,b,lines){if(!a||!b||a===b||a.rz||b.rz)return null;const c={a,b,L:lines,i:0,next:RZ.clk+.7,end:0,fa:pedFem(a),fb:pedFem(b),t0:RZ.clk,heroAsk:0};a.rz=c;b.rz=c;a.rzQ=b.g;b.rzQ=a.g;a.wait=Math.max(a.wait||0,.5);b.wait=Math.max(b.wait||0,.5);RZ.cv.push(c);RZ.n.conv++;return c}
-function rzStop(c,why){const i=RZ.cv.indexOf(c);if(i>=0)RZ.cv.splice(i,1);for(const p of[c.a,c.b]){if(p.rz!==c)continue;p.rz=null;p.rzQ=null;p.rzSpk=0;p.g.userData.talk3=false;if(!(p.down>0))p.wait=Math.min(p.wait||0,.2+RZR()*.6);p.rzCd=RZ.clk+70+RZR()*90;p.passed=0}c.why=why}
+function rzStop(c,why){const i=RZ.cv.indexOf(c);if(i>=0)RZ.cv.splice(i,1);for(const p of[c.a,c.b]){if(p.rz!==c)continue;p.rz=null;p.rzQ=null;p.rzSpk=0;p.g.userData.talk3=false;if(!(p.down>0)&&!p.faceP)p.wait=Math.min(p.wait||0,.2+RZR()*.6);p.rzCd=RZ.clk+70+RZR()*90;p.passed=0}c.why=why}
 function rzConvTick(c,dt){const{a,b}=c;
- {const why=!a.g.visible||!b.g.visible?'сховались':a.down>0||b.down>0?'збили':a.inb>0||b.inb>0?'зайшли в дім':a.dg||b.dg?'ухилялись':a.chase||b.chase?'бійка':ALERT.on?'тривога':(typeof MET!=='undefined'&&MET.on)?'метро':'';if(why){rzStop(c,why);return}}
+ {const why=!a.g.visible||!b.g.visible?'сховались':a.down>0||b.down>0?'збили':a.inb>0||b.inb>0?'зайшли в дім':a.dg||b.dg?'ухилялись':a.chase||b.chase?'бійка':a.faceP||b.faceP?'до героя':ALERT.on?'тривога':(typeof MET!=='undefined'&&MET.on)?'метро':'';if(why){rzStop(c,why);return}}
  if(RZ.clk-c.t0>45){rzStop(c,'довго');return}
  const dx=b.g.position.x-a.g.position.x,dz=b.g.position.z-a.g.position.z,d=Math.hypot(dx,dz)||1e-3;if(d>3.2){rzStop(c,'розійшлись');return}
  /* стоять на відстані розмови ~1,1 м (не впритул, не через півтротуару) */if(Math.abs(d-1.1)>.12){const k=(d-1.1)/d*Math.min(1,dt*1.5)*.5,mx=dx*k,mz=dz*k;
