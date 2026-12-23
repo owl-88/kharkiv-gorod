@@ -356,7 +356,7 @@ function aiCar(c,dt){if(c.drv&&!c.drv.visible)c.drv.visible=true;const w=ROADG.l
  /* затор без виходу (кожен чекає іншого на перехресті): хто стоїть так понад 8 с і чий «блокер» сам не проїжджає першим — проїжджає він (c.ign 3 с: не чекає поперечних,
     перехрестя й кузова поруч; pnCarSep лише розводить кузови, не гасить швидкість). Так водії в житті розʼїжджаються, коли всі стали. */
  if(c.ign>0)c.ign-=dt;else if(lx<lead){lead=lx;dv=v;c.lb=lxo}
- if(c.sp<.3&&!(sd>=0)&&(Array.isArray(c.lb)||(c.hErr||0)>1.1)){c.jt=(c.jt||0)+dt;if(c.jt>8){const o=Array.isArray(c.lb)?c.lb[1]:null;if(!(o&&o.ign>0)){c.ign=3;c.jt=0}}}else c.jt=0;/* і кузов, що розвернуло впоперек (c.hErr), а розвернутись нема як — теж */
+ if(c.sp<.3&&!(sd>=0)&&(Array.isArray(c.lb)||(c.hErr||0)>1.1||(c.stun>0&&!c.lb))){c.jt=(c.jt||0)+dt;if(c.jt>8){const o=Array.isArray(c.lb)?c.lb[1]:null;if(!(o&&o.ign>0)){c.ign=3;c.jt=0}}}else c.jt=0;/* і кузов, що розвернуло впоперек (c.hErr), а розвернутись нема як — теж; і той, кого щокадру зупиняє дотик кузова (c.stun), хоча попереду на смузі нікого: автобус чи тролейбус упирається в припарковану машину, якої «смуга» не бачить (затор car_jam 23.12), — 3 с лише розводимо кузови, і він протискається повз */
  if(sd>=0)cap=Math.min(cap,Math.sqrt(2*3*Math.max(0,sd-.5)));
  /* IDM */const A=c.kind&&/bus|troll/.test(c.kind)?1.2:2.2,B=3,S0=2.5,T=1.3;let acc=A*(1-Math.pow(v/Math.max(.5,cap),4));
  if(lead<1e8){const ss=S0+v*T+v*dv/(2*Math.sqrt(A*B));acc-=A*Math.pow(Math.max(0,ss)/Math.max(.3,lead),2)}
