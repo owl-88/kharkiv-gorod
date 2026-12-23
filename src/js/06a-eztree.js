@@ -9,12 +9,30 @@ const EZT={tex:{},n:0,ok:0,cb:[]};
 function ezTex(f){if(EZT.tex[f])return EZT.tex[f];EZT.n++;const done=()=>{EZT.ok++;if(EZT.ok===EZT.n)for(const c of EZT.cb.splice(0))c()};
  const t=new THREE.TextureLoader().load('models/trees/'+f,done,undefined,done);t.encoding=THREE.sRGBEncoding;t.anisotropy=MOB?2:4;EZT.tex[f]=t;return t}
 /* висота виду (м, без масштабу інстансу: середні 0,78–0,94, великі 1,25–1,8) */
-const EZK=[{p:'Oak Medium',seed:4021,leaf:'lipa-1',H:12,tint:0xb5c4a0},{p:'Ash Medium',seed:771,leaf:'klen-1',H:12.5,tint:0xa9b996},{p:'Aspen Medium',seed:9113,leaf:'topol-1',H:14,tint:0xb3c2a2},{p:'Oak Medium',seed:5310,leaf:'lipa-2',H:10.5,tint:0xa8b896}];
+const EZK=[{p:'Oak Medium',seed:4021,leaf:'lipa-1',H:12,tint:0xb5c4a0},{p:'Ash Medium',seed:771,leaf:'klen-1',H:12.5,tint:0xa9b996},{p:'Aspen Medium',seed:9113,leaf:'topol-1',H:14,tint:0xb3c2a2},{p:'Oak Medium',seed:5310,leaf:'lipa-2',H:10.5,tint:0xa8b896},
+ /* 4–6: ялини (23.12, owl «ели старые»): пресети Pine EZ-Tree, хвоя — гілочка-лапка з голками на canvas (взимку зі снігом), хвоя й узимку лишається */
+ {p:'Pine Medium',seed:13977,leaf:'ndl',H:11,tint:0xffffff,ever:1},{p:'Pine Large',seed:44166,leaf:'ndl',H:13.5,tint:0xf2f6f0,ever:1},{p:'Pine Small',seed:11744,leaf:'ndl',H:8.5,tint:0xf6f2ea,ever:1},
+ /* 7: плакучі (бульвар Бурсацького узвозу, фото 2020 — невисокі, «парасольки» щеплених в'язів, як і старі): стовбур ~2,5 м, гілки дугою вгору й звисають майже до землі; улітку листя, узимку голі гілки зі снігом */
+ {p:'Oak Medium',seed:2207,leaf:'lipa-2',H:4.3,tint:0xb0bf98,weep:1}];
+/* хвоя: лапка ялини — стебло знизу вгору (як гілочки листя в models/trees), бічні гілочки, голки обабіч; узимку грудки снігу */
+const EZC={};
+function ezCanvasLeaf(k){if(EZC[k])return EZC[k];const r=mulberry(17);const t=canvasTex(256,256,(g,w,h)=>{g.clearRect(0,0,w,h);const C=['#203a2b','#28452f','#2f5136','#1b3124','#3a5d3f','#24402d'];
+  const ndl=(x,y,a,L)=>{g.strokeStyle=C[Math.floor(r()*C.length)];g.lineWidth=1.6;g.beginPath();g.moveTo(x,y);g.lineTo(x+Math.cos(a)*L,y+Math.sin(a)*L);g.stroke()};
+  const twig=(x0,y0,x1,y1,L0,wd)=>{g.strokeStyle='#4a3a2a';g.lineWidth=wd;g.beginPath();g.moveTo(x0,y0);g.lineTo(x1,y1);g.stroke();const a=Math.atan2(y1-y0,x1-x0),n=Math.round(Math.hypot(x1-x0,y1-y0)/2.2);
+   for(let i=0;i<n;i++){const u=i/n,x=x0+(x1-x0)*u,y=y0+(y1-y0)*u,L=L0*(1-u*.45)*(.8+r()*.4);for(const sd of[-1,1])ndl(x,y,a+sd*(.85+r()*.35)-.25*Math.sign(Math.cos(a))*0,L)}};
+  twig(w/2,h-2,w/2+(r()-.5)*10,8,15,3);
+  for(let j=0;j<7;j++){const y=h-30-j*30,sd=j%2?1:-1,L=(1-j/8)*70+18;twig(w/2,y,w/2+sd*L,y-L*.75,11,1.6);twig(w/2,y-10,w/2-sd*L*.8,y-10-L*.7,10,1.4)}
+  for(let i=0;i<1400;i++){const x=w/2+(r()-.5)*w*.78*(1-(1-r())*.2),y=10+r()*(h-28);if(Math.abs(x-w/2)>(h-y)*.55+14)continue;ndl(x,y,-Math.PI/2+(r()-.5)*1.8,6+r()*5)}
+  if(WINTER)for(let i=0;i<46;i++){const y=14+r()*(h-40),x=w/2+(r()-.5)*Math.min(w*.8,(h-y)*1.1+20);g.fillStyle=`rgba(242,246,250,${.8+r()*.2})`;g.beginPath();g.ellipse(x,y,5+r()*9,2.5+r()*3,(r()-.5)*.5,0,7);g.fill()}},true);
+
+ t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;return EZC[k]=t}
 function ezKind(k){const o=EZTree.loadPreset(k.p);o.seed=k.seed;
+ if(k.weep){/* плакуче: короткий стовбур, гілки під силою донизу (тонкі звисають), довгі звислі пагони */o.branch.levels=2;o.branch.length={0:6,1:4,2:2.5};o.branch.radius={0:.6,1:.42,2:.5};o.branch.start={1:.7,2:.15};o.branch.angle={1:72,2:28};o.branch.children={0:8,1:7};o.branch.force={direction:{x:0,y:-1,z:0},strength:.03};o.branch.gnarliness={0:.02,1:.12,2:.06};o.leaves.start=.08;o.branch.gnarliness={0:.03,1:.1,2:.08,3:.05};o.branch.taper={0:.75,1:.7,2:.7,3:.7}}
  /* менше кілець і граней (дерево бачимо не ближче кількох метрів), менше, але більших пучків листя (у текстурі гілочка з 5–9 листками) */
  o.branch.sections={0:7,1:4,2:3,3:1};o.branch.segments={0:7,1:5,2:3,3:3};
- o.leaves.count=Math.max(4,Math.round(o.leaves.count*.12));o.leaves.size*=1.6;/* пучків менше, ніж у пресеті, і більші; при 1,6 крона має просвіти (знімок здалеку не «куля», trees_far cov 0,86–0,93) */o.leaves.sizeVariance=.45;
- if(WINTER){/* зима: замість листя — сітка гілочок; менша, щоб крона не була суцільною (trees_far cov) і не скидалася на хвою */o.leaves.count=Math.max(2,Math.round(o.leaves.count*.5));o.leaves.size*=.95;o.leaves.start=.35}
+ if(k.ever){/* хвоя: пресет Pine — лапки густіше, ніж листяні пучки (крона ялини щільна), розмір лапки ~1,4 м */o.leaves.count=Math.max(6,Math.round(o.leaves.count*.24));o.leaves.size*=2;/* ель, не сосна: гілки від самого низу; лапок менше й вони більші, гілки тонкі — 3 кільця по 3 грані (ближній рівень ~4 тис. трикутників, як листяні: «Тормоза») */o.branch.start[1]=.05;o.branch.sections[1]=3;o.branch.segments[1]=3}else{o.leaves.count=Math.max(4,Math.round(o.leaves.count*.12));o.leaves.size*=1.6;/* пучків менше, ніж у пресеті, і більші; при 1,6 крона має просвіти (знімок здалеку не «куля», trees_far cov 0,86–0,93) */o.leaves.sizeVariance=.45;
+ if(WINTER){/* зима: замість листя — сітка гілочок; менша, щоб крона не була суцільною (trees_far cov) і не скидалася на хвою */o.leaves.count=Math.max(2,Math.round(o.leaves.count*.5));o.leaves.size*=.95;o.leaves.start=.35}}
+ if(k.weep&&!WINTER){/* густіша «завіса» з менших пучків */o.leaves.count=Math.max(8,Math.round(o.leaves.count*1.3));o.leaves.size*=.38}
  /* два рівні: ближче TIMP_N — повний, до TIMP_D — кожне друге кільце, менше граней, без найтонших гілок, кожен третій пучок (більший, одна площина) — ~1 тис. трикутників на дерево замість ~5 тис. */const t=new EZTree.Tree(o),g=t.createGeometry({}),m=t.createGeometry({sectionStride:2,segmentFactor:.6,leafStride:3,leafScale:2,billboard:'single',maxLevel:2});g.branches.computeBoundingBox();const s=k.H/g.branches.boundingBox.max.y;for(const q of[g.branches,g.leaves,m.branches,m.leaves])q.scale(s,s,s);
  if(WINTER){/* сніг лежить на верхніх боках гілок (не на стовбурі): частка за нахилом нормалі, з плямами */for(const G of[g.branches,m.branches]){const n=G.attributes.normal,p=G.attributes.position,a=new Float32Array(n.count);
   for(let i=0;i<n.count;i++){const y=n.getY(i),h=p.getY(i);const u=Math.min(1,Math.max(0,(y-.18)/.4));a[i]=u*u*(3-2*u)*(h>2.2?1:0)*(.75+.25*Math.sin(p.getX(i)*7.1+p.getZ(i)*5.3))}G.setAttribute('aSnow',new THREE.BufferAttribute(a,1))}}
@@ -27,8 +45,8 @@ function ezBark(){if(EZM.bark)return EZM.bark;const t=ezTex('bark.jpg');t.wrapS=
   sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vSnow;').replace('#include <map_fragment>','#include <map_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.89,.93),vSnow);')};m.customProgramCacheKey=()=>'ezBarkSnow'}
  return EZM.bark=m}
 /* листя: двобічне, але світло — за «округлими» нормалями крони з обох боків (інакше тильний бік пучка темний і крона в плямах) */
-function ezLeaf(k){const key='leaf'+k.leaf;if(EZM[key])return EZM[key];const m=LIN(new THREE.MeshLambertMaterial({map:ezTex(k.leaf+'.png'),color:k.tint,alphaTest:.5,side:THREE.DoubleSide}));
+function ezLeaf(k){const key='leaf'+k.leaf;if(EZM[key])return EZM[key];const m=LIN(new THREE.MeshLambertMaterial({map:k.ever?ezCanvasLeaf(k.leaf):ezTex(k.leaf+'.png'),color:k.tint,alphaTest:.5,side:THREE.DoubleSide}));
  m.onBeforeCompile=function(sh){THREE.Material.prototype.onBeforeCompile.call(this,sh);sh.fragmentShader=sh.fragmentShader.replace('( gl_FrontFacing ) ? vIndirectFront : vIndirectBack','vIndirectFront').replace('( gl_FrontFacing ) ? vLightFront : vLightBack','vLightFront')};m.customProgramCacheKey=()=>'ezLeaf';
  return EZM[key]=m}
 /* для plantTrees: [{geo,mat,shadow,lod}] на кожен вид 0..3; lod 0 — ближче TIMP_N, 1 — від TIMP_N до TIMP_D (тінь кидає лише ближній рівень) */
-function ezTrees(twigMat){return EZK.map(k=>{const G=ezKind(k),lm=WINTER?twigMat:ezLeaf(k);return[{geo:G.near.branches,mat:ezBark(),shadow:true,lod:0},{geo:G.near.leaves,mat:lm,shadow:!WINTER,lod:0},{geo:G.mid.branches,mat:ezBark(),shadow:false,lod:1},{geo:G.mid.leaves,mat:lm,shadow:false,lod:1}]})}
+function ezTrees(twigMat){return EZK.map(k=>{const G=ezKind(k),lm=WINTER&&!k.ever?twigMat:ezLeaf(k);/* плакуче взимку — лише голі звислі гілки зі снігом (сітка гілочок робила з нього бурий клубок) */if(WINTER&&k.weep)return[{geo:G.near.branches,mat:ezBark(),shadow:true,lod:0},{geo:G.mid.branches,mat:ezBark(),shadow:false,lod:1}];return[{geo:G.near.branches,mat:ezBark(),shadow:true,lod:0},{geo:G.near.leaves,mat:lm,shadow:!WINTER,lod:0},{geo:G.mid.branches,mat:ezBark(),shadow:false,lod:1},{geo:G.mid.leaves,mat:lm,shadow:false,lod:1}]})}
