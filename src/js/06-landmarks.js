@@ -860,7 +860,8 @@ function vergeFill(Q){if(!Q.length)return;const C=25,AG=new Map(),PG=new Map(),p
  for(const o of D.b){if(o.hid)continue;const b=bb(o.p);put(AG,b[0],b[1],b[2],b[3],[o.p,0,b])}
  const PW=t=>t==='pedestrian'?7:t==='steps'?3:t==='path'?1.8:2.6;
  for(const f of D.paths){const h=PW(f.t)/2;for(let i=1;i<f.p.length;i++){const a=f.p[i-1],b=f.p[i];put(PG,Math.min(a[0],b[0])-h,Math.max(a[0],b[0])+h,Math.min(a[1],b[1])-h,Math.max(a[1],b[1])+h,[a,b,h])}}
- const hit=(x,z)=>{const k=gk(Math.floor(x/C),Math.floor(z/C));if(walkH(x,z)>0)return 1;for(const[a,b,h]of PG.get(k)||[])if(segD(x,z,a[0],a[1],b[0],b[1])[0]<h)return 1;
+ const MP=D.pts.filter(p=>p.t==='metro');/* спуски в метро не накривати плиткою */
+ const hit=(x,z)=>{const k=gk(Math.floor(x/C),Math.floor(z/C));for(const p of MP)if(Math.abs(p.x-x)<7&&Math.abs(p.z-z)<7)return -1;if(walkH(x,z)>0)return 1;for(const[a,b,h]of PG.get(k)||[])if(segD(x,z,a[0],a[1],b[0],b[1])[0]<h)return 1;
   for(const[p,pv,b]of AG.get(k)||[])if(x>b[0]&&x<b[1]&&z>b[2]&&z<b[3]&&pip(x,z,p))return pv===3?3:pv?2:-1;return 0};
  const MAXG=15,ST=.25,out=[];let nf=0;
  for(const[pp,side,w]of Q){const c0=w/2+.3;let run=null;const flush=()=>{if(run&&run.p.length>1){out.push([run.p,run.w]);nf+=run.p.length}run=null};
@@ -869,7 +870,7 @@ function vergeFill(Q){if(!Q.length)return;const C=25,AG=new Map(),PG=new Map(),p
     
     const H=m=>{const px=x+rx*m,pz=z+rz*m;return carEdge(px,pz)<-.2?-2:hit(px,pz)};/* бруківка майдану (area:highway, суцільна площа) іде далі за смуги — газон починається за нею */let o=c0+ST,s0=c0;while(o<c0+MAXG&&H(o)===3)o+=ST;if(o>c0+ST){let lo=o-ST,hi=o;for(let k=0;k<5;k++){const m=(lo+hi)/2;H(m)===3?lo=m:hi=m}s0=hi}let g=0;for(;o<s0+MAXG;o+=ST){const hv=H(o);if(hv===0)continue;if(hv===1||hv===2){let lo=o-ST,hi=o;for(let k=0;k<5;k++){const m=(lo+hi)/2;H(m)>0&&H(m)!==3?hi=m:lo=m}g=hi-s0+(hv===1?.08:0)}break}const wq=g>.6?Math.ceil(g*4)/4:0;if(!wq){flush();continue}const o2=s0+wq/2,q=[x+rx*o2,z+rz*o2],key=wq+'|'+Math.round(s0*4);if(run&&run.k===key)run.p.push(q);else{const ext=!!run;flush();run={w:wq,k:key,p:ext?[[q[0]-ux,q[1]-uz],q]:[q]}}}}
   flush()}
- if(!out.length)return;ribbon(out,.205,M_walk,4,true);walkIndex(out);window.__vfill={n:out.length,pts:nf,lines:out}}
+ if(!out.length)return;ribbon(out,.205,M_walk,4,true);walkIndex(out);window.__vfill={n:out.length,pts:nf,lines:out};}
 function streetLife(){
  const deg=new Map();for(const w of D.roads)for(const id of(w.r||[]))deg.set(id,(deg.get(id)||0)+1);const junc=[];for(const w of D.roads)(w.r||[]).forEach((id,i)=>{if(deg.get(id)>1)junc.push(w.p[i])});
  const JG=new Map();for(const q of junc){const k=gk(Math.floor(q[0]/30),Math.floor(q[1]/30));if(!JG.has(k))JG.set(k,[]);JG.get(k).push(q)}const nearJ=(x,z,d)=>{for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const c=JG.get(gk(Math.floor(x/30)+i,Math.floor(z/30)+j));if(c&&c.some(q=>Math.abs(q[0]-x)<d&&Math.abs(q[1]-z)<d))return true}return false};
