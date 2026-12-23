@@ -12,9 +12,11 @@
      if(gap>14.3)out.floating.push([ad,+gap.toFixed(2),+x.toFixed(1),+z.toFixed(1)]);/* extrude опускає низ до землі до 14 м */
      if(!p._custom&&g-(p._gfAt?p._gfAt(x,z):gfy)>1.2&&roadDist(x,z)<4)/* _custom — стіни не з контуру (книжковий ринок: модулі на своєму ґрунті, 06-landmarks bookMarket2) */out.buried.push([ad,+(g-gfy).toFixed(2),+x.toFixed(1),+z.toFixed(1)])}}}}
  // 2. Дороги: кривизна висоти вздовж (ями/горби) і поперечний перепад
+ /* устя дороги на полотні й тротуарі поперечної вулиці: там поперечний ухил — це поздовжній ухил тієї вулиці (проїзд на крутій вулиці Воробйова), а не перекіс */
+ const xMouth=(r,x,z,dx,dz)=>D.roads.some(q=>{if(q===r)return false;for(let i=0;i<q.p.length-1;i++){const a=q.p[i],b=q.p[i+1],L=Math.hypot(b[0]-a[0],b[1]-a[1])||1;if(Math.abs(((b[0]-a[0])*dx+(b[1]-a[1])*dz)/L)>.7)continue;if(segD(x,z,a[0],a[1],b[0],b[1])[0]<(q.w||7)/2+4+(r.w||7)/2)return true}return false});/* рівна смуга вулиці (01-terrain: півширина + 4 м) і півширина самої дороги */
  for(const r of D.roads){const w=r.w||7,P=r.p;const S=[];for(let i=0;i<P.length-1;i++){const a=P[i],b=P[i+1],L=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.ceil(L/3));for(let k=0;k<n;k++){const t=k/n;S.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,(b[0]-a[0])/L,(b[1]-a[1])/L])}}
   const H=S.map(q=>TH(q[0],q[1]));for(let i=1;i<S.length-1;i++){const c=H[i-1]-2*H[i]+H[i+1];if(Math.abs(c)>.35)out.bumps.push([r.n||'?',c>0?'яма':'горб',+Math.abs(c).toFixed(2),+S[i][0].toFixed(1),+S[i][1].toFixed(1)]);
-   const[x,z,dx,dz]=S[i],l=TH(x-dz*w/2,z+dx*w/2),rr=TH(x+dz*w/2,z-dx*w/2);if(Math.abs(l-rr)>Math.max(.6,w*.08))out.bumps.push([r.n||'?','поперечний перепад',+Math.abs(l-rr).toFixed(2),+x.toFixed(1),+z.toFixed(1)])}}
+   const[x,z,dx,dz]=S[i],l=TH(x-dz*w/2,z+dx*w/2),rr=TH(x+dz*w/2,z-dx*w/2);if(Math.abs(l-rr)>Math.max(.6,w*.08)&&!xMouth(r,x,z,dx,dz))out.bumps.push([r.n||'?','поперечний перепад',+Math.abs(l-rr).toFixed(2),+x.toFixed(1),+z.toFixed(1)])}}
  // 3. Обʼєкти з OSM на проїжджій частині
  const OBJ={bench:'лавка',waste_basket:'урна',street_lamp:'ліхтар',kiosk:'кіоск',bus_stop:'зупинка',vending_machine:'автомат'};
  for(const q of D.pts){const k=OBJ[q.t]||OBJ[String(q.a||'').split(':').pop()];if(!k)continue;const p2=((k==='лавка'||k==='кіоск')&&window.offRoad)?offRoad(q):q;if((k==='кіоск'&&roadDist(p2.x,p2.z)<0)||(k==='лавка'&&roadDist(p2.x,p2.z)<=-.3))continue;/* такий кіоск гра не ставить */if(roadDist(p2.x,p2.z)<-.3)out.onroad.push([k,q.n||'',+p2.x.toFixed(1),+p2.z.toFixed(1),+roadDist(p2.x,p2.z).toFixed(2)])}
