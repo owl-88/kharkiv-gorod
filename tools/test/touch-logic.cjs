@@ -67,10 +67,19 @@ console.log(`кнопка ВИЙТИ вгорі: ${okTop?'ok':'FAIL'}`);if(!okTo
 
 // 4) нахил камери (20.12.2026): можна опустити камеру нижче героя й подивитися вгору; камера не йде під землю
 {const s=fs.readFileSync(path.join(R,'08-ui-hero.js'),'utf8'),L=fs.readFileSync(path.join(R,'09-loop.js'),'utf8');ok=0;bad=0;
- const a=s.indexOf('const PITCH_LO'),b=s.indexOf("cv.addEventListener('mousedown'");const env=new Function(s.slice(a,b)+';return{PITCH_LO,PITCH_HI,pitchC,camOrbit}')();
+ const a=s.indexOf('const PITCH_LO'),b=s.indexOf("cv.addEventListener('mousedown'");const env=new Function(s.slice(a,b)+';return{PITCH_LO,PITCH_HI,pitchC,camOrbit,camSmooth}')();
  chk(env.PITCH_LO<=-.6,`можна дивитися знизу: ${env.PITCH_LO}`);chk(env.PITCH_HI>=1.2,`можна дивитися згори: ${env.PITCH_HI}`);chk(env.pitchC(-5)===env.PITCH_LO&&env.pitchC(5)===env.PITCH_HI,'межі тримаються');
  chk(!/Math\.max\(\.04,Math\.min\(1\.2,camPitch/.test(s),'старої межі .04…1.2 ніде нема (миша, перетягування, дотик)');chk((s.match(/camPitch=pitchC\(/g)||[]).length===3,'миша, перетягування й дотик — через pitchC');
- chk(/camOrbit\(tq,camYaw,camPitch,dist,TH,inCar\?/.test(L)&&/cam\.lookAt\(tq\.x,camLY,tq\.z\)/.test(L),'цикл бере камеру з camOrbit');
+ chk(/camOrbit\(tq,cs\.y,cs\.p,dist,TH,inCar\?/.test(L)&&/cs=camSmooth\(dt,[^,]+,camYaw,camPitch,/.test(L)&&/cam\.lookAt\(tq\.x,camLY,tq\.z\)/.test(L),'цикл бере камеру з camOrbit');
+ /* згладжений поворот камери (23.12): наздоганяє за ~0,1–0,2 с, не перескакує ціль, через 2π не крутиться довгим шляхом, телепорт — одразу */
+ {const C=env.camSmooth;C(1/60,false,0,.3,false);C(1/60,true,0,.3,false);let r;for(let i=0;i<6;i++)r=C(1/60,true,.5,.3,false);chk(r.y>.2&&r.y<.5,`за 0,1 с камера пройшла частину повороту: ${r.y.toFixed(3)}`);
+  for(let i=0;i<30;i++)r=C(1/60,true,.5,.3,false);chk(Math.abs(r.y-.5)<.005,`за 0,6 с дійшла: ${r.y.toFixed(4)}`);
+  let mx=0;C(1/60,false,0,.3,false);C(1/60,true,0,.3,false);for(let i=0;i<120;i++){r=C(1/60,true,.8,.3,false);mx=Math.max(mx,r.y)}chk(mx<=.8+1e-9,'не перескакує ціль');
+  C(1/60,false,3.1,.3,false);C(1/60,true,3.1,.3,false);for(let i=0;i<60;i++)r=C(1/60,true,3.1,.3,false);let mn=9;for(let i=0;i<5;i++){r=C(1/60,true,3.3-2*Math.PI,.3,false);const e=Math.abs(Math.atan2(Math.sin(r.y-3.2),Math.cos(r.y-3.2)));mn=Math.min(mn,9-e)}chk(Math.abs(Math.atan2(Math.sin(r.y-3.3),Math.cos(r.y-3.3)))<.12&&9-mn<.12,'через ±π — коротким шляхом, без обороту');
+  C(1/60,false,0,.3,false);C(1/60,true,0,.3,false);r=C(1/60,true,2,.3,false);chk(r.y===2,'стрибок кута >1,4 рад — одразу (телепорт, метро)');
+  r=C(1/60,false,1,.5,false);chk(r.y===1&&r.p===.5,'вимкнено (квартира, метро) — без згладжування');
+  C(1/60,false,0,.3,false);C(1/60,true,0,.3,false);let a1=C(1/60,true,.3,.3,true).y;C(1/60,false,0,.3,false);C(1/60,true,0,.3,false);let a2=C(1/60,true,.3,.3,false).y;chk(a1>a2,'миша з захопленням — швидше за дотик');
+  C(1/60,false,0,.3,false);C(1/60,true,0,.3,false);for(let i=0;i<12;i++)r=C(1/60,true,0,.9,false);chk(r.p>.6&&r.p<.9,`нахил теж плавно: ${r.p.toFixed(3)}`)}
  const tp={x:0,y:0,z:0},flat=()=>0,hill=(x,z)=>x*.3;
  // звичайний нахил — як раніше
  {const[cx,cy,cz,ly]=env.camOrbit(tp,0,.3,6,flat);chk(Math.abs(Math.hypot(cx,cz)-6*Math.cos(.3))<1e-9&&Math.abs(cy-(1.7+6*Math.sin(.3)))<1e-9&&ly===1.6,'нахил .3 як раніше')}

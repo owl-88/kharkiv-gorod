@@ -190,24 +190,43 @@ function p3Dress(r,o){const k=JSON.stringify(o);if(r.key===k)return;r.key=k;cons
  /* у руках */for(const h of[r.hR,r.hL])while(h.children.length)h.remove(h.children[0]);r.ov=null;
  if(o.prop==='phone'){const ph=new THREE.Mesh(BOX,mat(0x151618));ph.scale.set(.14,.012,.07);ph.position.set(-.1,-.02,0);r.hR.add(ph);r.ov='phone'}
  else if(o.prop==='bag'){const bg=new THREE.Mesh(BOX,mat(o.bagC||0x2a2622));bg.scale.set(.26,.09,.3);bg.position.set(.2,-.02,0);r.hL.add(bg);r.ov='bag'}}
-/* кадр руху: лінійна інтерполяція між кадрами кліпу, плавний перехід 0,25 с між кліпами */
-function p3Play(r,c,rate,once){if(r.c!==c){const H=P3.H;for(let i=0;i<P3.AI.length;i++){const q=r.bones[P3.AI[i]].quaternion;r.fq[i*4]=q.x;r.fq[i*4+1]=q.y;r.fq[i*4+2]=q.z;r.fq[i*4+3]=q.w}r.fh.copy(r.bones[P3.FI.pelvis].position);r.fade=0;r.c=c;r.t=0;r.once=once;
+/* кадр руху: лінійна інтерполяція між кадрами кліпу, плавний перехід 0,25 с між кліпами.
+ Герой (23.12, власник: «плавный переход между анимациями персонажа idle / run / crouch / jump»): у героя (r.sm) перехід м'який (smoothstep), свій час для кожного руху (fd, с);
+ між циклами ходьби (walk / jog / run) — живе змішування двох кліпів, а не застиглої пози, і новий кліп починається з тієї ж фази кроку (ліва стопа на землі в той самий момент) — ноги не перескакують */
+const P3LOCO={walk:1,jog:1,run:1};
+function p3Play(r,c,rate,once,fd){if(r.c!==c){const H=P3.H,pc=r.c,Co=pc&&H.clips[pc],Cn=H.clips[c];
+  if(r.sm&&Co&&!r.once&&!once&&r.fade>=1&&P3LOCO[pc]&&P3LOCO[c]){/* живе змішування: старий кліп грає далі, поки новий набирає вагу */r.pc=pc;r.pt=r.t;r.pr=r.rate||1;
+   const eo=Co.nf-1,en=Cn.nf-1;let ph=((r.t*H.fps)%eo)/eo;if(Co.phL!=null&&Cn.phL!=null)ph=ph-Co.phL+Cn.phL;r.t=(((ph%1)+1)%1)*en/H.fps}
+  else{r.pc=null;for(let i=0;i<P3.AI.length;i++){const q=r.bones[P3.AI[i]].quaternion;r.fq[i*4]=q.x;r.fq[i*4+1]=q.y;r.fq[i*4+2]=q.z;r.fq[i*4+3]=q.w}r.fh.copy(r.bones[P3.FI.pelvis].position);r.t=0}
+  r.fade=0;r.fs=fd?1/fd:4;r.c=c;r.once=once;
   const f=H.clips[c].fing;if(f)for(const n in f)r.bones[P3.FI[n]].quaternion.fromArray(f[n])}r.rate=rate}
 function p3Step(r,dt){const H=P3.H,C=H.clips[r.c],nb=H.anim.length;r.t+=dt*(r.rate||1);let ft=r.t*H.fps;const end=C.nf-1;if(r.once){if(ft>=end){ft=end;r.done=1}}else ft=ft%end;
- const i0=Math.floor(ft),i1=Math.min(i0+1,end),a=ft-i0,R=C.R,q=P3.q,q2=P3.q2;r.fade=Math.min(1,r.fade+dt*4);const w=r.fade,s=1/32767;
+ const i0=Math.floor(ft),i1=Math.min(i0+1,end),a=ft-i0,R=C.R,q=P3.q,q2=P3.q2;r.fade=Math.min(1,r.fade+dt*(r.fs||4));let w=r.fade;if(r.sm)w=w*w*(3-2*w);const s=1/32767;
+ /* живе змішування (лише герой): поза старого кліпу в його поточній фазі */const Co=r.pc&&w<1?H.clips[r.pc]:null;let j0=0,j1=0,ao=0,Ro=null;if(Co){r.pt+=dt*(r.pr||1);const eo=Co.nf-1,fo=(r.pt*H.fps)%eo;j0=Math.floor(fo);j1=Math.min(j0+1,eo);ao=fo-j0;Ro=Co.R}
+ const q3=P3.q3||(P3.q3=new THREE.Quaternion());
  for(let b=0;b<nb;b++){const o0=(i0*nb+b)*4,o1=(i1*nb+b)*4;q.set(R[o0]*s,R[o0+1]*s,R[o0+2]*s,R[o0+3]*s);q2.set(R[o1]*s,R[o1+1]*s,R[o1+2]*s,R[o1+3]*s);q.slerp(q2,a);
-  const bn=r.bones[P3.AI[b]];if(w<1){q2.set(r.fq[b*4],r.fq[b*4+1],r.fq[b*4+2],r.fq[b*4+3]);q2.slerp(q,w);bn.quaternion.copy(q2)}else bn.quaternion.copy(q)}
- const hp=C.Hp,pv=r.bones[P3.FI.pelvis].position,sx=r.sex==='f'?P3.H.hipF:1;pv.set(hp[i0*3]+(hp[i1*3]-hp[i0*3])*a,hp[i0*3+1]+(hp[i1*3+1]-hp[i0*3+1])*a,hp[i0*3+2]+(hp[i1*3+2]-hp[i0*3+2])*a).multiplyScalar(sx);if(w<1)pv.lerpVectors(r.fh,pv,w);
+  const bn=r.bones[P3.AI[b]];if(w<1){if(Ro){const p0=(j0*nb+b)*4,p1=(j1*nb+b)*4;q2.set(Ro[p0]*s,Ro[p0+1]*s,Ro[p0+2]*s,Ro[p0+3]*s);q3.set(Ro[p1]*s,Ro[p1+1]*s,Ro[p1+2]*s,Ro[p1+3]*s);q2.slerp(q3,ao)}else q2.set(r.fq[b*4],r.fq[b*4+1],r.fq[b*4+2],r.fq[b*4+3]);q2.slerp(q,w);bn.quaternion.copy(q2)}else bn.quaternion.copy(q)}
+ const hp=C.Hp,pv=r.bones[P3.FI.pelvis].position,sx=r.sex==='f'?P3.H.hipF:1;pv.set(hp[i0*3]+(hp[i1*3]-hp[i0*3])*a,hp[i0*3+1]+(hp[i1*3+1]-hp[i0*3+1])*a,hp[i0*3+2]+(hp[i1*3+2]-hp[i0*3+2])*a).multiplyScalar(sx);
+ if(w<1){if(Co){const ho=Co.Hp,v=P3.hv||(P3.hv=new THREE.Vector3());v.set(ho[j0*3]+(ho[j1*3]-ho[j0*3])*ao,ho[j0*3+1]+(ho[j1*3+1]-ho[j0*3+1])*ao,ho[j0*3+2]+(ho[j1*3+2]-ho[j0*3+2])*ao).multiplyScalar(sx);pv.lerpVectors(v,pv,w)}else pv.lerpVectors(r.fh,pv,w)}
  if(r.ov&&r.c!=='die'&&r.c!=='sit'&&r.c!=='drive'&&r.c!=='sitIn'){const A=P3.H.ov[r.ov];for(const n in A)r.bones[P3.FI[n]].quaternion.fromArray(A[n])}
  if(r.old){r.bones[P3.FI.spine_02].quaternion.multiply(P3.stoop)}}
+/* фаза кроку кліпу, коли ліва стопа найнижче (0…1) — щоб walk / jog / run змінювались без перескоку ніг. Рахується один раз на кліп прямою кінематикою скелета */
+function p3PhL(r,c){const H=P3.H,C=H.clips[c];if(!C||C.phL!==undefined)return;const fi=P3.FI.foot_l;if(fi==null){C.phL=null;return}
+ const sv=[r.c,r.t,r.rate,r.once,r.fade,r.pc,r.sm],end=C.nf-1,v=new THREE.Vector3();let mn=1e9,mf=0;r.pc=null;r.sm=0;
+ for(let f=0;f<end;f++){r.c=c;r.t=f/H.fps;r.rate=1;r.once=0;r.fade=1;p3Step(r,0);r.m.updateMatrixWorld(true);r.bones[fi].getWorldPosition(v);if(v.y<mn){mn=v.y;mf=f}}
+ [r.c,r.t,r.rate,r.once,r.fade,r.pc,r.sm]=sv;C.phL=mf/end;if(r.c)p3Step(r,0)}
+/* герой: який рух і з яким переходом. Гістерезис між кроком і бігом, щоб на межі швидкостей кліп не мигав туди-сюди */
+const P3FD={jumpS:.08,jumpL:.16,jumpE:.1,crouch:.3};function p3HeroFd(pc,c){return P3FD[c]||(pc==='jumpE'?.18:pc==='crouch'?.3:pc==='jumpL'?.12:c==='idle'?.3:pc==='idle'?.22:.32)}
 /* що робить людина: сидить, лежить, йде, біжить, стоїть, говорить, б'є */
-function p3Anim(g,r,dt){const u=g.userData,sp=u.sp3||0,H=P3.H,lift=u.lift3||0;r.m.rotation.x=0;u.lift3=0;
- if(u.act3){const a=u.act3;if(r.c!==a.c||a.t===0)p3Play(r,a.c,a.rate||1,1);a.t+=dt;p3Step(r,dt);if(r.done||a.t>a.d){u.act3=null;r.done=0}return}
+function p3Anim(g,r,dt){const u=g.userData,sp=u.sp3||0,H=P3.H,lift=u.lift3||0,hero=g===P;r.m.rotation.x=0;u.lift3=0;r.sm=hero?1:0;if(hero&&!P3.phOk){P3.phOk=1;for(const k of['walk','jog','run'])p3PhL(r,k)}
+ if(u.act3){const a=u.act3;if(r.c!==a.c||a.t===0)p3Play(r,a.c,a.rate||1,a.loop?0:1,hero?p3HeroFd(r.c,a.c):0);a.t+=dt;p3Step(r,dt);if(r.done||a.t>a.d){u.act3=null;r.done=0}return}
  if(g.rotation.x<-1){r.m.rotation.x=-g.rotation.x;r.m.position.y=0;p3Play(r,'die',1,1);p3Step(r,dt);p3Lift(g,r,lift);return}
  if(u.sit){p3Play(r,u.sit3||'sit',1);p3Step(r,dt);return}
  if(u.drv){p3Play(r,'drive',1);p3Step(r,dt);return}
- let c='idle',rt=1;if(sp>.15){if(sp<2.4){c='walk';rt=sp/H.clips.walk.v;if(g!==P)rt*=u.cw||(u.cw=.93+Math.random()*.14)/* кожен перехожий — свій темп кроку */}else if(sp<7.5){c='jog';rt=sp/H.clips.jog.v}else{c='run';rt=sp/H.clips.run.v}if(c!=='walk')rt*=u.cad||1}else if(u.talk3)c='talk';
- p3Play(r,c,Math.max(.6,Math.min(1.8,rt)));p3Step(r,dt)}
+ let c='idle',rt=1;if(hero){/* гістерезис: рушив >0,15, став <0,08; у біг >2,6, назад у крок <2,2 */const pc=r.c,moving=sp>(pc==='walk'||pc==='jog'||pc==='run'?.08:.15);if(moving){const jogNow=pc==='jog'||pc==='run';c=sp<(jogNow?2.2:2.6)?'walk':sp<(pc==='run'?7:7.5)?'jog':'run'}}
+ else if(sp>.15){c=sp<2.4?'walk':sp<7.5?'jog':'run'}else if(u.talk3)c='talk';
+ if(c!=='idle'&&c!=='talk'){rt=Math.max(sp,.15)/H.clips[c].v;if(c==='walk'&&g!==P)rt*=u.cw||(u.cw=.93+Math.random()*.14)/* кожен перехожий — свій темп кроку */;if(c!=='walk')rt*=u.cad||1}
+ p3Play(r,c,Math.max(.6,Math.min(1.8,rt)),0,hero?p3HeroFd(r.c,c):0);p3Step(r,dt)}
 /* лежачий (користувач 20.12: «куди NPC провалився?»): поза падіння клала спину, руку й ногу на 15–35 см під бруківку, а на схилі голова йшла ще нижче.
  Піднімаємо тіло так, щоб кожна кістка з товщиною тіла навколо неї була над поверхнею саме під нею (тротуар і рельєф) */
 const P3LB=[['pelvis',.14],['spine_01',.13],['spine_02',.13],['spine_03',.13],['neck_01',.07],['Head',.11],['upperarm_l',.06],['upperarm_r',.06],['lowerarm_l',.05],['lowerarm_r',.05],['hand_l',.04],['hand_r',.04],['thigh_l',.09],['thigh_r',.09],['calf_l',.06],['calf_r',.06],['foot_l',.05],['foot_r',.05],['ball_l',.03],['ball_r',.03]];P3.LB=P3LB;
