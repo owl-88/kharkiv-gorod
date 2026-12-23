@@ -360,7 +360,7 @@ if(!b.part&&b.n==='Будинок Торгівлі'){houseKit(b,{gf:4.4,wall:'#d
  // остановки
  for(const p of D.pts)if(p.t==='stop')busStop(p);
  ROADG=graph(D.roads.filter(r=>r.t!=='service'&&!r.arch));PATHG=graph(pnLinks(noIndoor(safePaths(D.paths.filter(p=>['footway','pedestrian','path'].includes(p.t)&&!(MEDIAN.length&&p.p.filter(q=>inMedian(q[0],q[1])).length>p.p.length*.5)).concat(sidewalkWays())))));window.__PATHG=PATHG;window.__rd=roadDist;// пішоходи не ходять уздовж середини майдану Конституції
- museumYard();onionParts();uspDomes();annunciationCathedral();bigFlagpole();fireSquare();sweeterFronts();streetLife();acUnits();today();
+ museumYard();onionParts();uspDomes();annunciationCathedral();bigFlagpole();fireSquare();sweeterFronts();streetLife();try{fenLift()}catch(e){console.error(e)}acUnits();today();
   /* написи не дзеркалять: усі двобічні площини з намальованою на canvas текстурою (вивіски, банери, написи) — дві однобічні площини спиною одна до одної, кожна читається правильно */
   {const L=[];scene.traverse(o=>{if(o.isMesh&&!o.isInstancedMesh&&o.geometry&&o.geometry.type==='PlaneGeometry'&&o.material&&!Array.isArray(o.material)&&o.material.side===THREE.DoubleSide&&o.material.map&&o.material.map.image&&o.material.map.image.getContext)L.push(o)});
    const MC=new Map();for(const o of L){let m=MC.get(o.material);if(!m){m=o.material.clone();m.side=THREE.FrontSide;MC.set(o.material,m);if(SIGNS.includes(o.material))SIGNS.push(m)}o.material=m;const b=o.clone();b.rotateY(Math.PI);b.translateZ(.005);o.parent.add(b)}window.__flip=L.length}
