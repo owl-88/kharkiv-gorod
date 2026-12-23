@@ -848,11 +848,33 @@ function acUnits(){if(LITE)return;const L=[];const fh0=3.2;
  const tick=force=>{const px=window.__fc?__fc[0]:P.position.x,pz=window.__fc?__fc[2]:P.position.z;const now=performance.now();if(!force&&Math.hypot(px-lx,pz-lz)<20&&now-lt<1500)return;lx=px;lz=pz;lt=now;let n=0;
   for(let i=0;i<L.length&&n<MAX;i++){const q=L[i];if(Math.abs(q[0]-px)>RAD||Math.abs(q[2]-pz)>RAD)continue;if(typeof TLQ!=='undefined'&&TLQ.size){const t=TLQ.get(TK[i]);if(t&&!t.objs)continue}im.setMatrixAt(n++,MS[i])}im.count=n;im.instanceMatrix.needsUpdate=true};
  window.__ac={n:L.length,tick,im,L};setInterval(()=>{try{if(P)tick()}catch(e){}},500)}
+/* газон між бордюром і окремо намальованим тротуаром (OSM sidewalk=separate): у житті там суцільна плитка — широкий тротуар
+   (owl 23.12 про дугу майдану Свободи біля «Держпрому»: «Тут не газон должен быть… Просто широкий тротуар»; 22.12 біля віяла: «тут плитка а не газон»).
+   Від бордюру назовні шукаємо першу перешкоду до 15 м: доріжка OSM / тротуар / площа (бруківка, плитка, парковка) — заповнюємо плиткою до неї;
+   газон, сквер, ліс, вода, будинок, інша проїжджа частина або нічого — лишаємо як є (там газон намальований в OSM або це не тротуар) */
+function vergeFill(Q){if(!Q.length)return;const C=25,AG=new Map(),PG=new Map(),put=(G,x0,x1,z0,z1,v)=>{for(let i=Math.floor(x0/C);i<=Math.floor(x1/C);i++)for(let j=Math.floor(z0/C);j<=Math.floor(z1/C);j++){const k=gk(i,j);(G.get(k)||G.set(k,[]).get(k)).push(v)}};
+ const bb=p=>{let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const q of p){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);z0=Math.min(z0,q[1]);z1=Math.max(z1,q[1])}return[x0,x1,z0,z1]};
+ const PAV=/^(plaza|sett|square|pedestrian|parking)$/;
+ for(const a of D.areas){if(a.p.length<3)continue;const b=bb(a.p);put(AG,b[0],b[1],b[2],b[3],[a.p,a.t==='sett'?3:PAV.test(a.t||'')?1:0,b])}
+ if(window.__FWD){const b=bb(__FWD);put(AG,b[0],b[1],b[2],b[3],[__FWD,1,b])}
+ for(const o of D.b){if(o.hid)continue;const b=bb(o.p);put(AG,b[0],b[1],b[2],b[3],[o.p,0,b])}
+ const PW=t=>t==='pedestrian'?7:t==='steps'?3:t==='path'?1.8:2.6;
+ for(const f of D.paths){const h=PW(f.t)/2;for(let i=1;i<f.p.length;i++){const a=f.p[i-1],b=f.p[i];put(PG,Math.min(a[0],b[0])-h,Math.max(a[0],b[0])+h,Math.min(a[1],b[1])-h,Math.max(a[1],b[1])+h,[a,b,h])}}
+ const hit=(x,z)=>{const k=gk(Math.floor(x/C),Math.floor(z/C));if(walkH(x,z)>0)return 1;for(const[a,b,h]of PG.get(k)||[])if(segD(x,z,a[0],a[1],b[0],b[1])[0]<h)return 1;
+  for(const[p,pv,b]of AG.get(k)||[])if(x>b[0]&&x<b[1]&&z>b[2]&&z<b[3]&&pip(x,z,p))return pv===3?3:pv?2:-1;return 0};
+ const MAXG=15,ST=.25,out=[];let nf=0;
+ for(const[pp,side,w]of Q){const c0=w/2+.3;let run=null;const flush=()=>{if(run&&run.p.length>1){out.push([run.p,run.w]);nf+=run.p.length}run=null};
+  for(let i=1;i<pp.length;i++){const a=pp[i-1],b=pp[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<.01)continue;const ux=(b[0]-a[0])/L,uz=(b[1]-a[1])/L,rx=-uz*side,rz=ux*side;
+   const n=Math.max(1,Math.ceil(L/2));for(let s=(i===1?0:1);s<=n;s++){const t=L*s/n,x=a[0]+ux*t,z=a[1]+uz*t;
+    
+    const H=m=>{const px=x+rx*m,pz=z+rz*m;return carEdge(px,pz)<-.2?-2:hit(px,pz)};/* бруківка майдану (area:highway, суцільна площа) іде далі за смуги — газон починається за нею */let o=c0+ST,s0=c0;while(o<c0+MAXG&&H(o)===3)o+=ST;if(o>c0+ST){let lo=o-ST,hi=o;for(let k=0;k<5;k++){const m=(lo+hi)/2;H(m)===3?lo=m:hi=m}s0=hi}let g=0;for(;o<s0+MAXG;o+=ST){const hv=H(o);if(hv===0)continue;if(hv===1||hv===2){let lo=o-ST,hi=o;for(let k=0;k<5;k++){const m=(lo+hi)/2;H(m)>0&&H(m)!==3?hi=m:lo=m}g=hi-s0+(hv===1?.08:0)}break}const wq=g>.6?Math.ceil(g*4)/4:0;if(!wq){flush();continue}const o2=s0+wq/2,q=[x+rx*o2,z+rz*o2],key=wq+'|'+Math.round(s0*4);if(run&&run.k===key)run.p.push(q);else{const ext=!!run;flush();run={w:wq,k:key,p:ext?[[q[0]-ux,q[1]-uz],q]:[q]}}}}
+  flush()}
+ if(!out.length)return;ribbon(out,.205,M_walk,4,true);walkIndex(out);window.__vfill={n:out.length,pts:nf,lines:out}}
 function streetLife(){
  const deg=new Map();for(const w of D.roads)for(const id of(w.r||[]))deg.set(id,(deg.get(id)||0)+1);const junc=[];for(const w of D.roads)(w.r||[]).forEach((id,i)=>{if(deg.get(id)>1)junc.push(w.p[i])});
  const JG=new Map();for(const q of junc){const k=gk(Math.floor(q[0]/30),Math.floor(q[1]/30));if(!JG.has(k))JG.set(k,[]);JG.get(k).push(q)}const nearJ=(x,z,d)=>{for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const c=JG.get(gk(Math.floor(x/30)+i,Math.floor(z/30)+j));if(c&&c.some(q=>Math.abs(q[0]-x)<d&&Math.abs(q[1]-z)<d))return true}return false};
  const CR=D.pts.filter(p=>p.t==='cross'||p.t==='metro'||p.t==='stop'||p.t==='signal');const nearC=(x,z,d)=>CR.some(q=>Math.abs(q.x-x)<d&&Math.abs(q.z-z)<d);
- const curbs=[],walks=[],piles=[],parked=[];
+ const curbs=[],walks=[],piles=[],parked=[],VFQ=[];
  // майдан Конституції: між двома половинами дороги немає тротуару і бордюрів — там суцільний асфальт
  const PAIR={'995567795':['995567793'],'995567793':['995567795','995567792'],'995567792':['995567793','1385633851'],'1385633851':['995567792']};
  const innerSide=(r,pp,side)=>{const ps=PAIR[r.id];if(!ps)return false;const m=Math.floor(pp.length/2),a=pp[Math.max(0,m-1)],b=pp[Math.min(pp.length-1,m)];let ux=b[0]-a[0],uz=b[1]-a[1];const L=Math.hypot(ux,uz)||1;ux/=L;uz/=L;const x=(a[0]+b[0])/2-uz*side*(r.w/2+2),z=(a[1]+b[1])/2+ux*side*(r.w/2+2);
@@ -863,14 +885,14 @@ function streetLife(){
  const nearSW=(x,z,R)=>{const i=Math.floor(x/30),j=Math.floor(z/30);for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const L=SWG.get(gk(i+a,j+b));if(L)for(const[p,q]of L)if(segD(x,z,p[0],p[1],q[0],q[1])[0]<R)return true}return false};
  const RTW=new Set();for(const rt of D.routes||[])for(const id of rt.w)RTW.add(String(id));
  for(const r of D.roads){if(r.t==='service')continue;const w=r.w;const pk=['residential','tertiary','secondary','unclassified','living_street'].includes(r.t)&&!(RTW.has(String(r.id))&&w/2-.65<Math.min(w/4,3.3)+1.28+.25);/* по маршруту автобуса/тролейбуса (кузов 2,55 м) паркуємо лише там, де він проходить повз: інакше на Соборному узвозі (6,8 м, машини з обох боків) тролейбус черкав кузов, «глух» і стояв понад 90 с (car_jam у ship.sh 23.12) */
-  const PCS=splitAtJ(r).filter(q=>q[1]&&q[0].length>1);for(const side of[-1,1]){const tg=r.sw?r.sw[side<0?0:1]:null;for(const[pp]of PCS){if(innerSide(r,pp,side))continue;curbs.push([pp,side,w]);if(tg==='no'||tg==='sep')continue;const ol=offsetLine(pp,side*(w/2+.3+1.6));const m=ol[Math.floor(ol.length/2)],m2=ol[0],m3=ol[ol.length-1];if(nearSW(m[0],m[1],2.6)||(nearSW(m2[0],m2[1],2.6)&&nearSW(m3[0],m3[1],2.6)))continue;/* на площі (OSM pedestrian/square) окремого тротуару немає — одразу бруківка площі */if(SQA.some(a=>pip(m[0],m[1],a)&&pip(m2[0],m2[1],a)))continue;walks.push([ol,3.2])}
+  const PCS=splitAtJ(r).filter(q=>q[1]&&q[0].length>1);for(const side of[-1,1]){const tg=r.sw?r.sw[side<0?0:1]:null;for(const[pp]of PCS){if(innerSide(r,pp,side))continue;curbs.push([pp,side,w]);if(tg==='sep')VFQ.push([pp,side,w]);if(tg==='no'||tg==='sep')continue;const ol=offsetLine(pp,side*(w/2+.3+1.6));const m=ol[Math.floor(ol.length/2)],m2=ol[0],m3=ol[ol.length-1];if(nearSW(m[0],m[1],2.6)||(nearSW(m2[0],m2[1],2.6)&&nearSW(m3[0],m3[1],2.6)))continue;/* на площі (OSM pedestrian/square) окремого тротуару немає — одразу бруківка площі */if(SQA.some(a=>pip(m[0],m[1],a)&&pip(m2[0],m2[1],a)))continue;walks.push([ol,3.2])}
    for(let i=1;i<r.p.length;i++){const a=r.p[i-1],b=r.p[i];const L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<6)continue;const ux=(b[0]-a[0])/L,uz=(b[1]-a[1])/L;const rx=-uz*side,rz=ux*side;
     for(let t=3;t<L-3;t+=pk?6.2:4.5){const x=a[0]+ux*t,z=a[1]+uz*t;
      if(pk&&parked.length<280&&rr()<.6&&!nearJ(x,z,13)&&!nearC(x,z,8)){const px=x+rx*(w/2+.3),pz=z+rz*(w/2+.3);if(!blocked(px,pz,1.2)&&!parked.some(q=>Math.abs(q[0]-px)<4.6&&Math.abs(q[1]-pz)<4.6)){parked.push([px,pz,Math.atan2(ux,uz)+(rr()<.5?0:Math.PI)]);continue}}
      if(piles.length<1300&&rr()<.55&&!nearC(x,z,4)&&!nearJ(x,z,7)){const px=x+rx*(w/2+.75),pz=z+rz*(w/2+.75);if(!blocked(px,pz,.5)&&carEdge(px,pz)>.35)piles.push([px,pz,.5+rr()*1.1,rr()*3])}}}}}
  // тротуар на 15 см выше проезжей части + гранитный бордюр с вертикальной гранью (у перекрёстков — разрыв, бордюр не режет дорогу)
  /* тротуар не лежить на проїжджій частині: ділянки смуг тротуару (і з OSM footway=sidewalk, і згенерованих), що заходять на асфальт дороги (перетин перехрестя, з'їзд, «острівці» посеред дороги) — вирізаються; на дорозі пішохід іде «зеброю» */{const out=[];let cut=0;for(const[p,w]of walks){let cur=[];const flush=()=>{if(cur.length>1){let L=0;for(let i=1;i<cur.length;i++)L+=Math.hypot(cur[i][0]-cur[i-1][0],cur[i][1]-cur[i-1][1]);const e0=cur[0],e1=cur[cur.length-1];/* дрібний шматок, затиснутий між проїжджими частинами (острівець посеред перехрестя) — теж прибираємо */if(L>1.5&&!(L<10&&carEdge(e0[0],e0[1])<1.5&&carEdge(e1[0],e1[1])<1.5))out.push([cur,w])}cur=[]};for(let i=0;i<p.length;i++){const q=p[i];if(i>0){const a0=p[i-1],L=Math.hypot(q[0]-a0[0],q[1]-a0[1]),n=Math.max(1,Math.ceil(L/1));for(let k=1;k<n;k++){const t=k/n,x=a0[0]+(q[0]-a0[0])*t,z=a0[1]+(q[1]-a0[1])*t;if(carEdge(x,z)<-.8||onCX(x,z)){if(cur.length){flush();cut++}}else if(!cur.length)cur.push([x,z])}}if(carEdge(q[0],q[1])<-.8||onCX(q[0],q[1])){if(cur.length){flush();cut++}}else cur.push(q)}flush();}walks.length=0;for(const o of out)walks.push(o);window.__wcut=cut}
-  ribbon(walks,.215,M_walk,4,true);curb3D(curbs);walkIndex(walks);
+  ribbon(walks,.215,M_walk,4,true);curb3D(curbs);walkIndex(walks);vergeFill(VFQ);
  if(false)inst(SPH,mat(0xdfe5ea),piles,(q,o)=>{o.position.set(q[0],0,q[1]);o.rotation.y=q[3];o.scale.set(q[2]*1.5,q[2]*.5,q[2]*.9)});
  /* майданчик продажу вживаних авто — смуга OSM parking уздовж Пискунівської біля Бурсацького мосту (за словами користувача): машини в ряд; решта асфальту на південь від дороги — парковка */
  {const sl=D.areas.find(a=>a.t==='parking'&&Math.abs(a.p[0][0]+265.9)<.6&&Math.abs(a.p[0][1]-1098.1)<.6);if(sl){const A=[-266.5,1100.1],B=[-310.2,1101.35],L=Math.hypot(B[0]-A[0],B[1]-A[1]),ux=(B[0]-A[0])/L,uz=(B[1]-A[1])/L;for(let t=4;t<L-2;t+=5.4)parked.push([A[0]+ux*t,A[1]+uz*t,Math.atan2(ux,uz)+(rr()<.5?0:Math.PI)])}
