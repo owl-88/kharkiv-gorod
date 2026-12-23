@@ -195,6 +195,9 @@
         for (const c of corners(gb, M5)) { minY = Math.min(minY, c.y); x0 = Math.min(x0, c.x); x1 = Math.max(x1, c.x); z0 = Math.min(z0, c.z); z1 = Math.max(z1, c.z); }
         if (!isFinite(minY) || (x1 - x0) > 30 || (z1 - z0) > 30 || minY < -50 || minY > 300) continue;
         const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+        /* предмет, що за задумом починається вище своєї основи (крона дерева над стовбуром: геометрія від 1,4 м) — міряємо основу, а не низ крони.
+           Інакше на схилі кути крони «стояли» на землі, сімʼя вважалась наземною, а крони на рівному — «висіли» (дерева EZ-Tree біля Лопані, 23.12) */
+        if (gb.min.y > 0.3) { V.setFromMatrixPosition(M5); rows.push([V.y - support(V.x, V.z, V.y), cx, cz]); nInst++; continue; }
         // найвища точка землі під предметом: на схилі предмет торкається землі вгорі — це не «висить»
         const sup = Math.max(support(cx, cz, minY), support(x0, z0, minY), support(x1, z0, minY), support(x0, z1, minY), support(x1, z1, minY));
         rows.push([minY - sup, cx, cz]); nInst++;
