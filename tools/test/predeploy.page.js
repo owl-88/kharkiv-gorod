@@ -946,6 +946,7 @@
     const segD = (x, z, p) => { let m = 1e9; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length], dx = b[0] - a[0], dz = b[1] - a[1], L = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / L)); m = Math.min(m, Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z)); } return m; };
     const isRvTerr = m => m && m.customProgramCacheKey && /rv/.test(String(m.customProgramCacheKey()));
     const RVp = window.__RV && __RV.p;
+    const onBr = typeof rvOnBridge === 'function' ? rvOnBridge : null; /* під мостом вода в тіні мосту — не «газон» (23.12: була ReferenceError, крок падав) */
     const polys = [];
     for (const a of D.areas) if (a.t === 'water' && !/Сух/.test(a.n || '') && !(window.__RV && __RV.a && a.p === __RV.a.p)) polys.push({ p: a.p, n: a.n || '', A: PA(a.p) });
     if (RVp) polys.push({ p: RVp, n: 'Лопань (русло)', A: PA(RVp), rv: 1 });
