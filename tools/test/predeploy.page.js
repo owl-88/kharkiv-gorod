@@ -970,6 +970,11 @@
       }
       w.k = k;
     }
+    /* смуга між краєм майдану Свободи і тротуаром навпроти «Держпрому» (owl 23.12 «Тут не газон должен быть» → «Просто широкий тротуар»):
+       у OSM там нічого не розмічено, гра малювала газон. Точки по середині смуги; одна точка з газоном = баг (≥10 %). */
+    const VG = { n: 'полоса у дороги майдана Свободы (против «Держпрома»)', p: [[0, 0]], A: 0 };
+    VG.k = 0; for (const [x, z] of [[80, -339], [86, -335.5], [93, -330], [98, -325.5], [116, -305], [119.5, -300.5], [122.5, -295], [125.5, -290], [128, -285.5]]) { pts.push([x, z, VG]); VG.k++; }
+    polys.push(VG);
     let X0 = 1e9, Z0 = 1e9, X1 = -1e9, Z1 = -1e9; for (const [x, z] of pts) { X0 = Math.min(X0, x); X1 = Math.max(X1, x); Z0 = Math.min(Z0, z); Z1 = Math.max(Z1, z); }
     const C = 32, grid = new Map(), bb = new THREE.Box3();
     scene.traverseVisible(o => { if (!o.isMesh || o.isInstancedMesh || !o.geometry || !o.geometry.attributes.position) return;
