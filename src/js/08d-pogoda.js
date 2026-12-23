@@ -67,7 +67,7 @@ function wxLight(day){if(!WX.inited)return;const ov=WX.ov,fg=WX.fog,pr=Math.max(
  /* небо сіріє з хмарністю, сонце слабне, тіні м'якшають (менше прямого, більше розсіяного) */
  WX_GR.set(WINTER?0x9ba3ad:0x8e979f);skyU.top.value.lerp(WX_GR,ov*.72*day+ov*.3*(1-day)*.5);WX_C.set(WINTER?0xbcc3ca:0xa9b0b6).multiplyScalar(.3+.7*day);skyU.bot.value.lerp(WX_C,ov*.6+fg*.3);
  skyU.cov.value=skyU.cov.value+(.92-skyU.cov.value)*ov;sun.intensity*=1-.8*ov;hemi.intensity*=1+.45*ov*day;
- if(!inside){const f=scene.fog;f.color.copy(skyU.bot.value).convertSRGBToLinear();const k=1-.38*pr-.15*ov*pr;f.far=Math.max(70,f.far*(k*(1-fg)+fg*.18));f.near=f.near*(1-.85*Math.max(fg,pr*.5))}
+ if(!inside){const f=scene.fog;f.color.copy(skyU.bot.value).convertSRGBToLinear();const k=1-.5*pr-.15*ov*pr;f.far=Math.max(70,f.far*(k*(1-fg)+fg*.18));f.near=f.near*(1-.85*Math.max(fg,pr*.5))}
  WX.U.khSkyB.value.copy(skyU.bot.value).convertSRGBToLinear().multiplyScalar(.85);WX.U.khSkyT.value.copy(skyU.top.value).convertSRGBToLinear().multiplyScalar(.9)}
 /* для автотестів і адмінки */
 window.__wx={dbg:()=>({WX,R,scene,cam,snow,snowGeo,sun,M:[M_road,M_walk,M_sett]}),state:()=>({k:WX.k,force:WX.force,ov:WX.ov,rain:WX.rain,snow:WX.snow,fog:WX.fog,wet:WX.wet,pud:WX.pud}),set:k=>{if(k==='auto'){WX.force=null;WX.left=Math.min(WX.left,120);return}if(WX_KINDS[k]){WX.force=k;WX.k=k}},now:()=>{const q=WX_KINDS[WX.k];WX.ov=q.ov;WX.rain=q.rain||0;WX.snow=q.snow||0;WX.fog=q.fog||0},wet:(w,p)=>{WX.wet=w;WX.pud=p==null?w:p},kinds:WX_KINDS};

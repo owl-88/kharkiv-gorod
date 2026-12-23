@@ -1,5 +1,5 @@
 // Швидкий тест погоди (23.12.2026, owl: «Ставь погоду»): дощ, злива, снігопад, хуртовина, туман, мокрий асфальт і калюжі.
-//   node tools/test/pogoda.mjs [--repo .] [--shots /тека]
+//   node tools/test/pogoda.mjs [--repo .] [--shots /тека] [--only pc-лето|pc-зима|тел-лето]
 // Що перевіряє (ПК 1280×720 літо й зима, телефон 390×844 літо):
 //  1) ?weather=… задає погоду: стан __wx збігається; дощ (лінії) видно лише влітку під дощем, сніжинки — лише взимку в снігопад;
 //  2) мокрий асфальт і калюжі: шейдер доріг зібрався (програма з khWet), помилок сторінки й консолі немає;
@@ -20,10 +20,11 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
 const { srv, url } = await serve(repo, { '/index.html': path.join(tmp, 'index.html'), '/city.json': path.join(tmp, 'city.json') });
 const IPH = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
 const all = []; let code = 0; const F = (dev, why) => all.push({ dev, why });
+const only = arg('--only', null);
 const runs = [{ dev: 'pc-лето', season: 'summer', w: 'shower', vp: { width: 1280, height: 720 }, lim: 2.0e6 }, { dev: 'pc-зима', season: 'winter', w: 'blizzard', vp: { width: 1280, height: 720 }, lim: 2.0e6 }, { dev: 'тел-лето', season: 'summer', w: 'rain', vp: { width: 390, height: 844 }, mob: true, lim: 1.5e6 }];
 const tris = () => { const { R, scene, cam } = __wx.dbg(); let m = 0; for (let i = 0; i < 10; i++) { R.info.autoReset = true; R.render(scene, cam); m = Math.max(m, R.info.render.triangles) } return m };
 try {
-  for (const r of runs) {
+  for (const r of runs.filter(q => !only || q.dev === only)) {
     const g = await openGame(url, { query: `?nostream&nofree&noao&season=${r.season}&weather=${r.w}&wet=1`, viewport: r.vp, userAgent: r.mob ? IPH : null, isMobile: !!r.mob });
     try {
       await g.page.evaluate(() => { document.querySelectorAll('[data-lp]').forEach(e => e.remove()); begin(null, 'derzh'); });
@@ -39,12 +40,13 @@ try {
       if (r.season === 'summer' && s.snowVis) F(r.dev, 'влітку йде сніг');
       if (s.wetMats < 3) F(r.dev, `мокрий шейдер не на всіх покриттях (${s.wetMats} з 3)`);
       if (!s.progs) F(r.dev, 'шейдер мокрого асфальту не зібрався');
-      if (s.fogFar > 420) F(r.dev, `у ${r.w} туман далеко: ${s.fogFar.toFixed(0)} м`);
       if (shots) await g.page.screenshot({ path: path.join(shots, `${r.dev}-${r.w}.png`), timeout: 180000 });
       // тормоза: та сама камера з погодою і без
       const t1 = await g.page.evaluate(tris);
       await g.page.evaluate(() => { __wx.set('clear'); __wx.now(); __wx.wet(0, 0) }); await g.page.waitForTimeout(800);
       const t0 = await g.page.evaluate(tris);
+      const fog0 = await g.page.evaluate(() => __wx.dbg().scene.fog.far);
+      if (s.fogFar > fog0 * .8) F(r.dev, `у ${r.w} туман не ближче, ніж у ясну погоду: ${s.fogFar.toFixed(0)} м проти ${fog0.toFixed(0)} м`);
       console.log(`${r.dev}: трикутники з погодою ${t1}, без ${t0}`);
       if (t1 > t0 * 1.02 + 2000) F(r.dev, `погода додає трикутники: ${t0} → ${t1}`);
       if (shots) await g.page.screenshot({ path: path.join(shots, `${r.dev}-clear.png`), timeout: 180000 });
