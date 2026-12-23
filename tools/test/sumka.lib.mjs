@@ -1,8 +1,8 @@
-// Сумка (22.12, owl «Делай всё»): покупки едят на ходу, надевают, носят в руке, дарят, кладут на полку, выбрасывают в урну, сдают в магазин; фонарик, зонт, фото, наушники, карта, самокат, павербанк.
+// Сумка (22.12, owl «Делай всё»): покупки едят на ходу, надевают, носят в руке, дарят, кладут на полку, выбрасывают в урну, сдают в магазин; фонарик, зонт, фото, наушники, карта, павербанк. Самокат убран 23.12 (owl «Убери тогда самокат»).
 // Блокирующие проверки (ключ sumka в predeploy.mjs):
 //   вещь в руке не входит в туловище и голову (на ходу, все модели);
 //   луч фонарика не длиннее расстояния до стены (стена ищется отдельно, по blocked());
-//   на самокате герой не едет быстрее шага по проезжей части;
+//   самоката нет ни в магазинах, ни в каталоге; у кого он был куплен (сумка, рука, полка) — убран, деньги вернули;
 //   еда, одежда, подарок, урна, полка дома, сдача в магазин, сохранение, мини-карта без заряда, бумажная карта, снимок — работают.
 export async function checkSumka(page, dev, { shotDir = null, fs = null, path = null } = {}) {
   const out = [];
@@ -56,23 +56,23 @@ export async function checkSumka(page, dev, { shotDir = null, fs = null, path = 
     if (shotDir) { await close(-1, 3.2, 1.6); await page.waitForTimeout(400); await shot('torch-night'); await ev(() => { window.__fc = null; }); }
     await ev(() => { __bag.BAG.lit = false; __bag.bagStow(true); delete S.inv['Фонарик']; S.t = 12 * 60; });
   }
-  log('самокат');
+  log('самокат убран');
   await ev(() => { for (const k in K) K[k] = 0; begin(null, 'derzh'); });
   await page.waitForTimeout(1500);
-  // ---- 3. самокат: по проезжей части — не быстрее шага
+  // ---- 3. самоката нет: не продаётся, старое сохранение с самокатом не ломается, деньги назад
   {
-    const r = await ev(() => new Promise(res => { const B = __bag; const x0 = P.position.x, z0 = P.position.z;
-      let dirA = null; for (let k = 0; k < 36 && dirA == null; k++) { const a = k / 36 * Math.PI * 2; let side = 0; for (let d = 1; d < 30; d += .5) { const x = x0 + Math.sin(a) * d, z = z0 + Math.cos(a) * d; if (__blk(x, z, .3)) break; if (B.bagRoad(x, z)) { if (side > 3) dirA = a; break; } side += .5; } }
-      if (dirA == null) { res({ skip: 1 }); return; }
-      bagPut('Самокат'); B.bagHold('Самокат'); B.BAG.ride = true; camYaw = dirA - Math.PI; K.KeyW = 1;
-      let f = 0, fast = 0, bad = [], roadSeen = 0; const t0 = performance.now(); const tk0 = () => { try { tk(); } catch (e) { K.KeyW = 0; res({ err: String(e && e.message || e) }); } }; const tk = () => { camYaw = dirA - Math.PI; const u = P.userData, v = u.v || 0, rd = B.bagRoad(P.position.x, P.position.z); if (rd) roadSeen++; if (!rd && v > 3) fast++; if (rd && v > 2.0) bad.push(v.toFixed(1)); if (++f < 140 && performance.now() - t0 < 60000) { step(0.05, performance.now()); tk0(); } else { K.KeyW = 0; res({ f, fast, bad: bad.slice(0, 3), nb: bad.length, roadSeen }); } }; tk0(); }));
-    log('самокат: ' + JSON.stringify(r));
-    if (r.err) out.push({ why: 'самокат: ошибка теста ' + r.err });
-    else if (r.skip) out.push({ why: 'самокат: рядом нет проезжей части для проверки', test: 1 });
-    else { if (!r.fast) out.push({ why: 'самокат не едет быстрее шага по тротуару' }); if (r.nb) out.push({ why: `на самокате по проезжей части со скоростью ${r.bad.join(', ')} м/с (${r.nb} кадров)` }); if (!r.roadSeen) out.push({ why: 'самокат: проверка не дошла до проезжей части', test: 1 }); }
-    if (shotDir) { await ev(() => { __bag.BAG.ride = true; __bag.BAG.road = false; }); await close(1, 2.6, 1.3); await page.waitForTimeout(500); await shot('scooter'); await ev(() => { window.__fc = null; }); }
-    await ev(() => { __bag.bagStow(true); delete S.inv['Самокат']; begin(null, 'derzh'); });
-    await page.waitForTimeout(800);
+    const r = await ev(() => { const B = __bag, bad = []; try {
+      if (B.BI['Самокат']) bad.push('самокат всё ещё в каталоге вещей');
+      for (const z of Z) { const L = (z.acts || []); for (const a of L) if (a && /самокат/i.test(String(a[0]))) { bad.push('самокат продаётся: ' + (z.name || '?')); break; } if (bad.length > 3) break; }
+      const b = B.bagS(); if (b.hand) B.bagStow(true); const m0 = S.money;
+      S.inv['Самокат'] = 2; b.hand = 'Самокат'; b.shelf['Самокат'] = 1; delete b.noScoot; B.bagS();
+      if (S.inv['Самокат'] || b.hand === 'Самокат' || b.shelf['Самокат']) bad.push('самокат из старого сохранения остался в сумке, руке или на полке');
+      if (S.money - m0 !== 4 * 3500) bad.push('за самокат из старого сохранения вернули ' + (S.money - m0) + ' ₴ вместо ' + 4 * 3500);
+      const m1 = S.money; delete b.noScoot; B.bagS(); if (S.money !== m1) bad.push('деньги за самокат вернули повторно');
+      S.money = m0; for (let i = 0; i < 20; i++) B.bagPost(.05);
+    } catch (e) { bad.push('ошибка: ' + String(e && e.message || e)); } return bad; });
+    log('самокат убран: ' + JSON.stringify(r));
+    for (const w of r) out.push({ why: w });
   }
   log('остальное');
   // ---- 4. еда, одежда, подарок, урна, сдача, полка, сохранение, телефон, карта, снимок
