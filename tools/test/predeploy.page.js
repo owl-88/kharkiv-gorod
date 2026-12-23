@@ -855,7 +855,13 @@
      світлофори, кіоски, лавки, урни, ліхтарі (точки OSM після відсуву), опори тролейбусної мережі (баг owl 22.12: посеред майдану Свободи) і відрізки огорож. Порог 0. ---- */
   step('objects_on_road', () => {
     const deep = (x, z) => carEdge(x, z) < -0.3 ? 'смуга дороги' : inCWAll(x, z, 0.3) ? 'асфальт площі (area:highway)' : (typeof inFill === 'function' && inFill(x, z) && carEdge(x, z) < 0) ? 'латка перехрестя' : null;
-    const cnt = {}; const chk = (what, x, z, extra) => { cnt[what] = (cnt[what] || 0) + 1; const w = deep(x, z); if (w) add('objects_on_road', Object.assign({ what, where: w, x: r1(x), z: r1(z) }, extra || {})); };
+    /* стовпи — ще й не на острівцях посеред дороги (owl 23.12, майдан Конституції, 10-й раз): острівець безпеки OSM (D.isl, штриховка), проміжок між смугами (MEDIAN),
+       вузька смужка між двома зустрічними проїжджими частинами. Зупинки, лавки, урни, кіоски й огорожі на острівцях — не стовпи, для них лише deep() */
+    const onIsl = typeof window.__onIsland === 'function' ? window.__onIsland : null;
+    if (!onIsl) add('test_broken', { step: 'objects_on_road', error: 'нема __onIsland — острівці не перевіряються' });
+    const POLE = new Set(['знак', 'опора розтяжки', 'опора тролейбусної мережі', 'світлофор', 'ліхтар вулиці (ніч)', 'ліхтар', 'ліхтар Сумської']);
+    const deepP = (what, x, z) => deep(x, z) || (POLE.has(what) && onIsl && onIsl(x, z, 0) ? 'острівець посеред дороги' : null);
+    const cnt = {}; const chk = (what, x, z, extra) => { cnt[what] = (cnt[what] || 0) + 1; const w = deepP(what, x, z); if (w) add('objects_on_road', Object.assign({ what, where: w, x: r1(x), z: r1(z) }, extra || {})); };
     for (const [x, z, n] of window.__stopPos || []) chk('зупинка', x, z, n ? { name: n } : null);
     for (const [x, z] of window.__signPos || []) chk('знак', x, z);
     for (const [x, z] of window.__polePos || []) chk('опора розтяжки', x, z);
@@ -869,11 +875,16 @@
     for (const q of window.__kx || []) chk('кіоск', q[0], q[1]);
     if (window.__nochInit) __nochInit();/* ліхтарі вздовж вулиць (07f) ставляться на першому кадрі гри */
     for (const [x, z] of window.__vlamps || []) chk('ліхтар вулиці (ніч)', x, z);
+    for (const [x, z] of window.__sumLamps || []) chk('ліхтар Сумської', x, z);
+    if (!(window.__sumLamps || []).length) add('test_broken', { step: 'objects_on_road', error: 'нема ліхтарів Сумської (__sumLamps)' });
     for (const p of D.pts) if (['bench', 'bin', 'lamp', 'kiosk', 'vending'].includes(p.t)) chk({ bench: 'лавка', bin: 'урна', lamp: 'ліхтар', kiosk: 'кіоск OSM', vending: 'автомат' }[p.t], p.x, p.z);
     let fs = 0; for (const f of window.__fenOut || D.fen || []) {/* огорожі, як їх намалювала гра (після розривів на дорогах) */ if (!f.p) continue; fs++; let hit = null; for (let i = 1; i < f.p.length && !hit; i++) { const a = f.p[i - 1], b = f.p[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let t = 0; t <= L; t += .5) { const x = a[0] + (b[0] - a[0]) * t / Math.max(L, 1e-6), z = a[1] + (b[1] - a[1]) * t / Math.max(L, 1e-6); const w = deep(x, z); if (w) { hit = [x, z, w]; break; } } } if (hit) add('objects_on_road', { what: 'огорожа' + (f.id ? ' ' + f.id : ''), where: hit[2], x: r1(hit[0]), z: r1(hit[1]) }); }
     cnt['огорожі'] = fs; info.objects_on_road = cnt;
     /* контрольна точка: майдан Свободи (313, -67) — там асфальт площі, перевірка має його бачити */
     info.objects_on_road_control = { 'майдан Свободи (313,-67)': deep(313, -67) || 'НЕ БАЧИТЬ АСФАЛЬТУ' };
+    /* контрольна точка острівця: острівець OSM біля майдану Конституції (201,1258) — тут owl бачив опори 23.12 */
+    info.objects_on_road_control['острівець майдану Конституції (201,1258)'] = onIsl && onIsl(201, 1258, 0) ? 'острівець' : 'НЕ БАЧИТЬ ОСТРІВЦЯ';
+    if (onIsl && !onIsl(201, 1258, 0)) add('test_broken', { step: 'objects_on_road', error: 'контрольна точка острівця (201,1258) не визнана острівцем' });
     if (!deep(313, -67)) add('test_broken', { step: 'objects_on_road', error: 'контрольна точка майдану Свободи (313,-67) не визнана проїжджою частиною' });
     if (!(window.__stopPos || []).length || !(window.__signPos || []).length || !SGN.length) add('test_broken', { step: 'objects_on_road', error: 'не знайдено зупинок, знаків чи світлофорів — перевірка не спрацювала' });
   });
