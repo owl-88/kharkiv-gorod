@@ -573,7 +573,7 @@
         c.g.visible = true; G.cam.position.set(p0.x + 5, p0.y + 3, p0.z + 5); keys.forEach(k => { if (k !== 'ai') c[k] = undefined }); c.vx = undefined;
         const tk = window.__wheelsTick, fw = h => [Math.sin(h), Math.cos(h)], go = (n, ds, dh) => { for (let i = 0; i < n; i++) { const [fx, fz] = fw(c.g.rotation.y); c.g.position.x += fx * ds; c.g.position.z += fz * ds; c.g.rotation.y += dh; tk(1 / 30) } };
         const dA = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)); /* кут колеса береться за модулем 2π */
-        tk(1 / 30); const a0 = c.wh[0].sp.rotation.x; go(10, .05, 0);
+        tk(1 / 30); go(1, 0, 0); const a0 = c.wh[0].sp.rotation.x; go(10, .05, 0); /* go(1,0,0): колесо показує скинутий кут, а не старий з дороги (інакше похибка = старий кут, 23.12: 0,8 замість 1) */
         const turned = dA(a0, c.wh[0].sp.rotation.x), want = .5 / (c.wr || .33);
         if (Math.abs(turned - want) > .05 * want) add('car_wheels', { car: nm, why: `за 0,5 м колесо мало обернутись на ${r1(want)} рад, а обернулось на ${r1(turned)}`, x: r1(p0.x), z: r1(p0.z) });
         if (c.wh.some(w => Math.abs(w.sp.rotation.x - c.wh[0].sp.rotation.x) > 1e-6)) add('car_wheels', { car: nm, why: 'колеса крутяться не однаково' });
