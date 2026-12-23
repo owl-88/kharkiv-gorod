@@ -1183,7 +1183,7 @@
     info.dvory = V.stat();
   });
 
-  /* ---- обхід 22.12: храми не з житловим фасадом (church_walls), костел на Гоголя 4 з вежею і шпилем (katol_sobor), багатоквартирні з 6+ квартирами не одноповерхові (low_apartments) ---- */
+  /* ---- обхід 22.12: храми не з житловим фасадом (church_walls), костел на Гоголя 4 з вежею і шпилем (katol_sobor), багатоквартирні з 6+ квартирами не одноповерхові (low_apartments); 23.12: великі нежитлові не в 1 поверх (low_nonres), будинки на схилі не в землі (slope_buried) ---- */
   step('obhod_22_12', () => {
     const r1 = v => Math.round(v * 10) / 10;
     const cen = p => { let x = 0, z = 0; for (const q of p) { x += q[0]; z += q[1]; } return [x / p.length, z / p.length]; };
@@ -1210,6 +1210,16 @@
     let na = 0;
     for (const b of D.b) { if (b.part || b.k !== 'apartments' || !((b.fl || 0) >= 6 || area(b.p) > 300)) continue; na++;
       if (b.h < 6) { const [x, z] = cen(b.p); add('low_apartments', { where: b.ad || b.n || 'без адреси', why: 'висота ' + b.h + ' м' + (b.fl ? ', квартир ' + b.fl : ''), x: r1(x), z: r1(z) }); } }
+    // low_nonres: великі нежитлові (≥ 500 м², yes/office/retail/…) не «млинці» в 1 поверх 3,3 м (обхід 23.12); будинки з власною моделлю не рахуємо
+    const NRK = ['yes', 'office', 'retail', 'commercial', 'civic', 'public', 'government', 'school', 'university', 'hotel', 'kindergarten', 'college'];
+    for (const b of D.b) { if (b.part || b.hp || !NRK.includes(b.k) || !(b.h < 3.4)) continue;
+      if (/Книжковий ринок|Кіноконцертна зала "Україна"|Villa Tartufo/.test(b.n || '') || b.ad === 'Гостиний Двір, 12/3' || (typeof HOUSEKIT !== 'undefined' && HOUSEKIT[b.ad]) || area(b.p) < 500) continue;
+      const [x, z] = cen(b.p); add('low_nonres', { where: b.ad || b.n || 'без адреси', why: b.k + ', ' + Math.round(area(b.p)) + ' м², висота ' + b.h + ' м', x: r1(x), z: r1(z) }); }
+    // slope_buried: будинок ≥ 7 м на схилі — з верхнього боку видно хоч поверх стіни (≥ 3,3 м над найвищою точкою ґрунту під контуром); було: дім у Лопані (713, 1143), 1,6 м
+    for (const b of D.b) { if (b.part || b.hp || b.hid || b.mast || b.obh || !(b.h >= 7) || (b.m || 0) >= 1 || b.p._custom || ['construction', 'ruins', 'roof', 'garages', 'garage'].includes(b.k)) continue;
+      if (/ТРЦ «Нікольський»/.test(b.n || '') || (typeof HOUSEKIT !== 'undefined' && HOUSEKIT[b.ad])) continue;
+      const bh = b.p._bh != null ? b.p._bh : baseH(b.p), up = THmax(b.p), vis = bh + b.h - up; if (up - bh < 2.5 || vis >= 3.3) continue;
+      const [x, z] = cen(b.p); add('slope_buried', { where: b.ad || b.n || 'без адреси', why: 'з верхнього боку видно ' + r1(vis) + ' м стіни (висота ' + b.h + ' м, перепад ' + r1(up - bh) + ' м)', x: r1(x), z: r1(z) }); }
     // founders_monument: на початку проспекту Науки — бронзовий вершник на постаменті, верх ≥ 12 м над землею (було лише плитка)
     { const A = D.areas.find(a => a.t === 'monument' && /засновникам/.test(a.n || ''));
       if (!A) add('test_broken', { step: 'obhod_22_12', error: 'майданчик памʼятника засновникам не знайдено' });

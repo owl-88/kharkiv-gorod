@@ -4,13 +4,21 @@
    2) Храми з частин OSM (Успенський собор з дзвіницею, Покровський монастир): стіни були з фото-фасадом житлового будинку (сітка вікон квартир) —
       тепер гладка штукатурка з високими арковими вікнами.
    3) Костел Успіння Пресвятої Діви Марії (Гоголя, 4): в OSM коробка 7,4 м і вежа 17 м пірамідою — тепер червона цегла, неоготичні вікна,
-      двосхилий дах нави, вежа 26 м зі шпилем до ~44 м (висоти приблизні, за фото). */
-const OBH={apts:[],chu:[],katol:null,ver:1};window.__OBH=OBH;
+      двосхилий дах нави, вежа 26 м зі шпилем до ~44 м (висоти приблизні, за фото).
+   4) Великі нежитлові будинки (≥ 500 м²: yes/office/retail/…) в OSM в 1 поверх (3,3 м) — плоскі «млинці» з половиною ряду вікон: ставимо 2 поверхи (6,6 м).
+      Висота приблизна (OSM і фото з контейнера недоступні). Не чіпаємо будинки з власною моделлю (книжковий ринок, КЗ «Україна», Villa Tartufo, HOUSEKIT) і Гостиний Двір 12/3 (його піднімає 06k).
+   5) Будинок ≥ 7 м на крутому схилі стоїть на нижній вулиці, а з верхнього боку видно менше поверху стіни (дім у Лопані (713, 1143): 1,6 м над дверима) —
+      додаємо поверхи вниз по схилу (кратно 3,3 м), щоб згори було видно ≥ 4,5 м стіни. Основа не змінюється: внизу більше поверхів, як у справжніх домів на схилі. */
+const OBH={apts:[],chu:[],katol:null,nonres:[],slope:[],ver:2};window.__OBH=OBH;
 function obhPA(p){return Math.abs(p.reduce((s,q,i)=>{const n=p[(i+1)%p.length];return s+q[0]*n[1]-n[0]*q[1]},0))/2}
 function obhC(p){let x=0,z=0;for(const q of p){x+=q[0];z+=q[1]}return[x/p.length,z/p.length]}
 function fixObhod(D){if(!D||!D.b||D.__obh)return D;D.__obh=1;const B=D.b;
  /* 1) низькі багатоквартирні */
  for(const b of B){if(b.k!=='apartments'||b.part||!(b.h<6))continue;const a=obhPA(b.p);if((b.fl||0)>=6||a>300){b.h=17.3;b.obh=1;const c=obhC(b.p);OBH.apts.push([+c[0].toFixed(1),+c[1].toFixed(1),b.ad||''])}}
+ /* 4) великі нежитлові в 1 поверх */
+ const NRK=['yes','office','retail','commercial','civic','public','government','school','university','hotel','kindergarten','college'];
+ for(const b of B){if(b.part||b.hp||!(b.h>3.2&&b.h<3.4)||!NRK.includes(b.k))continue;if(/Книжковий ринок|Кіноконцертна зала "Україна"|Villa Tartufo/.test(b.n||'')||b.ad==='Гостиний Двір, 12/3'||(typeof HOUSEKIT!=='undefined'&&HOUSEKIT[b.ad]))continue;
+  if(obhPA(b.p)<500)continue;b.h=6.6;b.obh2=1;const c=obhC(b.p);OBH.nonres.push([+c[0].toFixed(1),+c[1].toFixed(1),b.ad||b.n||''])}
  /* 2) храми з частин OSM: скупчення бань (≥3 частини з roof:shape=dome/onion, хоч одна цибулина) — усі частини поруч отримують стіни храму.
     Благовіщенський собор (≈(−340,1430)) не чіпаємо: його переробляє задача «Візуал і реалістичність». */
  const cl=[];for(const b of B){if(!b.part||!['onion','dome'].includes(b.rs))continue;const[x,z]=obhC(b.p);let k=cl.find(k=>Math.hypot(k.x0-x,k.z0-z)<40);if(!k)cl.push(k={x0:x,z0:z,n:0,on:0,pts:[]});k.n++;if(b.rs==='onion')k.on++;k.pts.push([x,z])}
@@ -68,5 +76,14 @@ function obhZasn(){const A=D.areas.find(a=>a.t==='monument'&&/засновник
  const c=Math.cos(ang),sn=Math.sin(ang),fp=[[-2.3,-3.8],[2.3,-3.8],[2.3,3.8],[-2.3,3.8]].map(([x,z])=>[cx+x*c+z*sn,cz-x*sn+z*c]);addPoly(fp,14,'Пам\'ятник засновникам міста');
  OBH.zasn={x:cx,z:cz}}
 
+/* 5) будинок на крутому схилі: з верхнього боку видно менше поверху — додаємо поверхи вниз по схилу. Працює в build() перед циклом будинків
+   (обгортка buildRoadPts: рельєф, площі й точки доріг уже ті самі, що й у циклі); кеш основи не лишаємо — цикл порахує її як завжди.
+   Колізія (POLYS) теж отримує нову висоту */
+function obhSlope(rp){if(!HG||!D||!D.b||!rp)return;const rp0=RP;RP=rp;try{
+ for(const b of D.b){if(b.part||b.hp||b.hid||b.mast||b.obh||b.obhS||!(b.h>=7)||(b.m||0)>=1||b.p._custom)continue;if(['construction','ruins','roof','garages','garage'].includes(b.k))continue;
+  if(/ТРЦ «Нікольський»/.test(b.n||'')||(typeof HOUSEKIT!=='undefined'&&HOUSEKIT[b.ad]))continue;
+  const had=b.p._bh,bh=baseH(b.p);if(had==null)delete b.p._bh;const up=THmax(b.p),vis=bh+b.h-up;if(up-bh<2.5||vis>=3.3)continue;
+  const k=Math.ceil((4.5-vis)/3.3);b.h0=b.h;b.h=+(b.h+k*3.3).toFixed(1);b.obhS=k;for(const o of POLYS)if(o.p===b.p)o.h=b.h;const c=obhC(b.p);OBH.slope.push([+c[0].toFixed(1),+c[1].toFixed(1),b.ad||b.n||'',b.h0,b.h])}}finally{RP=rp0}}
+{const br0=buildRoadPts;buildRoadPts=function(){const r=br0.apply(this,arguments);try{obhSlope(r)}catch(e){console.warn('obhSlope',e)}return r}}
 {const lc0=loadCity;loadCity=async function(){return fixObhod(await lc0.apply(this,arguments))};
  const b0=build;build=function(){const r=b0.apply(this,arguments);try{obhExtras()}catch(e){console.warn('obhExtras',e)}try{obhZasn()}catch(e){console.warn('obhZasn',e)}return r}}
