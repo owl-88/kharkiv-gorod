@@ -15,10 +15,12 @@ let all = [], code = 0;
 try {
   for (const dev of ['pc', 'mob']) {
     if (only && only !== dev) continue;
-    console.log(dev + ': загрузка игры'); const g = await openGame(url, { query: '?nostream&nofree&noao', viewport: dev === 'mob' ? { width: 844, height: 390 } : { width: 960, height: 540 }, userAgent: dev === 'mob' ? IPH : null, isMobile: dev === 'mob' });
+    console.log(dev + ': загрузка игры'); const g = await openGame(url, { query: arg('--query', '?nostream&nofree&noao'), viewport: dev === 'mob' ? { width: 844, height: 390 } : { width: 960, height: 540 }, userAgent: dev === 'mob' ? IPH : null, isMobile: dev === 'mob' });
     try {
       await g.page.evaluate(() => { document.querySelectorAll('[data-lp]').forEach(e => e.remove()); begin(null, 'derzh'); }); await g.page.waitForTimeout(3000); console.log(dev + ': игра загружена');
-      if (after) { await checkPauseMenu(g.page, dev); await checkSumka(g.page, dev); console.log(dev + ': меню й сумка пройдені'); }
+      if (argv.includes('--models')) { await g.page.waitForFunction('!window.__P3||!__P3.on||__P3.ready', null, { timeout: 120000, polling: 1000 }).catch(() => {}); await g.page.waitForFunction('!window.__C3||!__C3.on||__C3.ready&&__C3.all!==false', null, { timeout: 120000, polling: 1000 }).catch(() => {}); console.log(dev + ': моделі: ' + await g.page.evaluate(() => JSON.stringify({ p3: !!(window.__P3 && __P3.ready), c3: !!(window.__C3 && __C3.ready) }))); }
+      if (argv.includes('--far')) { await g.page.evaluate(() => { window.__perfStart = [__game.P.position.x, __game.P.position.z]; const x = __game.P.position.x + 900, z = __game.P.position.z - 700; __game.P.position.set(x, __TH(x, z), z) }); await g.page.waitForTimeout(5000); console.log(dev + ': герой відведений далеко, як після «Тормозів»'); }
+      if (after) { if (argv.includes('--page')) { await g.page.waitForTimeout(20000); await g.page.evaluate(fs.readFileSync(path.join(here, 'check.js'), 'utf8')); await g.page.evaluate(fs.readFileSync(path.join(here, 'predeploy.page.js'), 'utf8')); console.log(dev + ': check.js і predeploy.page.js пройдені'); } await checkPauseMenu(g.page, dev); await checkSumka(g.page, dev); console.log(dev + ': меню й сумка пройдені'); }
       const it = await checkZabory(g.page, dev, { log: console.log }); all = all.concat(it.map(q => Object.assign({ dev }, q))); console.log(`${dev}: ${it.length} находок`);
       for (const e of g.errors) all.push({ dev, why: 'ошибка загрузки: ' + e.slice(0, 200) });
     } finally { await g.browser.close(); }

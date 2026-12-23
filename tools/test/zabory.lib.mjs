@@ -45,9 +45,11 @@ export async function checkZabory(page, dev, { log = () => {} } = {}) {
   // вільне місце: спершу біля героя, потім будь-де на карті (у predeploy перед цим тест сумки лишає героя біля дому в щільній забудові — 23.12)
   const spot = await ev(() => { try { if (typeof APT !== 'undefined' && APT.on && typeof exitApt === 'function') exitApt() } catch (e) { }
     const free = (x, z) => { if (!isFinite(x) || !isFinite(z) || blocked(x, z, 4.5)) return false; const b = surfBase(x, z); if (!isFinite(b)) return false; for (let i = -4; i <= 4; i += 2) for (let j = -4; j <= 4; j += 2) if (Math.abs(surfBase(x + i, z + j) - b) > .5 || roadDist(x + i, z + j) < 1 || carEdge(x + i, z + j) < 1 || blocked(x + i, z + j, .5)) return false; return true };
+    /* у predeploy тест іде в потоковому режимі після «Тормозів»: герой стоїть там, куди його поставив останній вид, а далекі квартали можуть бути ще не підвантажені (крок гри там падав на null.length) — повертаємо героя на старт біля «Держпрому», де все підвантажено */
+    const ps = window.__perfStart; if (ps && isFinite(ps[0])) P.position.set(ps[0], surfBase(ps[0], ps[1]), ps[1]);
     const x0 = isFinite(P.position.x) ? P.position.x : 0, z0 = isFinite(P.position.z) ? P.position.z : 0;
     for (let r = 4; r < 120; r += 3) for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2, x = x0 + Math.sin(a) * r, z = z0 + Math.cos(a) * r; if (free(x, z)) return { x, z } }
-    const G = []; for (let x = -1600; x <= 1600; x += 20) for (let z = -1600; z <= 1600; z += 20) G.push([x, z, Math.hypot(x - x0, z - z0)]); G.sort((a, b) => a[2] - b[2]);
+    const G = []; for (let x = -1600; x <= 1600; x += 20) for (let z = -1600; z <= 1600; z += 20) { const d = Math.hypot(x - x0, z - z0); if (d < 300) G.push([x, z, d]) } G.sort((a, b) => a[2] - b[2]);
     for (const [x, z] of G) if (free(x, z)) return { x, z }; return null });
   if (!spot) { const st = await ev(() => ({ x: +P.position.x.toFixed(1), z: +P.position.z.toFixed(1), apt: typeof APT !== 'undefined' && !!APT.on, car: typeof inCar !== 'undefined' && !!inCar, run: typeof running !== 'undefined' && !!running })); out.push({ why: 'нет свободного места для проверки прыжка через забор (герой ' + JSON.stringify(st) + ')', test: 1 }); return out }
   for (const c of cases) {
@@ -60,7 +62,7 @@ export async function checkZabory(page, dev, { log = () => {} } = {}) {
       const tk = () => { try { camYaw = -Math.PI; const dz = cz - P.position.z;
         if (!pressed && ((c.how === 'jump' && dz < .85) || (c.how === 'runjump' && dz < 1.6))) { pressed = true; err = press() }
         if (P.userData.vault) vaulted = true; step(.05, performance.now()); maxZ = Math.max(maxZ, P.position.z - cz); maxY = Math.max(maxY, P.position.y - surfBase(P.position.x, P.position.z));
-        if (++f < 90 && !err) tk(); else { for (const k in K) K[k] = 0; o.dead = true; res({ over: maxZ, y: +maxY.toFixed(2), vaulted, err, sz: +(P.position.z - cz).toFixed(2) }) } } catch (e) { for (const k in K) K[k] = 0; o.dead = true; res({ err: String(e && e.message || e) }) } };
+        if (++f < 90 && !err) tk(); else { for (const k in K) K[k] = 0; o.dead = true; res({ over: maxZ, y: +maxY.toFixed(2), vaulted, err, sz: +(P.position.z - cz).toFixed(2) }) } } catch (e) { for (const k in K) K[k] = 0; o.dead = true; res({ err: String(e && e.message || e) + (e && e.stack ? ' @ ' + String(e.stack).split('\n').slice(1, 4).map(q => q.trim().replace(/^at /, '').replace(/\(?https?:[^)]*\/(index\.html)?/, '')).join(' < ') : '') }) } };
       tk() }), { c, spot, dev });
     log(`${dev}: ${c.name}: ${JSON.stringify(r)}`);
     if (r.err) { out.push({ why: c.name + ': ' + r.err }); continue }
