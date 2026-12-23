@@ -437,7 +437,7 @@ let HERO={name:'',sex:'m',age:'m',skin:1,hair:1,hairS:'short',beard:'none',hatT:
 try{const h=JSON.parse(localStorage.getItem('kharkiv-hero')||'null');if(h)HERO=Object.assign(HERO,h)}catch(e){}
 function heroOpts(h,det){const sum=SEASON==='summer',warm=SEASON==='spring'||SEASON==='autumn';const hatOn=h.hatT!=='none'&&!sum&&(WINTER||h.hatT==='cap');
  return{sex:h.sex,age:h.age,skin:HC.skin[h.skin],hair:HC.hair[h.hair],hairS:h.hairS,beard:h.sex==='f'?'none':h.beard,hat:hatOn?HC.hat[h.hatC]:null,hatT:h.hatT,
-  scarf:h.scarfOn&&!sum&&(WINTER||warm)?HC.scarf[h.scarfC]:0,coat:HC.coat[h.coatC],coatT:sum?'tee':(warm&&h.coatT==='puffer'?'jacket':h.coatT),pants:HC.pants[h.pants],shoe:HC.shoe[h.shoe],gloves:WINTER?0x222222:undefined,detail:det,k:h.age==='o'?.97:h.sex==='f'?.96:1}}
+  scarf:h.scarfOn&&!sum&&(WINTER||warm)?HC.scarf[h.scarfC]:0,coat:HC.coat[h.coatC],coatT:sum?'tee':(warm&&h.coatT==='puffer'?'jacket':h.coatT),pants:HC.pants[h.pants],shoe:HC.shoe[h.shoe],gloves:(typeof S!=='undefined'&&S.bag&&S.bag.gl)||(WINTER?0x222222:undefined),detail:det,k:h.age==='o'?.97:h.sex==='f'?.96:1}}
 function applyHero(h){if(h)HERO=Object.assign(HERO,h);const n=person(heroOpts(HERO,true));scene.remove(n);while(P.children.length)P.remove(P.children[0]);while(n.children.length)P.add(n.children[0]);
  const kn=P.userData.knock;P.userData=n.userData;if(kn)P.userData.knock=kn;P.scale.copy(n.scale);try{localStorage.setItem('kharkiv-hero',JSON.stringify(HERO))}catch(e){}}
 function heroRand(){const r=a=>a[Math.floor(Math.random()*a.length)],ri=a=>Math.floor(Math.random()*a.length);const sex=r(['m','f']);
