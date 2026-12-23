@@ -470,12 +470,14 @@ const mini=$('mini').getContext('2d');let BMP=null;
 function bakeMap(){const X0=BX1-10,Z0=BZ1-10,WW=BX2-BX1+20,HH=BZ2-BZ1+20;/* iOS Safari: полотно не більше ~16,7 Мпікс — інакше порожнє або виняток */const s=Math.min(2.2,Math.sqrt((MOB?9e6:15e6)/(WW*HH)));const c=document.createElement('canvas');c.width=Math.ceil(WW*s);c.height=Math.ceil(HH*s);const g=c.getContext('2d');g.scale(s,s);g.translate(-X0,-Z0);g.fillStyle='#e4e7ea';g.fillRect(X0,Z0,WW,HH);
  const path=p=>{g.beginPath();p.forEach(([x,z],i)=>i?g.lineTo(x,z):g.moveTo(x,z))};const poly=(p,f)=>{path(p);g.closePath();g.fillStyle=f;g.fill()};
  for(const a of D.areas){const col={park:'#c3dcb6',grass:'#b8d6a8',wood:'#9fc893',plaza:'#d3d6da',square:'#cfd2d6',sett:'#c9ccd1',water:'#8fc4e4',parking:'#c9cdd1',pitch:'#acd0a6',flower:'#d6c6e0',monument:'#a9a9a9'}[a.t];if(col)poly(a.p,col)}
+ /* русло Лопані: OSM-полігон води обривається на z≈1233, далі вода добудована між набережними (03 rvExtend) — на мапі теж вода до краю (owl 23.12 «Русло почему-то закончилось») */if(typeof RV!=='undefined'&&RV&&RV.p)poly(RV.p,'#8fc4e4');
  g.lineCap='round';g.lineJoin='round';for(const p of D.paths){g.strokeStyle='#f6f3ea';g.lineWidth=p.t==='pedestrian'?6:2.4;path(p.p);g.stroke()}
  const RW=r=>Math.max(6,r.w*1.15);for(const r of D.roads){g.strokeStyle='#9aa1a8';g.lineWidth=RW(r)+2.5;path(r.p);g.stroke()}
  for(const r of D.roads){g.strokeStyle=r.t==='primary'||r.t==='secondary'?'#fff3c4':'#ffffff';g.lineWidth=RW(r);path(r.p);g.stroke()}
  for(const r of D.rails){g.strokeStyle='rgba(90,90,100,.6)';g.lineWidth=1.2;g.setLineDash([3,3]);path(r);g.stroke();g.setLineDash([])}
  for(const o of POLYS){if(o.tree||o.name==='car'||o.name==='stop'||o.name==='fountain')continue;poly(o.p,'#bfae94')}g.strokeStyle='#8f7c63';g.lineWidth=.7;for(const o of POLYS){if(o.tree||o.name==='car'||o.name==='stop'||o.name==='fountain')continue;path(o.p);g.closePath();g.stroke()}
  BMP={c,s,X0,Z0,WW,HH}}
+window.__bmp=()=>{if(!BMP)bakeMap();return BMP};/* для автотесту river_map */
 function drawMini(tp){const g=mini,s=1.35,c=190;g.save();g.clearRect(0,0,380,380);g.beginPath();g.arc(c,c,c,0,7);g.clip();g.fillStyle='#e8ecef';g.fillRect(0,0,380,380);
  g.translate(c,c);g.rotate(camYaw+Math.PI);g.scale(s,s);g.translate(-tp.x,-tp.z);if(BMP)g.drawImage(BMP.c,BMP.X0,BMP.Z0,BMP.WW,BMP.HH);
  Z.forEach(q=>{if(q.metro){g.fillStyle='#d3262e';g.fillRect(q.x-4,q.z-4,8,8)}});if(KWst){for(const sh of KW.SHELTERS){if(!sh.inMap)continue;const p=kwXZ(sh.lat,sh.lng);g.fillStyle='#1f6fd1';g.beginPath();g.arc(p.x,p.z,7,0,7);g.fill();g.strokeStyle='#fff';g.lineWidth=2;g.stroke()}for(const l of KW.LANDMARKS){if(!l.inMap)continue;const p=kwXZ(l.lat,l.lng);g.save();g.translate(p.x,p.z);g.rotate(Math.PI/4);g.fillStyle='#f29a05';g.fillRect(-5,-5,10,10);g.restore()}}

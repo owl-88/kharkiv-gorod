@@ -960,7 +960,7 @@
         if (D.bx && (x < D.bx[0] + 2 || x > D.bx[1] - 2 || z < D.bz[0] + 2 || z > D.bz[1] - 2)) continue; // поза картою рельєфу немає
         if (!pip(x, z, w.p) || segD(x, z, w.p) < 1.5) continue;
         if (inBuilding(x, z)) continue; // басейн під дахом (дельфінарій «Немо»)
-        if (G.rvOnBridge && G.rvOnBridge(x, z)) continue;
+        if (onBr && onBr(x, z)) continue;
         pts.push([x, z, w]); k++;
       }
     }
@@ -1372,6 +1372,61 @@
         else { BB.setFromObject(zg); const top = BB.max.y - TH(x, z); if (top < 12 || Math.hypot((BB.min.x + BB.max.x) / 2 - x, (BB.min.z + BB.max.z) / 2 - z) > 3 || BB.min.y - TH(x, z) > .3) add('founders_monument', { why: 'памʼятник не на місці або низький (верх ' + r1(top) + ' м)', x: r1(x), z: r1(z) }); } } }
     info.obhod_22_12 = { apartments: na };
     if (na < 100) add('test_broken', { step: 'obhod_22_12', error: 'багатоквартирних знайдено лише ' + na });
+  });
+
+  /* ---- surface_dark: плоскі покриття лицем угору (owl 23.12 «площади, парковки и вода почти чёрные»). Покриття з нормаллю вгору, але з гранями
+     вниз (порядок вершин), DoubleSide Lambert/Phong світить як зворотний бік — лише розсіяне світло від землі, без сонця. Для кожної видимої сітки
+     з освітленим матеріалом і вертикальними нормалями (не інстанси): площа трикутників, у яких геометрична нормаль протилежна атрибуту, — не більше 5 %.
+     Контроль: темні парковки з обходу карти (−502,424), (−462,401), (−402,469), (−74,748) і майдан Свободи (289,−136) — промінь згори влучає в покриття лицем угору.
+     river_map: русло Лопані на мапі — вода від початку полігону OSM до краю карти (owl 23.12 «Русло почему-то закончилось»); у 3D русло доходить до краю карти. ---- */
+  step('surface_dark', () => {
+    const t0 = performance.now(), A = new THREE.Vector3(), B = new THREE.Vector3(), Cc = new THREE.Vector3(), N = new THREE.Vector3(), E1 = new THREE.Vector3(), E2 = new THREE.Vector3(), nm = new THREE.Matrix3();
+    const lit = m => m && (m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshStandardMaterial) && !(m.customProgramCacheKey && /ezLeaf/.test(String(m.customProgramCacheKey())));
+    const badM = new Map(); let nMesh = 0;
+    const inv = (o, maxTri) => { // частка площі трикутників з гранню проти нормалі серед майже горизонтальних
+      const g = o.geometry, P = g.attributes.position, Nn = g.attributes.normal, ix = g.index; if (!P || !Nn) return null;
+      const nt = ix ? ix.count / 3 : P.count / 3, step = Math.max(1, Math.floor(nt / maxTri)); let aAll = 0, aBad = 0;
+      for (let t = 0; t < nt; t += step) { const i0 = ix ? ix.getX(t * 3) : t * 3, i1 = ix ? ix.getX(t * 3 + 1) : t * 3 + 1, i2 = ix ? ix.getX(t * 3 + 2) : t * 3 + 2;
+        A.fromBufferAttribute(P, i0); B.fromBufferAttribute(P, i1); Cc.fromBufferAttribute(P, i2); E1.subVectors(B, A); E2.subVectors(Cc, A); E1.cross(E2); const ar = E1.length() / 2; if (ar < 1e-4) continue;
+        N.fromBufferAttribute(Nn, i0); if (Math.abs(N.y) < .9 || Math.abs(E1.y) / (2 * ar) < .9) continue; aAll += ar; if (E1.dot(N) < 0) aBad += ar; }
+      return aAll > 0 ? { aAll, aBad } : null; };
+    scene.traverseVisible(o => { if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || !o.geometry || !o.geometry.attributes.normal) return;
+      if (o.geometry.attributes.color) return; // пачки будинків (vertexColors) — дахи в задачі будинків, див. findings-ploshchi-2026-12-23.md
+      const m = Array.isArray(o.material) ? o.material[0] : o.material; if (!lit(m) || m.side !== THREE.DoubleSide) return;
+      const r = inv(o, 400); if (!r) return; nMesh++;
+      if (r.aBad > .05 * r.aAll && r.aBad > 4) { o.geometry.boundingSphere || o.geometry.computeBoundingSphere(); const c = o.geometry.boundingSphere.center.clone().applyMatrix4(o.matrixWorld);
+        const key = m.uuid; const b = badM.get(key) || { what: (m.map && m.map.image && m.map.image.width ? 'текстура ' + m.map.image.width + 'px' : 'цвет #' + m.color.getHexString()) + (m.userData && m.userData.water ? ', вода' : ''), meshes: 0, m2: 0, x: r1(c.x), z: r1(c.z) };
+        b.meshes++; b.m2 += Math.round(r.aBad * (r.aAll / Math.max(r.aAll, 1))); badM.set(key, b); } });
+    for (const b of badM.values()) add('surface_dark', b);
+    // контрольні точки: перше велике горизонтальне покриття над землею згори — лицем угору
+    const rc = new THREE.Raycaster(), dn = new THREE.Vector3(0, -1, 0), V = new THREE.Vector3(); let nc = 0;
+    const cands = []; scene.traverseVisible(o => { if (o.isMesh && !o.isInstancedMesh && o.userData && o.userData.dr) cands.push(o); });
+    for (const [n, x, z] of [['парковка (обход карты)', -502, 424], ['парковка (обход карты)', -462, 401], ['парковка (обход карты)', -402, 469], ['парковка (обход карты)', -74, 748], ['парковка майдана Свободы', 289, -136]]) {
+      rc.set(V.set(x, 400, z), dn); rc.far = 900; const gy = TH(x, z);
+      const h = rc.intersectObjects(cands, false).filter(h => h.face && Math.abs(h.point.y - gy) < 2.5).sort((a, b) => a.distance - b.distance)[0];
+      if (!h) { add('test_broken', { step: 'surface_dark', error: 'нет покрытия в контрольной точке ' + x + ',' + z }); continue; } nc++;
+      nm.getNormalMatrix(h.object.matrixWorld); const fy = h.face.normal.clone().applyMatrix3(nm).y; const Nn = h.object.geometry.attributes.normal; const ny = Nn.getY(h.face.a);
+      if (fy * ny < 0) add('surface_dark', { what: n + ': грань вниз (тёмная)', meshes: 1, m2: 0, x, z });
+    }
+    info.surface_dark = { meshes: nMesh, bad: badM.size, control: nc, ms: Math.round(performance.now() - t0) };
+    if (nMesh < 50) add('test_broken', { step: 'surface_dark', error: 'мало плоских покрытий: ' + nMesh });
+  });
+  step('river_map', () => {
+    const RV = window.__RV, onBr = typeof rvOnBridge === 'function' ? rvOnBridge : null;
+    if (!RV || !RV.p) { add('test_broken', { step: 'river_map', error: 'русла Лопані нет (__RV)' }); return; }
+    const p = RV.p; let z0 = 1e9, z1 = -1e9; for (const q of p) { z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); }
+    if (D.bz && z1 < D.bz[1] - 2) add('river_map', { why: 'русло в 3D обрывается на z=' + r1(z1) + ' (край карты ' + D.bz[1] + ')', x: r1(p[0][0]), z: r1(z1) });
+    const BMP = window.__bmp && window.__bmp(); if (!BMP) { add('test_broken', { step: 'river_map', error: 'нет __bmp (мапа)' }); return; } const g = BMP.c.getContext('2d');
+    const isW = (x, z) => { const px = Math.round((x - BMP.X0) * BMP.s), pz = Math.round((z - BMP.Z0) * BMP.s); const d = g.getImageData(px, pz, 1, 1).data; return d[2] > d[0] + 40 && d[2] > 170; };
+    let run = 0, worst = null, n = 0, ok = 0;
+    for (let z = z0 + 4; z < Math.min(z1, D.bz ? D.bz[1] : z1) - 4; z += 6) {
+      const xs = []; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; if ((a[1] - z) * (b[1] - z) < 0) xs.push(a[0] + (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1])); } xs.sort((a, b) => a - b);
+      let best = null; for (let i = 0; i + 1 < xs.length; i += 2) if (!best || xs[i + 1] - xs[i] > best[1] - best[0]) best = [xs[i], xs[i + 1]]; if (!best || best[1] - best[0] < 4) continue;
+      const x = (best[0] + best[1]) / 2; if (onBr && onBr(x, z)) { run = 0; continue; } n++;
+      if (isW(x, z) || isW(best[0] + 2, z) || isW(best[1] - 2, z)) { ok++; run = 0; } else { run++; if (run === 3) worst = worst || { why: 'на карте нет воды в русле (серое) от z≈' + r1(z - 12), x: r1(x), z: r1(z) }; } }
+    if (worst) add('river_map', worst);
+    info.river_map = { points: n, water: ok, z: [r1(z0), r1(z1)] };
+    if (n < 40) add('test_broken', { step: 'river_map', error: 'мало точек вдоль русла: ' + n });
   });
 
   // повертаємо сцену й гравця як були
