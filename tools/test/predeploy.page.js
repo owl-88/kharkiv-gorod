@@ -477,7 +477,7 @@
     const PEDS = G.PEDS, pp = P.position.clone();
     const sim = (sec) => { const dt = .1; for (let k = 0; k < sec * 10; k++) { if (k % 4 === 0) PEDS.forEach(p => { p.g.visible = Math.abs(p.g.position.x - P.position.x) < 150 && Math.abs(p.g.position.z - P.position.z) < 150 && !(p.inb > 0); });
       for (const p of PEDS) { if (p.free) continue; if (p.g.visible) pedTick(p, dt); else if (p.inb > 0) { p.inb -= dt; if (p.inb <= 0) pnInbEnd(p); } else if (p.down > 0) pnDown(p, dt); else { p.s += p.sp * dt; if (p.s >= p.L) pedTick(p, dt); } }
-      pedSeparate(dt); lifeTick(dt); } };
+      pedSeparate(dt); if (typeof rzTick === 'function') rzTick(dt) /* розмови перехожих (07g-rozmovy.js) теж у симуляції: ped_overlap і ped_crowds перевіряють і тих, хто зупинився поговорити */; lifeTick(dt); } };
     const live = () => PEDS.filter(p => p.g.visible && !p.free && !p.crowd && !p.cop && !(p.inb > 0));
     const spots = []; const u = D.roads.find(r => (r.n || r.name || '') === 'Університетська вулиця');
     if (u) spots.push(['Університетська вулиця (край карти)', u.p.reduce((b, q) => Math.abs(q[1] - 1500) < Math.abs(b[1] - 1500) ? q : b)]);
@@ -517,6 +517,37 @@
         info.ped_sink = { body3d: n3, simple: ns };
         if (P3ok && !n3) add('test_broken', { step: 'pedestrians', error: 'ped_sink: жоден лежачий не отримав 3D-тіла' });
         for (let i = 0; i < 300; i++) K.forEach(p => { if (p.down > 0) pnDown(p, .05); }); } }
+    P.position.copy(pp);
+  });
+
+  /* ===== 6б. Розмови перехожих (owl 23.12: «Добавь больше фраз нпс. Они должны взаимодействовать между собой тоже», src/js/07g-rozmovy.js):
+     фрази без залишків розмітки статі й влазять у хмарку (2 рядки); двоє, що розмовляють, повернуті одне до одного, жестикулює лише той, хто говорить,
+     стоять 0,6–1,6 м, договорюють усі репліки не довше 45 с і йдуть далі; під час тривоги розмов немає. Повний тест — tools/test/rozmovy.mjs */
+  step('rozmovy', () => {
+    const RZ = window.__rz; if (!RZ || !RZ.on) return; const f = RZ.f, PEDS = G.PEDS, bad = (why, v) => add('rozmovy', Object.assign({ why }, v || {}));
+    const c2 = document.createElement('canvas').getContext('2d'); c2.font = 'bold 26px sans-serif'; const W = 384 - 40; let nb = 0;
+    for (const [k, , txt] of RZ.all()) for (const fem of [false, true]) for (const fa of [false, true]) { const s = f.rzG(txt, fem, fa);
+      if (/[{}<>|]/.test(s) && nb++ < 5) bad('у фразі лишилась розмітка статі', { cat: k, text: s });
+      const ws = s.split(' '), l = ['']; for (const w of ws) { const t = l[l.length - 1] ? l[l.length - 1] + ' ' + w : w; if (c2.measureText(t).width > W && l[l.length - 1] && l.length < 2) l.push(w); else l[l.length - 1] = t; }
+      if (l.some(x => c2.measureText(x).width > W + 2) && nb++ < 5) bad('фраза не влазить у хмарку', { cat: k, text: s }); }
+    /* двоє поруч з героєм на тротуарі */
+    const pp = P.position.clone(); const L = PEDS.filter(p => p.g.visible && !p.free && !p.crowd && !p.cop && !p.rz && !(p.down > 0) && !(p.inb > 0) && roadDist(p.g.position.x, p.g.position.z) > .8);
+    let A = null, B = null; for (let i = 0; i < L.length && !A; i++) for (let j = i + 1; j < L.length; j++) { const d = Math.hypot(L[i].g.position.x - L[j].g.position.x, L[i].g.position.z - L[j].g.position.z); if (d > .9 && d < 2.2) { A = L[i]; B = L[j]; break; } }
+    if (!A) { add('test_broken', { step: 'rozmovy', error: 'немає двох перехожих поруч для перевірки розмови' }); return; }
+    P.position.set(A.g.position.x + 6, P.position.y, A.g.position.z + 6);
+    const tick = dt => { for (const p of PEDS) { if (p.free) continue; if (p.g.visible || p.down > 0) pedTick(p, dt); } pedSeparate(dt); f.rzTick(dt); };
+    for (const q of RZ.cv.slice()) f.rzStop(q, 'тест'); const C = f.rzStart(A, B, f.RZD[0].slice(1)); let t = 0, face = 0, gest = 0, far = 0;
+    while (RZ.cv.includes(C) && t < 60) { tick(.1); t += .1; if (t > 4 && RZ.cv.includes(C)) { const d = Math.hypot(A.g.position.x - B.g.position.x, A.g.position.z - B.g.position.z); if (d < .6 || d > 1.6) far++;
+        for (const [p, q] of [[A, B], [B, A]]) { let da = Math.atan2(q.g.position.x - p.g.position.x, q.g.position.z - p.g.position.z) - p.g.rotation.y; da = Math.abs(Math.atan2(Math.sin(da), Math.cos(da))); if (da > .6) face++; }
+        if (!!A.g.userData.talk3 !== !!A.rzSpk || !!B.g.userData.talk3 !== !!B.rzSpk || (A.g.userData.talk3 && B.g.userData.talk3)) gest++; } }
+    const at = { x: r1(A.g.position.x), z: r1(A.g.position.z) };
+    if (C.why !== 'договорили') bad('розмова не дійшла до кінця', Object.assign({ why_end: C.why || 'не закінчилась за 60 с', lines: C.i + '/' + C.L.length, s: r1(t) }, at));
+    if (t > 45) bad('розмова довша 45 с', Object.assign({ s: r1(t) }, at)); if (far > 3) bad('співрозмовники стоять впритул або далеко', Object.assign({ frames: far }, at));
+    if (face > 3) bad('співрозмовники не повернуті одне до одного', Object.assign({ frames: face }, at)); if (gest > 3) bad('жестикулює не той, хто говорить', Object.assign({ frames: gest }, at));
+    const a0 = [A.g.position.x, A.g.position.z]; for (let k = 0; k < 80; k++) tick(.1); if (Math.hypot(A.g.position.x - a0[0], A.g.position.z - a0[1]) < .8 && A.g.visible && !A.rz && !(A.down > 0) && !(A.wait > 0)) bad('після розмови не пішли далі', at);
+    /* тривога: двоє поруч не починають розмову, розмова обривається */
+    const C2 = f.rzStart(A, B, f.RZD[1].slice(1)); const al = G.ALERT.on; G.ALERT.on = true; const n0 = RZ.n.conv; for (let k = 0; k < 30; k++) tick(.1); const left = RZ.cv.length, started = RZ.n.conv - n0; G.ALERT.on = al;
+    if (left || started || (C2 && C2.why !== 'тривога')) bad('розмова під час тривоги', { left, started });
     P.position.copy(pp);
   });
 
