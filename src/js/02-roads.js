@@ -9,6 +9,19 @@ function ribbon(lines,y,mat2,vScale,discs,maxL){const pos=[],uv=[],idx=[];let n=
     const duv=(dx,dz)=>{const acr=-dx*tz+dz*tx,al=dx*tx+dz*tz;uv.push(clean?.25-acr/w*.08:.5-acr/w,(v0+al)/vScale)};const c=n;pos.push(x,yy-.002,z);duv(0,0);n++;for(let s=0;s<=10;s++){const a=s/10*Math.PI*2,dx=Math.cos(a)*w/2,dz=Math.sin(a)*w/2;pos.push(x+dx,yy-.002,z+dz);duv(dx,dz);if(s)idx.push(c,n,n-1);n++}}}}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('normal',new THREE.Float32BufferAttribute(new Float32Array(pos.length).map((v,i)=>i%3===1?1:0),3));g.setIndex(idx);
  let m0=null;for(const gg of drapeGeo(g,maxL||6)){const m=new THREE.Mesh(gg,mat2);m.receiveShadow=true;m.userData.dr=1;scene.add(m);m0=m0||m}return m0}
+/* край дороги (валок снігу й каші взимку, бруд і біла лінія краю влітку) не лежить на чужій проїжджій частині: де дві дороги сходяться під гострим кутом (з'їзд на Благовіщенському майдані, обхід 24.12 №6) або йдуть впритул, смуга краю однієї стрічки лягала світлими зубцями на асфальт іншої. Поза перехрестями (там свій асфальт без розмітки, як 19.12) накриваємо таку смугу чистим асфальтом із середини тієї ж текстури (той самий масштаб зерна) */
+let M_edgeP=null;function edgePatch(){window.__splitAtJ=splitAtJ;/* для тесту edge_on_road */if(typeof roadNM==='undefined')return;const out=[],pos=[],uv=[],idx=[];let n=0;
+ for(const r of D.roads){if(r.t==='service'||!r.w||r.s==='sett')continue;const w=r.w,bw=Math.min(w*.14+.15,2.2),o=w/2-bw/2+.05;
+  for(const[pp,mk]of splitAtJ(r)){if(!mk||pp.length<2)continue;const S=[];
+   for(let i=1;i<pp.length;i++){const a=pp[i-1],b=pp[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<.05)continue;const ux=(b[0]-a[0])/L,uz=(b[1]-a[1])/L,k=Math.max(1,Math.ceil(L));for(let j=(S.length?1:0);j<=k;j++){const t=L*j/k;S.push([a[0]+ux*t,a[1]+uz*t,ux,uz])}}
+   for(const sd of[-1,1]){let run=null;const flush=()=>{if(run&&run.length>1)out.push([run,bw+.1,sd,w]);run=null};
+    for(let i=0;i<S.length;i++){const[x,z,ux,uz]=S[i],px=x-uz*sd*o,pz=z+ux*sd*o;const bad=carEdgeO(px,pz,r)<-.3&&!inCWA(px,pz,0);
+     if(bad){if(!run){run=[];if(i>0)run.push(S[i-1])}run.push(S[i])}else if(run){run.push(S[i]);flush()}}flush()}}}
+ window.__edgeP=out.map(([q,bw,sd,w])=>[q.map(([x,z,ux,uz])=>{const o=w/2-(bw-.1)/2+.05;return[x-uz*sd*o,z+ux*sd*o]}),bw]);if(!out.length)return;
+ for(const[q,bw,sd,w]of out){const oc=w/2-(bw-.1)/2+.05,u0=.5-bw/2/w,u1=.5+bw/2/w;let dist=0;for(let i=0;i<q.length;i++){const[x,z,ux,uz]=q[i];if(i)dist+=Math.hypot(x-q[i-1][0],z-q[i-1][1]);const cx=x-uz*sd*oc,cz=z+ux*sd*oc,hx=-uz*bw/2,hz=ux*bw/2;pos.push(cx+hx,.1,cz+hz,cx-hx,.1,cz-hz);uv.push(u0,dist/9,u1,dist/9);if(i)idx.push(n-2,n,n-1,n-1,n,n+1);n+=2}}
+ if(!M_edgeP)M_edgeP=RMat({map:roadNM,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-16},1,16,0x1c1c1c);
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('normal',new THREE.Float32BufferAttribute(new Float32Array(pos.length).map((v,i)=>i%3===1?1:0),3));g.setIndex(idx);
+ for(const gg of drapeGeo(g,4)){const m=new THREE.Mesh(gg,M_edgeP);m.receiveShadow=true;m.userData.dr=1;scene.add(m)}}
 // перекрёстки: пятно асфальта без разметки (разметка обрывается перед перекрёстком) и скруглённые углы бордюра R≈5 м
 function junctions(roads,y){const arms=new Map();
  const dirFrom=(pts,i,step)=>{let j=i,acc=0,px=pts[i][0],pz=pts[i][1];while(true){const k=j+step;if(k<0||k>=pts.length)break;acc+=Math.hypot(pts[k][0]-pts[j][0],pts[k][1]-pts[j][1]);j=k;if(acc>=6)break}if(j===i)return null;const dx=pts[j][0]-px,dz=pts[j][1]-pz,L=Math.hypot(dx,dz)||1;return{ux:dx/L,uz:dz/L,len:acc}};
