@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru">
-<head><script>window.__BUILD="20261224075326";window.__CITY="city.json?v=642b92c35f";window.__CITYN=3185238</script><link rel="preload" href="city.json?v=642b92c35f" as="fetch" crossorigin="anonymous">
+<head><script>window.__BUILD="20261224103124";window.__CITY="city.json?v=642b92c35f";window.__CITYN=3185238</script><link rel="preload" href="city.json?v=642b92c35f" as="fetch" crossorigin="anonymous">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Харьков. Город</title>
@@ -3358,8 +3358,9 @@ function curb3D(list){const pos=[];const Q=(a,b,c,d)=>pos.push(...a,...b,...c,..
  if(!pos.length)return;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(new Float32Array(pos.length/3*2),2));g.computeVertexNormals();
  for(const gg of drapeGeo(g,6)){gg.computeVertexNormals();const m=new THREE.Mesh(gg,M_curb);m.receiveShadow=true;m.userData.dr=1;scene.add(m)}}
 /* up: грані лицем угору. Без нього трикутники дивляться вниз і з DoubleSide Lambert світить їх як зворотні — лише розсіяне світло, без сонця й тіней (через це газони були майже чорні, 22.12). Газонам up=1; іншим поверхням поки як було (знахідка в tools/test/findings-trees.md) */
+/* плоскі покриття лицем угору (23.12, owl «площади, парковки и вода почти чёрные»): раніше грані дивилися вниз, а нормаль — угору, і DoubleSide Lambert/Phong світив їх як зворотні — лише розсіяне світло від землі, без сонця й тіней. up=-1 — стара (вниз) орієнтація */
 function flat(polys,y,m2,uvScale,uvf,up){const geos=[];const pos=[],uv=[],idx=[];let n=0;for(const p of polys){if(p.length<3)continue;const s=new THREE.Shape(p.map(([x,z])=>new THREE.Vector2(x,-z)));const g=new THREE.ShapeGeometry(s);const a=g.attributes.position.array;const ix=g.index?g.index.array:null;
-  for(let i=0;i<a.length;i+=3){pos.push(a[i],y,-a[i+1]);if(uvf)uv.push(...uvf(a[i],-a[i+1]));else uv.push(a[i]/uvScale,-a[i+1]/uvScale)}if(ix)for(let i=0;i<ix.length;i+=3)if(up)idx.push(ix[i]+n,ix[i+1]+n,ix[i+2]+n);else idx.push(ix[i]+n,ix[i+2]+n,ix[i+1]+n);n+=a.length/3}
+  for(let i=0;i<a.length;i+=3){pos.push(a[i],y,-a[i+1]);if(uvf)uv.push(...uvf(a[i],-a[i+1]));else uv.push(a[i]/uvScale,-a[i+1]/uvScale)}if(ix)for(let i=0;i<ix.length;i+=3)if(up!==-1)idx.push(ix[i]+n,ix[i+1]+n,ix[i+2]+n);else idx.push(ix[i]+n,ix[i+2]+n,ix[i+1]+n);n+=a.length/3}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('normal',new THREE.Float32BufferAttribute(new Float32Array(pos.length).map((v,i)=>i%3===1?1:0),3));g.setIndex(idx);
  m2.side=THREE.DoubleSide;let m0=null;for(const gg of drapeGeo(g,7)){const m=new THREE.Mesh(gg,m2);m.receiveShadow=m2!==M_plain;m.userData.dr=1;scene.add(m);m0=m0||m}return m0}
 
@@ -5135,32 +5136,11 @@ const twigT=canvasTex(256,256,(g,w,h)=>{g.clearRect(0,0,w,h);const r=mulberry(77
   if(WINTER){/* сніг лише на гілочках (біля їхніх кінців), а не в повітрі між ними */for(let i=0;i<140;i++){const t=tips[Math.floor(r()*tips.length)];g.fillStyle='rgba(246,249,252,.85)';g.fillRect(t[0]-1+r()*2,t[1]+r()*2,2,1.2)}}
   else{const pal=LEAF[SEASON];const dens=SEASON==='summer'?9000:SEASON==='spring'?5000:6000;for(let i=0;i<dens;i++){const t=tips[Math.floor(r()*tips.length)];const a=r()*6.28,rd=r()*22;const x=t[0]+Math.cos(a)*rd,y=t[1]+Math.sin(a)*rd;if(x<2||x>w-2||y<2||y>h-2)continue;g.fillStyle=pal[Math.floor(r()*pal.length)];g.beginPath();g.ellipse(x,y,2.2+r()*1.5,1.4+r()*1,r()*3,0,7);g.fill()}}},true);twigT.wrapS=twigT.wrapT=THREE.ClampToEdgeWrapping;
 // ялинова гілка (блакитна/звичайна ялина, як у харківських скверах): провисла гілка з бічними гілочками, густа хвоя різних відтінків, сніг шапками зверху
-const spruceT=canvasTex(256,128,(g,w,h)=>{g.clearRect(0,0,w,h);const r=mulberry(5);const C=['#26362f','#2f4540','#3b5552','#1e2b26','#46605d','#2c3d38'];const y0=h*.42;
- const br=(x,y,x2,y2,wd)=>{g.strokeStyle='#4a3627';g.lineWidth=wd;g.beginPath();g.moveTo(x,y);g.quadraticCurveTo((x+x2)/2,y-4,x2,y2);g.stroke()};
- br(0,y0,w-6,y0+h*.18,3);
- for(let k=0;k<26;k++){const t=k/26,x=t*(w-10),y=y0+t*t*h*.18;const L=(1-t)*46+12;for(const s2 of[-1,1]){const ex=x+L*.7,ey=y+s2*L*.55+L*.25;br(x,y,ex,ey,1.2);
-   for(let m=0;m<26;m++){const u=m/26,px=x+(ex-x)*u,py=y+(ey-y)*u;const nl=(1-u*.5)*(5+r()*4);for(const s3 of[-1,1]){g.strokeStyle=C[Math.floor(r()*C.length)];g.lineWidth=1.1;g.beginPath();g.moveTo(px,py);g.lineTo(px+nl*.6,py+s3*nl+1.5);g.stroke()}}}}
- for(let k=0;k<900;k++){const x=r()*w*.97,t=x/w,y=y0+t*t*h*.18+(r()-.5)*((1-t)*60+10);g.strokeStyle=C[Math.floor(r()*C.length)];g.lineWidth=1;g.beginPath();g.moveTo(x,y);g.lineTo(x+3+r()*3,y+2+r()*2);g.stroke()}
- if(WINTER){for(let k=0;k<70;k++){const t=r(),x=t*(w-14),y=y0+t*t*h*.18;const L=(1-t)*40+10;const sx=x+r()*L*.6,sy=y-(r()*.6)*L*.45;g.fillStyle=`rgba(244,247,250,${.75+r()*.25})`;g.beginPath();g.ellipse(sx,sy,4+L*.18*r()+3,2+r()*2.5,-.15,0,7);g.fill()}}},true);spruceT.wrapS=spruceT.wrapT=THREE.ClampToEdgeWrapping;
-function spruceGeo(seed){const pos=[],uv=[],idx=[];let n=0;const r=mulberry(seed||31);const quad=(ax,ay,az,bx,by,bz,ux,uy,uz)=>{pos.push(ax-ux,ay-uy,az-uz,bx-ux*.35,by-uy*.35,bz-uz*.35,bx+ux*.35,by+uy*.35,bz+uz*.35,ax+ux,ay+uy,az+uz);uv.push(0,0,1,0,1,1,0,1);idx.push(n,n+1,n+2,n,n+2,n+3);n+=4};
- const H=10+r()*4,base=.6+r()*.8,lean=(r()-.5)*.12;let y=base;while(y<H-.3){const t=(y-base)/(H-base);const R=Math.pow(1-t,.92)*(2.5+r()*.5)+.18+(r()-.5)*.25;const k=Math.max(3,Math.round(4+R*1.6+(r()-.5)*2));const off=r()*6.28;
-  for(let i=0;i<k;i++){if(r()<.12&&t<.8)continue;const a=off+i/k*Math.PI*2+(r()-.5)*.5;const c=Math.cos(a),s2=Math.sin(a);const L=R*(.75+r()*.4);const droop=t<.35?(.45+r()*.2):t<.7?(.25+r()*.15):(-.05+r()*.15);
-   const ex=c*L+lean*y,ez=s2*L,ey=y-L*droop;const w=.38+R*.18;const ax=lean*y;quad(ax,y,0,ex,ey,ez,-s2*w,0,c*w);quad(ax,y,0,ex,ey,ez,0,w*.75,0)}
-  y+=.32+r()*.3}
- // верхівка
- quad(lean*H,H-.6,0,lean*H,H+.5,0,.18,0,0);quad(lean*H,H-.6,0,lean*H,H+.5,0,0,0,.18);
- const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();
- const G={pos:[],nor:[],col:[],idx:[],c:[.24,.18,.14]};cylSeg(G,0,0,0,lean*H,H,0,.26,.03,6);return{cards:g,wood:geoFrom(G)}}
-// плакуче дерево (як на бульварі Бурсацького узвозу): штамб ~2 м, з верхівки — пасма гілок, що звисають майже до землі; взимку — золотаво-бурі, зі снігом
-function weepGeo(){const G={pos:[],nor:[],col:[],idx:[],c:[.29,.22,.16]};cylSeg(G,0,0,0,0,2.2,0,.11,.08,6);const r=mulberry(9);
- for(let k=0;k<30;k++){const a=k/30*Math.PI*2+r()*.2,R0=.25+r()*.25,R1=1.1+r()*.5;let px=0,py=2.2,pz=0;const pts=[[Math.cos(a)*R0,2.5+r()*.3],[Math.cos(a)*R1*.8,2.75+r()*.2],[Math.cos(a)*R1,2.3],[Math.cos(a)*(R1+.1),1.4],[Math.cos(a)*(R1+.15),.55+r()*.3]];
-  G.c=k%3?[.58,.45,.24]:[.5,.38,.2];for(const[rx,y]of pts){const nx=rx,nz=Math.sin(a)*Math.abs(rx/Math.cos(a)||0);const qx=Math.cos(a)*Math.abs(rx),qz=Math.sin(a)*Math.abs(rx);cylSeg(G,px,py,pz,qx,y,qz,.025,.018,4);px=qx;py=y;pz=qz}
-  if(WINTER&&k%2){G.c=[.95,.96,.97];cylSeg(G,Math.cos(a)*R1*.8,2.79,Math.sin(a)*R1*.8,Math.cos(a)*R1,2.36,Math.sin(a)*R1,.022,.016,4)}}
- return geoFrom(G)}
-function plantTrees(TP){const wm=new THREE.MeshLambertMaterial({vertexColors:true}),cm=WINTER?new THREE.MeshLambertMaterial({map:twigT,alphaTest:.03,side:THREE.DoubleSide,transparent:true,depthWrite:false,opacity:.92}):new THREE.MeshLambertMaterial({map:twigT,alphaTest:.35,side:THREE.DoubleSide,transparent:false})/* взимку гілочки напівпрозорі: здалеку голі крони — тонка сіро-бура сітка, крізь яку видно небо, а не суцільні бурі «кулі» (alphaTest на дрібних mip-рівнях заливав крону) */,SG=[spruceGeo(31),spruceGeo(77),spruceGeo(123)],EZ=ezTrees(cm),spm=new THREE.MeshLambertMaterial({map:spruceT,alphaTest:.4,side:THREE.DoubleSide});
+/* старі ялини (картки з хвоєю) і плакучі (голі дуги) замінені на EZ-Tree, 23.12 — див. 06a */
+function plantTrees(TP){const wm=new THREE.MeshLambertMaterial({vertexColors:true}),cm=WINTER?new THREE.MeshLambertMaterial({map:twigT,alphaTest:.03,side:THREE.DoubleSide,transparent:true,depthWrite:false,opacity:.92}):new THREE.MeshLambertMaterial({map:twigT,alphaTest:.35,side:THREE.DoubleSide,transparent:false})/* взимку гілочки напівпрозорі: здалеку голі крони — тонка сіро-бура сітка, крізь яку видно небо, а не суцільні бурі «кулі» (alphaTest на дрібних mip-рівнях заливав крону) */,EZ=ezTrees(cm);
  const groups=[[],[],[],[],[],[],[],[]];TP.forEach((tq)=>{const[x,z]=tq;const h=Math.abs(Math.round(x*13+z*7));const isSpr=!!tq.spr;/* ялини — лише там, де вони є на фото (сад Шевченка); дерева OSM без виду — листяні */  const q0=[x,z,rr()*Math.PI*2,tq.big?1.25+rr()*.55:.78+rr()*.16];/* дерева OSM — середні (висота/крона в OSM не вказані) */if(tq.weep){q0[3]=.9+rr()*.25;groups[7].push(q0);return}if(isSpr&&RP&&roadDist(x,z)<3.4){groups[h%4].push(q0);return}groups[isSpr?4+(h%3):h%4].push(q0)});
  const TGP=[];groups.forEach((L,gi)=>{if(!L.length)return;const set=(im)=>{im.userData.tg=gi;(TGP[gi]||(TGP[gi]=[])).push(im);L.forEach((q,i)=>{DM.position.set(q[0],0,q[1]);DM.rotation.set(0,q[2],0);DM.scale.setScalar(q[3]);DM.updateMatrix();im.setMatrixAt(i,DM.matrix)});im.castShadow=true;im.receiveShadow=true;scene.add(im)};
-  if(gi===7){const wg=weepGeo();set(new THREE.InstancedMesh(wg,wm,L.length));return}if(gi>=4){const sg=SG[gi-4];set(new THREE.InstancedMesh(sg.wood,wm,L.length));const sc=new THREE.InstancedMesh(sg.cards,spm,L.length);set(sc);return}/* листяні — EZ-Tree (06a): кора й листя (узимку — гілки зі снігом і сітка гілочок) */for(const e of EZ[gi]){const im=new THREE.InstancedMesh(e.geo,e.mat,L.length);set(im);im.castShadow=e.shadow;im.userData.lod=e.lod}});treeImpostors(TGP);/* текстури кори й листя вантажаться після старту — знімки далеких дерев переробляємо, коли вони прийшли */if(EZT.ok<EZT.n)EZT.cb.push(()=>treeImpostors(TGP,true))}
+  /* усі види — EZ-Tree (06a): 0–3 листяні (узимку — гілки зі снігом і сітка гілочок), 4–6 ялини (хвоя й узимку, зі снігом), 7 плакучі (23.12) */for(const e of EZ[gi]){const im=new THREE.InstancedMesh(e.geo,e.mat,L.length);set(im);im.castShadow=e.shadow;im.userData.lod=e.lod}});treeImpostors(TGP);/* текстури кори й листя вантажаться після старту — знімки далеких дерев переробляємо, коли вони прийшли */if(EZT.ok<EZT.n)EZT.cb.push(()=>treeImpostors(TGP,true))}
 /* далекі дерева (22.12, тормоза: дерева давали половину трикутників кадру, ~0,84 млн з 1,96 далі 150 м). На старті кожен вид дерева (4 голі/листяні, 3 ялини, плакуче)
    «фотографується» збоку в текстуру 256×256 — з гілками, снігом і гілочками/листям, без освітлення (лише власний колір). Далі TIMP_D дерево — одна площина з цим знімком,
    повернута до камери навколо вертикалі (не нахиляється); світло й туман на ній — як у сцені, тінь не кидає (карта тіней сонця покриває лише ~95 м навколо героя). */
@@ -5554,13 +5534,32 @@ const EZT={tex:{},n:0,ok:0,cb:[]};
 function ezTex(f){if(EZT.tex[f])return EZT.tex[f];EZT.n++;const done=()=>{EZT.ok++;if(EZT.ok===EZT.n)for(const c of EZT.cb.splice(0))c()};
  const t=new THREE.TextureLoader().load('models/trees/'+f,done,undefined,done);t.encoding=THREE.sRGBEncoding;t.anisotropy=MOB?2:4;EZT.tex[f]=t;return t}
 /* висота виду (м, без масштабу інстансу: середні 0,78–0,94, великі 1,25–1,8) */
-const EZK=[{p:'Oak Medium',seed:4021,leaf:'lipa-1',H:12,tint:0xb5c4a0},{p:'Ash Medium',seed:771,leaf:'klen-1',H:12.5,tint:0xa9b996},{p:'Aspen Medium',seed:9113,leaf:'topol-1',H:14,tint:0xb3c2a2},{p:'Oak Medium',seed:5310,leaf:'lipa-2',H:10.5,tint:0xa8b896}];
+const EZK=[{p:'Oak Medium',seed:4021,leaf:'lipa-1',H:12,tint:0xb5c4a0},{p:'Ash Medium',seed:771,leaf:'klen-1',H:12.5,tint:0xa9b996},{p:'Aspen Medium',seed:9113,leaf:'topol-1',H:14,tint:0xb3c2a2},{p:'Oak Medium',seed:5310,leaf:'lipa-2',H:10.5,tint:0xa8b896},
+ /* 4–6: ялини (23.12, owl «ели старые»): пресет Pine Small EZ-Tree (з трьох пресетів Pine лише він конусом із гілками від землі, як ялини саду Шевченка; Medium і Large — розріджена сосна), три сіди, хвоя — гілочка-лапка з голками на canvas (взимку зі снігом), хвоя й узимку лишається */
+ {p:'Pine Small',seed:13977,leaf:'ndl',H:11,tint:0xffffff,ever:1},{p:'Pine Small',seed:44166,leaf:'ndl',H:13.5,tint:0xf2f6f0,ever:1},{p:'Pine Small',seed:11744,leaf:'ndl',H:8.5,tint:0xf6f2ea,ever:1},
+ /* 7: плакучі (бульвар Бурсацького узвозу, фото 2020 — невисокі, «парасольки» щеплених в'язів, як і старі): стовбур ~2,5 м, гілки дугою вгору й звисають майже до землі; улітку листя, узимку голі гілки зі снігом */
+ {p:'Oak Medium',seed:2207,leaf:'lipa-2',H:4.3,tint:0xb0bf98,weep:1}];
+/* хвоя: лапка ялини — стебло знизу вгору (як гілочки листя в models/trees), бічні гілочки, голки обабіч; узимку грудки снігу */
+const EZC={};
+function ezCanvasLeaf(k){if(EZC[k])return EZC[k];const r=mulberry(17);const t=canvasTex(256,256,(g,w,h)=>{g.clearRect(0,0,w,h);const C=['#203a2b','#28452f','#2f5136','#1b3124','#3a5d3f','#24402d'];
+  const ndl=(x,y,a,L)=>{g.strokeStyle=C[Math.floor(r()*C.length)];g.lineWidth=1.6;g.beginPath();g.moveTo(x,y);g.lineTo(x+Math.cos(a)*L,y+Math.sin(a)*L);g.stroke()};
+  const twig=(x0,y0,x1,y1,L0,wd)=>{g.strokeStyle='#4a3a2a';g.lineWidth=wd;g.beginPath();g.moveTo(x0,y0);g.lineTo(x1,y1);g.stroke();const a=Math.atan2(y1-y0,x1-x0),n=Math.round(Math.hypot(x1-x0,y1-y0)/2.2);
+   for(let i=0;i<n;i++){const u=i/n,x=x0+(x1-x0)*u,y=y0+(y1-y0)*u,L=L0*(1-u*.45)*(.8+r()*.4);for(const sd of[-1,1])ndl(x,y,a+sd*(.85+r()*.35)-.25*Math.sign(Math.cos(a))*0,L)}};
+  twig(w/2,h-2,w/2+(r()-.5)*10,8,15,3);
+  for(let j=0;j<7;j++){const y=h-30-j*30,sd=j%2?1:-1,L=(1-j/8)*70+18;twig(w/2,y,w/2+sd*L,y-L*.75,11,1.6);twig(w/2,y-10,w/2-sd*L*.8,y-10-L*.7,10,1.4)}
+  for(let i=0;i<1400;i++){const x=w/2+(r()-.5)*w*.78*(1-(1-r())*.2),y=10+r()*(h-28);if(Math.abs(x-w/2)>(h-y)*.55+14)continue;ndl(x,y,-Math.PI/2+(r()-.5)*1.8,6+r()*5)}
+  if(WINTER)for(let i=0;i<46;i++){const y=14+r()*(h-40),x=w/2+(r()-.5)*Math.min(w*.8,(h-y)*1.1+20);g.fillStyle=`rgba(242,246,250,${.8+r()*.2})`;g.beginPath();g.ellipse(x,y,5+r()*9,2.5+r()*3,(r()-.5)*.5,0,7);g.fill()}},true);
+
+ t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;return EZC[k]=t}
 function ezKind(k){const o=EZTree.loadPreset(k.p);o.seed=k.seed;
+ if(k.weep){/* плакуче: короткий стовбур, гілки під силою донизу (тонкі звисають), довгі звислі пагони */o.branch.levels=2;o.branch.length={0:6,1:4,2:2.5};o.branch.radius={0:.6,1:.42,2:.5};o.branch.start={1:.7,2:.15};o.branch.angle={1:72,2:28};o.branch.children={0:8,1:7};o.branch.force={direction:{x:0,y:-1,z:0},strength:.03};o.branch.gnarliness={0:.02,1:.12,2:.06};o.leaves.start=.08;o.branch.gnarliness={0:.03,1:.1,2:.08,3:.05};o.branch.taper={0:.75,1:.7,2:.7,3:.7}}
  /* менше кілець і граней (дерево бачимо не ближче кількох метрів), менше, але більших пучків листя (у текстурі гілочка з 5–9 листками) */
  o.branch.sections={0:7,1:4,2:3,3:1};o.branch.segments={0:7,1:5,2:3,3:3};
- o.leaves.count=Math.max(4,Math.round(o.leaves.count*.12));o.leaves.size*=1.6;/* пучків менше, ніж у пресеті, і більші; при 1,6 крона має просвіти (знімок здалеку не «куля», trees_far cov 0,86–0,93) */o.leaves.sizeVariance=.45;
- if(WINTER){/* зима: замість листя — сітка гілочок; менша, щоб крона не була суцільною (trees_far cov) і не скидалася на хвою */o.leaves.count=Math.max(2,Math.round(o.leaves.count*.5));o.leaves.size*=.95;o.leaves.start=.35}
- /* два рівні: ближче TIMP_N — повний, до TIMP_D — кожне друге кільце, менше граней, без найтонших гілок, кожен третій пучок (більший, одна площина) — ~1 тис. трикутників на дерево замість ~5 тис. */const t=new EZTree.Tree(o),g=t.createGeometry({}),m=t.createGeometry({sectionStride:2,segmentFactor:.6,leafStride:3,leafScale:2,billboard:'single',maxLevel:2});g.branches.computeBoundingBox();const s=k.H/g.branches.boundingBox.max.y;for(const q of[g.branches,g.leaves,m.branches,m.leaves])q.scale(s,s,s);
+ if(k.ever){/* хвоя: пресет Pine — лапки густіше, ніж листяні пучки (крона ялини щільна), розмір лапки ~1,4 м */o.leaves.count=12;o.leaves.size=2.3;/* підібрано на стенді 23.12: густа крона, ~6 тис. трикутників на ближньому рівні (24×1,7 — 10,5 тис. і на вигляд те саме) *//* ель, не сосна: гілки від самого низу; лапок менше й вони більші, гілки тонкі — 3 кільця по 3 грані (ближній рівень ~4 тис. трикутників, як листяні: «Тормоза») */o.branch.start[1]=.03;o.branch.sections[1]=3;o.branch.segments[1]=3}else{o.leaves.count=Math.max(4,Math.round(o.leaves.count*.12));o.leaves.size*=1.6;/* пучків менше, ніж у пресеті, і більші; при 1,6 крона має просвіти (знімок здалеку не «куля», trees_far cov 0,86–0,93) */o.leaves.sizeVariance=.45;
+ if(WINTER){/* зима: замість листя — сітка гілочок; менша, щоб крона не була суцільною (trees_far cov) і не скидалася на хвою */o.leaves.count=Math.max(2,Math.round(o.leaves.count*.5));o.leaves.size*=.95;o.leaves.start=.35}}
+ if(k.weep&&!WINTER){/* густіша «завіса» з менших пучків */o.leaves.count=Math.max(8,Math.round(o.leaves.count*1.3));o.leaves.size*=.38}
+ if(MOB&&(k.ever||k.weep)){/* телефон: лапок/пучків менше й вони більші — ялини й плакучі вміщаються в «Тормоза» 1,5 млн (23.12) */o.leaves.count=Math.max(4,Math.round(o.leaves.count*.45));o.leaves.size*=1.35;if(k.weep)o.branch.children={0:7,1:5};if(k.ever){o.branch.children[0]=Math.round(o.branch.children[0]*.7);o.leaves.size*=1.1}}
+ /* два рівні: ближче TIMP_N — повний, до TIMP_D — кожне друге кільце, менше граней, без найтонших гілок, кожен третій пучок (більший, одна площина) — ~1 тис. трикутників на дерево замість ~5 тис. */const t=new EZTree.Tree(o),g=t.createGeometry({}),m=t.createGeometry({sectionStride:2,segmentFactor:.6,leafStride:3,leafScale:2,billboard:'single',maxLevel:2});g.branches.computeBoundingBox();const s=k.H/g.branches.boundingBox.max.y;const sx=s*(k.ever?.75:1);/* ялина вужча за пресет: при висоті 11 м основа ~6 м, а не ~8 (стенд 23.12; ялини саду Шевченка ростуть тісно — ширші зливалися в стіну) */for(const q of[g.branches,g.leaves,m.branches,m.leaves])q.scale(sx,s,sx);
  if(WINTER){/* сніг лежить на верхніх боках гілок (не на стовбурі): частка за нахилом нормалі, з плямами */for(const G of[g.branches,m.branches]){const n=G.attributes.normal,p=G.attributes.position,a=new Float32Array(n.count);
   for(let i=0;i<n.count;i++){const y=n.getY(i),h=p.getY(i);const u=Math.min(1,Math.max(0,(y-.18)/.4));a[i]=u*u*(3-2*u)*(h>2.2?1:0)*(.75+.25*Math.sin(p.getX(i)*7.1+p.getZ(i)*5.3))}G.setAttribute('aSnow',new THREE.BufferAttribute(a,1))}}
  return{near:g,mid:m}}
@@ -5572,11 +5571,11 @@ function ezBark(){if(EZM.bark)return EZM.bark;const t=ezTex('bark.jpg');t.wrapS=
   sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vSnow;').replace('#include <map_fragment>','#include <map_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.89,.93),vSnow);')};m.customProgramCacheKey=()=>'ezBarkSnow'}
  return EZM.bark=m}
 /* листя: двобічне, але світло — за «округлими» нормалями крони з обох боків (інакше тильний бік пучка темний і крона в плямах) */
-function ezLeaf(k){const key='leaf'+k.leaf;if(EZM[key])return EZM[key];const m=LIN(new THREE.MeshLambertMaterial({map:ezTex(k.leaf+'.png'),color:k.tint,alphaTest:.5,side:THREE.DoubleSide}));
+function ezLeaf(k){const key='leaf'+k.leaf;if(EZM[key])return EZM[key];const m=LIN(new THREE.MeshLambertMaterial({map:k.ever?ezCanvasLeaf(k.leaf):ezTex(k.leaf+'.png'),color:k.tint,alphaTest:.5,side:THREE.DoubleSide}));
  m.onBeforeCompile=function(sh){THREE.Material.prototype.onBeforeCompile.call(this,sh);sh.fragmentShader=sh.fragmentShader.replace('( gl_FrontFacing ) ? vIndirectFront : vIndirectBack','vIndirectFront').replace('( gl_FrontFacing ) ? vLightFront : vLightBack','vLightFront')};m.customProgramCacheKey=()=>'ezLeaf';
  return EZM[key]=m}
 /* для plantTrees: [{geo,mat,shadow,lod}] на кожен вид 0..3; lod 0 — ближче TIMP_N, 1 — від TIMP_N до TIMP_D (тінь кидає лише ближній рівень) */
-function ezTrees(twigMat){return EZK.map(k=>{const G=ezKind(k),lm=WINTER?twigMat:ezLeaf(k);return[{geo:G.near.branches,mat:ezBark(),shadow:true,lod:0},{geo:G.near.leaves,mat:lm,shadow:!WINTER,lod:0},{geo:G.mid.branches,mat:ezBark(),shadow:false,lod:1},{geo:G.mid.leaves,mat:lm,shadow:false,lod:1}]})}
+function ezTrees(twigMat){return EZK.map(k=>{const G=ezKind(k),lm=WINTER&&!k.ever?twigMat:ezLeaf(k);/* плакуче взимку — лише голі звислі гілки зі снігом (сітка гілочок робила з нього бурий клубок) */if(WINTER&&k.weep)return[{geo:G.near.branches,mat:ezBark(),shadow:true,lod:0},{geo:G.mid.branches,mat:ezBark(),shadow:false,lod:1}];return[{geo:G.near.branches,mat:ezBark(),shadow:!(MOB&&k.ever)/* телефон: гілки ялини сховані під лапками, тінь дають лапки */,lod:0},{geo:G.near.leaves,mat:lm,shadow:!WINTER,lod:0},{geo:G.mid.branches,mat:ezBark(),shadow:false,lod:1},{geo:G.mid.leaves,mat:lm,shadow:false,lod:1}]})}
 /*@@MOD:06k-klochk@@*/
 /* ===== Клочківська (owl 22.12): Благовіщенський собор, Гостиний двір 5 поверхів, флагшток 101 м =====
    Собор: owl 22.12 «Благовещенский собор не особо вообще похож» — частини OSM без min_height малювалися циліндрами з вікнами від землі (рожева «вежа»).
@@ -7928,12 +7927,14 @@ const mini=$('mini').getContext('2d');let BMP=null;
 function bakeMap(){const X0=BX1-10,Z0=BZ1-10,WW=BX2-BX1+20,HH=BZ2-BZ1+20;/* iOS Safari: полотно не більше ~16,7 Мпікс — інакше порожнє або виняток */const s=Math.min(2.2,Math.sqrt((MOB?9e6:15e6)/(WW*HH)));const c=document.createElement('canvas');c.width=Math.ceil(WW*s);c.height=Math.ceil(HH*s);const g=c.getContext('2d');g.scale(s,s);g.translate(-X0,-Z0);g.fillStyle='#e4e7ea';g.fillRect(X0,Z0,WW,HH);
  const path=p=>{g.beginPath();p.forEach(([x,z],i)=>i?g.lineTo(x,z):g.moveTo(x,z))};const poly=(p,f)=>{path(p);g.closePath();g.fillStyle=f;g.fill()};
  for(const a of D.areas){const col={park:'#c3dcb6',grass:'#b8d6a8',wood:'#9fc893',plaza:'#d3d6da',square:'#cfd2d6',sett:'#c9ccd1',water:'#8fc4e4',parking:'#c9cdd1',pitch:'#acd0a6',flower:'#d6c6e0',monument:'#a9a9a9'}[a.t];if(col)poly(a.p,col)}
+ /* русло Лопані: OSM-полігон води обривається на z≈1233, далі вода добудована між набережними (03 rvExtend) — на мапі теж вода до краю (owl 23.12 «Русло почему-то закончилось») */if(typeof RV!=='undefined'&&RV&&RV.p)poly(RV.p,'#8fc4e4');
  g.lineCap='round';g.lineJoin='round';for(const p of D.paths){g.strokeStyle='#f6f3ea';g.lineWidth=p.t==='pedestrian'?6:2.4;path(p.p);g.stroke()}
  const RW=r=>Math.max(6,r.w*1.15);for(const r of D.roads){g.strokeStyle='#9aa1a8';g.lineWidth=RW(r)+2.5;path(r.p);g.stroke()}
  for(const r of D.roads){g.strokeStyle=r.t==='primary'||r.t==='secondary'?'#fff3c4':'#ffffff';g.lineWidth=RW(r);path(r.p);g.stroke()}
  for(const r of D.rails){g.strokeStyle='rgba(90,90,100,.6)';g.lineWidth=1.2;g.setLineDash([3,3]);path(r);g.stroke();g.setLineDash([])}
  for(const o of POLYS){if(o.tree||o.name==='car'||o.name==='stop'||o.name==='fountain')continue;poly(o.p,'#bfae94')}g.strokeStyle='#8f7c63';g.lineWidth=.7;for(const o of POLYS){if(o.tree||o.name==='car'||o.name==='stop'||o.name==='fountain')continue;path(o.p);g.closePath();g.stroke()}
  BMP={c,s,X0,Z0,WW,HH}}
+window.__bmp=()=>{if(!BMP)bakeMap();return BMP};/* для автотесту river_map */
 function drawMini(tp){const g=mini,s=1.35,c=190;g.save();g.clearRect(0,0,380,380);g.beginPath();g.arc(c,c,c,0,7);g.clip();g.fillStyle='#e8ecef';g.fillRect(0,0,380,380);
  g.translate(c,c);g.rotate(camYaw+Math.PI);g.scale(s,s);g.translate(-tp.x,-tp.z);if(BMP)g.drawImage(BMP.c,BMP.X0,BMP.Z0,BMP.WW,BMP.HH);
  Z.forEach(q=>{if(q.metro){g.fillStyle='#d3262e';g.fillRect(q.x-4,q.z-4,8,8)}});if(KWst){for(const sh of KW.SHELTERS){if(!sh.inMap)continue;const p=kwXZ(sh.lat,sh.lng);g.fillStyle='#1f6fd1';g.beginPath();g.arc(p.x,p.z,7,0,7);g.fill();g.strokeStyle='#fff';g.lineWidth=2;g.stroke()}for(const l of KW.LANDMARKS){if(!l.inMap)continue;const p=kwXZ(l.lat,l.lng);g.save();g.translate(p.x,p.z);g.rotate(Math.PI/4);g.fillStyle='#f29a05';g.fillRect(-5,-5,10,10);g.restore()}}
