@@ -86,12 +86,13 @@ function baseH(p){if(p._bh!=null)return p._bh;const a=THmin(p),b=THmax(p);let f=
  /* по середній відмітці тротуару вздовж фасаду: на схилі вітрини йдуть від тротуару, без суцільного цоколя */const fr=(f>-1e9?f:bf>-1e9&&best<25?bf:Math.min(b,a+.9))+(f>-1e9?.05:best<25?.2:0);/* якщо тротуар нижчий за землю під будинком — будинок стає на рівень тротуару (задня стіна йде в ґрунт), без цоколя над вулицею */const lo=f>-1e9?Math.min(a,f+.05):a;return p._bh=Math.max(lo,Math.min(fr,f>-1e9?b+.6:a+2.2,b+.6))/* головний фасад на рівні вулиці навіть на крутому схилі; цоколь — з боку спуску */}
 function THmax(p){let m=-1e9;for(const[x,z]of p)m=Math.max(m,TH(x,z));return m}
 // накидываем плоскую геометрию на рельеф: дробим треугольники до maxL метров и поднимаем вершины
-function drapeGeo(g,maxL){if(!HG)return[g];const P0=g.attributes.position.array,U0=g.attributes.uv?g.attributes.uv.array:null,I0=g.index?g.index.array:null;const nT=I0?I0.length/3:P0.length/9;const M2=maxL*maxL;
+const MCLIP=window.__MCLIP={n:0};function drapeGeo(g,maxL){if(!HG)return[g];const MH=typeof metroHoles==='function'?metroHoles():[];const P0=g.attributes.position.array,U0=g.attributes.uv?g.attributes.uv.array:null,I0=g.index?g.index.array:null;const nT=I0?I0.length/3:P0.length/9;const M2=maxL*maxL;
  let out=new Float32Array(Math.max(1024,nT*45)),on=0;const push=(x,y,z,u,v)=>{if(on+5>out.length){const o2=new Float32Array(out.length*2);o2.set(out);out=o2}out[on++]=x;out[on++]=y;out[on++]=z;out[on++]=u;out[on++]=v};
  const S=[];// стек треугольников: 15 чисел
  for(let t=0;t<nT;t++){const ks=I0?[I0[t*3],I0[t*3+1],I0[t*3+2]]:[t*3,t*3+1,t*3+2];const T=[];let bad=false;for(const k of ks){const x=P0[k*3],y=P0[k*3+1],z=P0[k*3+2];if(!isFinite(x)||!isFinite(z)){bad=true;break}T.push(x,y,z,U0?U0[k*2]:0,U0?U0[k*2+1]:0)}if(bad)continue;S.push(T);
-  let guard=0;while(S.length){const q=S.pop();if(++guard>20000){S.length=0;break}const ab=(q[0]-q[5])**2+(q[2]-q[7])**2,bc=(q[5]-q[10])**2+(q[7]-q[12])**2,ca=(q[10]-q[0])**2+(q[12]-q[2])**2;const mx=Math.max(ab,bc,ca);
-   if(mx<=M2){for(let k=0;k<15;k+=5)push(q[k],q[k+1],q[k+2],q[k+3],q[k+4]);continue}
+  let guard=0;while(S.length){const q=S.pop();if(++guard>40000){S.length=0;break}const ab=(q[0]-q[5])**2+(q[2]-q[7])**2,bc=(q[5]-q[10])**2+(q[7]-q[12])**2,ca=(q[10]-q[0])**2+(q[12]-q[2])**2;const mx=Math.max(ab,bc,ca);
+   /* біля прорізу входу в метро — дрібніше (≤ 0,3 м) і без трикутників усередині прорізу: інакше плитка, натягнута великими трикутниками, на схилі виходила вище маски і закривала сходинки (owl 24.12) */let hz=null;if(MH.length){const x0=Math.min(q[0],q[5],q[10]),x1=Math.max(q[0],q[5],q[10]),z0=Math.min(q[2],q[7],q[12]),z1=Math.max(q[2],q[7],q[12]);for(const h of MH)if(x1>h.x-4&&x0<h.x+4&&z1>h.z-4&&z0<h.z+4){hz=h;break}}
+   if(mx<=M2&&!(hz&&mx>.09)){if(hz){const cx=(q[0]+q[5]+q[10])/3,cz=(q[2]+q[7]+q[12])/3;if(MH.some(h=>inMetroHole(h,cx,cz,0))){MCLIP.n++;continue}}for(let k=0;k<15;k+=5)push(q[k],q[k+1],q[k+2],q[k+3],q[k+4]);continue}
    const A=mx===ab?0:mx===bc?5:10,B=(A+5)%15,C=(A+10)%15;const m=[];for(let k=0;k<5;k++)m.push((q[A+k]+q[B+k])/2);const pa=q.slice(A,A+5),pb=q.slice(B,B+5),pc=q.slice(C,C+5);
    S.push(pa.concat(m,pc),m.concat(pb,pc))}}
  // раскладываем треугольники по клеткам 160 м, чтобы невидимое не рисовалось

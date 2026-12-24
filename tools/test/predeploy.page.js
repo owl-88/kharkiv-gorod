@@ -453,6 +453,37 @@
     if (!masks) add('test_broken', { step: 'ground_layers', error: 'не знайдено масок входів у метро' });
     /* знімок згори (орто, 1 м/піксель) цього бага не ловив і на старій версії (0 пікселів за 8 хв) — трикутники видно лише під кутом із висоти героя, тож охороняє саме порядок шарів вище */
   });
+  /* ---- metro_entry (owl 24.12: «Должен быть нормальный вход, а не темное пятно или плитка..»; «В случае с метро держпром просто сразу двери вестибюля харьковского метро, без спуска и туннеля»).
+     Кожен вхід у метро на карті: (1) сходинки є (≥12 позначених mstep); (2) маска прорізу малюється раніше за всю землю — спуск не замурований; (3) унизу світло (≥3 світних деталей mlit: світильники, скло дверей) і немає темної плями — однотонної деталі без світла майже чорного кольору;
+     (4) уступ між тротуаром і верхньою сходинкою закритий гранітом (mtop); (5) у плитці, доріжках і тротуарах (drapeGeo) вирізано проріз точно там, де спуск, і з тим самим кутом (плитка доріжки майдану закривала перші сходинки збоку). «Держпром»: у порталі скляні двері вестибюля (mdoor ≥ 8), жодної сходинки вниз і жодної майже чорної деталі. ---- */
+  step('metro_entry', () => {
+    const r1 = v => Math.round(v * 10) / 10, C = new THREE.Color(), hs = {}; let minG = Infinity, n = 0;
+    scene.traverse(o => { if (o.isMesh && o.userData && o.userData.ly !== undefined) minG = Math.min(minG, o.renderOrder); });
+    const MH = window.__MHOLES || null, clip = window.__MCLIP; if (!MH) add('test_broken', { step: 'metro_entry', error: 'нема списку прорізів (__MHOLES)' }); if (!clip || !clip.n) add('test_broken', { step: 'metro_entry', error: 'у плитці й доріжках не вирізано жодного прорізу метро (__MCLIP)' });
+    const V = new THREE.Vector3(); scene.updateMatrixWorld(true);
+    /* темна пляма: незасвічувана деталь (MeshBasic, не світло) темна в sRGB — як стара чорна площина 0x07080a в кінці спуску; або велика (> 4 м²) майже чорна освітлювана деталь — як чорна ніша порталу «Держпрому» 0x1a1c1f. Дрібні чорні поручні й балясини не рахуються */
+    const dark = q => { const m = q.material; if (!m || Array.isArray(m) || m.colorWrite === false || !m.color || q.userData.mlit || q.userData.mdoor) return false; C.copy(m.color); if (m.emissive) C.add(m.emissive); C.convertLinearToSRGB(); C.getHSL(hs);
+      if (m.type === 'MeshBasicMaterial') return !m.map && hs.l < .25; const sc = [q.scale.x, q.scale.y, q.scale.z].sort((a, b) => b - a); return hs.l < .13 && sc[0] * sc[1] > 4; };
+    scene.traverse(g => { if (!g.userData || !g.userData.metroE) return; n++; const nm = String(g.userData.metroE), x = r1(g.position.x), z = r1(g.position.z);
+      let st = 0, lit = 0, dk = 0, mk = null; g.traverse(q => { if (!q.isMesh) return; if (q.userData.mstep) st++; if (q.userData.mlit) lit++; if (q.material && q.material.colorWrite === false) mk = q; else if (dark(q)) dk++; });
+      if (st < 12) add('metro_entry', { where: nm, why: 'сходинок униз лише ' + st, x, z });
+      let tp = 0; g.traverse(q => { if (q.isMesh && q.userData.mtop) tp++; }); if ((g.userData.mtopH || 0) > .1 && !tp) add('metro_entry', { where: nm, why: 'тротуар вищий за верхню сходинку на ' + r1(g.userData.mtopH) + ' м, а уступ нічим не закритий (плитка висить над сходами)', x, z });
+      if (!mk) add('metro_entry', { where: nm, why: 'нема прорізу (маски) — вхід замурований', x, z });
+      else if (!(mk.renderOrder < minG)) add('metro_entry', { where: nm, why: 'проріз малюється після землі — спуск замурований плиткою чи снігом', x, z });
+      if (lit < 3) add('metro_entry', { where: nm, why: 'унизу темно: світних деталей ' + lit, x, z });
+      if (dk) add('metro_entry', { where: nm, why: 'темна пляма: майже чорних деталей ' + dk, x, z });
+      if (MH) { const ok = MH.some(h => Math.hypot(h.x - g.position.x, h.z - g.position.z) < .2 && Math.abs(Math.atan2(Math.sin(h.a - g.rotation.y), Math.cos(h.a - g.rotation.y))) < .01); if (!ok) add('metro_entry', { where: nm, why: 'проріз у плитці й доріжках не вирізаний там, де спуск (плитка закриває сходинки)', x, z }); }
+    });
+    const d = window.__DRZ; let dr = 0, dst = 0, ddk = 0;
+    if (!d) add('test_broken', { step: 'metro_entry', error: 'нема порталу «Держпрому» (__DRZ)' });
+    else { d.traverse(q => { if (!q.isMesh) return; if (q.userData.mdoor) dr++; if (q.userData.mstep) dst++; if (dark(q)) ddk++; });
+      const x = r1(d.position.x), z = r1(d.position.z);
+      if (dr < 8) add('metro_entry', { where: 'Держпром', why: 'у порталі нема дверей вестибюля (скляних полотен ' + dr + ')', x, z });
+      if (dst) add('metro_entry', { where: 'Держпром', why: 'є спуск униз (сходинок ' + dst + '), а має бути вхід одразу в двері', x, z });
+      if (ddk) add('metro_entry', { where: 'Держпром', why: 'темна пустота в порталі: майже чорних деталей ' + ddk, x, z }); }
+    info.metro_entry = { entrances: n, derzh_doors: dr };
+    if (n < 20) add('test_broken', { step: 'metro_entry', error: 'входів у метро знайдено лише ' + n });
+  });
 
   /* ===== 6в. Дерева тверді (24.12, запис owl: герой і камера проходили крізь стовбур і гілки великого дерева біля Благовіщенського майдану).
      Для кожного дерева гри (інстанси EZ-Tree, ближній рівень): на висоті героя (0–1,9 м) міряємо саму геометрію — листяні: кора, ялини: хвоя, плакучі: гілки — і
