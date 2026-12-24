@@ -427,7 +427,8 @@
   /* ===== 6б. Шари землі (24.12, запис owl з телефона: гострі білі плями снігу/плитки на дорозі й «чорний асфальт з рваним краєм поверх плитки» на мосту Соборного узвозу).
      Нижні плоскі шари (підкладка тротуару, бруківка-підкладка, газони, сквери — userData.ly < GL_TOP) не мають пробивати дороги й тротуари над ними.
      1) Будова: кожен непрозорий нижній шар — у groundOrder (малюється раніше за дороги, не пише глибину), рельєф — ще раніше.
-     Стара версія (без порядку шарів): 1066 нижніх шарів не в порядку. ===== */
+     Стара версія (без порядку шарів): 1066 нижніх шарів не в порядку.
+     2) Нижні шари малюються після всіх непрозорих предметів із порядком < 1 (див. нижче). ===== */
   step('ground_layers', () => {
     const R = G.R, HG = D.hgt, GLT = window.__groundOrder ? window.__groundOrder().GL_TOP : null;
     if (!GLT) { add('ground_layers', { what: 'нема порядку шарів землі (groundOrder)' }); return; }
@@ -439,6 +440,11 @@
     if (!terr.length || !under.length || !upper.length) { add('test_broken', { step: 'ground_layers', error: 'не знайдено шарів землі: ' + JSON.stringify(info.ground_layers) }); return; }
     for (const o of under) if (!o.userData.gl || o.renderOrder >= minUp || o.renderOrder <= maxTerr) { bb.setFromObject(o); bb.getCenter(c); add('ground_layers', { what: 'нижній шар не в порядку (ly ' + o.userData.ly + ')', x: r1(c.x), z: r1(c.z) }); }
     if (maxUnder >= minUp) add('ground_layers', { what: 'нижні шари малюються не раніше за дороги' });
+    /* 2) 24.12 (снімки до/після): нижні шари не пишуть глибину, тож усе непрозоре, що малюється ПІСЛЯ них і лежить трохи нижче (настил мосту, маска входу в метро), зафарбовує плитку.
+       Тому кожен непрозорий не-шар землі з порядком < 1 (будинки, мости, люди, маски) має малюватись раніше за нижні шари. Версія 20261224154518: тисячі таких (міст Соборного узвозу сірий замість плитки). */
+    let late = 0; scene.traverse(o => { if (!o.isMesh || o.userData.ly !== undefined) return; const m = o.material; if (!m || Array.isArray(m) ? false : (m.transparent || m.depthTest === false)) return;
+      if (o.renderOrder >= minUnder && o.renderOrder < 1) { late++; if (late <= 20) { bb.setFromObject(o); bb.getCenter(c); add('ground_layers', { what: 'непрозорий предмет малюється після нижніх шарів землі і може їх зафарбувати', x: r1(c.x), z: r1(c.z) }); } } });
+    info.ground_layers.late = late;
     /* знімок згори (орто, 1 м/піксель) цього бага не ловив і на старій версії (0 пікселів за 8 хв) — трикутники видно лише під кутом із висоти героя, тож охороняє саме порядок шарів вище */
   });
 
