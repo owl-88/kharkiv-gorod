@@ -130,7 +130,19 @@ function medianFill(){/* заливка між смугами — під про�
     if(cg&&cg.w===wg)cg.p.push(m);else{const last=cg&&cg.p[cg.p.length-1];if(cg&&cg.p.length>1)gapL.push([cg.p,cg.w,0]);cg={w:wg,p:last?[last,m]:[m]}}}else flush()}}
   flush();if(out.length){ribbon(out,.09,M,9,false,4);MEDIAN.push(...gapL)}}}
 /* суцільний асфальт на місці «острівців» між лініями доріг, де в OSM нічого немає (D.fill — з tools/fill.py) */
-function fillIslands(){const F=D.fill||[];if(!(F.length||D.isl&&D.isl.length)||!HG)return;const P=[],U=[],h=1.02;
+/* клітинка D.fill (tools/fill.py рахує острівці за старою сіткою доріг) лише там, де з усіх боків дороги: інакше вона лежить на тротуарі однієї вулиці темною латкою асфальту 6×6 м (нічний обхід 24.12, Клочківська (−98,6, 1022,2), «тёмный скошенный скат на тротуаре»). Острівець — це місце, з якого проїжджу частину видно щонайменше в 5 напрямках із 8 за 30 м; на самій проїжджій частині клітинку лишаємо */
+let FILLP=null;function fillPrune(){if(FILLP)return D.fill;const F=D.fill||[],keep=[],drop=[],DIR=[];for(let k=0;k<8;k++)DIR.push([Math.cos(k*Math.PI/4),Math.sin(k*Math.PI/4)]);
+ const hits=(x,z)=>{let h=0;for(const[dx,dz]of DIR){for(let r=1;r<=30;r+=1)if(carEdge(x+dx*r,z+dz*r)<0){h++;break}}return h};
+ /* острівець зараз: ділянка на сітці 2 м, з усіх боків оточена дорогою чи доріжкою (не більш як 400 клітинок і не далі 30 м від них) — як у tools/test/check.js (roadDist: D.roads і D.paths) */
+ const RG=buildRoadPts(),rd=(x,z)=>{let bd=1e9;const i0=Math.floor(x/20),j0=Math.floor(z/20);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const c=RG.get(gk(i0+i,j0+j));if(c)for(const[px,pz,w]of c){const d=Math.hypot(px-x,pz-z)-w/2;if(d<bd)bd=d}}return bd};
+ const OPEN=new Map(),key=(x,z)=>Math.round(x*2)+','+Math.round(z*2);
+ const enclosed=(x0,z0)=>{const k0=key(x0,z0);if(OPEN.has(k0))return!OPEN.get(k0);if(rd(x0,z0)<0)return false;/* клітинка на доріжці біля проїжджої частини — не острівець, і заливку з неї не пускаємо: вона б перетекла в сусідній острівець */const st=[[x0,z0]],seen=new Set([k0]);let open=false;
+  while(st.length&&!open){const[x,z]=st.pop();for(const[dx,dz]of[[2,0],[-2,0],[0,2],[0,-2]]){const xx=x+dx,zz=z+dz,k=key(xx,zz);if(seen.has(k))continue;const e=rd(xx,zz);if(e<0)continue;if(e>30||seen.size>400||OPEN.get(k)===true){open=true;break}seen.add(k);st.push([xx,zz])}}
+  for(const k of seen)OPEN.set(k,open);return!open};
+ /* прибираємо лише клітинку в смузі тротуару (до 4 м від проїжджої частини), з якої дорогу видно менше ніж у 5 напрямках і яка не лежить у теперішньому острівці: глибина великого острівця і малі острівці лишаються */
+ for(const c of F){const e=carEdge(c[0],c[1]);(e>=0&&e<4&&hits(c[0],c[1])<5&&!enclosed(c[0],c[1])?drop:keep).push(c)}
+ FILLP={drop};window.__fillDrop=drop;D.fill=keep;return keep}
+function fillIslands(){const F=fillPrune();if(!(F.length||D.isl&&D.isl.length)||!HG)return;const P=[],U=[],h=1.02;
  /* острівці безпеки OSM (D.isl) — це фарба на асфальті: під штриховкою теж асфальт, а не сніг (автотест 18.12) */
  for(const o of D.isl||[]){const q=o.p.length>3&&o.p[0][0]===o.p[o.p.length-1][0]&&o.p[0][1]===o.p[o.p.length-1][1]?o.p.slice(0,-1):o.p;if(q.length<3)continue;const tri=THREE.ShapeUtils.triangulateShape(q.map(v=>new THREE.Vector2(v[0],v[1])),[]);for(const f of tri)for(const k of f){const[px,pz]=q[k];P.push(px,TH(px,pz)+.086,pz);U.push(.26+((px*.37+pz*.11)%1+1)%1*.08,(px+pz)/9)}}
  const onSett=window.__settEdge||(()=>1);for(const[x,z]of F){if(onSett(x,z)<0)continue;/* на бруківці асфальтом не латаємо */const c=[[x-h,z-h],[x+h,z-h],[x+h,z+h],[x-h,z-h],[x+h,z+h],[x-h,z+h]];for(const[px,pz]of c){P.push(px,TH(px,pz)+.086,pz);U.push(.26+((px*.37+pz*.11)%1+1)%1*.08,(px+pz)/9)/* лише чистий асфальт текстури, без розмітки */}}

@@ -975,6 +975,22 @@
     info.water_not_grass = { areas: nAreas, points: pts.length, ok, ms: Math.round(performance.now() - t0w) };
     if (pts.length < 50) add('test_broken', { step: 'water_not_grass', error: 'мало точек на воде: ' + pts.length });
   });
+  /* ---- fill_on_sidewalk: асфальтова латка «між дорогами» (D.fill) не лежить на тротуарі однієї вулиці (нічний обхід 24.12, Клочківська (−98,6, 1022,2):
+     «тёмный скошенный скат на тротуаре», 9 клітинок 2×2 м на тротуарі біля бордюру). Знахідка — клітинка в смузі до 4 м від проїжджої частини, з якої
+     дорогу видно менше ніж у 5 напрямках із 8 за 30 м і яка не лежить у теперішньому острівці (ділянка на сітці 2 м, оточена дорогами й доріжками, як
+     у check.js), або клітинка на доріжці; і місце з обходу — без асфальту. До виправлення: 313 клітинок. ---- */
+  step('fill_on_sidewalk', () => {
+    const F = (D.fill || []), DIR = []; for (let k = 0; k < 8; k++) DIR.push([Math.cos(k * Math.PI / 4), Math.sin(k * Math.PI / 4)]);
+    const hits = (x, z) => { let h = 0; for (const [dx, dz] of DIR) { for (let r = 1; r <= 30; r++) if (carEdge(x + dx * r, z + dz * r) < 0) { h++; break; } } return h; };
+    const key = (x, z) => Math.round(x * 2) + ',' + Math.round(z * 2);
+    const enclosed = (x0, z0) => { if (roadDist(x0, z0) < 0) return false; const st = [[x0, z0]], seen = new Set([key(x0, z0)]);
+      while (st.length) { const [x, z] = st.pop(); for (const [dx, dz] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) { const xx = x + dx, zz = z + dz, k = key(xx, zz); if (seen.has(k)) continue; const e = roadDist(xx, zz); if (e < 0) continue; if (e > 30 || seen.size > 400) return false; seen.add(k); st.push([xx, zz]); } } return true; };
+    let n = 0; for (const [x, z] of F) { const e = carEdge(x, z); if (e >= 0 && e < 4 && hits(x, z) < 5 && !enclosed(x, z)) { n++; if (n <= 40) add('fill_on_sidewalk', { x: r1(x), z: r1(z), e: r1(e) }); } }
+    for (const [x, z] of [[-101, 1024], [-100.5, 1026], [-100, 1028], [-99.5, 1025], [-102.5, 1026]]) if (inFill(x, z) && carEdge(x, z) >= 0) add('fill_on_sidewalk', { where: 'Клочківська, обхід 24.12', x, z });
+    info.fill_on_sidewalk = { cells: F.length, bad: n, pruned: (window.__fillDrop || []).length };
+    if (F.length < 1000) add('test_broken', { step: 'fill_on_sidewalk', error: 'мало клітинок D.fill: ' + F.length });
+  });
+
   /* ---- trees_on_walk: дерево стовбуром на тротуарі чи доріжці (owl 23.12 «Деревья на тротуаре», проспект Незалежності, «Проверь по всей карте»).
      Кожне дерево гри (__TP): стовбур ±0,45 м не на смузі тротуару (walkH) поза широким тротуаром біля дороги і не на доріжці OSM (не тротуарі);
      дерево на широкому тротуарі (__vfill) — лише в лунці (t.pit). До виправлення: 755 на тротуарах і доріжках, 281 у плитці без лунки. ---- */
