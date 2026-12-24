@@ -473,6 +473,7 @@
       let worst = 0; for (const [a, b] of [[-.5, -.5], [.5, -.5], [.5, .5], [-.5, .5]]) { v.set(a * q[5], 0, b * q[6]).applyQuaternion(Q); const x = q[1] + v.x, z = q[3] + v.z, s = surfY(x, z); if (s == null) continue; const d = q[2] + v.y - s; if (d > worst) worst = d; /* лише над покриттям: край, що пішов під асфальт, не висить */ }
       if (worst > .05) { bad++; if (bad <= 200) add('decal_float', { what: kinds[q[0]], gap_m: Math.round(worst * 100) / 100, x: r1(q[1]), z: r1(q[3]) }); } }
     info.decal_float = { decals: n, floating: bad };
+    /* «біла фігура» з запису 24.12: грудки снігу з різким краєм (alphaTest) — тепер мʼякі */ const dm = Dd.db && Dd.db.material; if (dm && (!dm.transparent || dm.alphaTest > .05)) add('decal_float', { what: 'грудки снігу/листя з різким краєм (alphaTest ' + dm.alphaTest + ') — «біла фігура» на асфальті' });
     if (n < 100) add('test_broken', { step: 'decal_float', error: 'мало дрібниць: ' + n });
   });
 
