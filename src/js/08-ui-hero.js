@@ -111,7 +111,7 @@ function ctxAct(){if(!running||ADM.free)return null;
 let ctxT=0,ctxK=null;function ctxTick(){if(!TOUCHDEV)return;const n=performance.now();if(n-ctxT<150)return;ctxT=n;let a=null;try{a=ctxAct()}catch(e){}const k=a?a[0]+a[1]:'';if(k===ctxK)return;ctxK=k;const b=$('tbE');b.style.display=a?'block':'none';if(a)b.innerHTML=`<b>${a[0]}</b><small>${a[1]}</small>`}
 let tbMode=null;function tbSync(){ctxTick();const m=(inCar?'car':'foot')+(ADM.free?'f':'');if(m===tbMode||!matchMedia('(pointer:coarse)').matches)return;tbMode=m;setApply();$('tbH').style.display=inCar?'block':'none';$('tbHorn').style.display=inCar?'block':'none';$('tbG').style.display=(inCar||ADM.free)?'block':'none';$('tbB').style.display=(inCar||ADM.free)?'block':'none';$('tbG').textContent=ADM.free?'ВВЕРХ':'ГАЗ';$('tbB').textContent=ADM.free?'ВНИЗ':'ТОРМОЗ';if(!inCar){K.PedG=K.PedB=0}$('tbP').style.display=(inCar||ADM.free)?'none':'block';$('tbJ').style.display=$('tbC').style.display=(inCar||ADM.free)?'none':'block';/* у машині — «ВИЙТИ» (замість F), пішки її нема: сісти — кнопкою дії */$('tbF').style.display=inCar?'block':'none';$('tbE').classList.toggle('up',!!inCar);if(!inCar){K.Space=0;$('tbH').classList.remove('on')}}
 
-let subT=0;function sub(t){$('sub').textContent=t;$('sub').style.opacity=1;subT=4.5}
+let subT=0;/* d — скільки секунд тримати підказку (за замовчуванням 4,5 с; телепорт — коротше, 24.12) */function sub(t,d){$('sub').textContent=t;$('sub').style.opacity=1;subT=d||4.5}
 let msgT=0;function big(t,c){const m=$('msg');m.textContent=t;m.style.color=c||'#f2b705';m.style.display='block';msgT=2.5}
 function addWanted(n){if(!S.wanted&&!copSees()){return false}S.wanted=Math.min(5,S.wanted+n);S.wantT=0;if(S.wanted>0)ensurePolice();return true}
 function gain(k,t){if(!S.ach[k]){S.ach[k]=1;big('ДОСТИЖЕНИЕ','#7CFC5A');sub(t)}}
@@ -544,7 +544,9 @@ function navClean(p){const o=[];for(const q of p){let cut=-1;for(let j=0;j<o.len
 function navDraw(g,P2,lw){const P_=NAV.pts;if(!P_||!(S.wp||S.mission))return;g.save();g.lineCap=g.lineJoin='round';for(const[c,w]of[['#ffffff',lw*1.6],['#c13cff',lw]]){g.strokeStyle=c;g.lineWidth=w;g.beginPath();for(let i=NAV.k-1;i<P_.length;i++){const[a,b]=P2?P2(P_[i][0],P_[i][1]):P_[i];i===NAV.k-1?g.moveTo(a,b):g.lineTo(a,b)}g.stroke()}g.restore()}
 let wpBeam=null;function setWp(w){if(wpBeam){scene.remove(wpBeam);wpBeam=null}S.wp=w;if(w){wpBeam=mesh(CYL,setWp.M||(setWp.M=new THREE.MeshBasicMaterial({color:0xc13cff,transparent:true,opacity:.35,depthWrite:false})),w.x,40,w.z,2,80,2,null,true);sub('Метка GPS: '+w.n)}}
 $('mini').addEventListener('click',()=>{if(running)openMap()});$('mapClose').onclick=closeMap;$('wpClear').onclick=()=>{setWp(null);drawBig()};addEventListener('resize',()=>{if(mapOpen())drawBig()});
-function streetAt(x,z){let best='',bd=14;for(const r of D.roads.concat(D.paths.filter(p=>p.n)))if(r.n)for(let i=1;i<r.p.length;i++){const[d]=segD(x,z,r.p[i-1][0],r.p[i-1][1],r.p[i][0],r.p[i][1]);if(d<bd){bd=d;best=r.n}}return best}
+/* назва місця у верхньому рядку (24.12, owl: місцями замість вулиці писало просто «Харьков»): найближча вулиця чи названа доріжка до 14 м; далі (набережна, середина площі, сквер) — названа площа/парк, у якій стоїмо, або найближча вулиця до 90 м. «Харьков» — лише якщо поруч справді нічого немає */
+const STREET_R=14,STREET_FAR=90;
+function streetAt(x,z){let best='',bd=STREET_FAR,near='';for(const r of D.roads.concat(D.paths.filter(p=>p.n)))if(r.n)for(let i=1;i<r.p.length;i++){const[d]=segD(x,z,r.p[i-1][0],r.p[i-1][1],r.p[i][0],r.p[i][1]);if(d<bd){bd=d;best=r.n}}if(bd<STREET_R)return best;for(const a of D.areas)if(a.n&&(a.t==='park'||a.t==='pitch')&&a.p&&a.p.length>2&&pip(x,z,a.p)){near=a.n;break}return near||best}
 
 // ================= ЦИКЛ =================
 const snowGeo=new THREE.BufferGeometry();const SN=2200,sa=new Float32Array(SN*3);for(let i=0;i<SN;i++){sa[i*3]=Math.random()*160-80;sa[i*3+1]=Math.random()*50;sa[i*3+2]=Math.random()*160-80}

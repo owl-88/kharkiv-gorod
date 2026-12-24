@@ -424,6 +424,58 @@
     info.ground_hole_px = px;
   });
 
+  /* ===== 6б. Шари землі (24.12, запис owl з телефона: гострі білі плями снігу/плитки на дорозі й «чорний асфальт з рваним краєм поверх плитки» на мосту Соборного узвозу).
+     Нижні плоскі шари (підкладка тротуару, бруківка-підкладка, газони, сквери — userData.ly < GL_TOP) не мають пробивати дороги й тротуари над ними.
+     1) Будова: кожен непрозорий нижній шар — у groundOrder (малюється раніше за дороги, не пише глибину), рельєф — ще раніше.
+     Стара версія (без порядку шарів): 1066 нижніх шарів не в порядку. ===== */
+  step('ground_layers', () => {
+    const R = G.R, HG = D.hgt, GLT = window.__groundOrder ? window.__groundOrder().GL_TOP : null;
+    if (!GLT) { add('ground_layers', { what: 'нема порядку шарів землі (groundOrder)' }); return; }
+    const terr = [], under = [], upper = []; const bb = new THREE.Box3(), c = new THREE.Vector3();
+    scene.traverse(o => { if (!o.isMesh || o.userData.ly === undefined || !o.visible) return; const ly = o.userData.ly, m = o.material;
+      if (ly < 0) terr.push(o); else if (ly < GLT) { if (!Array.isArray(m) && !m.transparent && !o.userData.water) under.push(o); } else upper.push(o); });
+    const minUp = Math.min(...upper.map(o => o.renderOrder)), minUnder = Math.min(...under.map(o => o.renderOrder)), maxUnder = Math.max(...under.map(o => o.renderOrder)), maxTerr = Math.max(...terr.map(o => o.renderOrder));
+    info.ground_layers = { terrain: terr.length, under: under.length, upper: upper.length };
+    if (!terr.length || !under.length || !upper.length) { add('test_broken', { step: 'ground_layers', error: 'не знайдено шарів землі: ' + JSON.stringify(info.ground_layers) }); return; }
+    for (const o of under) if (!o.userData.gl || o.renderOrder >= minUp || o.renderOrder <= maxTerr) { bb.setFromObject(o); bb.getCenter(c); add('ground_layers', { what: 'нижній шар не в порядку (ly ' + o.userData.ly + ')', x: r1(c.x), z: r1(c.z) }); }
+    if (maxUnder >= minUp) add('ground_layers', { what: 'нижні шари малюються не раніше за дороги' });
+    /* знімок згори (орто, 1 м/піксель) цього бага не ловив і на старій версії (0 пікселів за 8 хв) — трикутники видно лише під кутом із висоти героя, тож охороняє саме порядок шарів вище */
+  });
+
+  /* ===== 6в. Дерева тверді (24.12, запис owl: герой і камера проходили крізь стовбур і гілки великого дерева біля Благовіщенського майдану).
+     Для кожного дерева гри (інстанси EZ-Tree, ближній рівень): на висоті героя (0–1,9 м) міряємо саму геометрію — листяні: кора, ялини: хвоя, плакучі: гілки — і
+     перевіряємо, що герой (коло 0,25 м) не стає ближче за 80 % кори / 60 % хвої / 45 % гілок до осі дерева, з 8 боків. Стара версія: квадрат 0,24–0,32 м на всі дерева. ===== */
+  step('tree_solid', () => {
+    const bandR = (g, y0, y1) => { const a = g.attributes.position && g.attributes.position.array; if (!a) return -1; let m = 0; for (let i = 0; i < a.length; i += 3) { const y = a[i + 1]; if (y >= y0 && y <= y1) m = Math.max(m, Math.hypot(a[i], a[i + 2])); } return m; };
+    const byG = {}; scene.traverse(o => { if (!o.isInstancedMesh || o.userData.tg === undefined || o.userData.lod !== 0) return; (byG[o.userData.tg] = byG[o.userData.tg] || []).push(o); });
+    const M = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3(); let n = 0, bad = 0;
+    for (const gi in byG) {
+      /* після bakeMap кожен вид розбитий на клітинки з тими самими геометріями (перша — кора), тож стовбури беремо з усіх клітинок */ const L = byG[gi], br = L[0], kind = gi >= 4 && gi <= 6 ? 'spruce' : +gi === 7 ? 'weep' : 'leaf', trunks = L.filter(o => o.geometry === br.geometry);
+      const src = kind === 'spruce' ? L.find(o => o !== br && o.geometry !== br.geometry) : br; if (!src) { add('test_broken', { step: 'tree_solid', error: 'нема хвої в групі ' + gi }); continue; }
+      const r0 = kind === 'spruce' ? .6 * bandR(src.geometry, .3, 1.9) : kind === 'weep' ? .45 * bandR(src.geometry, 0, 1.9) : .8 * bandR(src.geometry, 0, 1.9);
+      if (r0 < 0) { add('test_broken', { step: 'tree_solid', error: 'геометрія дерева без вершин (потрібен ?nofree)' }); return; }
+      for (const im of trunks) { im.updateMatrixWorld(); for (let i = 0; i < im.count; i++) { im.getMatrixAt(i, M); M.premultiply(im.matrixWorld); M.decompose(p, q, sc); const need = Math.max(.05, r0 * sc.x); n++;
+        let open = 0; for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; if (!blocked(p.x + Math.cos(a) * need, p.z + Math.sin(a) * need, .25)) open++; }
+        if (open) { bad++; if (bad <= 300) add('tree_solid', { kind, group: +gi, need_m: r1(need), open_sides: open, x: r1(p.x), z: r1(p.z) }); } } }
+    }
+    info.tree_solid = { trees: n, through: bad };
+    if (n < 100) add('test_broken', { step: 'tree_solid', error: 'мало дерев: ' + n });
+  });
+
+  /* ===== 6г. Дрібниці на асфальті не висять (24.12, запис owl: «белые круглые комки висят над землёй» — грудки снігу, калюжі й люки на схилі).
+     Кожна дрібниця з KADR (усі кандидати по всій мапі, не лише ті, що зараз біля камери): кути її площини — не далі 5 см від покриття (surfY) під ними. ===== */
+  step('decal_float', () => {
+    const KADR = window.__KADR; if (!KADR) { add('test_broken', { step: 'decal_float', error: 'нема window.__KADR' }); return; }
+    if (!KADR.D) { if (typeof kadrDecalsInit === 'function' && !kadrDecalsInit()) { add('test_broken', { step: 'decal_float', error: 'нема дрібниць KADR' }); return; } }
+    const Dd = KADR.D, Q = new THREE.Quaternion(), v = new THREE.Vector3(); let n = 0, bad = 0; const kinds = ['люк', 'калюжа', 'сніг/листя', 'сніг/листя'];
+    for (const L of Dd.cells.values()) for (const q of L) { n++;
+      if (q.length >= 11) Q.set(q[7], q[8], q[9], q[10]); else Q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), q[4]);
+      let worst = 0; for (const [a, b] of [[-.5, -.5], [.5, -.5], [.5, .5], [-.5, .5]]) { v.set(a * q[5], 0, b * q[6]).applyQuaternion(Q); const x = q[1] + v.x, z = q[3] + v.z, s = surfY(x, z); if (s == null) continue; const d = q[2] + v.y - s; if (d > worst) worst = d; /* лише над покриттям: край, що пішов під асфальт, не висить */ }
+      if (worst > .05) { bad++; if (bad <= 200) add('decal_float', { what: kinds[q[0]], gap_m: Math.round(worst * 100) / 100, x: r1(q[1]), z: r1(q[3]) }); } }
+    info.decal_float = { decals: n, floating: bad };
+    if (n < 100) add('test_broken', { step: 'decal_float', error: 'мало дрібниць: ' + n });
+  });
+
   /* ===== 7. Дірки в стінах будинків: з тротуару (1 м від стіни) промінь у стіну на трьох висотах у межах самого
      будинку над землею — хоч один має влучити. Будинок, що на цьому боці весь у землі, — окрема перевірка buried. ===== */
   step('wall_holes', () => {

@@ -166,7 +166,7 @@ function curb3D(list){const pos=[];const CQ=window.__curbQ=[];/* верх кож
 function flat(polys,y,m2,uvScale,uvf,up){const geos=[];const pos=[],uv=[],idx=[];let n=0;for(const p of polys){if(p.length<3)continue;const s=new THREE.Shape(p.map(([x,z])=>new THREE.Vector2(x,-z)));const g=new THREE.ShapeGeometry(s);const a=g.attributes.position.array;const ix=g.index?g.index.array:null;
   for(let i=0;i<a.length;i+=3){pos.push(a[i],y,-a[i+1]);if(uvf)uv.push(...uvf(a[i],-a[i+1]));else uv.push(a[i]/uvScale,-a[i+1]/uvScale)}if(ix)for(let i=0;i<ix.length;i+=3)if(up!==-1)idx.push(ix[i]+n,ix[i+1]+n,ix[i+2]+n);else idx.push(ix[i]+n,ix[i+2]+n,ix[i+1]+n);n+=a.length/3}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('normal',new THREE.Float32BufferAttribute(new Float32Array(pos.length).map((v,i)=>i%3===1?1:0),3));g.setIndex(idx);
- m2.side=THREE.DoubleSide;let m0=null;for(const gg of drapeGeo(g,7)){const m=new THREE.Mesh(gg,m2);m.receiveShadow=m2!==M_plain;m.userData.dr=1;scene.add(m);m0=m0||m}return m0}
+ m2.side=THREE.DoubleSide;let m0=null;for(const gg of drapeGeo(g,7)){const m=new THREE.Mesh(gg,m2);m.receiveShadow=m2!==M_plain;m.userData.dr=1;m.userData.ly=y;scene.add(m);m0=m0||m}return m0}
 
 // ---------- материалы земли ----------
 const GRC={spring:['#7f9a52','#94b060'],summer:['#3f5f2b','#4c6c33'],autumn:['#8a8a45','#a08a40']};
@@ -322,11 +322,11 @@ function buildTerrain(){if(HG){// рельеф земли — сетка по к
   for(let j0=0;j0<nz-1;j0+=TS)for(let i0=0;i0<nx-1;i0+=TS){const j1=Math.min(nz-1,j0+TS),i1=Math.min(nx-1,i0+TS);const w=i1-i0+1,h=j1-j0+1;const p2=new Float32Array(w*h*3),u2=new Float32Array(w*h*2);
    for(let j=0;j<h;j++)for(let i=0;i<w;i++){const k=(j0+j)*nx+(i0+i),q=j*w+i;p2.set(pos.subarray(k*3,k*3+3),q*3);u2.set(uv.subarray(k*2,k*2+2),q*2)}
    const idx=[];for(let j=0;j<h-1;j++)for(let i=0;i<w-1;i++){if(LK){const x=HG.x0+(i0+i)*st,z=HG.z0+(j0+j)*st;if(x>=LK.bb[0]&&x+st<=LK.bb[2]&&z>=LK.bb[1]&&z+st<=LK.bb[3])continue}const a=j*w+i,b=a+1,c=a+w,d=c+1;idx.push(a,c,b,b,c,d)}const tg=new THREE.BufferGeometry();tg.setAttribute('position',new THREE.BufferAttribute(p2,3));tg.setAttribute('uv',new THREE.BufferAttribute(u2,2));tg.setIndex(idx);tg.computeVertexNormals();
-   const terr=new THREE.Mesh(tg,tm);terr.receiveShadow=true;terr.userData.dr=1;scene.add(terr)}
+   const terr=new THREE.Mesh(tg,tm);terr.receiveShadow=true;terr.userData.dr=1;terr.userData.ly=-1;scene.add(terr)}
   // зона каскада: та же земля, но мелкой сеткой (0,6 м) — повторяет ступени и чаши
   if(LK){const st=HG.st;const gx0=HG.x0+Math.ceil((LK.bb[0]-HG.x0)/st)*st,gz0=HG.z0+Math.ceil((LK.bb[1]-HG.z0)/st)*st,gx1=HG.x0+Math.floor((LK.bb[2]-HG.x0)/st)*st,gz1=HG.z0+Math.floor((LK.bb[3]-HG.z0)/st)*st;LK.bb=[gx0,gz0,gx1,gz1];
    const f=.625,W=Math.round((gx1-gx0)/f)+1,H=Math.round((gz1-gz0)/f)+1,ps=new Float32Array(W*H*3),us=new Float32Array(W*H*2);for(let j=0;j<H;j++)for(let i=0;i<W;i++){const k=j*W+i,x=gx0+i*(gx1-gx0)/(W-1),z=gz0+j*(gz1-gz0)/(H-1);ps[k*3]=x;ps[k*3+1]=TH(x,z)-.03;ps[k*3+2]=z;us[k*2]=x/10;us[k*2+1]=-z/10}
-   const ix=[];for(let j=0;j<H-1;j++)for(let i=0;i<W-1;i++){const a=j*W+i,b=a+1,c=a+W,d=c+1;ix.push(a,c,b,b,c,d)}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(ps,3));g.setAttribute('uv',new THREE.BufferAttribute(us,2));g.setIndex(ix);g.computeVertexNormals();const m=new THREE.Mesh(g,tm);m.receiveShadow=true;m.userData.dr=1;scene.add(m)}}}
+   const ix=[];for(let j=0;j<H-1;j++)for(let i=0;i<W-1;i++){const a=j*W+i,b=a+1,c=a+W,d=c+1;ix.push(a,c,b,b,c,d)}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(ps,3));g.setAttribute('uv',new THREE.BufferAttribute(us,2));g.setIndex(ix);g.computeVertexNormals();const m=new THREE.Mesh(g,tm);m.receiveShadow=true;m.userData.dr=1;m.userData.ly=-1;scene.add(m)}}}
 // ===== річка Лопань: русло з бетонними стінками набережних, лід/вода ~3,5 м нижче берега; Бурсацький міст (OSM 38108623) — настил, гранітна опора посередині, парапети з гранітними стовпчиками й чавунними перилами (форма — за фото Лопанського мосту, uk.wikipedia, від користувача) =====
 let RV=null;
 function initRiver(){if(!HG||!D.areas)return;let best=null,ba=0;for(const a of D.areas){if(a.t!=='water'||a.p.length<20)continue;const A=Math.abs(a.p.reduce((s,q,i)=>{const n=a.p[(i+1)%a.p.length];return s+q[0]*n[1]-n[0]*q[1]},0))/2;if(A>ba){ba=A;best=a}}if(!best||ba<20000)return;
