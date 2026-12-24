@@ -18,7 +18,7 @@ function cutsTop(wg,H){const f=((H%wg.pv)+wg.pv)%wg.pv;for(const[a,b]of wg.rows)
 /* яку сітку брати для стіни висотою H: модерн-фото (4,2 м) на низькій стіні не вміщає цілого вікна — тоді поверхи 3,3 м; і так ні — глуха стіна */
 function wallPick(style,osb,H){let wg=facadeWG(style,osb);if(!wg)return{wg:null,osb,plain:false};if(cutsTop(wg,H)&&wg===WG.sum){wg=WG.flr;osb=true}return{wg,osb,plain:cutsTop(wg,H)}}
 /* підняті ребра (edgeShift 'bottom'): верх UV −dy зрізав би верхній ряд; беремо цілу кількість поверхів n і злегка розтягуємо — sc = UV / метри */
-function edgeSc(wg,H,d){if(!d||!wg)return{n:0,sc:1};let n=Math.round(d/wg.pv);if(H-n*wg.pv<wg.rows[0][1])n=0;return{n,sc:(H-n*wg.pv)/(H-d)}}
+function edgeSc(wg,H,d){if(!d||!wg)return{n:0,sc:1};let n=Math.round(d/wg.pv);if(H-n*wg.pv<wg.rows[0][1])n=0;/* перший поверх ребра піднято, і над ним лишилось менше за ряд вікон (дім 7,4 м: 1,3 м стіни) — там глуха стіна (простінок під першим рядом), а не ряд вікон, стиснутий утричі без підвіконь (flat_upper: 12 місць 23.12) */if(n===0&&d>0&&H-d<wg.rows[0][1]-.05)n=(H-Math.max(.05,wg.rows[0][0]-.05))/wg.pv;return{n,sc:(H-n*wg.pv)/(H-d)}}
 /* глуха стіна аттика тією ж фактурою: для фото — смуга стіни між вікнами (kar) або середній колір штукатурки (sum), для намальованих поверхів — те саме тло без вікон */
 const PLAINM={};
 const PLAINT={};function plainTex(kar){const k=kar?'kar':'sum';if(PLAINT[k])return PLAINT[k];const src=kar?KAR_IMG:SUM_IMG,TW=256,TH=kar?226:280,mw=kar?10.8:4.6,mh=kar?8:4.2;

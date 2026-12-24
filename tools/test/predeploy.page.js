@@ -1310,6 +1310,34 @@
 
   /* ===== Двори (src/js/07e-dvory.js): лавки з бабусями, прилавки з продавцями, коти — не в будинках, не на проїжджій частині чи парковці,
      торгівля — на тротуарі й не на лінії руху перехожих. Перевіряє всі розставлені місця по всій карті й котів, що зараз ходять ===== */
+  /* ---- obhod_24_12 (ночний обхід 24.12, docs/bagi-obhod-2026-12-24.md, №1–3, 7, 8):
+     metro_box — вхід у метро: граніт не чорний і ніщо гранітне не вище 1,3 м над тротуаром (була глуха чорна коробка 2,7 м);
+     plain_parts — дрібні частини будинків (пілястри, башточки ≤ 25 м²) і дрібні господарські споруди мають фактуру, а не однотонний колір;
+     red_facade — колір стін не малиново-червоний (#CF2440 з OSM — це цегла);
+     slope_band — на ребрі до вулиці, нижчої за основу будинку більш ніж на 1,6 м, перший поверх опущений до тротуару (dy < 0), а не розтягнутий до ґрунту з пояском поперек вікон (Миколаївська). ---- */
+  step('obhod_24_12', () => {
+    const r1 = v => Math.round(v * 10) / 10, BB = new THREE.Box3(), C = new THREE.Color(), hs = {};
+    scene.updateMatrixWorld(true); let nm = 0, np = 0;
+    scene.traverse(o => { if (o.userData && o.userData.metroE) { nm++; const gx = o.position.x, gz = o.position.z, g0 = TH(gx, gz);
+        o.traverse(q => { if (!q.isMesh || !q.material || !q.material.userData || !q.material.userData.mgran) return; BB.setFromObject(q); const cx = (BB.min.x + BB.max.x) / 2, cz = (BB.min.z + BB.max.z) / 2, top = BB.max.y - Math.max(TH(cx, cz), g0 - .5);
+          if (top > 1.3) add('metro_box', { where: String(o.userData.metroE), why: 'гранітна стінка ' + r1(top) + ' м над тротуаром', x: r1(cx), z: r1(cz) });
+          C.copy(q.material.color); C.getHSL(hs); if (hs.l < .12) add('metro_box', { where: String(o.userData.metroE), why: 'граніт майже чорний (світлість ' + r1(hs.l) + ')', x: r1(cx), z: r1(cz) }); }); }
+      if (o.isMesh && o.userData && (o.userData.smallPart || o.userData.smallBox)) { np++; const ms = Array.isArray(o.material) ? o.material : [o.material], w = ms[1] || ms[0];
+        if (!w || !w.map) { BB.setFromObject(o); add('plain_parts', { why: (o.userData.smallBox ? 'споруда' : 'частина будинку') + ' однотонна, без фактури', x: r1((BB.min.x + BB.max.x) / 2), z: r1((BB.min.z + BB.max.z) / 2) }); } } });
+    if (!nm) add('test_broken', { step: 'obhod_24_12', error: 'входів у метро в сцені не знайдено' });
+    if (np < 20) add('test_broken', { step: 'obhod_24_12', error: 'дрібних частин і споруд знайдено лише ' + np });
+    const cen = p => { let x = 0, z = 0; for (const q of p) { x += q[0]; z += q[1]; } return [x / p.length, z / p.length]; };
+    let nb = 0; for (const b of D.b) { if (!b._base) continue; nb++; C.set(b._base); C.getHSL(hs);
+      if ((hs.h > .94 || hs.h < .02) && hs.s > .6 && hs.l < .55 && hs.l > .25) { const [x, z] = cen(b.p); add('red_facade', { where: b.ad || b.n || 'без адреси', why: 'стіни ' + b._base, x: r1(x), z: r1(z) }); } }
+    if (nb < 1000) add('test_broken', { step: 'obhod_24_12', error: 'колір стін відомий лише в ' + nb + ' будинків' });
+    let ne = 0; for (const b of D.b) { const gf = b.p._gf; if (!gf || b.hp || b.p._custom) continue; const p = b.p, N = p.length;
+      for (let i = 0; i < N; i++) { const A = p[i], B = p[(i + 1) % N], L = Math.hypot(B[0] - A[0], B[1] - A[1]); if (L < 6) continue; let nx = -(B[1] - A[1]) / L, nz = (B[0] - A[0]) / L; const mx = (A[0] + B[0]) / 2, mz = (A[1] + B[1]) / 2; if (pip(mx + nx * .3, mz + nz * .3, p)) { nx = -nx; nz = -nz; }
+        if (!(roadRankNear(mx + nx * 3, mz + nz * 3, 10) >= 2)) continue; let hm = 0, hx = -1e9, k = 0; for (const t of [.06, .25, .5, .75, .94]) for (const of of [.8, 3]) { const x = A[0] + (B[0] - A[0]) * t + nx * of, z = A[1] + (B[1] - A[1]) * t + nz * of; if (blocked(x, z, .1)) continue; const h = TH(x, z); hm += h; k++; hx = Math.max(hx, h); }
+        if (!k) continue; hm /= k; const d = Math.max(hm, hx - 1.1) - gf.G; if (d >= -1.6 || d < -8.4) continue; ne++;
+        if (!(gf.dy && gf.dy[i] < -1)) add('slope_band', { where: b.ad || b.n || 'без адреси', why: 'вулиця на ' + r1(-d) + ' м нижче основи, перший поверх не опущений до тротуару', x: r1(mx), z: r1(mz) }); } }
+    info.obhod_24_12 = { metro: nm, small_parts: np, slope_edges: ne };
+  });
+
   step('dvory', () => {
     const V = window.__dv; if (!V || !V.on) return;
     if (!V.init) { add('test_broken', { step: 'dvory', error: 'двори не розставлені після старту гри' }); return; }
