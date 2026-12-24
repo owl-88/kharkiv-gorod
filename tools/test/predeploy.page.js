@@ -1032,6 +1032,29 @@
     if (TPs.length < 1000) add('test_broken', { step: 'trees_on_walk', error: 'мало дерев у __TP: ' + TPs.length });
   });
 
+  /* ---- curb_on_road: бордюр не лежить на чужому асфальті (нічний обхід 24.12 №6, Благовіщенський майдан (−301,3, 1459,5): біля гострого з'їзду
+     2-метрові шматки бордюру однієї дороги заходили на проїжджу частину іншої світлими зубцями). Кожен шматок верху бордюру (__curbQ з curb3D):
+     якщо хоч один кут глибше 0,25 м у проїжджій частині будь-якої дороги — знахідка. Стара версія: 114 шматків у 55 місцях, нова: 0 ---- */
+  step('curb_on_road', () => {
+    const Q = window.__curbQ || []; let n = 0;
+    for (let i = 0; i < Q.length; i += 8) { let m = 1e9; for (let k = 0; k < 8; k += 2) m = Math.min(m, carEdge(Q[i + k], Q[i + k + 1])); if (m < -.25) { n++; if (n <= 40) add('curb_on_road', { x: r1((Q[i] + Q[i + 4]) / 2), z: r1((Q[i + 1] + Q[i + 5]) / 2), e: r1(m) }); } }
+    for (let i = 0; i < Q.length; i += 8) { const x = (Q[i] + Q[i + 4]) / 2, z = (Q[i + 1] + Q[i + 5]) / 2; if (Math.hypot(x + 301.3, z - 1459.5) < 2.5) { let m = 1e9; for (let k = 0; k < 8; k += 2) m = Math.min(m, carEdge(Q[i + k], Q[i + k + 1])); if (m < -.1) add('curb_on_road', { where: 'Благовіщенський майдан, обхід 24.12', x: r1(x), z: r1(z) }); } }
+    info.curb_on_road = { pieces: Q.length / 8, bad: n };
+    if (Q.length / 8 < 5000) add('test_broken', { step: 'curb_on_road', error: 'мало шматків бордюру: ' + Q.length / 8 });
+  });
+  /* ---- edge_on_road: світлий край однієї дороги (снігова смуга взимку, біла лінія влітку) не лежить на проїжджій частині іншої поза перехрестям
+     (там же, №6: дві стрічки сходяться під гострим кутом і перекриваються на ~20 м). Вздовж кожної дороги з розміткою, щометра за 0,5 м від краю:
+     якщо точка на чужій проїжджій частині (не площа) — її має накривати латка чистого асфальту (__edgeP). Стара версія: 843 точки, нова: 0 ---- */
+  step('edge_on_road', () => {
+    const P = window.__edgeP || [], SJ = window.__splitAtJ; if (!SJ) { add('test_broken', { step: 'edge_on_road', error: 'немає __splitAtJ' }); return; }
+    const G = new Map(); for (const [q, bw] of P) for (let i = 1; i < q.length; i++) { const k = Math.floor(q[i][0] / 16) * 65536 + Math.floor(q[i][1] / 16); if (!G.has(k)) G.set(k, []); G.get(k).push(q[i - 1], q[i], bw); }
+    const cov = (x, z) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const L = G.get((Math.floor(x / 16) + a) * 65536 + Math.floor(z / 16) + b); if (L) for (let i = 0; i < L.length; i += 3) { const [d] = segD(x, z, L[i][0], L[i][1], L[i + 1][0], L[i + 1][1]); if (d < L[i + 2] / 2 + .05) return true; } } return false; };
+    let all = 0, n = 0;
+    for (const r of D.roads) { if (r.t === 'service' || !r.w || r.s === 'sett') continue; for (const [pp, mk] of SJ(r)) { if (!mk) continue; for (let i = 1; i < pp.length; i++) { const a = pp[i - 1], b = pp[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < .1) continue; const ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L;
+      for (let t = .5; t < L; t += 1) for (const s of [-1, 1]) { const o = r.w / 2 - .5, x = a[0] + ux * t - uz * s * o, z = a[1] + uz * t + ux * s * o; if (carEdgeO(x, z, r) < -.4 && !inCWA(x, z, 0)) { all++; if (!cov(x, z)) { n++; if (n <= 40) add('edge_on_road', { x: r1(x), z: r1(z) }); } } } } } }
+    info.edge_on_road = { points: all, uncovered: n, patches: P.length };
+    if (all < 100) add('test_broken', { step: 'edge_on_road', error: 'мало точок країв на чужій дорозі: ' + all });
+  });
   /* ---- paving_not_grass: на мощених площах видно плитку, а не газон чи землю (owl 22.12 «тут плитка а не газон» — перед «Держпромом»).
      Точки всередині кожної площі OSM (plaza/square/sett/monument) і площі перед віялом «Держпрому» (__FWD), ≥1,5 м від краю,
      не в будинку і не на клумбі чи газоні, розміченому в OSM. Промінь згори: перша велика горизонтальна поверхня — не газон,
