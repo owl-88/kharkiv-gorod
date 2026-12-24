@@ -552,8 +552,10 @@
     if (face > 3) bad('співрозмовники не повернуті одне до одного', Object.assign({ frames: face }, at)); if (gest > 3) bad('жестикулює не той, хто говорить', Object.assign({ frames: gest }, at));
     const a0 = [A.g.position.x, A.g.position.z]; for (let k = 0; k < 80; k++) tick(.1); if (Math.hypot(A.g.position.x - a0[0], A.g.position.z - a0[1]) < .8 && A.g.visible && !A.rz && !(A.down > 0) && !(A.wait > 0)) bad('після розмови не пішли далі', at);
     /* тривога: двоє поруч не починають розмову, розмова обривається */
+    /* ставимо A знову поруч з B: за 8 с ходьби A міг зайти за ріг (сховались), у дім чи ухилятись від машини, і розмова кінчалась не через тривогу (ship 24.12) */
+    A.g.position.set(B.g.position.x + 1.1, A.g.position.y, B.g.position.z); A.g.visible = B.g.visible = true; A.inb = B.inb = 0; A.dg = B.dg = 0; A.faceP = B.faceP = 0;
     const C2 = f.rzStart(A, B, f.RZD[1].slice(1)); const al = G.ALERT.on; G.ALERT.on = true; const n0 = RZ.n.conv; for (let k = 0; k < 30; k++) tick(.1); const left = RZ.cv.length, started = RZ.n.conv - n0; G.ALERT.on = al;
-    if (left || started || (C2 && C2.why !== 'тривога')) bad('розмова під час тривоги', { left, started });
+    if (left || started || (C2 && C2.why !== 'тривога')) bad('розмова під час тривоги', { left, started, why_end: C2 && C2.why });
     P.position.copy(pp);
   });
 
