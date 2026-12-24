@@ -445,6 +445,12 @@
     let late = 0; scene.traverse(o => { if (!o.isMesh || o.userData.ly !== undefined) return; const m = o.material; if (!m || Array.isArray(m) ? false : (m.transparent || m.depthTest === false)) return;
       if (o.renderOrder >= minUnder && o.renderOrder < 1) { late++; if (late <= 20) { bb.setFromObject(o); bb.getCenter(c); add('ground_layers', { what: 'непрозорий предмет малюється після нижніх шарів землі і може їх зафарбувати', x: r1(c.x), z: r1(c.z) }); } } });
     info.ground_layers.late = late;
+    /* 3) 24.12 (owl, «Майдан Конституції»: «почему вход в метро замурован?»): маски входів у метро (лише глибина, colorWrite false) мають малюватись раніше за ВСІ шари землі, і рельєф теж,
+       інакше сніг/плитка зафарбовують спуск. Версія 20261224154518: рельєф -3000 раніше за маски -1 — усі 256 масок. */
+    const minGround = Math.min(...terr.map(o => o.renderOrder), minUnder, minUp); let masks = 0, maskBad = 0;
+    scene.traverse(o => { if (!o.isMesh || !o.material || Array.isArray(o.material) || o.material.colorWrite !== false) return; masks++; if (o.renderOrder >= minGround) { maskBad++; if (maskBad <= 20) { bb.setFromObject(o); bb.getCenter(c); add('ground_layers', { what: 'маска входу в метро малюється після землі — спуск замурований', x: r1(c.x), z: r1(c.z) }); } } });
+    info.ground_layers.masks = masks; info.ground_layers.masks_bad = maskBad;
+    if (!masks) add('test_broken', { step: 'ground_layers', error: 'не знайдено масок входів у метро' });
     /* знімок згори (орто, 1 м/піксель) цього бага не ловив і на старій версії (0 пікселів за 8 хв) — трикутники видно лише під кутом із висоти героя, тож охороняє саме порядок шарів вище */
   });
 
