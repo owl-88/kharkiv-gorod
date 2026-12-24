@@ -137,7 +137,11 @@
     return (x, z) => idx.get(Math.floor(x / cell) + ',' + Math.floor(z / cell)) || [];
   }
   function triGrid(meshes, cell) {
-    const g = new Map(); let nt = 0; const A = new THREE.Vector3();
+    /* пам'ять (24.12): трикутники — в одному Float32Array (координати й так із Float32Array Pw, значення ті самі), у клітинках — номери трикутників;
+       раніше кожен трикутник був окремим масивом із 9 чисел — індекс брав ~1,1 ГБ у «перевірках 1» */
+    const g = new Map(), KEY = (i, j) => (i + 50000) * 100000 + (j + 50000); let nt = 0; const A = new THREE.Vector3(); let T = null;
+    /* два проходи: спершу лічимо трикутники, потім один масив точного розміру (без копій при рості) */
+    for (let pass = 0; pass < 2; pass++) { if (pass) { T = new Float32Array(nt * 9); nt = 0; }
     for (const m of meshes) {
       const pos = m.geometry.attributes.position, ix = m.geometry.index, n = ix ? ix.count : pos.count, Pw = new Float32Array(pos.count * 3);
       for (let i = 0; i < pos.count; i++) { A.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld); Pw[i * 3] = A.x; Pw[i * 3 + 1] = A.y; Pw[i * 3 + 2] = A.z; }
@@ -145,17 +149,19 @@
         const a = ix ? ix.getX(t) : t, b = ix ? ix.getX(t + 1) : t + 1, c = ix ? ix.getX(t + 2) : t + 2;
         const x0 = Math.min(Pw[a * 3], Pw[b * 3], Pw[c * 3]), x1 = Math.max(Pw[a * 3], Pw[b * 3], Pw[c * 3]), z0 = Math.min(Pw[a * 3 + 2], Pw[b * 3 + 2], Pw[c * 3 + 2]), z1 = Math.max(Pw[a * 3 + 2], Pw[b * 3 + 2], Pw[c * 3 + 2]);
         if (x1 - x0 > 400 || z1 - z0 > 400) continue;
-        const tri = [Pw[a * 3], Pw[a * 3 + 1], Pw[a * 3 + 2], Pw[b * 3], Pw[b * 3 + 1], Pw[b * 3 + 2], Pw[c * 3], Pw[c * 3 + 1], Pw[c * 3 + 2]]; nt++;
-        for (let i = Math.floor(x0 / cell); i <= Math.floor(x1 / cell); i++) for (let j = Math.floor(z0 / cell); j <= Math.floor(z1 / cell); j++) { const k = i + ',' + j; (g.get(k) || g.set(k, []).get(k)).push(tri); }
+        if (!pass) { nt++; continue; }
+        const o9 = nt * 9; T[o9] = Pw[a * 3]; T[o9 + 1] = Pw[a * 3 + 1]; T[o9 + 2] = Pw[a * 3 + 2]; T[o9 + 3] = Pw[b * 3]; T[o9 + 4] = Pw[b * 3 + 1]; T[o9 + 5] = Pw[b * 3 + 2]; T[o9 + 6] = Pw[c * 3]; T[o9 + 7] = Pw[c * 3 + 1]; T[o9 + 8] = Pw[c * 3 + 2];
+        for (let i = Math.floor(x0 / cell); i <= Math.floor(x1 / cell); i++) for (let j = Math.floor(z0 / cell); j <= Math.floor(z1 / cell); j++) { const k = KEY(i, j); (g.get(k) || g.set(k, []).get(k)).push(nt); }
+        nt++;
       }
-    }
+    } }
     const hit = (ox, oy, oz, dx, dy, dz, far) => {
       const xa = Math.min(ox, ox + dx * far), xb = Math.max(ox, ox + dx * far), za = Math.min(oz, oz + dz * far), zb = Math.max(oz, oz + dz * far); const seen = new Set(); let best = Infinity;
-      for (let i = Math.floor(xa / cell); i <= Math.floor(xb / cell); i++) for (let j = Math.floor(za / cell); j <= Math.floor(zb / cell); j++) for (const t of g.get(i + ',' + j) || []) {
-        if (seen.has(t)) continue; seen.add(t);
-        const e1x = t[3] - t[0], e1y = t[4] - t[1], e1z = t[5] - t[2], e2x = t[6] - t[0], e2y = t[7] - t[1], e2z = t[8] - t[2];
+      for (let i = Math.floor(xa / cell); i <= Math.floor(xb / cell); i++) for (let j = Math.floor(za / cell); j <= Math.floor(zb / cell); j++) for (const ti of g.get(KEY(i, j)) || []) {
+        if (seen.has(ti)) continue; seen.add(ti); const o9 = ti * 9, t0 = T[o9], t1 = T[o9 + 1], t2 = T[o9 + 2];
+        const e1x = T[o9 + 3] - t0, e1y = T[o9 + 4] - t1, e1z = T[o9 + 5] - t2, e2x = T[o9 + 6] - t0, e2y = T[o9 + 7] - t1, e2z = T[o9 + 8] - t2;
         const px = dy * e2z - dz * e2y, py = dz * e2x - dx * e2z, pz = dx * e2y - dy * e2x, det = e1x * px + e1y * py + e1z * pz; if (Math.abs(det) < 1e-9) continue; const inv = 1 / det;
-        const sx = ox - t[0], sy = oy - t[1], sz = oz - t[2], u = (sx * px + sy * py + sz * pz) * inv; if (u < 0 || u > 1) continue;
+        const sx = ox - t0, sy = oy - t1, sz = oz - t2, u = (sx * px + sy * py + sz * pz) * inv; if (u < 0 || u > 1) continue;
         const qx = sy * e1z - sz * e1y, qy = sz * e1x - sx * e1z, qz = sx * e1y - sy * e1x, v = (dx * qx + dy * qy + dz * qz) * inv; if (v < 0 || u + v > 1) continue;
         const d = (e2x * qx + e2y * qy + e2z * qz) * inv; if (d >= 0 && d <= far && d < best) best = d;
       }
@@ -1247,20 +1253,25 @@
     if (walls < 500) add('test_broken', { step: 'cut_windows', error: 'стін із сіткою вікон знайдено лише ' + walls + ' (матеріали без userData.wg?)' });
     window.__WGW = W; });
   step('flat_upper', () => {
-    const W = window.__WGW || []; delete window.__WGW; if (!W.length) return;
+    const W = window.__WGW || []; delete window.__WGW; if (!W.length) { add('test_broken', { step: 'flat_upper', error: 'немає стін від cut_windows: cut_windows і flat_upper мають іти в одній частині (PD_ONLY — обидва)' }); return; }
     /* вершини рельєфу (ROOFMAT: карнизи, підвіконня, лиштви, дахи) — у сітку 2 × 2 м */
-    const CS = 2, GR = new Map(); let nv = 0; const v3 = new THREE.Vector3();
-    scene.traverse(o => { if (!o.isMesh || !o.geometry || !o.material || !o.material.vertexColors || o.isInstancedMesh) return; const P = o.geometry.attributes.position; if (!P) return; const ident = o.matrixWorld.equals(new THREE.Matrix4());
-      for (let i = 0; i < P.count; i++) { if (ident) { v3.set(P.getX(i), P.getY(i), P.getZ(i)); } else v3.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); const k = Math.floor(v3.x / CS) + ',' + Math.floor(v3.z / CS); let a = GR.get(k); if (!a) GR.set(k, a = []); a.push(v3.x, v3.y, v3.z); nv++; } });
-    const seen = new Set(); let walls = 0, flat = 0, nocor = 0;
+    /* пам'ять (24.12): вершини рельєфу не зберігаються — кожна одразу перевіряється для стін, у чиїх клітинках 2 × 2 м лежить
+       (ті самі клітинки й ті самі умови, що й раніше). Раніше всі ~30 млн вершин ішли в сітку масивами: +0,9 ГБ у «перевірках 1» */
+    const CS = 2, KEY = (i, j) => (i + 50000) * 100000 + (j + 50000); let nv = 0; const v3 = new THREE.Vector3();
+    const WS = [], seen = new Set(), CELL = new Map();
     for (const w of W) { if (!w.wg.sill) continue; const pts = w.a; let A = null, B = null, best = 0; for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) { const d = Math.hypot(pts[i].x - pts[j].x, pts[i].z - pts[j].z); if (d > best) { best = d; A = pts[i]; B = pts[j]; } }
       if (best < 6) continue; const key = [A.x, A.z, B.x, B.z].map(Math.round).sort().join(','); if (seen.has(key)) continue; seen.add(key);
       const Hh = w.vTop - w.vBot; if (Hh < w.wg.rows[0][1] + .1) continue; /* жодного повного ряду вікон */
-      const ux = (B.x - A.x) / best, uz = (B.z - A.z) / best, yTop = w.top.y, yLow = w.yBot; walls++;
-      let rel = 0, cor = 0; const x0 = Math.min(A.x, B.x) - 2, x1 = Math.max(A.x, B.x) + 2, z0 = Math.min(A.z, B.z) - 2, z1 = Math.max(A.z, B.z) + 2;
-      for (let i = Math.floor(x0 / CS); i <= Math.floor(x1 / CS) && !(rel && cor); i++) for (let j = Math.floor(z0 / CS); j <= Math.floor(z1 / CS); j++) { const a = GR.get(i + ',' + j); if (!a) continue;
-        for (let q = 0; q < a.length; q += 3) { const dx = a[q] - A.x, dz = a[q + 2] - A.z, t = dx * ux + dz * uz; if (t < .1 * best || t > .9 * best) continue; const dn = Math.abs(dx * uz - dz * ux); const y = a[q + 1];
-          if (dn < .35 && y > yLow + .3 && y < yTop - .6) rel++; if (dn < 1.3 && y > yTop - 1.6 && y < yTop + .4) cor++; } }
+      const q = { w, A, B, best, ux: (B.x - A.x) / best, uz: (B.z - A.z) / best, yTop: w.top.y, yLow: w.yBot, rel: 0, cor: 0 }; WS.push(q);
+      const x0 = Math.min(A.x, B.x) - 2, x1 = Math.max(A.x, B.x) + 2, z0 = Math.min(A.z, B.z) - 2, z1 = Math.max(A.z, B.z) + 2;
+      for (let i = Math.floor(x0 / CS); i <= Math.floor(x1 / CS); i++) for (let j = Math.floor(z0 / CS); j <= Math.floor(z1 / CS); j++) { const k = KEY(i, j); let l = CELL.get(k); if (!l) CELL.set(k, l = []); l.push(q); } }
+    scene.traverse(o => { if (!o.isMesh || !o.geometry || !o.material || !o.material.vertexColors || o.isInstancedMesh) return; const P = o.geometry.attributes.position; if (!P) return; const ident = o.matrixWorld.equals(new THREE.Matrix4());
+      for (let i = 0; i < P.count; i++) { if (ident) { v3.set(P.getX(i), P.getY(i), P.getZ(i)); } else v3.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); nv++;
+        const l = CELL.get(KEY(Math.floor(v3.x / CS), Math.floor(v3.z / CS))); if (!l) continue; const y = v3.y;
+        for (const q of l) { if (q.rel && q.cor) continue; const dx = v3.x - q.A.x, dz = v3.z - q.A.z, t = dx * q.ux + dz * q.uz; if (t < .1 * q.best || t > .9 * q.best) continue; const dn = Math.abs(dx * q.uz - dz * q.ux);
+          if (dn < .35 && y > q.yLow + .3 && y < q.yTop - .6) q.rel++; if (dn < 1.3 && y > q.yTop - 1.6 && y < q.yTop + .4) q.cor++; } } });
+    let walls = 0, flat = 0, nocor = 0;
+    for (const { A, B, best, rel, cor } of WS) { walls++;
       const mx = r1((A.x + B.x) / 2), mz = r1((A.z + B.z) / 2);
       if (!rel) { flat++; add('flat_upper', { why: 'верхні поверхи — пласка картинка: жодного підвіконня чи лиштви', wall_m: r1(best), x: mx, z: mz }); }
       else if (!cor) { nocor++; add('flat_upper', { why: 'немає карниза вгорі стіни', wall_m: r1(best), x: mx, z: mz }); } }
