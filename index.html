@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru">
-<head><script>window.__BUILD="20261224010143";window.__CITY="city.json?v=642b92c35f";window.__CITYN=3185238</script><link rel="preload" href="city.json?v=642b92c35f" as="fetch" crossorigin="anonymous">
+<head><script>window.__BUILD="20261224020106";window.__CITY="city.json?v=642b92c35f";window.__CITYN=3185238</script><link rel="preload" href="city.json?v=642b92c35f" as="fetch" crossorigin="anonymous">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Харьков. Город</title>
@@ -6284,16 +6284,19 @@ const pedFem=p=>!!(p.g&&p.g.__fem);
 function sayRec(g,txt,fem,d){const i=VPH.indexOf(txt);if(i<0||!AC||AC.state!=='running'||!SND)return false;const r=g.userData.vr||(g.userData.vr=Math.random());const v=(fem?'f':'m')+(r<.5?1:2);const key=v+'_'+i;const play=b=>{try{const s=AC.createBufferSource();s.buffer=b;s.playbackRate.value=.95+r*.1;const gn=AC.createGain();gn.gain.value=Math.max(.12,Math.min(1,1.25-d/12));s.connect(gn);gn.connect(SND.M);s.start()}catch(e){}};if(VBUF[key]&&VBUF[key].getChannelData)play(VBUF[key]);else if(!VBUF[key]){VBUF[key]=1;fetch('voice/'+key+'.mp3').then(x=>x.arrayBuffer()).then(a=>AC.decodeAudioData(a)).then(b=>{VBUF[key]=b;play(b)}).catch(()=>{VBUF[key]=0})}return true}
 function say(g,txt,fem){if(!g)return;{const d0=Math.hypot(g.position.x-P.position.x,g.position.z-P.position.z);if(sndOn()&&sayRec(g,txt,fem,d0))return}const d=Math.hypot(g.position.x-P.position.x,g.position.z-P.position.z);if(VOX.ok&&sndOn()&&(VOX.uk.length||!VOX.unl||speechSynthesis.getVoices().length===0||/iPhone|iPad|Mac/.test(navigator.userAgent))){try{if(!VOX.uk.length)voxLoad();if(speechSynthesis.speaking)return;const u=new SpeechSynthesisUtterance(txt);u.lang='uk-UA';const fv=VOX.uk.filter(v=>/female|жіноч|lesya|polina|natalia/i.test(v.name)),mv=VOX.uk.filter(v=>/male|чолов|anatol|ostap|pavlo/i.test(v.name)&&!/female/i.test(v.name));const pool=(fem?fv:mv).length?(fem?fv:mv):VOX.uk;if(pool.length)u.voice=pool[(g.id||0)%pool.length];
   const r=g.userData.vr||(g.userData.vr=Math.random());u.pitch=fem?1.1+r*.3:.7+r*.25;u.rate=.95+r*.15;u.volume=Math.max(.15,Math.min(1,(typeof SET!=='undefined'?SET.vol:1)*(1.2-d/12)));speechSynthesis.speak(u);if(!VOX.uk.length)bubble(g,txt);return}catch(e){}}bubble(g,txt)}
-function bubble(g,txt){if(!g||g.userData.bub)return;const c=document.createElement('canvas');c.width=256;c.height=64;const x=c.getContext('2d');x.font='bold 26px sans-serif';const w=Math.min(250,x.measureText(txt).width+28);x.fillStyle='rgba(255,255,255,.93)';x.beginPath();x.roundRect?x.roundRect((256-w)/2,6,w,44,14):x.rect((256-w)/2,6,w,44);x.fill();x.fillStyle='#1b1e22';x.textAlign='center';x.textBaseline='middle';x.fillText(txt,128,29);
- const t=new THREE.CanvasTexture(c);const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthTest:false,transparent:true}));sp.scale.set(1.9,.48,1);sp.position.y=2.05/(g.scale.y||1);sp.renderOrder=9;g.add(sp);g.userData.bub=sp;setTimeout(()=>{g.remove(sp);t.dispose();sp.material.dispose();g.userData.bub=null},3500)}
+function bubble(g,txt){if(!g||g.userData.bub)return;/* хмарка: до двох рядків (довгі фрази не вилазять за край), тримається довше для довгої фрази */const W=384,c=document.createElement('canvas');c.width=W;c.height=112;const x=c.getContext('2d');x.font='bold 26px sans-serif';
+ const ws=String(txt).split(' '),L=[''];for(const w of ws){const t=L[L.length-1]?L[L.length-1]+' '+w:w;if(x.measureText(t).width>W-40&&L[L.length-1]&&L.length<2)L.push(w);else L[L.length-1]=t}
+ const tw=Math.max(...L.map(l=>x.measureText(l).width)),w=Math.min(W-6,tw+30),h=L.length>1?78:46,y0=(112-h)/2;x.fillStyle='rgba(255,255,255,.97)';x.beginPath();x.roundRect?x.roundRect((W-w)/2,y0,w,h,14):x.rect((W-w)/2,y0,w,h);x.fill();x.fillStyle='#1b1e22';x.textAlign='center';x.textBaseline='middle';
+ if(L.length>1){x.fillText(L[0],W/2,56-16);x.fillText(L[1],W/2,56+16)}else x.fillText(L[0],W/2,56);
+ const t=new THREE.CanvasTexture(c);const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthTest:false,transparent:true,fog:false,toneMapped:false}));/* без туману й тонування: хмарка біла й читається здалеку */sp.scale.set(3,.88,1);sp.position.y=2.15/(g.scale.y||1);sp.renderOrder=9;g.add(sp);g.userData.bub=sp;g.userData.bubT=String(txt);setTimeout(()=>{g.remove(sp);t.dispose();sp.material.dispose();g.userData.bub=null;g.userData.bubT=null},Math.min(6000,2400+String(txt).length*70))}
 function pedSocial(p,dt){const now=performance.now();if(now-PTK.t>120){const d=Math.hypot(P.position.x-PTK.x,P.position.z-PTK.z);PTK.still=d<.05&&!inCar?PTK.still+(now-PTK.t)/1000:0;PTK.x=P.position.x;PTK.z=P.position.z;PTK.t=now}
- if(p.wait>0){p.wait-=dt;pnStop(p,dt);p.g.userData.talk3=!!p.faceP;if(p.faceP){const a=Math.atan2(P.position.x-p.g.position.x,P.position.z-p.g.position.z);let da=a-p.g.rotation.y;da=Math.atan2(Math.sin(da),Math.cos(da));p.g.rotation.y+=da*Math.min(1,dt*5)}return true}p.faceP=0;
+ if(p.wait>0){p.wait-=dt;pnStop(p,dt);/* розмова з іншим перехожим (07g-rozmovy.js): жестикулює той, хто зараз говорить, обоє повернуті одне до одного */p.g.userData.talk3=p.rzQ?!!p.rzSpk:!!p.faceP;if(p.rzQ||p.faceP){const tg=p.rzQ&&p.rzQ.parent?p.rzQ.position:P.position,a=Math.atan2(tg.x-p.g.position.x,tg.z-p.g.position.z);let da=a-p.g.rotation.y;da=Math.atan2(Math.sin(da),Math.cos(da));p.g.rotation.y+=da*Math.min(1,dt*5)}return true}p.faceP=0;
  if(p.goal){p.goal.t=(p.goal.t||0)+dt;if(Math.hypot(p.goal.x-p.g.position.x,p.goal.z-p.g.position.z)<5&&pnArrive(p))return true}
  if(inCar||!p.g.visible||p.free||p.cop||p.crowd)return false;const dx=P.position.x-p.g.position.x,dz=P.position.z-p.g.position.z,d=Math.hypot(dx,dz);if(d>2.4)return false;
  p.sayT=(p.sayT||0)-dt;const fwd=(dx*Math.sin(p.g.rotation.y)+dz*Math.cos(p.g.rotation.y))/(d||1);const H=S.t/60%24;
- if(d<1.3&&fwd>.35){/* гравець на шляху — зупинитись, обійти */const hw=PATHG.list[p.w]?pedHalfW(PATHG.list[p.w])-.3:.5;p.off0=(p.off0||0)>0?-Math.max(.6,hw):Math.max(.6,hw);p.wait=.6;if(p.sayT<=0&&Math.random()<.45){say(p.g,['Перепрошую','Дозвольте пройти','Обережно!','Ой, вибачте'][Math.floor(Math.random()*4)],pedFem(p));p.sayT=25}return true}
- if(PTK.still>1.5&&d<2&&p.sayT<=0&&!p.greeted&&Math.random()<dt*1.2){p.greeted=1;p.sayT=40;p.wait=1.6;p.faceP=1;say(p.g,H<11&&H>=5?'Доброго ранку!':H>=18||H<5?'Добрий вечір!':'Добрий день!',pedFem(p));return true}
- if(d<1.9&&!p.passed&&p.sayT<=0&&now-(PTK.ls||0)>5000){p.passed=1;if(Math.random()<.35){PTK.ls=now;p.sayT=30;const L=WINTER?['Перепрошую','Добрий день!','Холодно сьогодні','Ой, слизько','Гарного дня']:['Перепрошую','Добрий день!','Гарного дня'];say(p.g,L[Math.floor(Math.random()*L.length)],pedFem(p))}}
+ if(d<1.3&&fwd>.35){/* гравець на шляху — зупинитись, обійти */const hw=PATHG.list[p.w]?pedHalfW(PATHG.list[p.w])-.3:.5;p.off0=(p.off0||0)>0?-Math.max(.6,hw):Math.max(.6,hw);p.wait=.6;if(p.sayT<=0&&Math.random()<.45){const r0=Math.random()/* та сама кількість викликів Math.random, що й раніше: сіяні тести не зсуваються */;say(p.g,(typeof rzLine==='function'&&RZ.on&&rzLine('block',p.g.position.x,p.g.position.z,pedFem(p),rzHeroFem()))||['Перепрошую','Дозвольте пройти','Обережно!','Ой, вибачте'][Math.floor(r0*4)],pedFem(p));p.sayT=25}return true}
+ if(PTK.still>1.5&&d<2&&p.sayT<=0&&!p.greeted&&Math.random()<dt*1.2){p.greeted=1;p.sayT=40;p.wait=1.6;p.faceP=1;say(p.g,(typeof rzLine==='function'&&RZ.on&&rzLine('greet',p.g.position.x,p.g.position.z,pedFem(p),rzHeroFem()))||(H<11&&H>=5?'Доброго ранку!':H>=18||H<5?'Добрий вечір!':'Добрий день!'),pedFem(p));return true}
+ if(d<1.9&&!p.passed&&p.sayT<=0&&now-(PTK.ls||0)>5000){p.passed=1;if(Math.random()<.35){PTK.ls=now;p.sayT=30;const L=WINTER?['Перепрошую','Добрий день!','Холодно сьогодні','Ой, слизько','Гарного дня']:['Перепрошую','Добрий день!','Гарного дня'];const r0=Math.random();say(p.g,(typeof rzLine==='function'&&RZ.on&&rzLine('pass',p.g.position.x,p.g.position.z,pedFem(p),rzHeroFem()))||L[Math.floor(r0*L.length)],pedFem(p))}}
  return false}
 function pedTick(p,dt){if(p.chase)return;if(p.inb>0){p.inb-=dt;if(p.inb<=0)pnInbEnd(p);return}if(p.down>0){pnDown(p,dt);return}p.dt0=dt;pnDodgeTick(p,dt);if(p.panic>0)p.panic-=dt;if(pedSocial(p,dt))return;/* у кожного свій темп (±20 %) і своє улюблене місце на тротуарі — люди розходяться, а не йдуть ланцюжком */if(p.vk==null)p.vk=(.8+Math.random()*.4)*(p.g.userData.o&&p.g.userData.o.age==='o'?.75:1)/* літні ходять повільніше */;{const w0=PATHG.list[p.w];if(w0){const hw=pedHalfW(w0)-.3;if(p.off0==null||Math.abs(p.off0)>hw)p.off0=(Math.random()*2-1)*hw;p.off=(p.off||0)+(p.off0-(p.off||0))*Math.min(1,dt*.6);/* зсув упирається в стіну будинку — повертаємо ближче до осі доріжки */if(p.g.visible&&blocked(p.g.position.x,p.g.position.z,.2)){p.off0=-(p.off0||0)*.3;p.off*=.3}}}/* перехід через проїжджу частину: чекати зеленого для пішоходів і щоб жодна машина не наближалась; на переході — швидше, перед машиною — бігом */let xk=0,xr=false;if(p.g.visible){xk=p.w*65536+p.i*2+(p.d>0?1:0);xr=pnSegRoad(p);if(xr&&p.xw!==xk&&p.s<1.5){const w=PATHG.list[p.w];const[ok,sig]=pnCanCross(p,w.p[p.i],w.p[p.i+p.d]);if(!ok){if(!(p.xwt>0)){/* щойно підійшов до краю: якщо там уже юрба — частина людей іде іншою дорогою (користувач 19.12: «толпы нпс все еще ходят»); решта стає не в одну точку, а трохи позаду й убік */if(pnQueue(p)>=3&&Math.random()<.7){pnTurnBack(p);return}p.xb=Math.random()*2.4;p.xo=(Math.random()*2-1)*1.2}p.xwt=(p.xwt||0)+dt;p.xu=sig?0:1;if(p.xwt<(sig?25:10)){p.s=0;pedPlace(p);pnWaitSpot(p);pnStop(p,dt);return}}p.xw=xk;if(p.xwt>0)p.wait=Math.random()*1.4/* хтось рушає одразу, хтось за секунду: не йдуть «строєм» */;p.xwt=0;p.xu=0}else if(!xr){p.xu=0}}let spd=p.sp*p.vk*(ALERT.on?1.9:1);if(p.panic>0)spd=Math.max(spd,4.2);else if(xr&&p.xw===xk){spd*=1.3;if(p.xc>0)spd=Math.max(spd,3.8)}if(xr&&p.xw===xk&&((p.xct=(p.xct||0)-dt)<=0)){p.xct=.3;const w=PATHG.list[p.w];p.xc=pnCanCross(p,w.p[p.i],w.p[p.i+p.d])[0]?0:1}/* розгін і гальмування, а не миттєва швидкість (користувач 20.12: «слишком пластиковые») */{const v=p.v||0,ac=spd>v?(p.panic>0?6:2.2):4;p.v=v+Math.max(-ac*dt,Math.min(ac*dt,spd-v));spd=p.v}p.s+=spd*dt;if(p.s>=p.L){p.s=0;const w=PATHG.list[p.w];const ni=p.i+p.d;const opts=[];for(const[wi,i]of PATHG.node.get(w.r[ni])||[]){const ww=PATHG.list[wi];if(i<ww.p.length-1)opts.push([wi,i,1]);if(i>0)opts.push([wi,i,-1])}
   const f=opts.filter(o=>!(o[0]===p.w&&o[2]===-p.d));const pick=f.length?pedChoose(p,f):[p.w,ni,-p.d];p.w=pick[0];p.i=pick[1];p.d=pick[2];if(p.i+p.d<0||p.i+p.d>=PATHG.list[p.w].p.length){p.d=-p.d}}pedPlace(p);animWalk(p.g,spd,dt);pnLean(p,dt)}
@@ -7072,6 +7075,228 @@ function nochTick(dt){if(NOCH.off)return;if(!NOCH.init)nochInit();for(let i=NOCH
   const big=!!BIGK[c.kind],a=c.g.rotation.y,sa=Math.sin(a),ca=Math.cos(a),L=(c.L||4.4)/2+.05,W=Math.max(.5,(c.W||1.8)/2-(big?.35:.28)),y=p.y+(big?(c.kind==='tram'?1.05:.95):.68),yt=p.y+(big?1.2:.8);
   for(const sd of[-1,1]){const lx=sd*W;put(ph,chd,nh++,p.x+lx*ca+L*sa,y,p.z-lx*sa+L*ca,1,.93,.8);const b=c.brk?1:.45;put(pt,ctl,nt++,p.x+lx*ca-L*sa,yt,p.z-lx*sa-L*ca,b,.06*b,.03*b)}}
  C.hd.geometry.setDrawRange(0,nh);C.tl.geometry.setDrawRange(0,nt);C.n=nh/2;for(const q of[C.hd,C.tl]){q.geometry.attributes.position.needsUpdate=true;q.geometry.attributes.color.needsUpdate=true;q.material.opacity=Math.min(1,on*1.2)}}
+/*@@MOD:07g-rozmovy@@*/// ================= РОЗМОВИ ПЕРЕХОЖИХ (owl 23.12: «Добавь больше фраз нпс. Они должны взаимодействовать между собой тоже») =================
+/* Що тут:
+   1) банк фраз за місцем (Держпром, опера, сад Шевченка, університет…), часом доби, сезоном і святами — rzLine(): перехожі кажуть різне, а не 5 фраз по колу;
+   2) розмови перехожих між собою: двоє зустрілись — зупинились, повернулись одне до одного, по черзі говорять (той, хто говорить, жестикулює кліпом 'talk'), розійшлись;
+      на ходу — «Привіт!» — «О, привіт!»; зачепились плечима — «Ой, перепрошую» — «Нічого»;
+   3) реакції на події: збили людину (свідки кажуть одне одному, потім питають збитого, як він), машина на тротуарі, сигнал, затор, герой біжить,
+      герой щось купив, тривога; хто з телефоном — говорить по телефону; бабусі на лавках пліткують, продавці зазивають.
+   Голос: say() (07-people-vehicles.js) — записаний голос для 13 записаних фраз, інші — голосом системи (uk-UA), без звуку чи без українського голосу — хмарка над головою.
+   Говорять лише ті, хто ближче RZ.hear до героя; далі розмова йде мовчки (жести). Розмов одночасно не більше RZ.cap (телефон 2), лише в RZ.R від героя.
+   Свій генератор випадковості й свій годинник (RZ.clk) — не зсуває Math.random трафіку/перехожих і працює в прискореній симуляції тестів. ?norozm вимикає */
+const RZ={on:!/norozm/.test(location.search),clk:0,t:0,cv:[],q:[],cap:MOB?2:3,R:MOB?30:40,hear:17,gap:0,recent:[],ev:0,pm:null,al:false,jamT:0,buyT:0,phT:0,babT:0,selT:0,log:[],n:{conv:0,lines:0}};window.__rz=RZ;
+const RZR=(()=>{let s=0x5eed1234;return()=>{s=(s+0x6D2B79F5)|0;let t=Math.imul(s^(s>>>15),1|s);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296}})();
+const rzPick=L=>L[Math.floor(RZR()*L.length)];
+
+/* ---------- фрази ----------
+   Рядок: "теги|текст" або просто "текст". Теги через кому, мають збігтися всі: w — зима, s — літо, m — ранок (5–11), d — день (11–18), e — вечір (18–23), n — ніч (23–5),
+   y — новорічні свята (грудень–січень), k:derzh — біля місця зі SPOTS (у 150 м), !w — не зима.
+   {він|вона} — за статтю того, хто говорить; <йому|їй> — за статтю того, до кого звертаються. */
+const RZL={
+ pass:['Перепрошую','Добрий день!','Гарного дня','w|Холодно сьогодні','w|Ой, слизько','w|Обережно, тут лід','w|Ну й мороз сьогодні','w|Сніжок який гарний','w|Ох, і намело',
+  's|Ох і спека','s|Хоч би дощик пішов','s|Літо, нарешті!','e|Гарного вечора','n|Доброї ночі','m|Кави б зараз…','m|Ще не прокину{вся|лась}','e|Додому, нарешті','Ох, запізнююсь…',
+  'Ой, задума{вся|лась}, вибачте','Харків — найкраще місто','y|З наступаючим!','y|Зі святами вас!','Тримайтеся правого боку','Гарна погода для прогулянки','!w|Гарний день сьогодні',
+  'k:derzh|Держпром сьогодні як на листівці','k:derzh|Яка площа велика, аж дух захоплює','k:opera|Біля опери завжди людно','k:shev|У саду Шевченка зараз гарно','k:univ|Студенти, вічно поспішають',
+  'k:book|На книжковому сьогодні знижки','k:zoo|Діти в зоопарк просяться','k:nik|Зайду в «Ніколь» погрітися','k:dzerk|Біля струменя завжди призначають побачення','k:cascade|На озері качки, гляньте',
+  'n|Ой, щось пізно я гуляю','w,e|Темніє вже так рано…','m|На роботу, як завжди','Шо ж воно таке, нічого не встигаю'],
+ block:['Перепрошую','Дозвольте пройти','Обережно!','Ой, вибачте','Можна пройти?','Пропустіть, будь ласка','Тротуар один на всіх','Я поспішаю, вибачте','Ой, ледь не зіткнулися',
+  'Ви тут як пам\'ятник стоїте','Дайте пройти, будь ласка','Можна вас обійти?','w|Обережно, слизько, не штовхайтеся'],
+ greet:['Добрий день!','m|Доброго ранку!','e|Добрий вечір!','n|Добрий вечір!','Ви когось чекаєте?','Загуби<вся|лася>? Підказати дорогу?','Метро? Он туди, прямо','Шукаєте щось? Питайте',
+  'Гарний день сьогодні, правда?','w|Не змерзли? Он кав\'ярня поруч','Ви не з Харкова? Видно, що милуєтеся','k:derzh|Держпром у двадцяті будували, уявляєте?','k:opera|Опера наша — як космічний корабель',
+  'k:shev|У саду можна посидіти на лавці','k:univ|До університету — он туди','y|Ялинку на майдані Свободи вже бачили?','s|Морозиво он там продають, смачне'],
+ run:['Куди так летиш?','Обережніше!','Ох, молодь…','На пожежу, чи що?','Ледь мене не збив<|ла>!','Не біжи, слизько!','Оце швидкість!'],
+ hitWit:['Ой! Людину збили!','Викличте швидку!','Він навіть не загальмував!','Ой лишенько…','Хтось номер запам\'ятав?','Тримайтеся, зараз допоможемо!'],
+ hitWit2:['Жах який…','Я все бачи{в|ла}!','Треба поліцію кликати','Ці водії зовсім подуріли','Ой, серце аж закалатало'],
+ punchWit:['Ти що робиш?!','Поліцію зараз викличу!','Хуліган!','Люди, та що ж це робиться!','А ну перестань!'],
+ punchWit2:['Я все бачи{в|ла}!','Треба поліцію кликати','Що за люди пішли…','Ой, серце аж закалатало','Не підходь до нього'],punchAns:['За що?!','Нічого собі прогулянка…','Та ціл{ий|а} я, дякую','Ну й день сьогодні'],
+ hitAsk:['Ви як? Цілі?','Може, швидку викликати?','Посидьте трохи, отямтеся','Ви в порядку?'],
+ hitAns:['Та наче ціл{ий|а}…','Болить, але жив{ий|а}','Дякую, все нормально','От водії пішли…','Нічого, до весілля загоїться'],
+ dodge:['Ти куди по тротуару?!','Права купив, чи що?!','Ой! Ледь не задавив!','Здурів?!','Тут люди ходять!'],
+ dodge0:['Ой!','Ох, налякали!','Обережно!'],
+ honk:['Та не сигналь ти так…','Чого сигналиш, бачиш — іду','Ну й нервові всі сьогодні','Ох, вуха закладає'],
+ jam:['Знову затор…','Пішки швидше вийде','Метро — найкращий транспорт у Харкові','Машин стільки, що й не пройдеш','w|У сніг завжди затори'],
+ buy:['Гарна покупка!','О, і мені таке треба','Не переплатили?','Смачного, якщо це їжа!','Тут недорого, я теж беру','Правильно, себе треба балувати'],
+ alert:['Тривога! Ходімо в укриття','До метро, швидше','Знову… Ну, ходімо','Не стійте, йдіть в укриття','Тримайтеся ближче, до метро'],
+ chatHero:['Ви щось хотіли?','Приєднуйтесь до розмови!','Ми тут про своє, проходьте','Вам підказати щось?'],
+ phone:['Алло? Так, я вже біля метро','Мам, я в центрі, скоро буду','Купи хліба, будь ласка','Ні, на Сумській, біля фонтану','w|Чуєш? Тут такий сніг!','k:derzh|Я біля Держпрому, підходь',
+  'Скинь адресу, я загуби{вся|лась}','Давай увечері на каву','Та я в метро, погано чути','Слухай, перенесімо на завтра','Ні, я ще на роботі','Ну все, цілую, бувай','Так-так, записую…',
+  'Та ти шо! Серйозно?','Я тобі потім передзвоню','e|Буду через пів години'],
+ bump:['Ой, перепрошую','Вибачте!','Ой!'],bumpA:['Нічого','Буває','Та нічого, все добре'],
+ hi:['Привіт!','О, привіт!','Добрий день!','Здоров!','Вітаю!'],hiA:['О, привіт! Як ти?','Привіт, біжу!','Добрий день!','Привіт! Набери мене!','О, вітаю!'],
+ sell:{yolki:['Ялинки! Пухнасті, свіжі!','Ялинку не бажаєте?','Під Новий рік — найкраща!'],flowers:['Квіти! Купіть квіти!','Тюльпани, троянди, недорого','Для коханої — найкращий букет'],
+  seed:['Насіння! Смажене, гаряче!','Насіння, стакан — недорого','Беріть насіння, як у бабусі'],jar:['Соління домашні!','Мед, варення, усе своє','Огірочки, як у мами'],
+  crates:['Яблучка, свіженькі!','Картопля, цибуля, морква!','Мандарини, солодкі!'],_:['Підходьте, купуйте!','Свіже, домашнє!','Недорого віддам!','Подивіться, не пошкодуєте']},
+ bab:[['Он, знову молодь без шапок ходить','Ой, і не кажи, застудяться'],['На ринку ціни — жах','А пенсія така сама'],['Мій онук у Політехі вчиться','Молодець, розумний хлопець'],
+  ['Бачила нову сусідку з третього?','Бачила. Привіталася навіть'],['Кота свого сьогодні не бачила?','Та під лавкою сидить, рудий'],['Ой, тиск у мене сьогодні','Це погода міняється'],
+  ['Скоро свята, треба холодець варити','Я вже м\'ясо купила'],['Двірник сьогодні рано почистив','Хоч якась радість'],['Доньці дзвонила?','Дзвонила, все в них добре']]};
+
+/* розмови вдвох: перший рядок — теги (або ''), далі репліки по черзі A, B, A, B */
+const RZD=[
+ ['','Привіт! Сто років тебе не бачи{в|ла}!','О, привіт! Як ти?','Та нормально, працюю. А ти?','Теж потроху. Треба якось зустрітися'],
+ ['w','Бачи{в|ла}, скільки снігу намело?','Ага, ледве до метро дійш{ов|ла}','Добре хоч двірники чистять','Ну, не всюди…'],
+ ['y','Ялинку на майдані Свободи бачи{в|ла}?','Ще ні. Гарна?','Дуже! Увечері вся світиться','Треба буде дітей зводити'],
+ ['y','Що на Новий рік готуєш?','Олів\'є, як завжди','А я цього разу оселедець під шубою','Класика!'],
+ ['s','Ох і спека сьогодні','У саду Шевченка в тіні добре','Підемо туди морозиво їсти?','Давай!'],
+ ['','Ти де зараз працюєш?','В айті, на Павловому Полі','О, круто. А я на ХТЗ, як батько','Теж справа'],
+ ['','Ти на Барабашово їздиш?','Буває. Там усе є, як завжди','Мені куртку треба нову','Тоді в суботу разом?'],
+ ['','Як там «Металіст»?','Та граємо потроху','Головне, що команда жива','Харків — футбольне місто!'],
+ ['m','Доброго ранку! На роботу?','Ага, на метро біжу','Я теж. Разом підемо?','Пішли, бо запізнимося'],
+ ['e','Додому вже?','Так, втоми{вся|лась} страшенно','Відпочивай. До завтра!','Бувай!'],
+ ['','Ви не знаєте, де тут аптека?','Он за рогом, біля магазину','Дякую!','Нема за що'],
+ ['!k:derzh','Скажіть, до Держпрому далеко?','Ні, йдіть прямо по Сумській','А пішки встигну?','Хвилин п\'ятнадцять, не більше'],
+ ['','Чу{в|ла}, на Благбазі ціни знову піднялися?','Ой, не кажи. Картопля — як золото','А на Сумському ринку дешевше?','Та ніде вже не дешевше'],
+ ['','Ти вночі тривогу чу{в|ла}?','Чу{в|ла}. Знову в коридорі сиді{в|ла}','Тримаємось','Тримаємось. Харків незламний'],
+ ['','Світло у вас сьогодні було?','Було, з самого ранку','О, а в нас за графіком увечері','Головне — павербанк заряди'],
+ ['','Підемо на каву?','Давай! Тут поруч гарна кав\'ярня','Я пригощаю','Тоді я — тістечка'],
+ ['k:univ','Ти на пару йдеш?','Та ні, прогуляю','Каразінський не пробачить!','Ой, ну одну можна'],
+ ['k:opera','Квитки в оперу вже купи{в|ла}?','Так, на «Лебедине озеро»','Заздрю. Я ще не бу{в|ла}','То ходімо разом!'],
+ ['k:zoo','Ти в зоопарку давно бу{в|ла}?','Минулого тижня, з дітьми','Слонів бачили?','Ага, діти в захваті'],
+ ['k:book','Знайш{ов|ла} щось цікаве на книжковому?','Старий детектив, майже задарма','Оце знахідка!','Ага, люблю тут ритися'],
+ ['k:shev','Пам\'ятаєш, ми тут на побачення ходили?','Звісно, біля фонтана','Романтика…','Ага, давно це було'],
+ ['','Кота мого не бачи{в|ла}? Рудий такий','Здається, біля під\'їзду сидів','О, дякую! Знову втік','Коти — вони такі'],
+ ['','Ти чого <такий сумний|така сумна>?','Та на роботі завал','Нічого, прорвемося','Дякую, що підтримуєш'],
+ ['','Як донька? Вступила?','Так, у Політех!','Молодці! Вітаю!','Дякую, самі раді'],
+ ['','Ти по Сумській сьогодні гуля{в|ла}?','Ні, а що там?','Музиканти біля опери грають','Треба сходити'],
+ ['w','Ти без шапки? Змерзнеш!','Та я ненадовго, до магазину','Мама б тобі сказала!','Ха, це точно'],
+ ['n','Пізно вже, тебе провести?','Дякую, я тут поруч','Напиши, як дійдеш','Обов\'язково'],
+ ['','Бачи{в|ла} нові тролейбуси?','Ага, з кондиціонером!','Харків молодець','Наше місто — найкраще'],
+ ['','Ти як кажеш: тремпель чи вішак?','Тремпель, звісно!','От і я так кажу','Харків\'яни!'],
+ ['s','Поїхали на дачу на вихідних?','Поїхали! Шашлики?','Звісно','Я візьму гітару'],
+ ['','Ти сьогодні щось їв?','Тільки каву пи{в|ла}','Ходімо хоч шаурму з\'їмо','Ходімо!'],
+ ['','Бачи{в|ла} нове кафе на розі?','Ага, там чудові сирники','Треба спробувати','Раджу!'],
+ ['','Як там бабуся?','Нормально, на лавці біля під\'їзду цілими днями','Головне — здоров\'я','Отож бо'],
+ ['k:derzh','Я Держпром щоразу фотографую','Та він же не змінюється','А світло щоразу інше!','Ну, тобі видніше'],
+ ['k:nik','Зайдемо в «Ніколь» погрітися?','Давай, і кави візьмемо','Там ще знижки','Ой, тоді я пропа{в|ла}'],
+ ['w','Ой, ледь не впа{в|ла} на льоду','Тримайся за мене','Дякую. Посипали б піском','Скоро посиплють'],
+ ['','Шо там у тебе нового?','Та все по-старому','Ну й добре, стабільність','Отож бо!'],
+ ['e','Підемо ввечері на Сумську гуляти?','Давай, біля «Дзеркального струменя»','О восьмій?','Домовились!'],
+ ['','Глянь, скільки голубів','Хтось їх насінням годує','Наші, харківські','Ситі, як коти'],
+ ['','Ти взагалі звідки?','З Салтівки','А я з Олексіївки','Майже сусіди!'],
+ ['','Ти ж на Холодній Горі живеш?','Ага, біля метро','Там увечері гарно','Особливо коли видно все місто'],
+ ['','Ти машину вже полагоди{в|ла}?','Ще ні, на СТО черга','Їзди поки на метро','Так і роблю'],
+ ['w,y','Подарунки вже купи{в|ла}?','Ні, все в останній день, як завжди','Я теж!','Значить, зустрінемось у «Ніколі»'],
+ ['m','Ти чого так рано?','На роботу, зміна з восьмої','А я з собакою гуляю','Щасливчик'],
+ ['','Слухай, позич двісті гривень до п\'ятниці','Ну тримай, тільки поверни','Чесне слово!','Знаю я твоє слово…'],
+ ['','Діти як, у школі все добре?','Та наче так, оцінки нормальні','А мій знову телефон у руках цілий день','У всіх так'],
+ ['','Ти на Новий рік куди?','До батьків, у Мерефу','А я вдома, з друзями','Теж добре'],
+ ['','Підкажіть, котра година?','Майже ' +'{дванадцята|дванадцята}','Ой, я запізнююсь!','Біжіть, ще встигнете'],
+ ['k:cascade','Підемо на каскад, качок погодуємо?','Хліба тільки нема','Он кіоск, купимо','Пішли!'],
+ ['','Ти мене не впізна{в|ла}? Я ж із твого під\'їзду!','Ой, точно! Вибач, у шапці не впізна{в|ла}','Буває','Заходь у гості!']];
+/* розмови, коли поруч стоїть герой: обговорюють його пошепки */
+const RZH=[['','Дивись, дивись','Що?','Та нічого, здалося'],['','Турист, мабуть','Мабуть, Держпром шукає'],['','Глянь, яка куртка в людини','Гарна. Де такі продають?']];
+
+/* ---------- контекст місця й часу ---------- */
+function rzSpots(){if(RZ.sp&&RZ.sp.length)return RZ.sp;RZ.sp=[];if(typeof SPOTS==='undefined'||typeof spotXZ!=='function')return RZ.sp;for(const[k]of SPOTS){try{const p=spotXZ(k);if(p&&isFinite(p[0]))RZ.sp.push([k,p[0],p[1]])}catch(e){}}return RZ.sp}
+function rzCtx(x,z){const h=((S.t/60)%24+24)%24,T={w:WINTER,s:SEASON==='summer',m:h>=5&&h<11,d:h>=11&&h<18,e:h>=18&&h<23,n:h>=23||h<5,y:(typeof MONTH!=='undefined')&&(MONTH===12||MONTH===1)&&WINTER};
+ let best=null,bd=150;for(const[k,sx,sz]of rzSpots()){const d=Math.hypot(sx-x,sz-z);if(d<bd){bd=d;best=k}}T['k:'+best]=!!best;return T}
+function rzOk(tags,T){if(!tags)return true;for(const t of tags.split(',')){const neg=t[0]==='!',k=neg?t.slice(1):t;if(!!T[k]===neg)return false}return true}
+function rzSplit(s){const i=s.indexOf('|');if(i>0&&i<16&&!/[{<]/.test(s.slice(0,i)))return[s.slice(0,i),s.slice(i+1)];return['',s]}
+/* {чол|жін} — за статтю того, хто говорить; <чол|жін> — за статтю співрозмовника */
+function rzG(s,fem,femA){return s.replace(/\{([^{}|]*)\|([^{}|]*)\}/g,(m,a,b)=>fem?b:a).replace(/<([^<>|]*)\|([^<>|]*)>/g,(m,a,b)=>femA?b:a)}
+/* рядок із банку: підходить за місцем і часом, не з останніх 30 сказаних */
+function rzLine(cat,x,z,fem,femA){const L=typeof cat==='string'?RZL[cat]:cat;if(!L||!L.length)return null;const T=rzCtx(x,z);const ok=[];for(const s of L){const[t,txt]=rzSplit(s);if(rzOk(t,T))ok.push(txt)}if(!ok.length)return null;
+ let pool=ok;/* записані фрази звучать живим голосом — частину разів беремо саме їх */{const rec=typeof VPH!=='undefined'?ok.filter(t=>VPH.includes(t)):[];if(rec.length&&RZR()<.35)pool=rec}const fresh=pool.filter(t=>!RZ.recent.includes(t));const txt=rzPick(fresh.length?fresh:pool);RZ.recent.push(txt);if(RZ.recent.length>30)RZ.recent.shift();return rzG(txt,fem,femA)}
+const rzHeroFem=()=>typeof HERO!=='undefined'&&HERO.sex==='f';
+const rzFemG=g=>!!(g&&g.__fem);
+
+/* ---------- сказати: голос або хмарка, лише якщо герой поруч ---------- */
+function rzHere(){return inCar?inCar.g.position:P.position}
+function rzNear(g,R){const t=rzHere();return Math.hypot(g.position.x-t.x,g.position.z-t.z)<(R||RZ.hear)}
+function rzSay(g,txt,fem){if(!g||!txt)return false;RZ.n.lines++;RZ.log.push([Math.round(RZ.clk*10)/10,txt]);if(RZ.log.length>60)RZ.log.shift();if(!rzNear(g))return false;
+ if(g.userData.vr==null)g.userData.vr=RZR();/* say() інакше бере Math.random */try{/* голос системи зайнятий іншою реплікою — say() її б мовчки пропустив; показуємо хмаркою (записані фрази грають окремо, їм не заважає) */if(rzBusyVoice()&&!(typeof VPH!=='undefined'&&VPH.includes(txt)&&sndOn()))bubble(g,txt);else say(g,txt,fem)}catch(e){}return true}
+const rzBusyVoice=()=>{try{return typeof speechSynthesis!=='undefined'&&speechSynthesis.speaking}catch(e){return false}};
+/* черга реплік (з затримкою, щоб відповідь звучала після питання) */
+function rzLater(dl,g,txt,fem,fn){RZ.q.push({at:RZ.clk+dl,g,txt,fem,fn})}
+function rzDur(txt){return 1.1+txt.length*.065}
+/* простий перехожий, з яким можна щось робити */
+function rzFree(p){return p&&p.g&&p.g.visible&&p.g.parent&&!p.free&&!p.crowd&&!p.cop&&!p.chase&&!(p.down>0)&&!(p.inb>0)&&!p.dg&&!(p.panic>0)&&!p.rz}
+
+/* ---------- розмова вдвох ---------- */
+function rzStart(a,b,lines){if(!a||!b||a===b||a.rz||b.rz)return null;const c={a,b,L:lines,i:0,next:RZ.clk+.7,end:0,fa:pedFem(a),fb:pedFem(b),t0:RZ.clk,heroAsk:0};a.rz=c;b.rz=c;a.rzQ=b.g;b.rzQ=a.g;a.wait=Math.max(a.wait||0,.5);b.wait=Math.max(b.wait||0,.5);RZ.cv.push(c);RZ.n.conv++;return c}
+function rzStop(c,why){const i=RZ.cv.indexOf(c);if(i>=0)RZ.cv.splice(i,1);for(const p of[c.a,c.b]){if(p.rz!==c)continue;p.rz=null;p.rzQ=null;p.rzSpk=0;p.g.userData.talk3=false;if(!(p.down>0)&&!p.faceP)p.wait=Math.min(p.wait||0,.2+RZR()*.6);p.rzCd=RZ.clk+70+RZR()*90;p.passed=0}c.why=why}
+function rzConvTick(c,dt){const{a,b}=c;
+ {const why=!a.g.visible||!b.g.visible?'сховались':a.down>0||b.down>0?'збили':a.inb>0||b.inb>0?'зайшли в дім':a.dg||b.dg?'ухилялись':a.chase||b.chase?'бійка':a.faceP||b.faceP?'до героя':ALERT.on?'тривога':(typeof MET!=='undefined'&&MET.on)?'метро':'';if(why){rzStop(c,why);return}}
+ if(RZ.clk-c.t0>45){rzStop(c,'довго');return}
+ const dx=b.g.position.x-a.g.position.x,dz=b.g.position.z-a.g.position.z,d=Math.hypot(dx,dz)||1e-3;if(d>3.2){rzStop(c,'розійшлись');return}
+ /* стоять на відстані розмови ~1,1 м (не впритул, не через півтротуару) */if(Math.abs(d-1.1)>.12){const k=(d-1.1)/d*Math.min(1,dt*1.5)*.5,mx=dx*k,mz=dz*k;
+  for(const[p,s]of[[a,1],[b,-1]]){const nx=p.g.position.x+mx*s,nz=p.g.position.z+mz*s;if(!blocked(nx,nz,.2)){p.ex=(p.ex||0)+mx*s;p.ez=(p.ez||0)+mz*s;p.g.position.x=nx;p.g.position.z=nz}}}
+ for(const p of[a,b])p.wait=Math.max(p.wait||0,.35);
+ /* герой стоїть упритул до тих, хто розмовляє, — до нього звертаються (раз на розмову) */
+ if(!c.heroAsk&&!inCar&&PTK.still>2){const t=P.position;if(Math.hypot((a.g.position.x+b.g.position.x)/2-t.x,(a.g.position.z+b.g.position.z)/2-t.z)<2){c.heroAsk=1;const s=RZR()<.5?a:b;rzLater(.2,s.g,rzLine('chatHero',t.x,t.z,pedFem(s),rzHeroFem()),pedFem(s));c.next=Math.max(c.next,RZ.clk+3)}}
+ if(RZ.clk<c.next)return;
+ if(c.i>=c.L.length){if(!c.end){c.end=RZ.clk+1.2;a.rzSpk=b.rzSpk=0;a.g.userData.talk3=b.g.userData.talk3=false;c.next=c.end;return}rzStop(c,'договорили');return}
+ const sp=c.i%2?b:a,ls=sp===a?b:a;if(rzNear(sp.g)&&rzBusyVoice()){if(!c.w0)c.w0=RZ.clk;if(RZ.clk-c.w0<2.5){c.next=RZ.clk+.3;return}}c.w0=0;/* інший говорить голосом — почекати до 2,5 с, щоб не перебити (далі — хмаркою, див. rzSay) */
+ const txt=rzG(c.L[c.i],pedFem(sp),pedFem(ls));sp.rzSpk=1;ls.rzSpk=0;sp.g.userData.talk3=true;ls.g.userData.talk3=false;rzSay(sp.g,txt,pedFem(sp));c.i++;c.next=RZ.clk+rzDur(txt)+.35+RZR()*.5}
+
+/* шукаємо пари: обоє йдуть, 0,8–2,4 м одне від одного, поруч не юрба, не на проїжджій частині */
+function rzFind(){if(RZ.cv.length>=RZ.cap||ALERT.on||(typeof MET!=='undefined'&&MET.on)||(typeof APT!=='undefined'&&APT.on))return;const t=rzHere(),C=[];
+ for(const p of PEDS){if(!rzFree(p)||(p.rzCd||0)>RZ.clk||(p.wait||0)>0||p.xwt>0||p.xw)continue;const x=p.g.position.x,z=p.g.position.z;if(Math.abs(x-t.x)>RZ.R||Math.abs(z-t.z)>RZ.R)continue;const dh=Math.hypot(x-t.x,z-t.z);if(dh>RZ.R||dh<2.5)continue;C.push(p)}
+ for(let i=0;i<C.length&&RZ.cv.length<RZ.cap;i++)for(let j=i+1;j<C.length;j++){const a=C[i],b=C[j];if(a.rz||b.rz)continue;const dx=a.g.position.x-b.g.position.x,dz=a.g.position.z-b.g.position.z;if(Math.abs(dx)>2.4||Math.abs(dz)>2.4)continue;const d=Math.hypot(dx,dz);if(d<.8||d>2.4)continue;
+  if(RZR()>.22)continue;const mx=(a.g.position.x+b.g.position.x)/2,mz=(a.g.position.z+b.g.position.z)/2;
+  if(typeof roadDist==='function'&&typeof RP!=='undefined'&&RP&&roadDist(mx,mz)<.6)continue;if(typeof carEdge==='function'&&carEdge(mx,mz)<.3)continue;
+  let n=0;for(const q of C)if(Math.abs(q.g.position.x-mx)<6&&Math.abs(q.g.position.z-mz)<6)n++;if(n>5)continue;
+  const T=rzCtx(mx,mz),hn=Math.hypot(mx-t.x,mz-t.z)<5&&!inCar;let pool=RZD.filter(D=>rzOk(D[0],T));if(hn&&RZR()<.35)pool=RZH;const D=rzPick(pool.length?pool:RZD);
+  if(D!==RZ.lastD){RZ.lastD=D;rzStart(a,b,D.slice(1))}break}}
+
+/* на ходу: привітались, зачепились плечима */
+function rzPassing(){const t=rzHere();if(RZ.clk<RZ.gap)return;const C=[];for(const p of PEDS){if(!rzFree(p)||(p.wait||0)>0)continue;if(Math.abs(p.g.position.x-t.x)<RZ.hear&&Math.abs(p.g.position.z-t.z)<RZ.hear)C.push(p)}
+ for(let i=0;i<C.length;i++)for(let j=i+1;j<C.length;j++){const a=C[i],b=C[j],dx=a.g.position.x-b.g.position.x,dz=a.g.position.z-b.g.position.z,d=Math.hypot(dx,dz);if(d>1.9)continue;
+  if(d<.62&&(a.rzB||0)<RZ.clk&&RZR()<.25){a.rzB=b.rzB=RZ.clk+40;RZ.gap=RZ.clk+3;rzSay(a.g,rzLine('bump',a.g.position.x,a.g.position.z,pedFem(a)),pedFem(a));rzLater(1.1,b.g,rzLine('bumpA',b.g.position.x,b.g.position.z,pedFem(b)),pedFem(b));return}
+  const fa=Math.sin(a.g.rotation.y)*Math.sin(b.g.rotation.y)+Math.cos(a.g.rotation.y)*Math.cos(b.g.rotation.y);/* ідуть назустріч */
+  if(fa<-.6&&d>1&&(a.rzH||0)<RZ.clk&&(b.rzH||0)<RZ.clk&&RZR()<.06){a.rzH=b.rzH=RZ.clk+120;RZ.gap=RZ.clk+3.5;rzSay(a.g,rzLine('hi',a.g.position.x,a.g.position.z,pedFem(a),pedFem(b)),pedFem(a));rzLater(1,b.g,rzLine('hiA',b.g.position.x,b.g.position.z,pedFem(b),pedFem(a)),pedFem(b));return}}}
+
+/* ---------- події ---------- */
+function rzWitness(V,punch){const vx=V.g.position.x,vz=V.g.position.z,W=[];for(const p of PEDS){if(p===V||!p.g.visible||p.free||p.cop||p.down>0||p.inb>0||p.chase)continue;const d=Math.hypot(p.g.position.x-vx,p.g.position.z-vz);if(d<14)W.push([d,p])}
+ W.sort((a,b)=>a[0]-b[0]);const w=W.slice(0,2).map(x=>x[1]);for(const p of w){if(p.rz)rzStop(p.rz,'подія');p.wait=Math.max(p.wait||0,3.5+RZR());p.rzQ=V.g;p.rzSpk=1;p.rzEv=RZ.clk+4.5}
+ if(!w.length)return;V.rzW=w[0];const t=P.position;
+ V.rzPunch=punch;rzSay(w[0].g,rzLine(punch?'punchWit':'hitWit',vx,vz,pedFem(w[0])),pedFem(w[0]));if(w[1])rzLater(2,w[1].g,rzLine(punch?'punchWit2':'hitWit2',vx,vz,pedFem(w[1])),pedFem(w[1]))}
+function rzVictimUp(V){const W=V.rzW;V.rzW=null;if(!W||!W.g.visible||W.down>0||W.rz||Math.hypot(W.g.position.x-V.g.position.x,W.g.position.z-V.g.position.z)>8||!rzNear(V.g))return;
+ V.wait=Math.max(V.wait||0,4);V.rzQ=W.g;W.wait=Math.max(W.wait||0,4);W.rzQ=V.g;W.rzEv=V.rzEv=RZ.clk+4.5;W.rzSpk=1;
+ rzSay(W.g,rzLine('hitAsk',W.g.position.x,W.g.position.z,pedFem(W),pedFem(V)),pedFem(W));rzLater(1.9,V.g,rzLine(V.rzPunch?'punchAns':'hitAns',V.g.position.x,V.g.position.z,pedFem(V)),pedFem(V),()=>{W.rzSpk=0;V.rzSpk=1})}
+/* сигнал машини міста: хтось поруч бурчить */
+if(typeof aiHonk==='function'){const _h=aiHonk;aiHonk=function(c){const r=_h.apply(this,arguments);try{if(RZ.on&&RZ.clk>=RZ.gap&&RZR()<.3){let b=null,bd=10;for(const p of PEDS){if(!rzFree(p))continue;const d=Math.hypot(p.g.position.x-c.g.position.x,p.g.position.z-c.g.position.z);if(d<bd){bd=d;b=p}}
+ if(b&&rzNear(b.g)){RZ.gap=RZ.clk+4;rzLater(.8,b.g,rzLine('honk',b.g.position.x,b.g.position.z,pedFem(b)),pedFem(b))}}}catch(e){}return r}}
+
+/* ---------- щокадру ---------- */
+function rzTick(dt){if(!RZ.on||typeof PEDS==='undefined'||typeof P==='undefined')return;RZ.clk+=dt;
+ for(let i=RZ.q.length-1;i>=0;i--){const q=RZ.q[i];if(RZ.clk<q.at)continue;RZ.q.splice(i,1);if(q.g&&q.g.parent&&q.txt)rzSay(q.g,q.txt,q.fem);if(q.fn)try{q.fn()}catch(e){}}
+ for(let i=RZ.cv.length-1;i>=0;i--)rzConvTick(RZ.cv[i],dt);
+ /* збиті, втеча від машини на тротуарі — по зміні стану */
+ const t=rzHere(),onFoot=!inCar;
+ for(const p of PEDS){if(p.free||!p.g.parent)continue;const dn=p.down>0;
+  if(dn&&!p.rzDn&&p.g.visible&&rzNear(p.g,25)){const punch=!p.fly/* удар героя (08-ui-hero.js punch) кладе без польоту, машина — з польотом (07c pedHit) */;rzWitness(p,punch)}
+  else if(!dn&&p.rzDn&&p.g.visible){rzVictimUp(p)}p.rzDn=dn;
+  if(p.dg&&!p.rzDg&&p.g.visible&&rzNear(p.g,14)&&RZ.clk>=RZ.gap){RZ.gap=RZ.clk+2.5;const car=inCar&&Math.hypot(inCar.g.position.x-p.g.position.x,inCar.g.position.z-p.g.position.z)<14;rzLater(.25,p.g,rzLine(car?'dodge':'dodge0',p.g.position.x,p.g.position.z,pedFem(p)),pedFem(p))}p.rzDg=!!p.dg;
+  if(p.rzEv&&RZ.clk>p.rzEv){p.rzEv=0;if(!p.rz){p.rzQ=null;p.rzSpk=0}}}
+ RZ.t-=dt;if(RZ.t>0)return;RZ.t=.5;
+ /* тривога почалась — двоє найближчих кличуть в укриття */
+ if(ALERT.on&&!RZ.al){const L=PEDS.filter(p=>rzFree(p)&&rzNear(p.g,25)).sort((a,b)=>Math.hypot(a.g.position.x-t.x,a.g.position.z-t.z)-Math.hypot(b.g.position.x-t.x,b.g.position.z-t.z)).slice(0,2);
+  L.forEach((p,i)=>rzLater(1+i*2.2,p.g,rzLine('alert',p.g.position.x,p.g.position.z,pedFem(p)),pedFem(p)))}RZ.al=ALERT.on;
+ if(ALERT.on){for(const c of RZ.cv.slice())rzStop(c,'тривога');return}
+ rzFind();rzPassing();
+ /* герой біжить повз */
+ {const sp=RZ.pp?Math.hypot(t.x-RZ.pp[0],t.z-RZ.pp[1])/.5:0;RZ.pp=[t.x,t.z];if(onFoot&&sp>5.5&&RZ.clk>=RZ.gap)for(const p of PEDS){if(!rzFree(p)||p.rzRun>RZ.clk)continue;if(Math.hypot(p.g.position.x-t.x,p.g.position.z-t.z)<1.9&&RZR()<.5){p.rzRun=RZ.clk+60;RZ.gap=RZ.clk+3;rzLater(.3,p.g,rzLine('run',t.x,t.z,pedFem(p),rzHeroFem()),pedFem(p));break}}}
+ /* затор: багато машин стоять біля героя */
+ if(onFoot&&RZ.clk>RZ.jamT&&typeof CARS!=='undefined'){let n=0;for(const c of CARS)if(c.ai&&c.g.visible&&(c.sp||0)<.3&&Math.abs(c.g.position.x-t.x)<35&&Math.abs(c.g.position.z-t.z)<35)n++;
+  if(n>=6){const b=PEDS.find(p=>rzFree(p)&&rzNear(p.g,9));if(b){RZ.jamT=RZ.clk+70;RZ.gap=RZ.clk+3;rzSay(b.g,rzLine('jam',t.x,t.z,pedFem(b)),pedFem(b))}}}
+ /* герой щось купив: гроші поменшали, а він пішки — хтось поруч коментує */
+ if(typeof S!=='undefined'&&typeof S.money==='number'){if(RZ.pm!=null&&S.money<RZ.pm&&RZ.pm-S.money<=5000&&onFoot&&RZ.clk>RZ.buyT){let b=null,bd=7;for(const p of PEDS){if(!rzFree(p))continue;const d=Math.hypot(p.g.position.x-t.x,p.g.position.z-t.z);if(d<bd){bd=d;b=p}}
+  if(b){RZ.buyT=RZ.clk+45;rzLater(1.2,b.g,rzLine('buy',t.x,t.z,pedFem(b),rzHeroFem()),pedFem(b))}}RZ.pm=S.money}
+ /* розмова по телефону */
+ if(RZ.clk>RZ.phT&&RZ.clk>=RZ.gap){RZ.phT=RZ.clk+4;for(const p of PEDS){if(!rzFree(p)||!p.g.userData.o||p.g.userData.o.prop!=='phone'||(p.rzPh||0)>RZ.clk)continue;if(!rzNear(p.g,9))continue;
+  p.rzPh=RZ.clk+14+RZR()*12;RZ.gap=RZ.clk+3;rzSay(p.g,rzLine('phone',p.g.position.x,p.g.position.z,pedFem(p)),pedFem(p));break}}
+ /* бабусі на лавках і продавці (двори, 07e-dvory.js) */
+ if(onFoot&&typeof DV!=='undefined'&&DV.init){
+  if(RZ.clk>RZ.babT&&RZ.clk>=RZ.gap){RZ.babT=RZ.clk+3;for(const q of DV.B){const G=q.G&&q.G.filter(g=>g.parent);if(!G||G.length<2||(q.rzT||0)>RZ.clk)continue;if(!rzNear(G[0],11))continue;
+    q.rzT=RZ.clk+16+RZR()*14;RZ.gap=RZ.clk+4;const D=rzPick(RZL.bab);rzSay(G[0],D[0],rzFemG(G[0]));rzLater(rzDur(D[0])+.3,G[1],D[1],rzFemG(G[1]));break}}
+  if(RZ.clk>RZ.selT&&RZ.clk>=RZ.gap){for(const q of DV.T){const g=q.G&&q.G[0];if(!g||!g.parent||(q.rzT||0)>RZ.clk)continue;if(Math.hypot(g.position.x-t.x,g.position.z-t.z)>4.5)continue;
+    q.rzT=RZ.clk+28;RZ.selT=RZ.clk+8;RZ.gap=RZ.clk+3;rzSay(g,rzLine(RZL.sell[q.kind]||RZL.sell._,g.position.x,g.position.z,rzFemG(g)),rzFemG(g));break}}}}
+/* для автотесту */
+RZ.stat=()=>({conv:RZ.cv.length,started:RZ.n.conv,lines:RZ.n.lines,cap:RZ.cap,log:RZ.log.slice(-12)});
+RZ.all=()=>{const out=[];const add=(k,s)=>{const[t,x]=rzSplit(s);out.push([k,t,x])};for(const k in RZL){const v=RZL[k];if(k==='sell'){for(const s in v)v[s].forEach(x=>add('sell.'+s,x))}else if(k==='bab')v.forEach(d=>d.forEach(x=>add('bab',x)));else v.forEach(x=>add(k,x))}
+ RZD.forEach(d=>d.slice(1).forEach(x=>out.push(['dialog',d[0],x])));RZH.forEach(d=>d.slice(1).forEach(x=>out.push(['hero',d[0],x])));return out};
+RZ.f={rzStart,rzStop,rzTick,rzLine,rzG,rzCtx,rzOk,rzFind,RZD,RZL,pedTick:(p,dt)=>pedTick(p,dt),pedSeparate:dt=>pedSeparate(dt),roadDist:(x,z)=>roadDist(x,z),blocked:(x,z,r)=>blocked(x,z,r),bubble:(g,t)=>bubble(g,t),lifeTick:dt=>lifeTick(dt)};
 /*@@MOD:08-ui-hero@@*/
 function heroMenu(done){if(document.pointerLockElement)document.exitPointerLock();for(const k in K)K[k]=0;$('menu').classList.add('on');
  const sw=(k,list)=>`<div class="hsw">${list.map((c,i)=>`<i data-k="${k}" data-v="${i}" class="${HERO[k]===i?'on':''}" style="background:#${c.toString(16).padStart(6,'0')}"></i>`).join('')}</div>`;
@@ -8057,7 +8282,7 @@ function step(dt,now){
  if((cullT+=dt)>.4){cullT=0;/* ніч у місті: на вулицях менше людей — 21–23 год ~70 %, 23–1 і 5–7 ~45 %, 1–5 ~20 % */const hh=S.t/60,sh=hh>=1&&hh<5?.2:(hh>=23||hh<1||(hh>=5&&hh<7))?.45:hh>=21?.7:1;PEDS.forEach((p,i)=>{p.g.visible=Math.abs(p.g.position.x-tp.x)<150&&Math.abs(p.g.position.z-tp.z)<150&&(sh>=1||p.free||p.cop||p.crowd||p.chase||((i*37)%100)/100<sh)&&!(p.inb>0)});for(const c of CARS)if(!c.cop&&c!==inCar)c.g.visible=Math.abs(c.g.position.x-tp.x)<330&&Math.abs(c.g.position.z-tp.z)<330}
  for(const c of CARS)if(c.ai&&c!==inCar)aiCar(c,dt);for(const c of TRAMS)tramTick(c,dt);
  for(const p of PEDS){if(p.free){if(p.down>0){p.down-=dt;p.g.rotation.x=-1.4}else p.g.rotation.x=0;continue}if(p.g.visible)pedTick(p,dt);else if(p.inb>0){p.inb-=dt;if(p.inb<=0)pnInbEnd(p)}else if(p.down>0)pnDown(p,dt);else{p.s+=p.sp*dt;if(p.s>=p.L)pedTick(p,dt)}}
- pedSeparate(dt);
+ pedSeparate(dt);if(typeof rzTick==="function")rzTick(dt);/* розмови перехожих між собою, реакції на події (07g-rozmovy.js) */
  if(!inCar){let gy=surfBase(P.position.x,P.position.z)+pnLift(P);if(MET.on)metTick();if(APT.on)gy=APT.y;else if(MET.on)gy=MET.y+MET.fy(P.position.x-MET.AX,P.position.z-MET.AZ);else if(NIK.poly&&NIK.lv&&pip(P.position.x,P.position.z,NIK.poly))gy=NIK.LY[NIK.lv+3];else if(NIK.lv&&NIK.poly&&!pip(P.position.x,P.position.z,NIK.poly))NIK.lv=0;{/* стрибок: база — земля, як і раніше; зверху — висота стрибка */const u=P.userData,b=(u.jy||0)>0&&u.by!=null?u.by:P.position.y,nb=Math.abs(gy-b)>3?gy:b+(gy-b)*Math.min(1,dt*14);u.by=nb;P.position.y=nb+(APT.on?0:heroJumpTick(u,dt,Math.hypot(fwd,str)))}}
  if(HG){for(const c of CARS){const g=c.g;if(!g.visible&&!c.ai)continue;const y=g.rotation.y,fx=Math.sin(y),fz=Math.cos(y),h=(c.L||4)/2;const hf=TH(g.position.x+fx*h,g.position.z+fz*h),hb=TH(g.position.x-fx*h,g.position.z-fz*h);g.position.y=(hf+hb)/2;g.rotation.order='YXZ';g.rotation.x=-Math.atan2(hf-hb,h*2)+(c.pitchD||0);g.rotation.z=c.roll||0}
   /* гравець не проходить крізь машини (користувач 17.12: стояв «у» ВАЗі) — виштовхуємо з габариту машини найкоротшим шляхом */if(!inCar)for(const c of CARS){if(!c.g.visible||c.parkedBus===undefined&&false)continue;const dx=P.position.x-c.g.position.x,dz=P.position.z-c.g.position.z;if(Math.abs(dx)>7||Math.abs(dz)>7)continue;const y=c.g.rotation.y,sa=Math.sin(y),ca=Math.cos(y);const lz=dx*sa+dz*ca,lx=dx*ca-dz*sa;const hw=(c.W||1.75)/2+.32,hl=(c.L||4.2)/2+.32;if(Math.abs(lx)<hw&&Math.abs(lz)<hl){const px=hw-Math.abs(lx),pz=hl-Math.abs(lz);let nlx=lx,nlz=lz;if(px<pz)nlx=Math.sign(lx||1)*hw;else nlz=Math.sign(lz||1)*hl;P.position.x=c.g.position.x+nlx*ca+nlz*sa;P.position.z=c.g.position.z-nlx*sa+nlz*ca}}
