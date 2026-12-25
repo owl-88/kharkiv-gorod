@@ -1142,14 +1142,27 @@
      (там же, №6: дві стрічки сходяться під гострим кутом і перекриваються на ~20 м). Вздовж кожної дороги з розміткою, щометра за 0,5 м від краю:
      якщо точка на чужій проїжджій частині (не площа) — її має накривати латка чистого асфальту (__edgeP). Стара версія: 843 точки, нова: 0 ---- */
   step('edge_on_road', () => {
-    const P = window.__edgeP || [], SJ = window.__splitAtJ; if (!SJ) { add('test_broken', { step: 'edge_on_road', error: 'немає __splitAtJ' }); return; }
+    const P = window.__edgeP || [], RIB = window.__RIB; if (!RIB || !RIB.length) { add('test_broken', { step: 'edge_on_road', error: 'немає __RIB (намальованих стрічок доріг)' }); return; }
     const G = new Map(); for (const [q, bw] of P) for (let i = 1; i < q.length; i++) { const k = Math.floor(q[i][0] / 16) * 65536 + Math.floor(q[i][1] / 16); if (!G.has(k)) G.set(k, []); G.get(k).push(q[i - 1], q[i], bw); }
     const cov = (x, z) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const L = G.get((Math.floor(x / 16) + a) * 65536 + Math.floor(z / 16) + b); if (L) for (let i = 0; i < L.length; i += 3) { const [d] = segD(x, z, L[i][0], L[i][1], L[i + 1][0], L[i + 1][1]); if (d < L[i + 2] / 2 + .05) return true; } } return false; };
-    let all = 0, n = 0;
-    for (const r of D.roads) { if (r.t === 'service' || !r.w || r.s === 'sett') continue; for (const [pp, mk] of SJ(r)) { if (!mk) continue; for (let i = 1; i < pp.length; i++) { const a = pp[i - 1], b = pp[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < .1) continue; const ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L;
-      for (let t = .5; t < L; t += 1) for (const s of [-1, 1]) { const o = r.w / 2 - .5, x = a[0] + ux * t - uz * s * o, z = a[1] + uz * t + ux * s * o; if (carEdgeO(x, z, r) < -.4 && !inCWA(x, z, 0)) { all++; if (!cov(x, z)) { n++; if (n <= 40) add('edge_on_road', { x: r1(x), z: r1(z) }); } } } } } }
-    info.edge_on_road = { points: all, uncovered: n, patches: P.length };
-    if (all < 100) add('test_broken', { step: 'edge_on_road', error: 'мало точок країв на чужій дорозі: ' + all });
+    /* обхід 25.12: перевіряємо намальовані стрічки (__RIB: точки, ширина, «чиста» без краю, дорога), а не дані доріг — бо саме стрічка з краєм лягала на чуже.
+       Раніше перехрестя (відрізки без розмітки) пропускались — вважалось, що там своя латка асфальту, а її давно не малюють. Тепер і перехрестя:
+       край стрічки на чужій проїжджій частині видно, якщо стрічка вища за всі дороги в цій точці (r._yo) і там не бруківка. Своя сітка доріг — незалежно від гри.
+       І проїзди (service) на парковці: край проїзду по асфальту парковки (Ботанічна набережна (−312, 752)) */
+    const RG = new Map(); for (const r of D.roads) { if (r.t === 'service' || !r.w) continue; for (let i = 1; i < r.p.length; i++) { const a = r.p[i - 1], c = r.p[i]; for (let gx = Math.floor((Math.min(a[0], c[0]) - 12) / 24); gx <= Math.floor((Math.max(a[0], c[0]) + 12) / 24); gx++) for (let gz = Math.floor((Math.min(a[1], c[1]) - 12) / 24); gz <= Math.floor((Math.max(a[1], c[1]) + 12) / 24); gz++) { const k = gx * 65536 + gz; if (!RG.has(k)) RG.set(k, []); RG.get(k).push(r, a, c); } } }
+    let noYo = 0; for (const r of D.roads) if (r.w && r._yo === undefined) noYo++;
+    const top = (x, z, r) => { const L = RG.get(Math.floor(x / 24) * 65536 + Math.floor(z / 24)); if (!L) return true; for (let i = 0; i < L.length; i += 3) { const o = L[i]; if (o === r) continue; if (segD(x, z, L[i + 1][0], L[i + 1][1], L[i + 2][0], L[i + 2][1])[0] > o.w / 2) continue; if (o.s === 'sett' || (o._yo || 0) >= (r._yo || 0)) return false; } return true; };
+    const PK = (D.areas || []).filter(a => a.t === 'parking').map(a => a.p), inPK = (x, z) => PK.some(p => pip(x, z, p));
+    let all = 0, n = 0, nj = 0, ns = 0, aj = 0, as = 0; const spots = [[-97, 1440, 'Клочківська біля Сергіївського майдану'], [-312, 752, 'проїзд по парковці, Ботанічна набережна']], hit = spots.map(() => 0);
+    for (const [pp, w, cl, r] of RIB) { if (!r || !r.w || r.s === 'sett') continue; const svc = r.t === 'service', mk = !svc && !cl; { for (let i = 1; i < pp.length; i++) { const a = pp[i - 1], b = pp[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < .1) continue; const ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L;
+      for (let t = .5; t < L; t += 1) for (const s of [-1, 1]) { const o = w / 2 - .5, x = a[0] + ux * t - uz * s * o, z = a[1] + uz * t + ux * s * o;
+        const need = svc ? (inPK(x, z) && carEdge(x, z) > -.3) : (carEdgeO(x, z, r) < -.4 && !inCWA(x, z, 0) && (mk || top(x, z, r)));
+        if (!need) continue; all++; if (svc) as++; else if (!mk) aj++;
+        if (!cl && !cov(x, z)) { n++; if (svc) ns++; else if (!mk) nj++; spots.forEach((q, k) => { if (Math.hypot(x - q[0], z - q[1]) < 15) hit[k]++; }); if (n <= 40) add('edge_on_road', { x: r1(x), z: r1(z), where: svc ? 'проїзд на парковці' : mk ? 'поза перехрестям' : 'перехрестя' }); } } } } }
+    spots.forEach((q, k) => { if (hit[k]) add('edge_on_road', { where: q[2] + ', обхід 25.12', x: q[0], z: q[1], points: hit[k] }); });
+    info.edge_on_road = { points: all, uncovered: n, junction_points: aj, junction_uncovered: nj, parking_points: as, parking_uncovered: ns, patches: P.length };
+    if (all < 100 || aj < 100 || as < 100) add('test_broken', { step: 'edge_on_road', error: 'мало точок країв на чужій дорозі: ' + all + ' / перехрестя ' + aj + ' / парковки ' + as });
+    if (noYo) add('test_broken', { step: 'edge_on_road', error: 'у ' + noYo + ' доріг немає _yo (висоти стрічки)' });
   });
   /* ---- paving_not_grass: на мощених площах видно плитку, а не газон чи землю (owl 22.12 «тут плитка а не газон» — перед «Держпромом»).
      Точки всередині кожної площі OSM (plaza/square/sett/monument) і площі перед віялом «Держпрому» (__FWD), ≥1,5 м від краю,
@@ -1399,6 +1412,24 @@
       else if (!cor) { nocor++; add('flat_upper', { why: 'немає карниза вгорі стіни', wall_m: r1(best), x: mx, z: mz }); } }
     info.flat_upper = { walls, flat, no_cornice: nocor, relief_vertices: nv };
     if (walls < 300) add('test_broken', { step: 'flat_upper', error: 'стін із вікнами ≥ 6 м знайдено лише ' + walls });
+  });
+
+  /* ---- wall_stretch (обхід 25.12: «Дівоча», університет, ринок — верх фасаду смугами, як розтягнуте дерево). Стіни з сіткою вікон (userData.wg): UV у метрах,
+     тож уздовж вертикального ребра Δv/Δy ≈ 1. Причини, що були: edgeSc брав 5–50 см текстури під першим рядом вікон і тягнув на всю стіну над піднятим вітринним поясом;
+     extrude опускав низ стіни до тротуару (до 14 м) без зміни UV. Тест — по всіх стінах карти: розтяг чи стиск більше ніж у 1,6 раза. ---- */
+  step('wall_stretch', () => {
+    scene.updateMatrixWorld(true); const v3 = new THREE.Vector3(); let walls = 0, edges = 0, bad = 0, plainEdge = 0; const seen = new Set();
+    scene.traverse(o => { if (!o.isMesh || !o.geometry || !o.geometry.attributes.uv || o.isInstancedMesh) return; const ms = Array.isArray(o.material) ? o.material : [o.material]; if (!ms.some(m => m && m.userData && m.userData.wg)) return;
+      const g = o.geometry, P = g.attributes.position, U = g.attributes.uv, idx = g.index; if (!P.array || !U.array) return; plainEdge += o.userData.plainEdge || 0;
+      const groups = g.groups && g.groups.length ? g.groups : [{ start: 0, count: idx ? idx.count : P.count, materialIndex: 0 }];
+      for (const gr of groups) { const m = ms[gr.materialIndex] || ms[0]; const wg = m && m.userData && m.userData.wg; if (!wg) continue; walls++;
+        for (let t = gr.start; t + 2 < gr.start + gr.count; t += 3) { const vi = [0, 1, 2].map(k => idx ? idx.getX(t + k) : t + k); const pw = vi.map(i => v3.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld).clone());
+          for (let a = 0; a < 3; a++) for (let b = a + 1; b < 3; b++) { const A = pw[a], B = pw[b]; if (Math.hypot(A.x - B.x, A.z - B.z) > .02) continue; const dy = Math.abs(A.y - B.y); if (dy < .3) continue; edges++;
+            const k = Math.abs(U.getY(vi[a]) - U.getY(vi[b])) / dy; if (k >= .6 && k <= 1.6) continue; bad++;
+            const key = Math.round(A.x / 4) + ',' + Math.round(A.z / 4); if (seen.has(key)) continue; seen.add(key);
+            add('wall_stretch', { why: k < 1 ? 'фасад розтягнуто в ' + r1(1 / k) + ' раза по висоті' : 'фасад стиснуто в ' + r1(k) + ' раза', wall_m: r1(dy), x: r1(A.x), z: r1(A.z) }); } } } });
+    info.wall_stretch = { walls, edges, bad, plain_edge_triangles: plainEdge };
+    if (walls < 500 || edges < 5000) add('test_broken', { step: 'wall_stretch', error: 'стін із сіткою вікон ' + walls + ', вертикальних ребер ' + edges });
   });
 
   /* ---- hero_sink: герой стоїть на покритті, а не по коліно в асфальті (власник 21.12: «Провалился..» на Клочківській). 
