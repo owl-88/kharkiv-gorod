@@ -1457,6 +1457,17 @@
     info.obhod_24_12 = { metro: nm, small_parts: np, slope_edges: ne };
   });
 
+  /* ---- obhod_25_12 (обхід усієї карти 25.12):
+     plain_wall — суцільні паркани й стінки (бетонний паркан, мур, підпірна стінка) мають фактуру й розгортку уздовж стіни, а не однотонну площину (Клочківська: бетонний паркан 3 м здавався гладким пустирем). ---- */
+  step('obhod_25_12', () => {
+    const r1 = v => Math.round(v * 10) / 10;
+    const BB = new THREE.Box3(); let nw = 0; scene.traverse(o => { if (!o.isMesh || !o.userData || !/^[cwr]$/.test(o.userData.wallK || '')) return; nw++;
+      const uv = o.geometry && o.geometry.attributes.uv, a = uv && uv.array; let span = 1; if (a && a.length) { let u0 = 1e9, u1 = -1e9; for (let i = 0; i < a.length; i += 2) { u0 = Math.min(u0, a[i]); u1 = Math.max(u1, a[i]); } span = u1 - u0; }
+      if (!o.material || !o.material.map || !(span > .01)) { BB.setFromObject(o); add('plain_wall', { why: 'суцільна стіна (' + o.userData.wallK + ') однотонна, без фактури', x: r1((BB.min.x + BB.max.x) / 2), z: r1((BB.min.z + BB.max.z) / 2) }); } });
+    if (!nw) add('test_broken', { step: 'obhod_25_12', error: 'суцільних парканів у сцені не знайдено' });
+    info.obhod_25_12 = { solid_walls: nw };
+  });
+
   step('dvory', () => {
     const V = window.__dv; if (!V || !V.on) return;
     if (!V.init) { add('test_broken', { step: 'dvory', error: 'двори не розставлені після старту гри' }); return; }

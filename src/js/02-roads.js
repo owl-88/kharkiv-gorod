@@ -72,6 +72,16 @@ function fences(list){if(!list.some(f=>f.sale)){const sl=D.areas.find(a=>a.t==='
  const barT=canvasTex(256,64,(g,w,h)=>{g.clearRect(0,0,w,h);g.fillStyle='#fff';g.fillRect(0,3,w,4);g.fillRect(0,h-9,w,4);for(let x=6;x<w;x+=16)g.fillRect(x,3,3,h-6);g.fillRect(0,0,7,h)},true);
  const fM=LITE?new THREE.MeshLambertMaterial({color:0x1e2721,map:barT,alphaTest:.5,side:THREE.DoubleSide}):LIN(new THREE.MeshStandardMaterial({color:0x1e2721,map:barT,alphaTest:.5,side:THREE.DoubleSide,metalness:.6,roughness:.5}));
  const solid={c:[.22,mat(0x9c9a95)]/* бетонний паркан */,w:[.35,mat(0xb8ab98)],r:[.45,mat(0x8f8e89)],h:[.9,mat(WINTER?0x34432f:0x2f5a2a)],g:[.12,mat(0x9ea3a8)]};
+ /* стіни з фактурою (обхід 25.12: бетонний паркан 3 м на Клочківській був однотонною площиною без рисунка — з дороги здавався «гладким пустирем»): бетонний паркан — панелі 2 м зі швами й стовпчиками, стіна — тинькована кладка, підпірна — бетонні блоки. UV — уздовж стіни в метрах, тож трикутників не додається */
+ const wallTex=(kind)=>canvasTex(256,256,(g,w,h)=>{const base=kind==='c'?'#a19f99':kind==='w'?'#bcae9a':'#93928c';g.fillStyle=base;g.fillRect(0,0,w,h);
+   for(let i=0;i<2600;i++){const v=Math.random()<.5?0:255;g.fillStyle=`rgba(${v},${v},${v},${.03+Math.random()*.05})`;g.fillRect(Math.random()*w,Math.random()*h,1+Math.random()*3,1+Math.random()*3)}
+   if(kind==='c'){/* панель ПО-2: рамка, рельєфні ромби, шов і стовпчик на краю (256 px = 2 м × 2 м) */g.fillStyle='rgba(0,0,0,.18)';g.fillRect(0,0,10,h);g.fillStyle='rgba(255,255,255,.18)';g.fillRect(10,0,3,h);g.fillStyle='rgba(0,0,0,.10)';g.fillRect(14,0,w-14,6);g.fillRect(14,h-8,w-14,8);
+    g.strokeStyle='rgba(0,0,0,.13)';g.lineWidth=3;for(let y=26;y<h-20;y+=38)for(let x=30;x<w-14;x+=38){g.beginPath();g.moveTo(x,y+15);g.lineTo(x+15,y);g.lineTo(x+30,y+15);g.lineTo(x+15,y+30);g.closePath();g.stroke()}
+    g.strokeStyle='rgba(255,255,255,.12)';g.lineWidth=1.5;for(let y=26;y<h-20;y+=38)for(let x=30;x<w-14;x+=38){g.beginPath();g.moveTo(x+1,y+16);g.lineTo(x+16,y+1);g.stroke()}
+    /* потьоки від дощу */for(let i=0;i<14;i++){const x=Math.random()*w;g.fillStyle='rgba(60,55,45,.07)';g.fillRect(x,0,3+Math.random()*5,h*(.3+Math.random()*.6))}}
+   else{/* кладка: ряди 0,25 м (32 px), блоки 0,5/1 м зі зсувом */const bw=kind==='w'?64:128,bh=kind==='w'?32:64;g.strokeStyle='rgba(0,0,0,.16)';g.lineWidth=2;for(let y=0,r=0;y<h;y+=bh,r++){g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke();for(let x=(r%2)*bw/2;x<w;x+=bw){g.beginPath();g.moveTo(x,y);g.lineTo(x,y+bh);g.stroke()}}
+    g.fillStyle='rgba(255,255,255,.08)';for(let y=2;y<h;y+=bh)g.fillRect(0,y,w,2)}});
+ const SOLIDTEX={c:2,w:2,r:2};/* скільки метрів на одну текстуру */for(const k in SOLIDTEX){const M=new THREE.MeshLambertMaterial({map:wallTex(k)});M.userData.wallTex=k;solid[k][1]=M}
  const F=[],FM=[],SB={w:[],r:[],h:[],g:[],c:[]};
  /* огорожа вздовж спортмайданчика (pitch з OSM) — сітка ~3 м (Клочківська, за словами користувача) */const PIT=D.areas.filter(a=>a.t==='pitch');const nearPitch=f=>PIT.some(a=>{let c=0;for(const q of f.p){let dm=1e9;for(let i=0;i<a.p.length;i++){const A=a.p[i],B=a.p[(i+1)%a.p.length];dm=Math.min(dm,segD(q[0],q[1],A[0],A[1],B[0],B[1])[0])}if(dm<35)c++}return c>=Math.max(2,f.p.length*.6)});
  for(const f of list){const p=f.p;for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<.05)continue;
@@ -85,12 +95,12 @@ function fences(list){if(!list.some(f=>f.sale)){const sl=D.areas.find(a=>a.t==='
   const mm=new THREE.MeshLambertMaterial({color:0x5d6a63,map:mt,transparent:true,alphaTest:.3,side:THREE.DoubleSide,depthWrite:true});const pos=[],uv=[];for(const[a,b,h,u]of FM){pos.push(a[0],0,a[1],b[0],0,b[1],b[0],h,b[1],a[0],0,a[1],b[0],h,b[1],a[0],h,a[1]);uv.push(0,0,u,0,u,1,0,0,u,1,0,1)}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));for(const gg of drapeGeo(g,3)){gg.computeVertexNormals();const m=new THREE.Mesh(gg,mm);m.userData.dr=1;scene.add(m);FENM.push(m)}}
  // стены, изгороди, отбойники — коробки вдоль линии
- for(const k in SB){if(!SB[k].length)continue;const[th,M]=solid[k];const pos=[];const Q=(A,B,C,D)=>pos.push(...A,...B,...C,...A,...C,...D);
+ for(const k in SB){if(!SB[k].length)continue;const[th,M]=solid[k];const pos=[],uvs=[],TS=SOLIDTEX[k]||0;const Q=(A,B,C,D,u0,u1,v0,v1)=>{pos.push(...A,...B,...C,...A,...C,...D);if(TS)uvs.push(u0/TS,v0/TS,u1/TS,v0/TS,u1/TS,v1/TS,u0/TS,v0/TS,u1/TS,v1/TS,u0/TS,v1/TS);else uvs.push(0,0,0,0,0,0,0,0,0,0,0,0)};
   for(const[a,b,h]of SB[k]){const dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz);const nx=-dz/L*th/2,nz=dx/L*th/2;const y0=k==='g'?.45:0;
    const a1=[a[0]+nx,a[1]+nz],a2=[a[0]-nx,a[1]-nz],b1=[b[0]+nx,b[1]+nz],b2=[b[0]-nx,b[1]-nz];
-   Q([a1[0],y0,a1[1]],[b1[0],y0,b1[1]],[b1[0],h,b1[1]],[a1[0],h,a1[1]]);Q([b2[0],y0,b2[1]],[a2[0],y0,a2[1]],[a2[0],h,a2[1]],[b2[0],h,b2[1]]);Q([a1[0],h,a1[1]],[b1[0],h,b1[1]],[b2[0],h,b2[1]],[a2[0],h,a2[1]])}
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(new Float32Array(pos.length/3*2),2));
-  for(const gg of drapeGeo(g,4)){gg.computeVertexNormals();const m=new THREE.Mesh(gg,M);m.castShadow=m.receiveShadow=true;m.userData.dr=1;scene.add(m);FENM.push(m)}}}
+   const U0=(SB[k]._u=SB[k]._u||0),U1=U0+L;SB[k]._u=U1%64;Q([a1[0],y0,a1[1]],[b1[0],y0,b1[1]],[b1[0],h,b1[1]],[a1[0],h,a1[1]],U0,U1,y0,h);Q([b2[0],y0,b2[1]],[a2[0],y0,a2[1]],[a2[0],h,a2[1]],[b2[0],h,b2[1]],U1,U0,y0,h);Q([a1[0],h,a1[1]],[b1[0],h,b1[1]],[b2[0],h,b2[1]],[a2[0],h,a2[1]],U0,U1,0,th)}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
+  for(const gg of drapeGeo(g,4)){gg.computeVertexNormals();const m=new THREE.Mesh(gg,M);m.castShadow=m.receiveShadow=true;m.userData.dr=1;m.userData.wallK=k;scene.add(m);FENM.push(m)}}}
 /* огорожа на тротуарі (23.12, власник: «забор по щиколотку»): плитка лежить на 21,5 см над рельєфом і ховала низ паркану — верх огорожі піднімаємо на висоту тротуару в цьому місці (після streetLife, коли тротуари вже є) */
 const FENM=[];function fenLift(){let n=0;for(const m of FENM){const a=m.geometry.attributes.position,v=a.array;for(let i=0;i<v.length;i+=3){const x=v[i],z=v[i+2],y=v[i+1]-TH(x,z);if(y>.05){const w=walkH(x,z);if(w>0){v[i+1]+=w;n++}}}a.needsUpdate=true;m.geometry.computeBoundingSphere()}window.__fenLift=n}
 // ===== фасады конкретных домов по их собственным фото (Wikimedia Commons, 2018+) =====
