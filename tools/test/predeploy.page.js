@@ -1530,6 +1530,18 @@
     for (const [n, x, z] of CH) { const parts = D.b.filter(b => b.chu && Math.hypot(cen(b.p)[0] - x, cen(b.p)[1] - z) < 40).length;
       if (!parts) { add('church_walls', { where: n, why: 'частини храму не позначені (стіни підуть житловим фасадом)', x, z }); continue; }
       if (!matsAt(x, TH(x, z) + 6, z).some(m => m.userData && m.userData.church)) add('church_walls', { where: n, why: 'у сцені немає стін храму біля центру (лише житлові фасади)', x, z }); }
+    // church_domes (25.12, «схожість місць»): бані храмів з частин OSM (b.chu=1, roof:shape=dome/onion) — не стовпи-будинки з пласким верхом:
+    // ярус — восьмерик із заломом (06p pokrDomes), цибулина — золота глава; по всій мапі, за даними міста
+    { const L = window.__PKRL, USP = new Set(window.__USP || []), ONI = new Set(window.__ONI || []);
+      if (!L) add('church_domes', { why: 'немає __PKRL — бані храмів не будуються (06p-pokrov.js)' });
+      else {
+        for (const b of D.b) { if (!b.part || b.chu !== 1 || b.m || b.mast || !['dome', 'onion'].includes(b.rs)) continue; if (b.pkHid || b.pkBase || USP.has(b) || ONI.has(b)) continue;
+          const [x, z] = cen(b); add('church_domes', { why: 'бань храму (' + b.rs + ', ' + b.h + ' м) малюється будинком з пласким верхом', x: r1(x), z: r1(z) }); }
+        const S = window.__PKR || {}; if (L.t.length && S.caps !== L.t.filter(o => o.h - o._b > .3).length) add('church_domes', { why: 'заломів ' + S.caps + ' на ' + L.t.length + ' ярусів' });
+        if (L.o.length && S.onions !== L.o.length) add('church_domes', { why: 'глав ' + S.onions + ' на ' + L.o.length + ' цибулин' });
+        let ms = []; scene.traverse(o => { if (o.isMesh && o.userData && o.userData.pkDome) ms.push(o); }); if ((L.t.length || L.o.length) && !ms.length) add('church_domes', { why: 'у сцені немає мешів бань (pkDome)' });
+        const BX = ms.map(m => { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); return m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld); });
+        for (const o of L.t.concat(L.o)) { const y = o._y + (o.h + o._b) / 2; PT.set(o._cx, y, o._cz); if (!BX.some(bx => bx.containsPoint(PT))) add('church_domes', { why: (L.o.includes(o) ? 'цибулина' : 'ярус') + ' не намальований на своїй висоті', x: r1(o._cx), z: r1(o._cz) }); } } }
     // katol_sobor: вежа ≥ 22 м, шпиль ≥ 38 м над землею, нава ≥ 11 м
     const kb = D.b.find(b => !b.part && b.ad === 'Гоголя, 4' && /Успіння Пресвятої/.test(b.n || '')), kt = D.b.find(b => b.part && /Успіння Пресвятої/.test(b.pn || ''));
     if (!kb || !kt) add('test_broken', { step: 'obhod_22_12', error: 'костел на Гоголя, 4 не знайдено в даних' });
