@@ -485,14 +485,6 @@
     if (n < 20) add('test_broken', { step: 'metro_entry', error: 'входів у метро знайдено лише ' + n });
   });
 
-  /* ---- metro_spusk (owl 26.12: «Сделай возможность спуститься в метро и там уже возле двери нажать кнопку войти в метро»): на кожному підземному вході герой
-     сходить сходами до дверей і назад, не застряє й не провалюється; камера не в стінах і не в землі; кнопка «ВОЙТИ» лише біля дверей; прохожі в проріз не заходять (tools/test/spusk.page.js) */
-  step('metro_spusk', () => {
-    if (!window.__spuskSrc || !window.__zb) { add('test_broken', { step: 'metro_spusk', error: 'нема tools/test/spusk.page.js або __zb' }); return; }
-    const t0 = performance.now(), it = __zb.run(window.__spuskSrc, { dev: 'pc', fast: true }); for (const q of it) add('metro_spusk', q);
-    info.metro_spusk = { holes: (window.__SPL || []).length, s: Math.round((performance.now() - t0) / 100) / 10 };
-  });
-
   /* ===== 6в. Дерева тверді (24.12, запис owl: герой і камера проходили крізь стовбур і гілки великого дерева біля Благовіщенського майдану).
      Для кожного дерева гри (інстанси EZ-Tree, ближній рівень): на висоті героя (0–1,9 м) міряємо саму геометрію — листяні: кора, ялини: хвоя, плакучі: гілки — і
      перевіряємо, що герой (коло 0,25 м) не стає ближче за 80 % кори / 60 % хвої / 45 % гілок до осі дерева, з 8 боків. Стара версія: квадрат 0,24–0,32 м на всі дерева. ===== */
@@ -1649,6 +1641,16 @@
     if (worst) add('river_map', worst);
     info.river_map = { points: n, water: ok, z: [r1(z0), r1(z1)] };
     if (n < 40) add('test_broken', { step: 'river_map', error: 'мало точек вдоль русла: ' + n });
+  });
+
+  /* ---- metro_spusk (owl 26.12: «Сделай возможность спуститься в метро и там уже возле двери нажать кнопку войти в метро»): на кожному підземному вході герой
+     сходить сходами до дверей і назад, не застряє й не провалюється; камера не в стінах і не в землі; кнопка «ВОЙТИ» лише біля дверей; прохожі в проріз не заходять (tools/test/spusk.page.js) */
+  /* ===== Спуск у метро пішки (26.12) — останнім: сотні кадрів step() женуть час гри, машини й перехожих далеко вперед,
+     тож інші кроки (перехожі біля «Держпрому», машини вне доріг) йшли б уже вночі й після довгої симуляції. ===== */
+  step('metro_spusk', () => {
+    if (!window.__spuskSrc || !window.__zb) { add('test_broken', { step: 'metro_spusk', error: 'нема tools/test/spusk.page.js або __zb' }); return; }
+    const t0 = performance.now(), it = __zb.run(window.__spuskSrc, { dev: 'pc', fast: true }); for (const q of it) add('metro_spusk', q);
+    info.metro_spusk = { holes: (window.__SPL || []).length, s: Math.round((performance.now() - t0) / 100) / 10 };
   });
 
   // повертаємо сцену й гравця як були

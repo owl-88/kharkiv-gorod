@@ -14,7 +14,7 @@ function (opt) {
   if (L.length < 20) out.push({ hole: '-', why: 'входов со спуском ' + L.length + ' (ждали не меньше 20)' });
   const DY = 3.5 / 16, DZ = 6.2 / 16, stepTop = v => v >= 3 ? 0 : v <= -3.2 ? -3.5 : -(Math.min(15, Math.floor((3 - v) / DZ)) + 1) * DY;
   const groups = scene.children.filter(o => o.userData && o.userData.metroE);
-  const sv = { x: P.position.x, z: P.position.z, yaw: camYaw, pitch: camPitch, rot: P.rotation.y };
+  const sv = { x: P.position.x, z: P.position.z, yaw: camYaw, pitch: camPitch, rot: P.rotation.y, S: { t: S.t, day: S.day, fo: S.fo, en: S.en, money: S.money, wanted: S.wanted } }; /* час гри й стан героя — назад після тисяч кадрів step() */
   const reset = () => { for (const k in K) K[k] = 0; Object.assign(P.userData, { v: 0, jy: 0, jv: 0, vault: null, fenGo: null, crouch: false, sit: false, knock: 0, kv: null, by: null }); };
   const fr = n => { for (let i = 0; i < n; i++) step(.05, performance.now()); };
   try {
@@ -77,6 +77,6 @@ function (opt) {
       let open = 0; for (let v = -3; v <= 2.8; v += .5) for (let u = -1.2; u <= 1.21; u += .6) { const [x, z] = W(u, v); if (!blocked(x, z, .3)) open++ }
       if (open) add('прохожие могут зайти в проём (' + open + ' точек)');
     }
-  } finally { reset(); SP.h = null; P.position.set(sv.x, surfBase(sv.x, sv.z), sv.z); P.rotation.y = sv.rot; camYaw = sv.yaw; camPitch = sv.pitch; P.visible = true; try { closeMenu() } catch (e) {} fr(2); }
+  } finally { reset(); SP.h = null; Object.assign(S, sv.S); P.position.set(sv.x, surfBase(sv.x, sv.z), sv.z); P.rotation.y = sv.rot; camYaw = sv.yaw; camPitch = sv.pitch; P.visible = true; try { closeMenu() } catch (e) {} fr(2); }
   return out;
 }
