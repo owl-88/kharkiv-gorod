@@ -1489,14 +1489,26 @@
   });
 
   /* ---- obhod_25_12 (обхід усієї карти 25.12):
+     thin_parts — тонка висока частина будинку (площа < 6 м² або середня ширина < 1 м, висота ≥ 12 м, від землі), біля якої в межах 1,5 м немає жодного суцільного будинку чи частини, не малюється (була окрема «вежа» 34 м посеред пустиря біля майдану Конституції);
      plain_wall — суцільні паркани й стінки (бетонний паркан, мур, підпірна стінка) мають фактуру й розгортку уздовж стіни, а не однотонну площину (Клочківська: бетонний паркан 3 м здавався гладким пустирем). ---- */
   step('obhod_25_12', () => {
     const r1 = v => Math.round(v * 10) / 10;
+    const PA = p => { let a = 0; for (let i = 0; i < p.length; i++) { const A = p[i], B = p[(i + 1) % p.length]; a += A[0] * B[1] - B[0] * A[1]; } return Math.abs(a) / 2; };
+    const PER = p => { let l = 0; for (let i = 0; i < p.length; i++) { const A = p[i], B = p[(i + 1) % p.length]; l += Math.hypot(B[0] - A[0], B[1] - A[1]); } return l; };
+    const thin = q => { const a = PA(q.p), l = PER(q.p); return a < 6 || (l > 0 && 2 * a / l < 1); };
+    const bbx = q => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of q.p) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); } return [x0, x1, z0, z1]; };
+    const sd = (px, pz, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz; let t = L ? ((px - ax) * dx + (pz - az) * dz) / L : 0; t = Math.max(0, Math.min(1, t)); return Math.hypot(px - ax - dx * t, pz - az - dz * t); };
+    const nr = (a, q, d) => a.p.some(v => q.p.some((w, i) => sd(v[0], v[1], w[0], w[1], q.p[(i + 1) % q.p.length][0], q.p[(i + 1) % q.p.length][1]) < d));
+    const shown = q => !q.mast && !q.hid && !q.drop;
+    let nt = 0; for (const b of D.b) { if (!b.part || !shown(b) || (b.m || 0) >= 3 || !(b.h >= 12) || b.h > 60 || !thin(b)) continue; nt++; const [x0, x1, z0, z1] = bbx(b); let sup = false;
+      for (const q of D.b) { if (q === b || !shown(q) || !(q.h >= b.h * .5) || thin(q)) continue; const [X0, X1, Z0, Z1] = bbx(q); if (X1 < x0 - 2 || X0 > x1 + 2 || Z1 < z0 - 2 || Z0 > z1 + 2) continue; if (nr(b, q, 1.5) || nr(q, b, 1.5)) { sup = true; break; } }
+      if (!sup) add('thin_parts', { where: b.ad || b.n || 'без адреси', why: 'тонка частина ' + r1(b.h) + ' м стоїть сама, без будинку поруч', x: r1((x0 + x1) / 2), z: r1((z0 + z1) / 2) }); }
+    if (nt < 10) add('test_broken', { step: 'obhod_25_12', error: 'тонких високих частин знайдено лише ' + nt });
     const BB = new THREE.Box3(); let nw = 0; scene.traverse(o => { if (!o.isMesh || !o.userData || !/^[cwr]$/.test(o.userData.wallK || '')) return; nw++;
       const uv = o.geometry && o.geometry.attributes.uv, a = uv && uv.array; let span = 1; if (a && a.length) { let u0 = 1e9, u1 = -1e9; for (let i = 0; i < a.length; i += 2) { u0 = Math.min(u0, a[i]); u1 = Math.max(u1, a[i]); } span = u1 - u0; }
       if (!o.material || !o.material.map || !(span > .01)) { BB.setFromObject(o); add('plain_wall', { why: 'суцільна стіна (' + o.userData.wallK + ') однотонна, без фактури', x: r1((BB.min.x + BB.max.x) / 2), z: r1((BB.min.z + BB.max.z) / 2) }); } });
     if (!nw) add('test_broken', { step: 'obhod_25_12', error: 'суцільних парканів у сцені не знайдено' });
-    info.obhod_25_12 = { solid_walls: nw };
+    info.obhod_25_12 = { thin_tall_parts: nt, solid_walls: nw, dropped_parts: (window.__dropParts || []).length };
   });
 
   step('dvory', () => {
