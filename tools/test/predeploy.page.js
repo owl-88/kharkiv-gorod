@@ -497,7 +497,7 @@
       const src = kind === 'spruce' ? L.find(o => o !== br && o.geometry !== br.geometry) : br; if (!src) { add('test_broken', { step: 'tree_solid', error: 'нема хвої в групі ' + gi }); continue; }
       const r0 = kind === 'spruce' ? .6 * bandR(src.geometry, .3, 1.9) : kind === 'weep' ? .45 * bandR(src.geometry, 0, 1.9) : .8 * bandR(src.geometry, 0, 1.9);
       if (r0 < 0) { add('test_broken', { step: 'tree_solid', error: 'геометрія дерева без вершин (потрібен ?nofree)' }); return; }
-      for (const im of trunks) { im.updateMatrixWorld(); for (let i = 0; i < im.count; i++) { im.getMatrixAt(i, M); M.premultiply(im.matrixWorld); M.decompose(p, q, sc); const need = Math.max(.05, r0 * sc.x); n++;
+      for (const im of trunks) { im.updateMatrixWorld(); const M0 = im.userData.M0; /* дерева переставляються за відстанню (treeRepack, 26.12): count буває менший — беремо всі з M0 */ for (let i = 0; i < (M0 ? im.userData.N : im.count); i++) { if (M0) M.fromArray(M0, i * 16); else im.getMatrixAt(i, M); M.premultiply(im.matrixWorld); M.decompose(p, q, sc); const need = Math.max(.05, r0 * sc.x); n++;
         let open = 0; for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; if (!blocked(p.x + Math.cos(a) * need, p.z + Math.sin(a) * need, .25)) open++; }
         if (open) { bad++; if (bad <= 300) add('tree_solid', { kind, group: +gi, need_m: r1(need), open_sides: open, x: r1(p.x), z: r1(p.z) }); } } }
     }

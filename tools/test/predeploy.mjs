@@ -205,8 +205,9 @@ if (!checks.code_errors) {
       /* trees_far (22.12): далі ~150 м (телефон 130) дерево — площина-знімок, ближче — об'ємне; жодної клітинки без дерев у кадрі; тінь кидають лише шматки в межах карти тіней сонця;
          знімок кожного виду дерева не порожній і не суцільний */
       for (const [n, t] of Object.entries(r.trees || {})) { if (!t) { put('trees_far', { device: dev, view: n, why: 'немає __treeLod — далекі дерева не перевірено' }); continue; }
-        for (const k of ['d3far', 'impNear', 'holes', 'shadowOut', 'shadowFar']) if (t[k]) put('trees_far', { device: dev, view: n, why: { d3far: 'об\'ємні дерева далі порогу', impNear: 'площини ближче порогу', holes: 'клітинки без жодних дерев у кадрі', shadowOut: 'тінь поза картою тіней', shadowFar: 'тінь далі 260 м' }[k], n: t[k], at: t.holeAt });
+        for (const k of ['d3far', 'impNear', 'holes', 'shadowOut', 'shadowFar', 'unchunked', 'd0far']) if (t[k]) put('trees_far', { device: dev, view: n, why: { d3far: 'об\'ємні дерева далі порогу', impNear: 'площини ближче порогу', holes: 'клітинки без жодних дерев у кадрі', shadowOut: 'тінь поза картою тіней', shadowFar: 'тінь далі 260 м', unchunked: 'вид дерев поза клітинками: повні дерева по всій карті, без площин (26.12)', d0far: 'повна деталізація дерева далі порогу ' + t.N + ' м (26.12)' }[k], n: t[k], at: t.holeAt });
         t.cov.forEach((c, i) => { if (c !== null && (c < 0.05 || c > 0.95)) put('trees_far', { device: dev, view: n, why: 'знімок дерева виду ' + i + (c < 0.05 ? ' порожній' : ' суцільний'), cov: c }); });
+        if (t.d0 === undefined) put('trees_far', { device: dev, view: n, why: '__treeLod без d0 — повні дерева за відстанню не перевірено' });
         if (!t.imp) put('trees_far', { device: dev, view: n, why: 'у кадрі немає жодної площини-дерева (далекі дерева зникли?)' }); }
       /* pause_menu (22.12, owl «Наведи порядок в меню»): усі пункти на місці й працюють, без прокрутки, під палець — tools/test/pause-menu.lib.mjs */
       for (const it of await checkPauseMenu(g.page, dev === 'ПК' ? 'pc' : 'mob')) put('pause_menu', Object.assign({ device: dev }, it));
