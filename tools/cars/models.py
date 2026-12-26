@@ -97,8 +97,15 @@ def audi_fix(S, cls):
     px = np.clip((u % 1) * R.shape[1], 0, R.shape[1] - 1).astype(int); py = np.clip((t % 1) * R.shape[0], 0, R.shape[0] - 1).astype(int)
     r, w, o = R[py, px], W[py, px], O[py, px]
     ch = np.array([S.mats[m].name == 'phong1SG' for m in S.M]); inter = np.array([S.mats[m].name == 'phong2SG' for m in S.M])
-    cls[inter] = DROP
     zmin, zmax = S.P[:, 2].min(), S.P[:, 2].max(); L = zmax - zmin
+    cls[inter] = DROP
+    # решітка радіатора й нижні повітрозабірники — теж у phong2SG (текстура Interior_Aux); раніше йшли в DROP з салоном, і спереду між фарами
+    # була дірка наскрізь (owl 26.12: «Баг машины, где радиатор?», білий провал). Лишаємо передні 45 см нижче капота як деталі.
+    grille = inter & (C[:, 2] > zmax - .45) & (C[:, 1] > .1) & (C[:, 1] < .6)
+    cls[grille] = DET
+    # рамка номера моделі (чорна з синьою смугою) — місце для нашого номера: клас PLATE (не малюється, номер ставиться туди), а не другий номер під першим
+    Pt = S.P[S.T]; nz = np.cross(Pt[:, 1] - Pt[:, 0], Pt[:, 2] - Pt[:, 0]); nz = np.abs(nz[:, 2]) / (np.linalg.norm(nz, axis=1) + 1e-9)
+    cls[grille & (np.abs(C[:, 0]) < .3) & (C[:, 1] > .28) & (C[:, 1] < .36) & (C[:, 2] > zmax - .06) & (nz > .8)] = PLATE
     paint = ch & (np.abs(r - w).sum(1) > 90)
     glass = ch & (o < 128) & ~paint
     red = (w[:, 0] > 120) & (w[:, 1] < 90) & (w[:, 2] < 90)

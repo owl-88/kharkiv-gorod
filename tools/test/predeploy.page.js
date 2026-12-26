@@ -754,6 +754,12 @@
         if (Math.abs(w.p.x) + ww / 2 > hw + .06) add('car_kinds', { kind: k, why: 'колесо виступає за кузов' });
         if (r < .25 || r > .5) add('car_kinds', { kind: k, why: `дивний радіус колеса ${r.toFixed(2)} м` }); }
       if (Math.sign(M.wh1[0].p.z) === Math.sign(M.wh1[2].p.z)) add('car_kinds', { kind: k, why: 'передні й задні колеса з одного боку' });
+      /* перед і зад не наскрізні (owl 26.12 «Баг машины, где радиатор?»: у Audi решітку викинули разом з салоном — біла порожнеча):
+         промені в середину між фарами (|x| ≤ 0,3 м, висота 25–50% кузова) мають упертися в модель не глибше 0,7 м; у сітчастих решіток частина проходить, тому межа 40% */
+      { const ms = ['body', 'det', 'glass', 'lit'].map(q => new THREE.Mesh(M[q], new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }))), rc = new THREE.Raycaster();
+        for (const [sd, nm] of [[1, 'перед'], [-1, 'зад']]) { const z1 = sd > 0 ? M.box[1][2] : M.box[0][2], y0 = M.box[0][1], y1 = M.box[1][1]; let n = 0, b = 0;
+          for (let x = -.3; x <= .301; x += .1) for (let f = .25; f <= .501; f += .05) { const y = y0 + (y1 - y0) * f; rc.set(new THREE.Vector3(x, y, z1 + sd), new THREE.Vector3(0, 0, -sd)); const h = rc.intersectObjects(ms, false)[0]; n++; if (!h || Math.abs(z1 - h.point.z) > .7) b++; }
+          res[k][nm] = `${b}/${n}`; if (b > n * .4) add('car_kinds', { kind: k, why: `${nm} машини наскрізний: ${b} з ${n} променів між фарами проходять глибше 0,7 м (нема решітки чи бампера)` }); } }
       const cs = G.CARS.filter(c => c.kind === k); res[k].traffic = cs.length; res[k].real = cs.filter(c => c.c3m).length;
       for (const c of cs) { if (!c.c3m) { add('car_kinds', { kind: k, why: 'машина в потоці без справжньої моделі', x: r1(c.g.position.x), z: r1(c.g.position.z) }); continue; }
         if (c.c3m.body.material.map !== M.bodyMap) add('car_kinds', { kind: k, why: 'фарба кузова з чужою картою (кеш кольорів)' });
