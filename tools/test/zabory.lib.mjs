@@ -4,7 +4,7 @@
 //  2) розривів одного паркану, де немає ні дороги, ні доріжки, ні парковки, не більше GAP_MAX (дозволене число може тільки зменшуватися);
 //  3) паркан не нижчий за 0,35 м і піднятий на висоту плитки тротуару;
 //  4) герой: переступає 0,3 м на ходу, перестрибує 0,5 м з розбігу, перелазить 0,5 / 0,75 / 1,2 м кнопкою стрибка (ПК — Пробел, телефон — кнопка),
-//     а стіну 2 м і живопліт 1 м не проходить.
+//     а стіну 2 м не проходить; правило лише за висотою: кожен вид огорожі з карти 1 м — перелазить, 1,5 м — ні (живопліт теж, owl 26.12).
 export const GAP_MAX = 5;
 export async function checkZabory(page, dev, { log = () => {} } = {}) {
   const out = [];
@@ -50,8 +50,12 @@ export async function checkZabory(page, dev, { log = () => {} } = {}) {
     { k: 'f', h: 1.2, how: 'jump', pass: true, name: 'забор 1,2 м — перелезть кнопкой прыжка' },
     { k: 'f', h: 1.2, how: 'walk', pass: false, name: 'забор 1,2 м — просто пройти нельзя' },
     { k: 'w', h: 2, how: 'jump', pass: false, name: 'стена 2 м — не перелезть' },
-    { k: 'h', h: 1, how: 'jump', pass: false, name: 'живая изгородь 1 м — не перелезть' },
+    { k: 'h', h: 1, how: 'jump', pass: true, name: 'живая изгородь 1 м — перелезть кнопкой прыжка (owl 26.12 «Забор не могу перепрыгнуть»)' },
   ];
+  /* за висотою, не за видом (26.12): кожен вид огорожі, що є на карті (паркан, відбійник, живопліт, підпірна стінка, стіна, бетонний паркан), 1 м — перелазимо, 1,5 м — ні */
+  const kinds = await ev(() => { const m = {}; for (const o of POLYS) if (o.fen && !o.dead) m[o.fen] = (m[o.fen] || 0) + 1; return m });
+  const KN = { f: 'забор', g: 'отбойник', h: 'живая изгородь', r: 'подпорная стенка', w: 'стена', c: 'бетонный забор' };
+  for (const [k, n] of Object.entries(kinds)) { cases.push({ k, h: 1, how: 'jump', pass: true, name: `${KN[k] || k} 1 м (${n} на карте) — перелезть, по высоте` }); cases.push({ k, h: 1.5, how: 'jump', pass: false, name: `${KN[k] || k} 1,5 м — не перелезть` }) }
   // вільне місце: спершу біля героя, потім будь-де на карті (у predeploy перед цим тест сумки лишає героя біля дому в щільній забудові — 23.12)
   const spot = await ev(() => { try { if (typeof APT !== 'undefined' && APT.on && typeof exitApt === 'function') exitApt() } catch (e) { }
     const free = (x, z) => { if (!isFinite(x) || !isFinite(z) || blocked(x, z, 4.5)) return false; const b = surfBase(x, z); if (!isFinite(b)) return false; for (let i = -4; i <= 4; i += 2) for (let j = -4; j <= 4; j += 2) if (Math.abs(surfBase(x + i, z + j) - b) > .5 || roadDist(x + i, z + j) < 1 || carEdge(x + i, z + j) < 1 || blocked(x + i, z + j, .5)) return false; return true };

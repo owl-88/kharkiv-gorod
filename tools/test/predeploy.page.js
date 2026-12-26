@@ -1044,8 +1044,9 @@
     const RVp = window.__RV && __RV.p;
     const onBr = typeof rvOnBridge === 'function' ? rvOnBridge : null; /* під мостом вода в тіні мосту — не «газон» (23.12: була ReferenceError, крок падав) */
     const polys = [];
-    for (const a of D.areas) if (a.t === 'water' && !/Сух/.test(a.n || '') && !(window.__RV && __RV.a && a.p === __RV.a.p)) polys.push({ p: a.p, n: a.n || '', A: PA(a.p) });
-    if (RVp) polys.push({ p: RVp, n: 'Лопань (русло)', A: PA(RVp), rv: 1 });
+    const RVS_ = window.__RVS || (window.__RV ? [window.__RV] : []);
+    for (const a of D.areas) if (a.t === 'water' && !a.cov && !/Сух/.test(a.n || '') && !RVS_.some(r => r.a && a.p === r.a.p)) polys.push({ p: a.p, n: a.n || '', A: PA(a.p), hl: a.hl || [] });
+    for (const r of RVS_) polys.push({ p: r.p, n: (r.a && r.a.id === '86323003' ? 'Харків' : 'Лопань') + ' (русло)', A: PA(r.p), rv: 1 });
     const lakeC = D.lake ? [D.lake.p.reduce((s, q) => s + q[0], 0) / D.lake.p.length, D.lake.p.reduce((s, q) => s + q[1], 0) / D.lake.p.length] : null;
     const pts = []; let nAreas = 0;
     for (const w of polys) {
@@ -1056,6 +1057,7 @@
       for (let x = x0 + st / 2; x < x1; x += st) for (let z = z0 + st / 2; z < z1; z += st) {
         if (D.bx && (x < D.bx[0] + 2 || x > D.bx[1] - 2 || z < D.bz[0] + 2 || z > D.bz[1] - 2)) continue; // поза картою рельєфу немає
         if (!pip(x, z, w.p) || segD(x, z, w.p) < 1.5) continue;
+        if ((w.hl || []).some(h => pip(x, z, h) || segD(x, z, h) < 1.5)) continue; // острів у ставку (OSM inner, зоопарк) — там газон законно
         if (inBuilding(x, z)) continue; // басейн під дахом (дельфінарій «Немо»)
         if (onBr && onBr(x, z)) continue;
         pts.push([x, z, w]); k++;
@@ -1090,6 +1092,63 @@
     for (const b of bad.values()) add('water_not_grass', b);
     info.water_not_grass = { areas: nAreas, points: pts.length, ok, ms: Math.round(performance.now() - t0w) };
     if (pts.length < 50) add('test_broken', { step: 'water_not_grass', error: 'мало точек на воде: ' + pts.length });
+  });
+  /* ---- water_bodies: кожна водойма з OSM на карті (D.wat, tools/water.py: річки, ставки, фонтани, мультиполігони з острівцями) має воду в 3D і на мапі.
+     owl 26.12 «Русло есть, а вода куда уплыла?»: полігон річки Харків (way 86323003) виходив за межі вивантаження карти й випадав з даних,
+     а мультиполігони (ставки зоопарку) osm2json не читав — water_not_grass перевіряв лише те, що вже є в даних, і цього не бачив.
+     Тут еталон — OSM: D.wat перераховується tools/water.py для меж карти (D.watb), після розширення карти без нього тест не проходить. ---- */
+  step('water_bodies', () => {
+    const W = D.wat;
+    if (!W || !W.length) { add('water_bodies', { why: 'нет списка водоёмов OSM (D.wat): после osm2json запусти tools/water.py', x: 0, z: 0 }); return; }
+    if (!D.watb || D.bx && (D.watb[0] > D.bx[0] || D.watb[1] > D.bz[0] || D.watb[2] < D.bx[1] || D.watb[3] < D.bz[1])) add('water_bodies', { why: 'список водоёмов OSM (D.wat) посчитан для других границ карты: запусти tools/water.py', x: 0, z: 0 });
+    const rc = new THREE.Raycaster(), dn = new THREE.Vector3(0, -1, 0), V = new THREE.Vector3();
+    const onBr = typeof rvOnBridge === 'function' ? rvOnBridge : null;
+    const BMP = window.__bmp && window.__bmp(); const g = BMP && BMP.c.getContext('2d');
+    const isW = (x, z) => { const px = Math.round((x - BMP.X0) * BMP.s), pz = Math.round((z - BMP.Z0) * BMP.s); const d = g.getImageData(px, pz, 1, 1).data; return d[2] > d[0] + 40 && d[2] > 170; };
+    const lakeC = D.lake ? [D.lake.p.reduce((s, q) => s + q[0], 0) / D.lake.p.length, D.lake.p.reduce((s, q) => s + q[1], 0) / D.lake.p.length] : null;
+    let X0 = 1e9, Z0 = 1e9, X1 = -1e9, Z1 = -1e9; const pts = [];
+    for (const w of W) {
+      if (/Сух/.test(w.n || '')) continue; // «Сухий» фонтан — без чаші води за задумом
+      const winterDry = G.WINTER && (w.a < 2500 || lakeC && w.pt.some(([x, z]) => Math.hypot(x - lakeC[0], z - lakeC[1]) < 60) && w.a < 2500); // узимку фонтани злиті (гранітне дно)
+      for (const [x, z] of w.pt) {
+        if (D.bx && (x < D.bx[0] + 2 || x > D.bx[1] - 2 || z < D.bz[0] + 2 || z > D.bz[1] - 2)) continue;
+        if (inBuilding(x, z) || onBr && onBr(x, z)) continue;
+        pts.push([x, z, w, winterDry]); X0 = Math.min(X0, x); X1 = Math.max(X1, x); Z0 = Math.min(Z0, z); Z1 = Math.max(Z1, z);
+      }
+    }
+    const C = 32, grid = new Map(), bb = new THREE.Box3();
+    scene.traverseVisible(o => { if (!o.isMesh || o.isInstancedMesh || !o.geometry || !o.geometry.attributes.position) return; if (o.geometry.attributes.position.count > 120000) return;
+      bb.setFromObject(o); if (bb.isEmpty() || bb.max.x < X0 || bb.min.x > X1 || bb.max.z < Z0 || bb.min.z > Z1) return;
+      for (let i = Math.floor(Math.max(bb.min.x, X0) / C); i <= Math.floor(Math.min(bb.max.x, X1) / C); i++) for (let j = Math.floor(Math.max(bb.min.z, Z0) / C); j <= Math.floor(Math.min(bb.max.z, Z1) / C); j++) { const k = i + ',' + j; (grid.get(k) || grid.set(k, []).get(k)).push(o); } });
+    const bad = new Map(); let ok3 = 0, okMap = 0, n3 = 0;
+    for (const [x, z, w, dry] of pts) {
+      let w3 = true;
+      if (!dry) { n3++; rc.set(V.set(x, 400, z), dn); rc.far = 900; w3 = false;
+        for (const h of rc.intersectObjects(grid.get(Math.floor(x / C) + ',' + Math.floor(z / C)) || [], false)) { const o = h.object, m = Array.isArray(o.material) ? o.material[h.face ? h.face.materialIndex : 0] : o.material; if (m && m.userData && m.userData.water) { w3 = true; break; } }
+        if (w3) ok3++; }
+      const wm = !g || isW(x, z); if (wm) okMap++;
+      if (!w3 || !wm) { const key = w.id; const b = bad.get(key) || { name: w.n || ('водоём OSM ' + w.id), kind: w.k, m2: w.a, where: [], pts: 0, x: r1(x), z: r1(z) }; b.pts++; if (!w3 && !b.where.includes('3D')) b.where.push('3D'); if (!wm && !b.where.includes('карта')) b.where.push('карта'); bad.set(key, b); }
+    }
+    for (const b of bad.values()) add('water_bodies', Object.assign(b, { why: 'нет воды (' + b.where.join(', ') + ')' }));
+    info.water_bodies = { bodies: W.length, points: pts.length, ok3d: ok3 + '/' + n3, okMap: okMap + '/' + pts.length };
+    if (pts.length < 60) add('test_broken', { step: 'water_bodies', error: 'мало точек на воде: ' + pts.length });
+  });
+  /* ---- flagpoles: флагштоки стоять там, де в OSM (man_made=flagpole, D.flags з tools/flags.py). 26.12 owl «И флагшток ты не там поставил»: 101-метровий
+     стояв за ручною точкою за 89 м від центру круглої площадки у сквері біля Сергіївського майдану. Знахідка: нема даних; великий флагшток далі 1 м від своєї точки OSM;
+     звичайний флагшток з даних не поставлено (нема щогли в межах 0,6 м або вона не на землі / не на даху). ---- */
+  step('flagpoles', () => {
+    const F = D.flags; if (!F || !F.length) { add('flagpoles', { why: 'нет флагштоков из OSM (D.flags): после osm2json запусти tools/water.py и tools/flags.py', x: 0, z: 0 }); return; }
+    const big = F.find(f => (f.h || 0) >= 50), G = window.__FLAG;
+    if (big && !G) add('flagpoles', { why: 'нет флагштока 101 м', x: big.x, z: big.z });
+    else if (big && Math.hypot(G.x - big.x, G.z - big.z) > 1) add('flagpoles', { why: 'флагшток 101 м не на своём месте: ' + Math.hypot(G.x - big.x, G.z - big.z).toFixed(1) + ' м от точки OSM', x: G.x, z: G.z });
+    const L = window.__FLAGS || [], rc = new THREE.Raycaster(); let n = 0;
+    for (const f of F) { if ((f.h || 0) >= 50) continue; n++; const q = L.find(o => Math.hypot(o.x - f.x, o.z - f.z) < .6);
+      if (!q) { add('flagpoles', { why: 'флагшток из OSM не поставлен', id: f.id, x: f.x, z: f.z }); continue; }
+      rc.set(new THREE.Vector3(f.x + .02, q.y0 + q.h + 5, f.z + .02), new THREE.Vector3(0, -1, 0)); rc.far = q.h + 6;
+      const hit = rc.intersectObjects(scene.children, true).find(i => /Флагшток/.test(i.object.name || '') || /Флагшток/.test((i.object.parent && i.object.parent.name) || ''));
+      if (!hit) add('flagpoles', { why: 'на месте флагштока из OSM нет мачты', id: f.id, x: f.x, z: f.z });
+      if (!f.roof && Math.abs(q.y0 - TH(f.x, f.z)) > .5) add('flagpoles', { why: 'флагшток висит или утоплен: ' + (q.y0 - TH(f.x, f.z)).toFixed(2) + ' м', id: f.id, x: f.x, z: f.z }); }
+    info.flagpoles = { osm: F.length, small: n, big: big ? big.id : null };
   });
   /* ---- fill_on_sidewalk: асфальтова латка «між дорогами» (D.fill) не лежить на тротуарі однієї вулиці (нічний обхід 24.12, Клочківська (−98,6, 1022,2):
      «тёмный скошенный скат на тротуаре», 9 клітинок 2×2 м на тротуарі біля бордюру). Знахідка — клітинка в смузі до 4 м від проїжджої частини, з якої
