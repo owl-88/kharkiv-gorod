@@ -74,9 +74,20 @@ function ornFlush(){window.__ornT=(ORN.pos.length+ORNF.pos.length)/9;for(const B
 /* ===== квадрати міста: звичайні будинки будуються лише поблизу гравця (≈200 м квадрати), далекі — прибираються з пам'яті ===== */
 const ROOFMAT=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});const STREAMB=!/[?&]nostream/.test(location.search),TILE=200,TLQ=new Map();let TL_R=MOB||LITE?330:600;/* дрібний рельєф квадрата (ORNF) — лише до FINE_R від центру квадрата (+30 м, щоб не блимало на межі) */const FINE_R=MOB||LITE?190:260;window.__fineR=FINE_R;
 function tileAdd(x,z,fn){const k=Math.floor(x/TILE)+','+Math.floor(z/TILE);let t=TLQ.get(k);if(!t){t={k,cx:(Math.floor(x/TILE)+.5)*TILE,cz:(Math.floor(z/TILE)+.5)*TILE,fns:[],objs:null};TLQ.set(k,t)}t.fns.push(fn)}
-function tileBuild(t){const n0=scene.children.length;const RX={pos:[],col:[]};const sv=EXB;for(const f of t.fns)f(RX);EXB=sv;
- if(RX.pos.length){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(RX.pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(RX.col,3));g.computeVertexNormals();const mm=new THREE.Mesh(g,ROOFMAT);mm.castShadow=mm.receiveShadow=true;mm.userData.dr=1;scene.add(mm)}
- ornFlush();t.objs=scene.children.slice(n0);for(const o of t.objs)o.userData.tile=t.k;t.fine=t.objs.filter(o=>o.userData.fine);t.fv=true;if(t.lm)t.lm.visible=false;tileSup(t)}
+function tileBuild(t,sync){const _t0=performance.now();if(!t.bs)t.bs={i:0,RX:{pos:[],col:[]},parts:[],ms:0,sl:0};const S=t.bs,RX=S.RX,n0=scene.children.length,sv=EXB,BU=sync?1e9:TL_BUD;
+ /* квадрат будується порціями по TL_BUD мс за кадр (раніше — увесь за один кадр: 60–500 мс, ривок на ходу); поки не добудований, його частини сховані, а замість них видно спрощені коробки квадрата (t.lm) — шва немає. Квадрати 26.12 */
+ let ov=0,i0=S.i;while(S.i<t.fns.length){if(!sync&&performance.now()-_t0>6)ov++;t.fns[S.i](RX);S.i++;if(performance.now()-_t0>BU)break}EXB=sv;
+ const done=S.i>=t.fns.length;
+ if(RX.pos.length){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(RX.pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(RX.col,3));g.computeVertexNormals();const mm=new THREE.Mesh(g,ROOFMAT);mm.castShadow=mm.receiveShadow=true;mm.userData.dr=1;scene.add(mm);RX.pos=[];RX.col=[]}
+ ornFlush();/* дахи й прикраси — своїм мешем за кожну порцію: один великий меш на весь квадрат будувався до 0,4 с за кадр */const nw=scene.children.slice(n0);if(!done)for(const o of nw){o.userData._v=o.visible;o.visible=false}for(const o of nw)S.parts.push(o);
+ const dt=performance.now()-_t0;S.ms+=dt;S.sl++;if(ov)TLS.one.push([t.k,Math.round(dt),S.i-i0]);/* будинок почато, коли порція кадру вже вичерпана — квадрат будується суцільним шматком (автотест stream_seams) */TLS.sl.push(dt);if(TLS.sl.length>2000)TLS.sl.shift();if(!done)return false;
+ for(const o of S.parts)if(o.userData._v!==undefined){o.visible=o.userData._v;delete o.userData._v}
+ t.objs=S.parts;delete t.bs;for(const o of t.objs)o.userData.tile=t.k;t.fine=t.objs.filter(o=>o.userData.fine);t.fv=true;if(t.lm)t.lm.visible=false;tileSup(t);TLS.ms.push(S.ms);TLS.n++;if(TLS.ms.length>400)TLS.ms.shift();return true}
+/* недобудований квадрат, від якого герой відійшов: прибрати зроблене, почати знову, коли повернеться */
+function tileAbort(t){const S=t.bs;if(!S)return;for(const o of S.parts){scene.remove(o);o.traverse(q=>{if(q.geometry&&q.geometry!==BOX)q.geometry.dispose()})}ORN.pos=[];ORN.col=[];ORNF.pos=[];ORNF.col=[];delete t.bs}
+const TL_BUD=+(new URLSearchParams(location.search).get("tlbud"))||(MOB||LITE?6:5);let TLB=null;
+/* статистика потоку квадратів для автотестів (стрибки кадру при побудові, шви): window.__tiles */
+const TLS={n:0,ms:[],sl:[],one:[]};window.__tiles={TLQ,TLS,tick:f=>tileTick(f),bud:()=>TL_BUD,R:()=>TL_R,cur:()=>TLB};
 /* квадрат видно до TL_R (330/600 м), а дрібне SMALLS ховається вже за 200/280 м: якщо дах, навіс чи ярус квадрата стоїть на дрібних колонах — ці колони більше не ховаються (інакше навіс висить у повітрі). Автотест float_far, потоковий режим */
 function tileSup(t){if(typeof SMALLS==='undefined'||!SMALLS.length)return;const x0=t.cx-TILE*.5-20,x1=t.cx+TILE*.5+20,z0=t.cz-TILE*.5-20,z1=t.cz+TILE*.5+20;const L=SMALLS.filter(o=>{const c=o.userData.c;return c&&c.x>x0&&c.x<x1&&c.z>z0&&c.z<z1});if(!L.length)return;const un=supKeep(L,null,t.objs);if(!un.size)return;for(let i=SMALLS.length-1;i>=0;i--)if(un.has(SMALLS[i])){SMALLS[i].visible=true;delete SMALLS[i].userData.c;SMALLS.splice(i,1)}}
 function tileDrop(t){if(!t.objs)return;for(const o of t.objs){scene.remove(o);o.traverse(q=>{if(q.geometry&&q.geometry!==BOX)q.geometry.dispose()})}t.objs=null;if(t.lm)t.lm.visible=true}
@@ -127,8 +138,9 @@ window.__farCut=(x,z)=>{const fog=scene.fog?scene.fog.far:cam.far,R=Math.min(fog
  let tf=1e9;for(const c of CHUNKS){const u=c.userData;if(!u.imp||u.tg===undefined)continue;const dc=Math.hypot(u.c.x-x,u.c.z-z)-u.r;const lim=u.big?R*.9:R*.55;if(dc<0||dc>lim)continue;out.trees++;if(dc>u.far){tf=Math.min(tf,u.far);}}
  if(tf<1e9){out.treeFar=tf;out.holes.push({why:'далекі дерева зникають на '+Math.round(tf)+' м, раніше туману ('+Math.round(R)+' м; великі мають бути видні до 90% туману, дрібні до 55%)'})}return out};
 function tileTick(force){if(!STREAMB||!TLQ.size)return;const px=window.__fc?window.__fc[0]:(P?P.position.x:cam.position.x),pz=window.__fc?window.__fc[2]:(P?P.position.z:cam.position.z);let best=null,bd=1e9,n=0;
- for(const t of TLQ.values()){const d=Math.hypot(t.cx-px,t.cz-pz);if(t.objs&&t.fine&&t.fine.length){const fv=t.fv?d<FINE_R+30:d<FINE_R;if(fv!==t.fv){t.fv=fv;for(const o of t.fine)o.visible=fv}}if(t.kit){const kv=t.kv?d<KIT_R+30:d<KIT_R;if(kv!==t.kv){t.kv=kv;for(const o of t.kit)o.visible=kv;if(t.km)t.km.visible=!kv}}if(t.objs&&d>TL_R+TILE*.9)tileDrop(t);else if(!t.objs&&d<TL_R&&d<bd){bd=d;best=t}}
- if(best){tileBuild(best);if(force)tileTick(true)}}
+ for(const t of TLQ.values()){const d=Math.hypot(t.cx-px,t.cz-pz);if(t.objs&&t.fine&&t.fine.length){const fv=t.fv?d<FINE_R+30:d<FINE_R;if(fv!==t.fv){t.fv=fv;for(const o of t.fine)o.visible=fv}}if(t.kit){const kv=t.kv?d<KIT_R+30:d<KIT_R;if(kv!==t.kv){t.kv=kv;for(const o of t.kit)o.visible=kv;if(t.km)t.km.visible=!kv}}if(t.objs&&d>TL_R+TILE*.9)tileDrop(t);else if(t===TLB&&d>TL_R+TILE*.9){tileAbort(t);TLB=null}else if(!t.objs&&d<TL_R&&d<bd){bd=d;best=t}}
+ if(force){if(TLB){tileBuild(TLB,true);TLB=null}if(best){tileBuild(best,true);tileTick(true)}return}
+ if(TLB){if(tileBuild(TLB))TLB=null;return}if(best&&!tileBuild(best))TLB=best}
 function liftScene(){if(!HG)return;const dyn=new Set();for(const c of CARS)dyn.add(c.g);for(const p of PEDS)dyn.add(p.g);dyn.add(P);dyn.add(sky);dyn.add(snow);const M4=new THREE.Matrix4(),V=new THREE.Vector3();
  // посадка на склон: крупный предмет — по нижней точке пятна опоры (край не висит), мелкий — с заглублением 5 см; плоские (зебры, люки) — ровно по рельефу
  const BX=new THREE.Box3();const liftObj=o=>{BX.setFromObject(o);if(BX.isEmpty()){o.position.y+=TH(o.position.x,o.position.z);return}const sx=BX.max.x-BX.min.x,sz=BX.max.z-BX.min.z,sy=BX.max.y-BX.min.y;
