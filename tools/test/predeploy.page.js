@@ -958,17 +958,24 @@
      площі-проїжджа частина OSM area:highway (CWALL, зокрема асфальт майдану CWASP). Предмети: павільйони зупинок, знаки, опори розтяжок,
      світлофори, кіоски, лавки, урни, ліхтарі (точки OSM після відсуву), опори тролейбусної мережі (баг owl 22.12: посеред майдану Свободи) і відрізки огорож. Порог 0. ---- */
   step('objects_on_road', () => {
-    const deep = (x, z) => carEdge(x, z) < -0.3 ? 'смуга дороги' : inCWAll(x, z, 0.3) ? 'асфальт площі (area:highway)' : (typeof inFill === 'function' && inFill(x, z) && carEdge(x, z) < 0) ? 'латка перехрестя' : null;
+    const RD = typeof railDist === 'function' ? railDist : null; if (!RD) add('test_broken', { step: 'objects_on_road', error: 'нема railDist — трамвайні колії не перевіряються' });
+    /* 26.12: і не на трамвайних коліях (ближче 1,6 м до осі колії — габарит трамвая), owl: стовп на коліях проспекту Науки */
+    const deep = (x, z) => RD && RD(x, z) < 1.6 ? 'трамвайні колії' : carEdge(x, z) < -0.3 ? 'смуга дороги' : inCWAll(x, z, 0.3) ? 'асфальт площі (area:highway)' : (typeof inFill === 'function' && inFill(x, z) && carEdge(x, z) < 0) ? 'латка перехрестя' : null;
     /* стовпи — ще й не на острівцях посеред дороги (owl 23.12, майдан Конституції, 10-й раз): острівець безпеки OSM (D.isl, штриховка), проміжок між смугами (MEDIAN),
        вузька смужка між двома зустрічними проїжджими частинами. Зупинки, лавки, урни, кіоски й огорожі на острівцях — не стовпи, для них лише deep() */
     const onIsl = typeof window.__onIsland === 'function' ? window.__onIsland : null;
     if (!onIsl) add('test_broken', { step: 'objects_on_road', error: 'нема __onIsland — острівці не перевіряються' });
-    const POLE = new Set(['знак', 'опора розтяжки', 'опора тролейбусної мережі', 'світлофор', 'ліхтар вулиці (ніч)', 'ліхтар', 'ліхтар Сумської']);
+    const POLE = new Set(['знак', 'опора розтяжки', 'опора тролейбусної мережі', 'опора трамвайної мережі', 'світлофор', 'ліхтар вулиці (ніч)', 'ліхтар', 'ліхтар Сумської']);
     const deepP = (what, x, z) => deep(x, z) || (POLE.has(what) && onIsl && onIsl(x, z, 0) ? 'острівець посеред дороги' : null);
     const cnt = {}; const chk = (what, x, z, extra) => { cnt[what] = (cnt[what] || 0) + 1; const w = deepP(what, x, z); if (w) add('objects_on_road', Object.assign({ what, where: w, x: r1(x), z: r1(z) }, extra || {})); };
     for (const [x, z, n] of window.__stopPos || []) chk('зупинка', x, z, n ? { name: n } : null);
     for (const [x, z] of window.__signPos || []) chk('знак', x, z);
     for (const [x, z] of window.__polePos || []) chk('опора розтяжки', x, z);
+    for (const [x, z] of window.__tramPoles || []) chk('опора трамвайної мережі', x, z);
+    /* рейки не сині (owl 26.12): сталь колій напівматова, без синього відтінку — дзеркальна сталь віддзеркалювала небо */
+    { const rm = window.__railMat; if (!rm) add('test_broken', { step: 'objects_on_road', error: 'нема __railMat' }); else { const c = rm.color; if ((rm.metalness || 0) > 0.5 || c.b - c.r > 0.02) add('objects_on_road', { what: 'рейки', where: 'синій або дзеркальний матеріал', metalness: rm.metalness, rgb: [c.r, c.g, c.b].map(v => +v.toFixed(3)) }); } }
+    if (RD) { let nt = 0; for (const t of window.__TP || []) { nt++; if (RD(t[0], t[1]) < 1.6) add('objects_on_road', { what: 'дерево', where: 'трамвайні колії', x: r1(t[0]), z: r1(t[1]) }); } cnt['дерева (колії)'] = nt; }
+    if (!(window.__tramPoles || []).length) add('test_broken', { step: 'objects_on_road', error: 'не знайдено опор трамвайної мережі (__tramPoles)' });
     { const tn = window.__trollNet; for (const [x, z] of (tn && tn.tp) || []) { chk('опора тролейбусної мережі', x, z);
       /* і не впритул до стіни (≥0,6 м) чи крізь вивіску (знахідка 22.12) */
       const o = blocked(x, z, 0.6); if (isBuilding(o)) add('objects_on_road', { what: 'опора тролейбусної мережі', where: 'ближче 0,6 м до стіни', house: bName(o), x: r1(x), z: r1(z) });
