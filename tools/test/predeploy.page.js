@@ -1143,6 +1143,18 @@
   /* ---- flagpoles: флагштоки стоять там, де в OSM (man_made=flagpole, D.flags з tools/flags.py). 26.12 owl «И флагшток ты не там поставил»: 101-метровий
      стояв за ручною точкою за 89 м від центру круглої площадки у сквері біля Сергіївського майдану. Знахідка: нема даних; великий флагшток далі 1 м від своєї точки OSM;
      звичайний флагшток з даних не поставлено (нема щогли в межах 0,6 м або вона не на землі / не на даху). ---- */
+  /* ---- wires_thin: проводи контактної мережі (тролейбус і трамвай) — не товсті лінії (owl 26.12). Лінія WebGL = 1 піксель буфера; на телефоні буфер менший
+     за екран, тож провід був 2–4 фізичні пікселі й однаковий удалині. Кожна LineSegments мережі має матеріал wireMat (непрозорість = частка пікселя справжнього
+     проводу 2 см): блідий удалині (≤0,3 на 60 м), темний зблизька (≥0,8 на 5 м), не зникає (≥0,14 на 400 м). Консолі тролейбусних опор ≤ 8 см. ---- */
+  step('wires_thin', () => {
+    const ls = []; scene.traverse(o => { if (o.isLineSegments && o.userData.dr && (o.userData.trollNet || o.userData.tramNet)) ls.push(o); });
+    if (ls.length < 2) add('test_broken', { step: 'wires_thin', error: 'не знайдено ліній контактної мережі (' + ls.length + ')' });
+    for (const o of ls) if (!o.material.userData.wire) add('wires_thin', { what: o.userData.trollNet ? 'тролейбус' : 'трамвай', where: 'провід без wireMat — товста лінія' });
+    const A = window.__wireAlpha; if (!A) add('test_broken', { step: 'wires_thin', error: 'нема __wireAlpha' });
+    else { const a5 = A(5), a60 = A(60), a400 = A(400); info.wires_thin = { a5: +a5.toFixed(2), a60: +a60.toFixed(2), a400: +a400.toFixed(2) };
+      if (a5 < 0.8 || a60 > 0.3 || a400 < 0.14) add('wires_thin', { where: 'непрозорість проводу за відстанню', a5, a60, a400 }); }
+  });
+
   step('flagpoles', () => {
     const F = D.flags; if (!F || !F.length) { add('flagpoles', { why: 'нет флагштоков из OSM (D.flags): после osm2json запусти tools/water.py и tools/flags.py', x: 0, z: 0 }); return; }
     const big = F.find(f => (f.h || 0) >= 50), G = window.__FLAG;
