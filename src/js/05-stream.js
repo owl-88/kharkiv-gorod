@@ -86,16 +86,48 @@ function tileLod(x,z,p,y,m0,h,c){const k=Math.floor(x/TILE)+','+Math.floor(z/TIL
 /* дальній план: на стінах — ряди вікон з тим самим кроком, що й у ближніх фасадах (4 м × поверх 3,3 м), щоб далекі квартали не були суцільними сірими брилами; дахи — окремим матеріалом без текстури */
 const LODWT=canvasTex(64,64,(g,w,h)=>{g.fillStyle='#fff';g.fillRect(0,0,w,h);g.fillStyle='#e8e8e8';g.fillRect(0,h-3,w,3);g.fillStyle='#6c737b';g.fillRect(14,14,36,37);g.fillStyle='#868d95';g.fillRect(14,14,36,9)});LODWT.wrapS=LODWT.wrapT=THREE.RepeatWrapping;
 const LODWM=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide,map:LODWT});
-function lodBuildAll(){const top=new THREE.Color(WINTER?0xdfe4e8:0x7d8288),wc=new THREE.Color();for(const t of TLQ.values()){if(!t.ld)continue;const P=[],N=[],C=[],UV=[],RP_=[],RN=[],RC=[];
-  for(const[p0,y0,y1,c]of t.ld){let p=p0;let ar=0;for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length];ar+=a[0]*b[1]-b[0]*a[1]}if(ar<0)p=p.slice().reverse();wc.set(c||'#c8c0b0');const lo=y0-1.2,fb=y0+4.2;
+function lodMesh(ld){const top=new THREE.Color(WINTER?0xdfe4e8:0x7d8288),wc=new THREE.Color();const P=[],N=[],C=[],UV=[],RP_=[],RN=[],RC=[];
+  for(const[p0,y0,y1,c]of ld){let p=p0;let ar=0;for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length];ar+=a[0]*b[1]-b[0]*a[1]}if(ar<0)p=p.slice().reverse();wc.set(c||'#c8c0b0');const lo=y0-1.2,fb=y0+4.2;
    for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length];let nx=b[1]-a[1],nz=-(b[0]-a[0]);const L=Math.hypot(nx,nz)||1;nx/=L;nz/=L;const dx=(b[0]-a[0])/L,dz=(b[1]-a[1])/L,ua=(a[0]*dx-a[1]*dz)/4+.5;
     const v=[[a[0],lo,a[1],0],[b[0],lo,b[1],1],[b[0],y1,b[1],1],[a[0],lo,a[1],0],[b[0],y1,b[1],1],[a[0],y1,a[1],0]];for(const q of v){P.push(q[0],q[1],q[2]);N.push(-nx,0,-nz);const k=q[1]===lo?.62:.92;C.push(wc.r*k,wc.g*k,wc.b*k);UV.push(ua+q[3]*L/4,(q[1]-fb)/3.3)}}
    const tri=THREE.ShapeUtils.triangulateShape(p.map(q=>new THREE.Vector2(q[0],q[1])),[]);for(const f of tri)for(const j of f){RP_.push(p[j][0],y1,p[j][1]);RN.push(0,1,0);RC.push(top.r,top.g,top.b)}}
   const nw=P.length/3;for(let i=0;i<RP_.length/3;i++){P.push(RP_[i*3],RP_[i*3+1],RP_[i*3+2]);N.push(0,1,0);C.push(RC[i*3],RC[i*3+1],RC[i*3+2]);UV.push(0,0)}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));g.setAttribute('color',new THREE.Float32BufferAttribute(C,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(UV,2));g.addGroup(0,nw,0);g.addGroup(nw,P.length/3-nw,1);
-  const m=new THREE.Mesh(g,[LODWM,LODMAT]);m.userData.dr=1;m.receiveShadow=!MOB;scene.add(m);t.lm=m;m.visible=!t.objs;delete t.ld}}
+  const m=new THREE.Mesh(g,[LODWM,LODMAT]);m.userData.dr=1;m.userData.lodp=1;m.receiveShadow=!MOB;scene.add(m);return m}
+function lodBuildAll(){for(const t of TLQ.values()){if(!t.ld)continue;const m=lodMesh(t.ld);t.lm=m;m.visible=!t.objs;delete t.ld}}
+/* квадрати для будинків-пам'яток і будинків з набору (не «звичайні»): раніше вони стояли повністю по всій карті (до 87 тис. трикутників кожен) і не давали відсунути туман далі 420 м (26.12, owl: «на відкритих місцях прогружалось все одно в далі»).
+   Тепер повний вигляд — до KIT_R від центру свого квадрата (+30 м, щоб не блимало на межі), далі — простий об'єм за контуром будинку з рядами вікон, як у звичайних далеких будинків.
+   Разом з будинком ховається все дрібне, що стоїть на ньому (вивіски, антени на дахах): інакше висіло б над силуетом. Те, що стоїть на ньому велике й лишається (міст на опорах), — навпаки, тримає опори видимими. */
+let KMETA=null;const KIT_R=MOB||LITE?330:450;window.__kitR=KIT_R;
+function kitCollect(){if(!STREAMB)return;const T0=performance.now();const dyn=new Set();for(const c of CARS)dyn.add(c.g);for(const p of PEDS)dyn.add(p.g);for(const c of(window.COPS||[]))dyn.add(c.g);dyn.add(P);dyn.add(sky);dyn.add(snow);
+ const sm=new Set(typeof SMALLS!=='undefined'?SMALLS:[]);if(window.SMALLC)for(const c of SMALLC.G.values())for(const o of c.o)sm.add(o);const B=new THREE.Box3(),S=new THREE.Sphere(),H=[],K=[],hb=[];const gy=(x,z)=>HG?TH(x,z):0;
+ for(const o of scene.children){const u=o.userData;if(dyn.has(o)||sm.has(o)||!o.visible||!u.dr||u.tile||u.lodp||u.ly!==undefined||u.dyn||u.water||u.c||o.isInstancedMesh||o.isLight||o.isPoints||o.isSprite||o.isLine||!(o.isMesh||o.isGroup)||CHUNKS.includes(o))continue;
+  B.setFromObject(o);if(B.isEmpty())continue;B.getBoundingSphere(S);const cx=S.center.x,cz=S.center.z;if(B.min.y-gy(cx,cz)>60)continue;/* квартира й метро (сцени високо над містом) */
+  if(S.radius>120){K.push([o,B.clone()]);continue}H.push(o);hb.push([B.min.x,B.min.y,B.min.z,B.max.x,B.max.y,B.max.z,o])}
+ /* що лежить на схованому: дрібне (до 30 м) — ховається разом з ним; велике — не дає сховати опору */const C=10,I=new Map();for(const b of hb)for(let i=Math.floor(b[0]/C);i<=Math.floor(b[3]/C);i++)for(let j=Math.floor(b[2]/C);j<=Math.floor(b[5]/C);j++){const k=i+','+j;(I.get(k)||I.set(k,[]).get(k)).push(b)}
+ const on=(b)=>{const r=[];for(let i=Math.floor(b[0]/C);i<=Math.floor(b[3]/C);i++)for(let j=Math.floor(b[2]/C);j<=Math.floor(b[5]/C);j++)for(const q of I.get(i+','+j)||[]){if(q[6]===b[6]||q[0]>b[3]-.1||q[3]<b[0]+.1||q[2]>b[5]-.1||q[5]<b[2]+.1)continue;if(q[4]>b[1]-.6&&q[1]<b[1]-.05)r.push(q)}return r};
+ const own=new Map(),keep=new Set();
+ const HS=new Set(H);for(const o of scene.children){if(HS.has(o)||dyn.has(o)||o.isInstancedMesh||o.isLight||o.isPoints||o.isSprite||o.isLine||o.userData.ly!==undefined||o.userData.tile||o.userData.lodp||!o.visible)continue;B.setFromObject(o);if(B.isEmpty())continue;const cx=(B.min.x+B.max.x)/2,cz=(B.min.z+B.max.z)/2;if(B.min.y-gy(cx,cz)<2||B.min.y-gy(cx,cz)>60||B.max.x-B.min.x>300||B.max.z-B.min.z>300)continue;
+  const b=[B.min.x,B.min.y,B.min.z,B.max.x,B.max.y,B.max.z,o],su=on(b);if(!su.length)continue;if(B.max.x-B.min.x>30||B.max.z-B.min.z>30){/* велике тримає опори (ланцюжком) */let st=su;while(st.length){const nx=[];for(const q of st)if(!keep.has(q[6])){keep.add(q[6]);nx.push(...on(q))}st=nx}}else if(!sm.has(o)&&!(o.userData.c))own.set(o,su[0][6])}
+ const L=[];for(const o of H)if(!keep.has(o))L.push(o);for(const[o,s]of own)if(!keep.has(s))L.push(o);
+ const tk=o=>{B.setFromObject(o);const x=(B.min.x+B.max.x)/2,z=(B.min.z+B.max.z)/2;const k=Math.floor(x/TILE)+','+Math.floor(z/TILE);let t=TLQ.get(k);if(!t){t={k,cx:(Math.floor(x/TILE)+.5)*TILE,cz:(Math.floor(z/TILE)+.5)*TILE,fns:[],objs:null};TLQ.set(k,t)}return t};
+ const ot=new Map();for(const o of L){const t=own.has(o)&&!HS.has(o)?ot.get(own.get(o))||tk(own.get(o)):tk(o);ot.set(o,t);(t.kit||(t.kit=[])).push(o);t.kv=true;if(sm.has(o))sm.delete(o)}
+ /* силуети: будинки-не-«звичайні» з META, під якими справді щось сховано (центр контуру всередині схованого) */const hx=[];for(const o of L){B.setFromObject(o);hx.push([B.min.x,B.min.z,B.max.x,B.max.z,ot.get(o)])}
+ for(const m of KMETA||[]){if(m._gen||m._ex===undefined)continue;const b=m.b;if(!b.p||b.p.length<3||!(b.h>2))continue;const cx=m.cx,cz=m.cz;let t=null;for(const q of hx)if(cx>q[0]&&cx<q[2]&&cz>q[1]&&cz<q[3]){t=q[4];break}if(!t)continue;m._kt=t;m._sil=1;
+  (t.kd||(t.kd=[])).push([b.p,m._ex+(m.m0||0),m._ex+b.h,m.base])}
+ let n=0,nk=0;for(const t of TLQ.values()){if(!t.kit)continue;n+=t.kit.length;if(t.kd){t.km=lodMesh(t.kd);t.km.visible=false;nk+=t.kd.length;delete t.kd}}window.__kitN={obj:n,sil:nk,keep:keep.size,big:K.length,ms:Math.round(performance.now()-T0)}}
+/* автотест far_cut (26.12, owl: «на відкритих місцях прогружалось вдалі, а не так що карта обрізатиметься»): з точки (x,z) усе, що в межах туману, має бути видно — повним чи силуетом.
+   Будинок без жодного видимого вигляду, ліс, що обривається раніше туману, і камера, що обрізає раніше туману, — знахідки */
+window.__farCut=(x,z)=>{const fog=scene.fog?scene.fog.far:cam.far,R=Math.min(fog,cam.far)*.92,out={R:Math.round(R),far:cam.far,fog:Math.round(fog),n:0,holes:[],trees:0,treeFar:null};if(cam.far<fog+15)out.holes.push({why:'камера обрізає раніше, ніж кінчається туман',far:cam.far,fog:Math.round(fog)});
+ if(!STREAMB)return out;const key=(a,b)=>Math.floor(a/TILE)+','+Math.floor(b/TILE);
+ for(const m of KMETA||[]){const b=m.b;if(!b||b.part||!(b.h>=6)||m._ex===undefined)continue;const d=Math.hypot(m.cx-x,m.cz-z);if(d>R)continue;out.n++;let ok=true,why='';
+  if(m._gen){const t=TLQ.get(key(m.cx,m.cz));ok=!!t&&(!!t.objs||!!(t.lm&&t.lm.visible));why='звичайний будинок: квадрат не збудовано і силуету немає'}
+  else if(m._kt){const t=m._kt;ok=t.kv||!!(t.km&&t.km.visible);why='будинок-пам\'ятка схований, а силуету немає'}
+  if(!ok&&out.holes.length<30)out.holes.push({x:Math.round(m.cx),z:Math.round(m.cz),d:Math.round(d),name:b.ad||b.n||'',why})}
+ let tf=1e9;for(const c of CHUNKS){const u=c.userData;if(!u.imp||u.tg===undefined)continue;const dc=Math.hypot(u.c.x-x,u.c.z-z)-u.r;const lim=u.big?R*.9:R*.55;if(dc<0||dc>lim)continue;out.trees++;if(dc>u.far){tf=Math.min(tf,u.far);}}
+ if(tf<1e9){out.treeFar=tf;out.holes.push({why:'далекі дерева зникають на '+Math.round(tf)+' м, раніше туману ('+Math.round(R)+' м; великі мають бути видні до 90% туману, дрібні до 55%)'})}return out};
 function tileTick(force){if(!STREAMB||!TLQ.size)return;const px=window.__fc?window.__fc[0]:(P?P.position.x:cam.position.x),pz=window.__fc?window.__fc[2]:(P?P.position.z:cam.position.z);let best=null,bd=1e9,n=0;
- for(const t of TLQ.values()){const d=Math.hypot(t.cx-px,t.cz-pz);if(t.objs&&t.fine&&t.fine.length){const fv=t.fv?d<FINE_R+30:d<FINE_R;if(fv!==t.fv){t.fv=fv;for(const o of t.fine)o.visible=fv}}if(t.objs&&d>TL_R+TILE*.9)tileDrop(t);else if(!t.objs&&d<TL_R&&d<bd){bd=d;best=t}}
+ for(const t of TLQ.values()){const d=Math.hypot(t.cx-px,t.cz-pz);if(t.objs&&t.fine&&t.fine.length){const fv=t.fv?d<FINE_R+30:d<FINE_R;if(fv!==t.fv){t.fv=fv;for(const o of t.fine)o.visible=fv}}if(t.kit){const kv=t.kv?d<KIT_R+30:d<KIT_R;if(kv!==t.kv){t.kv=kv;for(const o of t.kit)o.visible=kv;if(t.km)t.km.visible=!kv}}if(t.objs&&d>TL_R+TILE*.9)tileDrop(t);else if(!t.objs&&d<TL_R&&d<bd){bd=d;best=t}}
  if(best){tileBuild(best);if(force)tileTick(true)}}
 function liftScene(){if(!HG)return;const dyn=new Set();for(const c of CARS)dyn.add(c.g);for(const p of PEDS)dyn.add(p.g);dyn.add(P);dyn.add(sky);dyn.add(snow);const M4=new THREE.Matrix4(),V=new THREE.Vector3();
  // посадка на склон: крупный предмет — по нижней точке пятна опоры (край не висит), мелкий — с заглублением 5 см; плоские (зебры, люки) — ровно по рельефу
