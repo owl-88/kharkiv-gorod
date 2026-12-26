@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru">
-<head><script>window.__BUILD="20261226232646";window.__CITY="city.json?v=642b92c35f";window.__CITYN=3185238</script><link rel="preload" href="city.json?v=642b92c35f" as="fetch" crossorigin="anonymous">
+<head><script>window.__BUILD="20261227001519";window.__CITY="city.json?v=642b92c35f";window.__CITYN=3185238</script><link rel="preload" href="city.json?v=642b92c35f" as="fetch" crossorigin="anonymous">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Харьков. Город</title>
@@ -4539,7 +4539,7 @@ const TL_BUD=+(new URLSearchParams(location.search).get("tlbud"))||(MOB||LITE?6:
 const TLS={n:0,ms:[],sl:[],one:[]};window.__tiles={TLQ,TLS,tick:f=>tileTick(f),bud:()=>TL_BUD,R:()=>TL_R,cur:()=>TLB};
 /* квадрат видно до TL_R (330/600 м), а дрібне SMALLS ховається вже за 200/280 м: якщо дах, навіс чи ярус квадрата стоїть на дрібних колонах — ці колони більше не ховаються (інакше навіс висить у повітрі). Автотест float_far, потоковий режим */
 function tileSup(t){if(typeof SMALLS==='undefined'||!SMALLS.length)return;const x0=t.cx-TILE*.5-20,x1=t.cx+TILE*.5+20,z0=t.cz-TILE*.5-20,z1=t.cz+TILE*.5+20;const L=SMALLS.filter(o=>{const c=o.userData.c;return c&&c.x>x0&&c.x<x1&&c.z>z0&&c.z<z1});if(!L.length)return;const un=supKeep(L,null,t.objs);if(!un.size)return;for(let i=SMALLS.length-1;i>=0;i--)if(un.has(SMALLS[i])){SMALLS[i].visible=true;delete SMALLS[i].userData.c;SMALLS.splice(i,1)}}
-function tileDrop(t){if(!t.objs)return;for(const o of t.objs){scene.remove(o);o.traverse(q=>{if(q.geometry&&q.geometry!==BOX)q.geometry.dispose()})}t.objs=null;if(t.lm)t.lm.visible=true}
+function tileDrop(t){if(!t.objs)return;for(const o of t.objs){scene.remove(o);o.traverse(q=>{if(q.geometry&&q.geometry!==BOX)q.geometry.dispose()})}t.objs=null;t.fine=null;if(t.lm)t.lm.visible=true}
 /* дальній план: прості обʼєми типових будинків квартала, поки квартал не завантажено детально — далекі будинки видно, памʼяті мало */
 const LODMAT=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
 function tileLod(x,z,p,y,m0,h,c){const k=Math.floor(x/TILE)+','+Math.floor(z/TILE);let t=TLQ.get(k);if(!t){t={k,cx:(Math.floor(x/TILE)+.5)*TILE,cz:(Math.floor(z/TILE)+.5)*TILE,fns:[],objs:null};TLQ.set(k,t)}(t.ld||(t.ld=[])).push([p,(y||0)+(m0||0),(y||0)+h,c])}
