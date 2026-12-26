@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru">
-<head><script>window.__BUILD="20261226201829";window.__CITY="city.json?v=c2ea24ed72";window.__CITYN=3213265</script><link rel="preload" href="city.json?v=c2ea24ed72" as="fetch" crossorigin="anonymous">
+<head><script>window.__BUILD="20261226204624";window.__CITY="city.json?v=47c9710064";window.__CITYN=3215458</script><link rel="preload" href="city.json?v=47c9710064" as="fetch" crossorigin="anonymous">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Харьков. Город</title>
@@ -4116,7 +4116,7 @@ if(!b.part&&b.n==='Будинок Торгівлі'){houseKit(b,{gf:4.4,wall:'#d
   const wantRoof=['hipped','gabled','pyramidal','mansard','half-hipped','side_hipped','gambrel'].includes(b.rs)||(!b.rs&&style==='classic'&&!b.part&&b.p.length<=16&&b.h<=24&&area>60);
   if(wantRoof&&!inG&&area>40){tmpc.set(b.rc&&/^#[0-9a-f]{6}$/i.test(b.rc)?b.rc:rp(['#3d5a4a','#6b3f2e','#6e757c','#5a6670','#7a4a3a']));tmpc.lerp(snowC,WINTER?.62:0);hipRoof(b.p,b.h+(EXB||0),Math.min(5.5,Math.sqrt(area)*.2),m.cx,m.cz,ROOF,tmpc)}}
   if(o&&!b.part&&b.h>=6&&m0<1){const ds=b._ds!==undefined?b._ds:doorSpot(b.p,m.cx,m.cz);if(ds){ds.yb=HG?doorY(ds):EXB;ds.b=b;ds.o=o;ds.kit=gen&&style==='classic'&&!o.shop&&!LITE&&!MOB}DOORS.push(ds)}}
- {const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(ROOF.pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(ROOF.col,3));g.computeVertexNormals();const mm=new THREE.Mesh(g,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}));mm.castShadow=mm.receiveShadow=true;mm.userData.dr=1;scene.add(mm)}
+ {const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(ROOF.pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(ROOF.col,3));g.computeVertexNormals();const mm=new THREE.Mesh(g,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}));mm.castShadow=mm.receiveShadow=true;mm.userData.dr=1;mm.userData.roof=1;scene.add(mm)}
  ornFlush();
  placeDoors(DOORS.filter(Boolean));
  for(const d of DOORS){if(!d||!d.b||d.o.shop)continue;const k=d.b.k;if(!(['apartments','residential','house','dormitory'].includes(k)||(k==='yes'&&!d.b.n&&d.b.h<=33)))continue;Z.push({door:1,name:'Подъезд'+(d.b.ad?', '+d.b.ad:''),x:d.x+d.nx*1.1,z:d.z+d.nz*1.1,acts:[]})}
@@ -4213,7 +4213,7 @@ if(!b.part&&b.n==='Будинок Торгівлі'){houseKit(b,{gf:4.4,wall:'#d
   for(let k=0;k<8;k++){const a=k/8*Math.PI*2+.2;const sh=new THREE.Shape([new THREE.Vector2(0,-.32),new THREE.Vector2(.95,0),new THREE.Vector2(0,.32)]);const w=new THREE.Mesh(new THREE.ExtrudeGeometry(sh,{depth:.26,bevelEnabled:false}),DG);w.rotation.x=-Math.PI/2;w.position.set(1.75,.2,0);const wg=new THREE.Group();wg.rotation.y=-a;wg.add(w);g.add(wg);
    if(k%2===0){const l=new THREE.Mesh(new THREE.SphereGeometry(.07,8,6),new THREE.MeshBasicMaterial({color:0xfff3d6}));l.position.set(Math.cos(a)*1.85,.3,Math.sin(a)*1.85);g.add(l)}}
   addPoly([[p.x-1.3,p.z-1.3],[p.x+1.3,p.z-1.3],[p.x+1.3,p.z+1.3],[p.x-1.3,p.z+1.3]],2,"Пам'ятник м'ячу");p.n2=p.n;p.n=null}
- for(const p of D.pts){if(D.zoo&&p.t==='art'&&pip(p.x,p.z,D.zoo.p))continue;if(p.t!=='art'||!p.n||/дошка|Мурал|мурал|Алея|Інсталяції|Вивіска/.test(p.n))continue;if(blocked(p.x,p.z,.5))continue;mesh(BOX,mat(0x6a7078),p.x,.7,p.z,1.6,1.4,1.6);const f=mesh(CYLT,mat(0x3a3020),p.x,2.3,p.z,.35,1.8,.3);mesh(SPH,mat(0x3a3020),p.x,3.4,p.z,.22,.26,.22);addPoly([[p.x-.9,p.z-.9],[p.x+.9,p.z-.9],[p.x+.9,p.z+.9],[p.x-.9,p.z+.9]],3,p.n)}
+ for(const p of D.pts){if(D.zoo&&p.t==='art'&&pip(p.x,p.z,D.zoo.p))continue;if(p.t!=='art'||!p.n||/дошка|Мурал|мурал|Алея|Інсталяції|Вивіска/.test(p.n))continue;const ak=p.k||'';if(ak==='mural')continue;if(ak==='plaque'){const w=wallNear(p.x,p.z,6,3);if(!w)continue;const m=mesh(BOX,mat(0x5a4a32),w.px+w.nx*.03,0,w.pz+w.nz*.03,.6,.8,.05);m.position.y=2.35;m.rotation.y=Math.atan2(w.nx,w.nz);m.userData.plaque=1;(window.__PLAQ=window.__PLAQ||[]).push([p.x,p.z,w.px,w.pz]);continue}if(blocked(p.x,p.z,.5))continue;if(ak==='stele'||ak==='stone'){const m=mesh(BOX,mat(0x6a7078),p.x,ak==='stone'?.5:1.2,p.z,ak==='stone'?1.2:.8,ak==='stone'?1:2.4,.35);m.userData.artk=ak;addPoly([[p.x-.6,p.z-.6],[p.x+.6,p.z-.6],[p.x+.6,p.z+.6],[p.x-.6,p.z+.6]],2,p.n);continue}if(ak==='bust'){mesh(BOX,mat(0x6a7078),p.x,.75,p.z,.7,1.5,.7);mesh(SPH,mat(0x3a3020),p.x,1.85,p.z,.3,.38,.28);mesh(BOX,mat(0x3a3020),p.x,1.55,p.z,.55,.2,.35);addPoly([[p.x-.5,p.z-.5],[p.x+.5,p.z-.5],[p.x+.5,p.z+.5],[p.x-.5,p.z+.5]],2,p.n);continue}mesh(BOX,mat(0x6a7078),p.x,.7,p.z,1.6,1.4,1.6);const f=mesh(CYLT,mat(0x3a3020),p.x,2.3,p.z,.35,1.8,.3);mesh(SPH,mat(0x3a3020),p.x,3.4,p.z,.22,.26,.22);addPoly([[p.x-.9,p.z-.9],[p.x+.9,p.z-.9],[p.x+.9,p.z+.9],[p.x-.9,p.z+.9]],3,p.n)}
  // светофоры
  buildSignals();buildSigns();
  // пешеходные переходы
@@ -4593,7 +4593,7 @@ function tileBuild(t,sync){const _t0=performance.now();if(!t.bs)t.bs={i:0,RX:{po
  /* квадрат будується порціями по TL_BUD мс за кадр (раніше — увесь за один кадр: 60–500 мс, ривок на ходу); поки не добудований, його частини сховані, а замість них видно спрощені коробки квадрата (t.lm) — шва немає. Квадрати 26.12 */
  let ov=0,i0=S.i;while(S.i<t.fns.length){if(!sync&&performance.now()-_t0>6)ov++;t.fns[S.i](RX);S.i++;if(performance.now()-_t0>BU)break}EXB=sv;
  const done=S.i>=t.fns.length;
- if(RX.pos.length){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(RX.pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(RX.col,3));g.computeVertexNormals();const mm=new THREE.Mesh(g,ROOFMAT);mm.castShadow=mm.receiveShadow=true;mm.userData.dr=1;scene.add(mm);RX.pos=[];RX.col=[]}
+ if(RX.pos.length){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(RX.pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(RX.col,3));g.computeVertexNormals();const mm=new THREE.Mesh(g,ROOFMAT);mm.castShadow=mm.receiveShadow=true;mm.userData.dr=1;mm.userData.roof=1;scene.add(mm);RX.pos=[];RX.col=[]}
  ornFlush();/* дахи й прикраси — своїм мешем за кожну порцію: один великий меш на весь квадрат будувався до 0,4 с за кадр */const nw=scene.children.slice(n0);if(!done)for(const o of nw){o.userData._v=o.visible;o.visible=false}for(const o of nw)S.parts.push(o);
  const dt=performance.now()-_t0;S.ms+=dt;S.sl++;if(ov)TLS.one.push([t.k,Math.round(dt),S.i-i0]);/* будинок почато, коли порція кадру вже вичерпана — квадрат будується суцільним шматком (автотест stream_seams) */TLS.sl.push(dt);if(TLS.sl.length>2000)TLS.sl.shift();if(!done)return false;
  for(const o of S.parts)if(o.userData._v!==undefined){o.visible=o.userData._v;delete o.userData._v}
@@ -4852,8 +4852,8 @@ const SGN=[];window.SGN=SGN;let SG_OFF={};
 function sigState(s,t){const off=SG_OFF[s.j]||(SG_OFF[s.j]=((s.j*7919)%50));const u=(t+off)%50,v=s.g?((u+25)%50):u;return v<20?'G':v<23?'Y':'R'}
 function buildSignals(){const L=(D.sig||[]).filter(s=>s.k==='s');if(!L.length)return;const PM=pbrMat(0x2a2e33,{metalness:.65,roughness:.45}),HB=mat(0x15171a);
  for(const s of L){const dx=Math.sin(s.h),dz=Math.cos(s.h),rx=-dz,rz=dx;let off=s.w/2+.9;/* стовп — на тротуарі: якщо там ще проїжджа частина (асфальт площі, ширша дорога, перехрестя) — відсуваємо назовні до 20 м */for(let k=0;k<40&&onCarriage(s.x+rx*off,s.z+rz*off,.3);k++)off+=.5;if(onCarriage(s.x+rx*off,s.z+rz*off,.3))continue;/* тротуару поруч нема (середина перехрестя) — світлофор не ставимо */const px=s.x+rx*off,pz=s.z+rz*off;s.px=px;s.pz=pz;s.dx=dx;s.dz=dz;s.rx=rx;s.rz=rz;
-  const g=new THREE.Group();g.position.set(px,0,pz);g.rotation.y=s.h+Math.PI;scene.add(g);mesh(CYL8,PM,0,1.9,0,.09,3.8,.09,g);
-  const head=(hx,hy)=>{mesh(BOX,HB,hx,hy,0,.34,1.05,.26,g);mesh(BOX,mat(0xf2f2f2),hx,hy,-.15,.46,1.2,.03,g);const ls=[];['r','y','g'].forEach((c,i)=>{const m=new THREE.MeshBasicMaterial({color:0x222222});{const lo=mesh(CYL8,m,hx,hy+.33-i*.33,.135,.12,.03,.12,g,true);lo.rotation.x=Math.PI/2;m.userData.o=lo}/* для ореолу (07g-kadr) */mesh(BOX,HB,hx,hy+.43-i*.33,.2,.26,.03,.12,g);ls.push(m)});return ls};
+  const g=new THREE.Group();g.position.set(px,0,pz);g.rotation.y=s.h+Math.PI;g.userData.sig=1;scene.add(g);mesh(CYL8,PM,0,1.9,0,.09,3.8,.09,g);
+  const head=(hx,hy)=>{mesh(BOX,HB,hx,hy,0,.34,1.05,.26,g);/* контрастний екран: чорний щит з білою облямівкою лише спереду — ззаду світлофор темний (owl 26.12: білі прямокутники над Сумською — то був білий щит, видний зі спини) */mesh(BOX,HB,hx,hy,-.15,.46,1.2,.03,g).userData.sigBack=1;mesh(BOX,mat(0xf2f2f2),hx,hy,-.132,.46,1.2,.004,g);mesh(BOX,HB,hx,hy,-.128,.4,1.14,.004,g);const ls=[];['r','y','g'].forEach((c,i)=>{const m=new THREE.MeshBasicMaterial({color:0x222222});{const lo=mesh(CYL8,m,hx,hy+.33-i*.33,.135,.12,.03,.12,g,true);lo.rotation.x=Math.PI/2;m.userData.o=lo}/* для ореолу (07g-kadr) */mesh(BOX,HB,hx,hy+.43-i*.33,.2,.26,.03,.12,g);ls.push(m)});return ls};
   s.L=[head(0,3.15)];if(s.w>=10){mesh(BOX,PM,-off/2,5.6,0,off+.3,.12,.12,g);mesh(CYL8,PM,0,4.75,0,.09,1.7,.09,g);s.L.push(head(-off*.6,5.0))}
   addPoly([[px-.2,pz-.2],[px+.2,pz-.2],[px+.2,pz+.2],[px-.2,pz+.2]],3.8,null);SGN.push(s)}}
 let SG_T=-1;function sigTick(t){if(Math.floor(t*4)===SG_T)return;SG_T=Math.floor(t*4);const bl=Math.floor(t*2)%2;
@@ -4986,8 +4986,8 @@ function bookMarket(){const B=D.b.find(b=>/Книжковий ринок/.test(b
  window.__bm=k}
 // ===== Майдан Поезії: трикутний сквер між Сковороди (кол. Пушкінська) і Жон Мироносиць. Погруддя Пушкіна (1904) знято 9.11.2022, постамент розібрано 5.06.2024,
 // після чого «Харківзеленбуд» упорядкував територію — у грі на місці постаменту клумба; гранітна бруківка, газони, лави, ліхтарі, липи по краях
-function wallNear(x,z,r){let best=null,bd=r||6;const c=[];for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const g=GRID.get(gk(Math.floor(x/CS)+i,Math.floor(z/CS)+j));if(g)c.push(...g)}
- for(const o of new Set(c))for(let i=0,j=o.p.length-1;i<o.p.length;j=i++){const[d,px,pz]=segD(x,z,o.p[j][0],o.p[j][1],o.p[i][0],o.p[i][1]);if(d<bd){bd=d;const ex=o.p[i][0]-o.p[j][0],ez=o.p[i][1]-o.p[j][1],L=Math.hypot(ex,ez)||1;let nx=-ez/L,nz=ex/L;if(pip(px+nx*.5,pz+nz*.5,o.p)){nx=-nx;nz=-nz}best={o,px,pz,nx,nz,L}}}return best}
+function wallNear(x,z,r,mh){let best=null,bd=r||6;const c=[];for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const g=GRID.get(gk(Math.floor(x/CS)+i,Math.floor(z/CS)+j));if(g)c.push(...g)}
+ for(const o of new Set(c))if(!mh||o.h>=mh)for(let i=0,j=o.p.length-1;i<o.p.length;j=i++){const[d,px,pz]=segD(x,z,o.p[j][0],o.p[j][1],o.p[i][0],o.p[i][1]);if(d<bd){bd=d;const ex=o.p[i][0]-o.p[j][0],ez=o.p[i][1]-o.p[j][1],L=Math.hypot(ex,ez)||1;let nx=-ez/L,nz=ex/L;if(pip(px+nx*.5,pz+nz*.5,o.p)){nx=-nx;nz=-nz}best={o,px,pz,nx,nz,L}}}return best}
 // старі (1910-х) вивіски, розчищені під штукатуркою на Сковороди, 19 — фарба по стіні над вітринами, а не скульптури
 function oldSigns(){const TX=['ПРІЕМЪ ЗАКАЗОВЪ','ИЗЪ СВОЕГО МАГАЗИНА','ГАЛАНТЕРЕЯ','ПОРТНОЙ','ШЛЯПЫ','ОБУВЬ'];let k=0;
  for(const p of D.pts){if(p.t!=='art'||!/Вивіска 1910/.test(p.n||''))continue;const w=wallNear(p.x,p.z,8);if(!w)continue;const txt=/Приемъ/.test(p.n)?'ПРІЕМЪ ЗАКАЗОВЪ':TX[(k++)%TX.length];
@@ -5471,7 +5471,16 @@ const WALKG=new Map(),WCS=10;function walkIndex(lines){for(const[p,w]of lines)fo
 window.__walkH=(x,z)=>walkH(x,z);function walkH(x,z){const c=WALKG.get(gk(Math.floor(x/WCS),Math.floor(z/WCS)));if(!c)return 0;for(const q of c)if(segD(x,z,q[0],q[1],q[2],q[3])[0]<q[4])return .215;return 0}
 function roadDist(x,z){let bd=1e9;const i0=Math.floor(x/20),j0=Math.floor(z/20);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const c=RP.get(gk(i0+i,j0+j));if(c)for(const[px,pz,w]of c){const d=Math.hypot(px-x,pz-z)-w/2;if(d<bd)bd=d}}return bd}
 function offsetLine(p,off){return p.map((q,i)=>{const a=p[Math.max(0,i-1)],b=p[Math.min(p.length-1,i+1)];const dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz)||1;return[q[0]-dz/L*off,q[1]+dx/L*off]})}
-function hipRoof(p,h,rh,cx,cz,R,col){const t=p.map(q=>[cx+(q[0]-cx)*.42,cz+(q[1]-cz)*.42]);const P_=(x,y,z)=>{R.pos.push(x,y,z);R.col.push(lv(col.r),lv(col.g),lv(col.b))};
+/* дах-«намет»: верхній контур — підрізаний до центру, скати від стін до нього. Для Г/П-подібних будинків центр поза контуром — скати лягали через двір і вулицю
+   (owl 26.12, Сумська: темна площина над вулицею). Тепер верхній контур перевіряємо: має лежати всередині будинку; якщо ні — відступ від стін на d, а як і він не влазить — без скатного даху */
+function roofInside(p,t){if(t.length!==p.length)return false;const A=q=>q.reduce((s2,a,i)=>{const b=q[(i+1)%q.length];return s2+a[0]*b[1]-b[0]*a[1]},0);if(A(p)*A(t)<=0||Math.abs(A(t))<Math.abs(A(p))*.02)return false;
+ for(let i=0;i<p.length;i++){const j=(i+1)%p.length;const pts=[t[i],[(t[i][0]+t[j][0])/2,(t[i][1]+t[j][1])/2],[(p[i][0]*.5+t[i][0]*.5),(p[i][1]*.5+t[i][1]*.5)],[(p[i][0]+p[j][0]+t[i][0]+t[j][0])/4,(p[i][1]+p[j][1]+t[i][1]+t[j][1])/4]];for(const q of pts)if(!pip(q[0],q[1],p))return false}
+ for(let i=0;i<t.length;i++){const a=t[i],b=t[(i+1)%t.length];for(let k=i+2;k<t.length;k++){if(i===0&&k===t.length-1)continue;const c=t[k],d=t[(k+1)%t.length];const o=(u,v,w)=>(v[0]-u[0])*(w[1]-u[1])-(v[1]-u[1])*(w[0]-u[0]);if(o(a,b,c)*o(a,b,d)<0&&o(c,d,a)*o(c,d,b)<0)return false}}return true}
+function roofInset(p,d){const n=p.length,A=p.reduce((s2,a,i)=>{const b=p[(i+1)%n];return s2+a[0]*b[1]-b[0]*a[1]},0),sg=A>0?1:-1;return p.map((q,i)=>{const a=p[(i-1+n)%n],b=p[(i+1)%n];let ux=q[0]-a[0],uz=q[1]-a[1],L1=Math.hypot(ux,uz)||1,vx=b[0]-q[0],vz=b[1]-q[1],L2=Math.hypot(vx,vz)||1;ux/=L1;uz/=L1;vx/=L2;vz/=L2;
+ const n1=[-uz*sg,ux*sg],n2=[-vz*sg,vx*sg];let mx=n1[0]+n2[0],mz=n1[1]+n2[1];const mL=Math.hypot(mx,mz)||1;mx/=mL;mz/=mL;const c=mx*n1[0]+mz*n1[1];const k=d/Math.max(c,.34);return[q[0]+mx*k,q[1]+mz*k]})}
+function hipRoof(p,h,rh,cx,cz,R,col){let t=p.map(q=>[cx+(q[0]-cx)*.42,cz+(q[1]-cz)*.42]);window.__ROOFN=(window.__ROOFN||0)+1;
+ if(!roofInside(p,t)){let ok=false;for(const d of[rh*.9,rh*.6,rh*.35]){const t2=roofInset(p,d);if(roofInside(p,t2)){t=t2;rh=Math.min(rh,d*.95);ok=true;break}}window.__ROOFFIX=(window.__ROOFFIX||0)+1;if(!ok){window.__ROOFSKIP=(window.__ROOFSKIP||0)+1;return}}
+ const P_=(x,y,z)=>{R.pos.push(x,y,z);R.col.push(lv(col.r),lv(col.g),lv(col.b))};
  for(let i=0;i<p.length;i++){const j=(i+1)%p.length;const a=p[i],b=p[j],ta=t[i],tb=t[j];const ox=(a[0]-cx)*.03,oz=(a[1]-cz)*.03,ox2=(b[0]-cx)*.03,oz2=(b[1]-cz)*.03;
   P_(a[0]+ox,h,a[1]+oz);P_(b[0]+ox2,h,b[1]+oz2);P_(tb[0],h+rh,tb[1]);P_(a[0]+ox,h,a[1]+oz);P_(tb[0],h+rh,tb[1]);P_(ta[0],h+rh,ta[1])}
  try{const tri=THREE.ShapeUtils.triangulateShape(t.map(q=>new THREE.Vector2(q[0],q[1])),[]);for(const f of tri)for(const k of f)P_(t[k][0],h+rh,t[k][1])}catch(e){}}

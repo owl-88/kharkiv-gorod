@@ -1166,6 +1166,48 @@
         if (!h) continue; const k = Math.round(x / 20) + ',' + Math.round(z / 20); if (h.point.y < sy - .003 && !seen.has(k)) { seen.add(k); low++; if (low <= 20) add('zebra', { why: `асфальт проходить крізь смугу зебри на ${((sy - h.point.y) * 100).toFixed(1)} см`, x: r1(px), z: r1(pz) }); } } }
     info.zebra = { crossings: ZB.length, stripes: ZB.reduce((a, s) => a + s.length, 0), probes: n, low, gap };
   });
+  // меморіальні дошки й мурали з OSM — не статуї посеред тротуару (owl 26.12, Сумська: «Літературній стометрівці» — дошка на стіні, а гра ставила чорну фігуру на постаменті)
+  step('art_kind', () => {
+    const A = D.pts.filter(p => p.t === 'art' && p.n); if (!A.length) { add('test_broken', { step: 'art_kind', error: 'нема точок art' }); return; }
+    const withK = A.filter(p => p.k).length; info.art_kind = { art: A.length, withK, plaques: (window.__PLAQ || []).length };
+    if (withK < A.length * .8) add('art_kind', { why: 'у city.json нема виду пам\'ятника (k) для ' + (A.length - withK) + ' з ' + A.length + ': запусти tools/art.py', x: 0, z: 0 });
+    const statues = []; scene.traverse(o => { if (o.isMesh && o.geometry.type === 'BoxGeometry' && Math.abs(o.scale.x - 1.6) < .01 && Math.abs(o.scale.y - 1.4) < .01 && o.material.color && o.material.color.getHex() === 0x6a7078) statues.push(o); });
+    for (const p of A) { if (p.k !== 'plaque' && p.k !== 'mural') continue;
+      const st = statues.find(o => Math.hypot(o.position.x - p.x, o.position.z - p.z) < .5);
+      if (st) add('art_kind', { why: (p.k === 'plaque' ? 'меморіальна дошка' : 'мурал') + ' стоїть статуєю на постаменті', n: p.n, x: p.x, z: p.z }); }
+    for (const q of window.__PLAQ || []) { const w = wallNear(q[2], q[3], .3, 3);
+      if (!w) add('art_kind', { why: 'дошка не на стіні будинку', x: q[2], z: q[3] }); }
+  });
+
+  // світлофор ззаду темний: білий контрастний щит був видний зі спини — білі прямокутники над дорогою (owl 26.12, Сумська)
+  step('signal_back', () => {
+    const G = []; scene.traverse(o => { if (o.isGroup && o.userData.sig) G.push(o); });
+    if (!G.length) { add('test_broken', { step: 'signal_back', error: 'нема груп світлофорів (userData.sig)' }); return; }
+    const rc = new THREE.Raycaster(), V = new THREE.Vector3(), F = new THREE.Vector3(), Q = new THREE.Quaternion(); let n = 0, bad = 0;
+    for (const g of G) { g.updateMatrixWorld(true); g.getWorldQuaternion(Q); F.set(0, 0, 1).applyQuaternion(Q);
+      for (const h of g.children) { if (!h.isMesh || Math.abs(h.scale.x - .34) > .01 || Math.abs(h.scale.y - 1.05) > .01) continue; n++;
+        h.getWorldPosition(V); for (const dy of [-.5, 0, .5]) { const o = V.clone().addScaledVector(F, -3); o.y += dy; rc.set(o, F); rc.far = 3.2;
+          const hit = rc.intersectObjects(g.children, false)[0]; if (!hit) continue; const c = hit.object.material.color; const L = c ? .3 * c.r + .59 * c.g + .11 * c.b : 0;
+          if (L > .4) { bad++; if (bad <= 10) add('signal_back', { why: 'світлофор ззаду світлий (щит видно зі спини)', x: +V.x.toFixed(1), z: +V.z.toFixed(1), y: +V.y.toFixed(1) }); break; } } } }
+    info.signal_back = { groups: G.length, heads: n, bad };
+  });
+
+  // скатний дах не виходить за контур будинку: у Г/П-подібних будинків «намет» до центру лягав скатом через двір і вулицю (owl 26.12, Сумська: темна площина над головою)
+  step('roof_inside', () => {
+    const M = []; scene.traverse(o => { if (o.isMesh && o.userData.roof) M.push(o); });
+    if (!M.length) { add('test_broken', { step: 'roof_inside', error: 'нема мешів дахів (userData.roof)' }); return; }
+    const BG = new Map(); for (const b of D.b) { if (!b.p || b.p.length < 3) continue; let x1 = 1e9, x2 = -1e9, z1 = 1e9, z2 = -1e9; for (const q of b.p) { x1 = Math.min(x1, q[0]); x2 = Math.max(x2, q[0]); z1 = Math.min(z1, q[1]); z2 = Math.max(z2, q[1]); } const o = { p: b.p, x1, x2, z1, z2 };
+      for (let ci = Math.floor((x1 - 3) / 20); ci <= Math.floor((x2 + 3) / 20); ci++) for (let cj = Math.floor((z1 - 3) / 20); cj <= Math.floor((z2 + 3) / 20); cj++) { const k = ci + ',' + cj; (BG.get(k) || BG.set(k, []).get(k)).push(o); } }
+    const cell = (x, z) => BG.get(Math.floor(x / 20) + ',' + Math.floor(z / 20)) || [];
+    const near = (x, z) => { const c = cell(x, z); for (const o of c) if (x >= o.x1 && x <= o.x2 && z >= o.z1 && z <= o.z2 && pip(x, z, o.p)) return 0;
+      let bd = 1e9; for (const o of c) { if (x < o.x1 - 2 || x > o.x2 + 2 || z < o.z1 - 2 || z > o.z2 + 2) continue; for (let i = 0, j = o.p.length - 1; i < o.p.length; j = i++) { const d = segD(x, z, o.p[j][0], o.p[j][1], o.p[i][0], o.p[i][1])[0]; if (d < bd) bd = d; } } return bd; };
+    let n = 0, bad = 0; const seen = new Set();
+    for (const m of M) { const P = m.geometry.attributes.position.array; for (let i = 0; i < P.length; i += 9) { n++;
+      const x = (P[i] + P[i + 3] + P[i + 6]) / 3, z = (P[i + 2] + P[i + 5] + P[i + 8]) / 3; if (!isFinite(x) || !isFinite(z)) continue; const d = near(x, z);
+      if (d > 1.2) { bad++; const k = Math.floor(x / 20) + ',' + Math.floor(z / 20); if (!seen.has(k) && seen.size < 20) { seen.add(k); add('roof_inside', { why: 'скат даху за межами будинку на ' + d.toFixed(1) + ' м', x: +x.toFixed(1), z: +z.toFixed(1) }); } } } }
+    info.roof_inside = { meshes: M.length, tris: n, bad, hips: window.__ROOFN || 0, fixed: window.__ROOFFIX || 0, flat: window.__ROOFSKIP || 0 };
+  });
+
   step('wires_thin', () => {
     const ls = []; scene.traverse(o => { if (o.isLineSegments && o.userData.dr && (o.userData.trollNet || o.userData.tramNet)) ls.push(o); });
     if (ls.length < 2) add('test_broken', { step: 'wires_thin', error: 'не знайдено ліній контактної мережі (' + ls.length + ')' });
