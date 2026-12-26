@@ -246,6 +246,11 @@ if (!checks.code_errors) {
       for (const it of await checkSumka(g.page, dev === 'ПК' ? 'pc' : 'mob')) put('sumka', Object.assign({ device: dev }, it));
       /* zabory (23.12, owl: «забор по щиколотку, а перепрыгнуть нет возможности», «в некоторых местах его вообще нету») — блокує виклад */
       for (const it of await checkZabory(g.page, dev === 'ПК' ? 'pc' : 'mob')) put('zabory', Object.assign({ device: dev }, it));
+      /* free_late (26.12, «проверь как это будет в работе»): у грі (без ?nofree) після завантаження копії текстур звільняються, на їх місці заглушка {width,height}.
+         Фото фасадів і трави домальовуються пізніше — тоді заглушка не має йти на відеокарту (texImage2D падав, глуха стіна аттика лишалась порожньою). Тут: звільнити, домалювати всі пізні текстури ще раз, 3 кадри */
+      { const nE = g.errors.length, nC = g.consoleErrors.length; const fl = await g.page.evaluate(() => new Promise(res => { if (!window.__free || !window.__lateTex) { res({ broken: 'немає __free або __lateTex' }); return } __free(); let f = 0; const k = () => { if (++f === 3) for (const fn of __lateTex) fn(); if (f < 7) requestAnimationFrame(k); else res({ late: __lateTex.length, freed: window.__freed }) }; requestAnimationFrame(k) }));
+        info['free_late_' + dev] = fl; if (fl.broken) put('test_broken', { step: 'free_late', error: dev + ': ' + fl.broken });
+        for (const e of g.errors.slice(nE).concat(g.consoleErrors.slice(nC))) if (!/net::ERR_|Failed to load resource/.test(e)) put('code_errors', { where: 'після звільнення пам\'яті й пізніх текстур (' + dev + ')', error: e.slice(0, 400) }); }
       if (r.q !== 'high') put('test_broken', { step: 'perf', error: dev + ': якість не «висока» (' + r.q + ') — замір не найгірший' });
       if (dev === 'телефон' && r.mob !== true) put('test_broken', { step: 'perf', error: 'телефон не визначився (MOB=false) — порог телефону не перевірено' });
     };

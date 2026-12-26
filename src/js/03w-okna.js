@@ -23,9 +23,9 @@ function edgeSc(wg,H,d){if(!d||!wg)return{n:0,sc:1};let n=Math.round(d/wg.pv);if
 const PLAINM={};
 const PLAINT={};function plainTex(kar){const k=kar?'kar':'sum';if(PLAINT[k])return PLAINT[k];const src=kar?KAR_IMG:SUM_IMG,TW=256,TH=kar?226:280,mw=kar?10.8:4.6,mh=kar?8:4.2;
  const c=document.createElement('canvas');c.width=TW;c.height=TH;const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;t.repeat.set(1/mw,1/mh);const P=PLAINT[k]={t,n:null,ms:[]};
- const im=new Image();im.onload=()=>{const g=c.getContext('2d');if(kar){/* смуга між вікнами (x 60–104 px): шви кладки без вікон */for(let x=0;x<TW;x+=44)g.drawImage(im,60,0,44,TH,x,0,44,TH)}
+ const im=new Image();im.onload=lateTex(()=>{const g=c.getContext('2d');if(kar){/* смуга між вікнами (x 60–104 px): шви кладки без вікон */for(let x=0;x<TW;x+=44)g.drawImage(im,60,0,44,TH,x,0,44,TH)}
   else{const s=document.createElement('canvas');s.width=s.height=1;const q=s.getContext('2d');q.drawImage(im,214,205,36,55,0,0,1,1);const d=q.getImageData(0,0,1,1).data;g.fillStyle=`rgb(${d[0]},${d[1]},${d[2]})`;g.fillRect(0,0,TW,TH);g.globalCompositeOperation='multiply';g.drawImage(grainCv(TW,TH,41,null),0,0);g.globalCompositeOperation='source-over'}
-  t.needsUpdate=true;if(!LITE&&!MOB){P.n=nrmOf(t,3);for(const m of P.ms)if(m.isMeshPhongMaterial){m.normalMap=P.n;m.needsUpdate=true}}P.ms.length=0};im.src=src;return P}
+  /* freeStatic міг уже вивантажити порожнє полотно на відеокарту й лишити заглушку {width,height} — фото вантажиться пізніше, тож повертаємо полотно (інакше texImage2D падає і глуха стіна лишається порожньою). Автотест free_late */t.image=c;t.needsUpdate=true;if(!LITE&&!MOB){P.n=nrmOf(t,3);for(const m of P.ms)if(m.isMeshPhongMaterial){m.normalMap=P.n;m.needsUpdate=true}}P.ms.length=0});im.src=src;return P}
 function facadePlain(style,base,osb){const wg=facadeWG(style,osb);const key=(wg===WG.kar?'kar':wg===WG.sum?'sum':'f')+(base||'');if(PLAINM[key])return PLAINM[key];
  let m;if(wg===WG.kar||wg===WG.sum){const kar=wg===WG.kar,P=plainTex(kar);/* текстура й рельєф — одні на вид фасаду (як у photoMat), колір — свій */
   m=PMk({map:P.t,color:base?new THREE.Color(base).lerp(new THREE.Color(0xffffff),kar?.72:.3):0xffffff});m.userData.plain=1;if(P.n&&m.isMeshPhongMaterial)m.normalMap=P.n;else P.ms.push(m)}
