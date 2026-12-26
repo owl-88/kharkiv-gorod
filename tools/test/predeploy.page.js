@@ -1152,6 +1152,20 @@
   /* ---- wires_thin: проводи контактної мережі (тролейбус і трамвай) — не товсті лінії (owl 26.12). Лінія WebGL = 1 піксель буфера; на телефоні буфер менший
      за екран, тож провід був 2–4 фізичні пікселі й однаковий удалині. Кожна LineSegments мережі має матеріал wireMat (непрозорість = частка пікселя справжнього
      проводу 2 см): блідий удалині (≤0,3 на 60 м), темний зблизька (≥0,8 на 5 м), не зникає (≥0,14 на 400 м). Консолі тролейбусних опор ≤ 8 см. ---- */
+  /* ===== Зебри по всьому місту (owl 26.12: «брусок» на брусчатці майдану Свободи, рвана зебра на Сумській біля Грабовського):
+     смуги з рівним кроком ~1 м (не 8 смуг на кожен відрізок лінії), жодна смуга не під асфальтом (surfY — справжнє покриття під нею; проби на 1,2 м від центру смуги — кінці смуги біля бордюру впираються в його сходинку), старої текстури зебри немає ===== */
+  step('zebra', () => {
+    const ZB = window.__ZEBRA; if (!ZB || !ZB.length) { add('test_broken', { step: 'zebra', error: 'нема window.__ZEBRA (смуги переходів)' }); return; }
+    if (typeof window.surfY !== 'function') { add('test_broken', { step: 'zebra', error: 'нема surfY' }); return; }
+    const zs = []; G.scene.traverse(o => { if (o.isMesh && o.userData.zebra) zs.push(o);
+      const m = o.material; if (o.isMesh && m && m.map && m.map.image && m.map.image.width === 128 && m.map.image.height === 64 && o.renderOrder === 2) add('zebra', { why: 'стара зебра текстурою (8 смуг на відрізок)', x: r1(o.geometry.boundingSphere ? o.geometry.boundingSphere.center.x : 0), z: r1(o.geometry.boundingSphere ? o.geometry.boundingSphere.center.z : 0) }); });
+    if (!zs.length) { add('test_broken', { step: 'zebra', error: 'нема мешів зебри (userData.zebra)' }); return; }
+    const rc = new THREE.Raycaster(), dn = new THREE.Vector3(0, -1, 0); let n = 0, low = 0, gap = 0; const seen = new Set();
+    for (const st of ZB) { for (let i = 1; i < st.length; i++) { const d = Math.hypot(st[i][0] - st[i - 1][0], st[i][1] - st[i - 1][1]); if ((d < .6 || d > 1.2) && gap++ < 15) add('zebra', { why: `смуги зебри з нерівним кроком: ${r1(d)} м`, x: r1(st[i][0]), z: r1(st[i][1]) }); }
+      for (const [x, z, ux, uz] of st) for (const t of [-1.2, 0, 1.2]) { const px = x - uz * t, pz = z + ux * t, sy = surfY(px, pz); if (sy == null) continue; rc.set(new THREE.Vector3(px, sy + 2, pz), dn); rc.far = 4; const h = rc.intersectObjects(zs, false)[0]; n++;
+        if (!h) continue; const k = Math.round(x / 20) + ',' + Math.round(z / 20); if (h.point.y < sy - .003 && !seen.has(k)) { seen.add(k); low++; if (low <= 20) add('zebra', { why: `асфальт проходить крізь смугу зебри на ${((sy - h.point.y) * 100).toFixed(1)} см`, x: r1(px), z: r1(pz) }); } } }
+    info.zebra = { crossings: ZB.length, stripes: ZB.reduce((a, s) => a + s.length, 0), probes: n, low, gap };
+  });
   step('wires_thin', () => {
     const ls = []; scene.traverse(o => { if (o.isLineSegments && o.userData.dr && (o.userData.trollNet || o.userData.tramNet)) ls.push(o); });
     if (ls.length < 2) add('test_broken', { step: 'wires_thin', error: 'не знайдено ліній контактної мережі (' + ls.length + ')' });
