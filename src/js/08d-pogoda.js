@@ -33,6 +33,7 @@ function wxPatch(m,pk){if(!m||m.userData.khWx)return;m.userData.khWx=1;const pre
 function wxInit(){WX.inited=true;wxLoad();
  /* покриття: ті самі матеріали, що й у пошуку висоти під ногами (04-build, SFM), і все з асфальтом asphT */
  const L=[[typeof M_road!=='undefined'&&M_road,1],[typeof M_roadNM!=='undefined'&&M_roadNM,1],[typeof M_cwA!=='undefined'&&M_cwA,1],[typeof M_settR!=='undefined'&&M_settR,.7],[typeof M_sett!=='undefined'&&M_sett,.7],[typeof M_cwS!=='undefined'&&M_cwS,.7],[typeof M_walk!=='undefined'&&M_walk,.45]];
+ if(typeof RDM!=='undefined')for(const m of RDM.values())L.push([m,1]);/* круглі латки асфальту (02-roads, roadDiscMat) */
  for(const[m,k]of L)if(m&&!m.transparent)wxPatch(m,k);
  scene.traverse(o=>{if(o.isMesh&&o.userData.dr&&o.material&&!Array.isArray(o.material)&&o.material.map===asphT&&!o.material.transparent)wxPatch(o.material,1)});
  /* сніжинки — м'які круглі (без текстури точки малюються квадратиками, у метель їх видно) */

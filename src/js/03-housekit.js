@@ -165,10 +165,10 @@ function curb3D(list){const pos=[];const CQ=window.__curbQ=[];/* верх кож
 /* плоскі покриття лицем угору (23.12, owl «площади, парковки и вода почти чёрные»): раніше грані дивилися вниз, а нормаль — угору, і DoubleSide Lambert/Phong світив їх як зворотні — лише розсіяне світло від землі, без сонця й тіней. up=-1 — стара (вниз) орієнтація */
 /* фігура з полігона [[x,z]…]; p.hl — острівці (дірки), напр. ставки зоопарку */
 function shp(p){const s=new THREE.Shape(p.map(([x,z])=>new THREE.Vector2(x,-z)));for(const h of p.hl||[])s.holes.push(new THREE.Path(h.map(([x,z])=>new THREE.Vector2(x,-z))));return s}
-function flat(polys,y,m2,uvScale,uvf,up){const geos=[];const pos=[],uv=[],idx=[];let n=0;for(const p of polys){if(p.length<3)continue;const s=shp(p);const g=new THREE.ShapeGeometry(s);const a=g.attributes.position.array;const ix=g.index?g.index.array:null;
+function flat(polys,y,m2,uvScale,uvf,up,dl){const geos=[];const pos=[],uv=[],idx=[];let n=0;for(const p of polys){if(p.length<3)continue;const s=shp(p);const g=new THREE.ShapeGeometry(s);const a=g.attributes.position.array;const ix=g.index?g.index.array:null;
   for(let i=0;i<a.length;i+=3){pos.push(a[i],y,-a[i+1]);if(uvf)uv.push(...uvf(a[i],-a[i+1]));else uv.push(a[i]/uvScale,-a[i+1]/uvScale)}if(ix)for(let i=0;i<ix.length;i+=3)if(up!==-1)idx.push(ix[i]+n,ix[i+1]+n,ix[i+2]+n);else idx.push(ix[i]+n,ix[i+2]+n,ix[i+1]+n);n+=a.length/3}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('normal',new THREE.Float32BufferAttribute(new Float32Array(pos.length).map((v,i)=>i%3===1?1:0),3));g.setIndex(idx);
- m2.side=THREE.DoubleSide;let m0=null;for(const gg of drapeGeo(g,7)){const m=new THREE.Mesh(gg,m2);m.receiveShadow=m2!==M_plain;m.userData.dr=1;m.userData.ly=y;scene.add(m);m0=m0||m}return m0}
+ m2.side=THREE.DoubleSide;let m0=null;for(const gg of drapeGeo(g,dl||7)){const m=new THREE.Mesh(gg,m2);m.receiveShadow=m2!==M_plain;m.userData.dr=1;m.userData.ly=y;scene.add(m);m0=m0||m}return m0}
 
 // ---------- материалы земли ----------
 const GRC={spring:['#7f9a52','#94b060'],summer:['#3f5f2b','#4c6c33'],autumn:['#8a8a45','#a08a40']};
