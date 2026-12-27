@@ -1222,7 +1222,7 @@
     const big = F.find(f => (f.h || 0) >= 50), G = window.__FLAG;
     if (big && !G) add('flagpoles', { why: 'нет флагштока 101 м', x: big.x, z: big.z });
     else if (big && Math.hypot(G.x - big.x, G.z - big.z) > 1) add('flagpoles', { why: 'флагшток 101 м не на своём месте: ' + Math.hypot(G.x - big.x, G.z - big.z).toFixed(1) + ' м от точки OSM', x: G.x, z: G.z });
-    const L = window.__FLAGS || [], rc = new THREE.Raycaster(); let n = 0;
+    const L = window.__FLAGS || [], rc = new THREE.Raycaster(); rc.camera = __game.cam; let n = 0; // Sprite (хмарка розмови, дим) без камери валить raycast
     for (const f of F) { if ((f.h || 0) >= 50) continue; n++; const q = L.find(o => Math.hypot(o.x - f.x, o.z - f.z) < .6);
       if (!q) { add('flagpoles', { why: 'флагшток из OSM не поставлен', id: f.id, x: f.x, z: f.z }); continue; }
       rc.set(new THREE.Vector3(f.x + .02, q.y0 + q.h + 5, f.z + .02), new THREE.Vector3(0, -1, 0)); rc.far = q.h + 6;

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru">
-<head><script>window.__BUILD="20261227054856";window.__CITY="city.json?v=47c9710064";window.__CITYN=3215458</script><link rel="preload" href="city.json?v=47c9710064" as="fetch" crossorigin="anonymous">
+<head><script>window.__BUILD="20261227062702";window.__CITY="city.json?v=47c9710064";window.__CITYN=3215458</script><link rel="preload" href="city.json?v=47c9710064" as="fetch" crossorigin="anonymous">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Харьков. Город</title>
@@ -4597,7 +4597,7 @@ const ROOFMAT=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.Double
 function tileAdd(x,z,fn){const k=Math.floor(x/TILE)+','+Math.floor(z/TILE);let t=TLQ.get(k);if(!t){t={k,cx:(Math.floor(x/TILE)+.5)*TILE,cz:(Math.floor(z/TILE)+.5)*TILE,fns:[],objs:null};TLQ.set(k,t)}t.fns.push(fn)}
 function tileBuild(t,sync){const _t0=performance.now();if(!t.bs)t.bs={i:0,RX:{pos:[],col:[]},parts:[],ms:0,sl:0};const S=t.bs,RX=S.RX,n0=scene.children.length,sv=EXB,BU=sync?1e9:TL_BUD;
  /* квадрат будується порціями по TL_BUD мс за кадр (раніше — увесь за один кадр: 60–500 мс, ривок на ходу); поки не добудований, його частини сховані, а замість них видно спрощені коробки квадрата (t.lm) — шва немає. Квадрати 26.12 */
- let ov=0,i0=S.i;while(S.i<t.fns.length){if(!sync&&performance.now()-_t0>6)ov++;t.fns[S.i](RX);S.i++;if(performance.now()-_t0>BU)break}EXB=sv;
+ let ov=0,i0=S.i;while(S.i<t.fns.length){/* один замір часу на крок: раніше перевірка «порцію вичерпано» (після будинку) і лічильник ov (перед наступним) читали годинник окремо — на телефоні (бюджет 6 мс = поріг ov) будинок, що закінчився на 5,99 мс, давав ov на 6,01 і квадрат вважався «за один кадр» (27.12) */const el=performance.now()-_t0;if(!sync&&S.i>i0&&el>BU)break;if(!sync&&el>6)ov++;t.fns[S.i](RX);S.i++}EXB=sv;
  const done=S.i>=t.fns.length;
  if(RX.pos.length){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(RX.pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(RX.col,3));g.computeVertexNormals();const mm=new THREE.Mesh(g,ROOFMAT);mm.castShadow=mm.receiveShadow=true;mm.userData.dr=1;mm.userData.roof=1;scene.add(mm);RX.pos=[];RX.col=[]}
  ornFlush();/* дахи й прикраси — своїм мешем за кожну порцію: один великий меш на весь квадрат будувався до 0,4 с за кадр */const nw=scene.children.slice(n0);if(!done)for(const o of nw){o.userData._v=o.visible;o.visible=false}for(const o of nw)S.parts.push(o);
@@ -5895,7 +5895,7 @@ function smallFlagpoles(){const L=(D.flags||[]).filter(f=>!((f.h||0)>=50));if(!L
  const tex=f=>{const k=/Ukraine|^UA$/.test(f.c)?'ua':/EU|Europe|European/.test(f.c)?'eu':/oblast/i.test(f.c)?'obl':/Kharkiv/.test(f.c)?'city':'ua';return tx[k]||(tx[k]=canvasTex(96,64,(g,w,h)=>{
   if(k==='ua'){g.fillStyle='#0057b8';g.fillRect(0,0,w,h/2);g.fillStyle='#ffd700';g.fillRect(0,h/2,w,h/2)}else if(k==='eu'){g.fillStyle='#1f3f9a';g.fillRect(0,0,w,h);g.fillStyle='#ffd500';for(let i=0;i<12;i++){const a=i/12*6.283;g.fillRect(w/2+Math.cos(a)*18-2,h/2+Math.sin(a)*18-2,4,4)}}
   else{g.fillStyle=k==='obl'?'#a3264b':'#f4f4f0';g.fillRect(0,0,w,h);g.fillStyle='#2f7d3c';g.beginPath();g.moveTo(w/2-12,h/2-16);g.lineTo(w/2+12,h/2-16);g.lineTo(w/2+12,h/2+4);g.quadraticCurveTo(w/2,h/2+18,w/2-12,h/2+4);g.fill()}}))};
- for(const f of L){let y0=TH(f.x,f.z),H=8;if(f.roof){const b=D.b.find(b=>b.p&&pip(f.x,f.z,b.p));if(b&&b.h){y0=Math.max(y0,THmin(b.p)+b.h);H=4;/* дах буває схилом (rs=many): ставимо на поверхню даху, якщо дім уже в сцені */const rc=new THREE.Raycaster(new THREE.Vector3(f.x,y0+30,f.z),new THREE.Vector3(0,-1,0),0,40);const hit=rc.intersectObjects(scene.children,true).find(i=>!/Флагшток|Прапор/.test(i.object.name||''));if(hit&&hit.point.y>y0-2&&hit.point.y<y0+8)y0=hit.point.y}}
+ for(const f of L){let y0=TH(f.x,f.z),H=8;if(f.roof){const b=D.b.find(b=>b.p&&pip(f.x,f.z,b.p));if(b&&b.h){y0=Math.max(y0,THmin(b.p)+b.h);H=4;/* дах буває схилом (rs=many): ставимо на поверхню даху, якщо дім уже в сцені */const rc=new THREE.Raycaster(new THREE.Vector3(f.x,y0+30,f.z),new THREE.Vector3(0,-1,0),0,40);rc.camera=cam;/* без камери промінь падає на хмарці розмови (Sprite) і флагштоки лишались без щогл — прапори висіли (27.12) */const hit=rc.intersectObjects(scene.children,true).find(i=>!/Флагшток|Прапор/.test(i.object.name||''));if(hit&&hit.point.y>y0-2&&hit.point.y<y0+8)y0=hit.point.y}}
   A.geo('m',new THREE.CylinderGeometry(.045,.07,H,8),new THREE.Matrix4().makeTranslation(f.x,y0+H/2,f.z));A.geo('m',new THREE.SphereGeometry(.09,8,6),new THREE.Matrix4().makeTranslation(f.x,y0+H+.05,f.z));
   const m=new THREE.Mesh(new THREE.PlaneGeometry(1.5,1),new THREE.MeshLambertMaterial({map:tex(f),side:THREE.DoubleSide}));m.geometry.translate(.8,-.55,0);m.position.set(f.x,y0+H-.1,f.z);m.rotation.y=-.6;m.userData.dr=1;m.name='Прапор флагштока';scene.add(m);
   if(!f.roof)addPoly(Array.from({length:6},(_,i)=>{const a=i/6*Math.PI*2;return[f.x+Math.sin(a)*.25,f.z+Math.cos(a)*.25]}),.7,'Флагшток');out.push({id:f.id,x:f.x,z:f.z,y0,h:H,roof:!!f.roof})}
