@@ -21,7 +21,7 @@ const VLAMPS=[];function nochVL(){const RT={primary:34,secondary:34,tertiary:36,
    let t=next;for(;t<L;t+=sp*.5){const cx=ax+ux*t,cz=az+uz*t,nx=-uz*side,nz=ux*side,x=cx+nx*hw,z=cz+nz*hw;side=-side;
     if(roadDist(x,z)<.6||carEdge(x,z)<.8||(typeof onIsland==='function'&&onIsland(x,z))||(typeof inCWAll==='function'&&inCWAll(x,z))||(typeof inFill==='function'&&inFill(x,z))||blocked(x,z,.5)||near(x,z,18)||nearTall(x,z))continue;const ra=Math.atan2(-nx,-nz);const q={x,z,ra,h:8.1,k:0,r:13,v:1,hx:x+Math.sin(ra)*1.55,hz:z+Math.cos(ra)*1.55};add(q);VLAMPS.push(q)}
    next=t-L}}
- window.__vlamps=VLAMPS.map(q=>[q.x,q.z]);/* для автотесту objects_on_road */
+ window.__vlamps=VLAMPS.map(q=>[q.x,q.z]);window.__VLAMPS=VLAMPS;/* pole_cluster: окремі ліхтарі (tr — на опорі тролейбуса) *//* для автотесту objects_on_road */
  /* голова — над дорогою (як у ліхтарів з карти) */for(const q of VLAMPS){q.px=q.x;q.pz=q.z;q.x=q.hx;q.z=q.hz}
  const N=MOB?70:120,mk=(g,m)=>{const im=new THREE.InstancedMesh(g,m,N);im.count=0;im.frustumCulled=false;im.castShadow=false;im.receiveShadow=!MOB;im.userData.dr=1;scene.add(im);return im};
  const pm=new THREE.MeshLambertMaterial({color:0x6f767c}),armG=new THREE.CylinderGeometry(.045,.045,1,6);armG.rotateZ(Math.PI/2);armG.translate(.5,0,0);

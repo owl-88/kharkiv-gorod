@@ -1689,10 +1689,10 @@ if (!cover(x, z, y)) flag(x, z, 'герой стоїть над руслом б�
   /* ===== Кучка столбів (owl 27.12, майдан Конституції: три опори за 3–5 м посеред площі, над ними пучок проводів). Високі опори — тролейбусної мережі, розтяжок знаків,
      трамвайні, окремі вуличні ліхтарі — по всій карті: дві різні опори ближче 5 м одна від одної = знахідка (опора на тому самому місці — одна й та сама). ===== */
   step('pole_cluster', () => {
-    const tn = window.__trollNet; if (!tn || !tn.tp || !window.__polePos || typeof VLAMPS === 'undefined') { add('test_broken', { step: 'pole_cluster', error: 'немає __trollNet / __polePos / VLAMPS' }); return; }
+    const tn = window.__trollNet; if (!tn || !tn.tp || !window.__polePos || !window.__VLAMPS) { add('test_broken', { step: 'pole_cluster', error: 'немає __trollNet / __polePos / __VLAMPS' }); return; }
     const P = []; const put = (x, z, k) => { for (const q of P) if (Math.abs(q[0] - x) < .05 && Math.abs(q[1] - z) < .05) return; P.push([x, z, k]); };
     for (const [x, z] of tn.tp) put(x, z, 'тролейбусна'); for (const [x, z] of window.__polePos) put(x, z, 'розтяжка знака'); for (const [x, z] of window.__tramPoles || []) put(x, z, 'трамвайна');
-    for (const q of VLAMPS) if (!q.tr) put(q.px != null ? q.px : q.x, q.pz != null ? q.pz : q.z, 'ліхтар');
+    for (const q of window.__VLAMPS) if (!q.tr) put(q.px != null ? q.px : q.x, q.pz != null ? q.pz : q.z, 'ліхтар');
     const G = new Map(), key = (x, z) => Math.floor(x / 5) + ',' + Math.floor(z / 5); for (const q of P) (G.get(key(q[0], q[1])) || G.set(key(q[0], q[1]), []).get(key(q[0], q[1]))).push(q);
     const seen = new Set(); let n = 0;
     for (const a of P) { const i = Math.floor(a[0] / 5), j = Math.floor(a[1] / 5); for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) for (const b of G.get((i + di) + ',' + (j + dj)) || []) { if (b === a) continue; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (d >= 5 || P.indexOf(b) < P.indexOf(a)) continue; n++;
@@ -1706,7 +1706,7 @@ if (!cover(x, z, y)) flag(x, z, 'герой стоїть над руслом б�
     const U = window.__univPav; if (!U) { add('metro_univ', { x: 486, z: -210, why: 'немає павільйону метро «Університет»' }); return; }
     if (!U.f || (U.doors || []).length < 2) add('metro_univ', { x: +U.x.toFixed(1), z: +U.z.toFixed(1), why: 'у павільйону немає двох блоків дверей на стіні з точками входу OSM' });
     for (const h of (window.__MHOLES || []).concat(window.__SPL || [])) if (Math.hypot(h.x - U.x, h.z - U.z) < 22) add('metro_univ', { x: +h.x.toFixed(1), z: +h.z.toFixed(1), why: 'біля павільйону — відкритий спуск у метро (його там немає: вхід через двері)' });
-    const zz = Z.filter(q => q.metro === 'Університет' && Math.hypot(q.x - U.x, q.z - U.z) < 25);
+    const zz = window.__game.Z.filter(q => q.metro === 'Університет' && Math.hypot(q.x - U.x, q.z - U.z) < 25);
     if (!zz.length) add('metro_univ', { x: +U.x.toFixed(1), z: +U.z.toFixed(1), why: 'біля дверей павільйону немає входу в метро (кнопки «Войти»)' });
     for (const q of zz) { if (pip(q.x, q.z, U.p)) add('metro_univ', { x: +q.x.toFixed(1), z: +q.z.toFixed(1), why: 'точка входу всередині павільйону — не дійти' }); else if (typeof heroBlk === 'function' && heroBlk(q.x, q.z, .3)) add('metro_univ', { x: +q.x.toFixed(1), z: +q.z.toFixed(1), why: 'до входу біля дверей не підійти: місце зайняте' }); }
     info.metro_univ = { doors: (U.doors || []).length, zones: zz.length };
