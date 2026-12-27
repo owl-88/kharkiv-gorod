@@ -1600,6 +1600,38 @@
     info.hero_sink = { points: n, worst_cm: Math.round(worst * 100) };
     if (n < 20) add('test_broken', { step: 'hero_sink', error: 'промінь влучив у покриття лише в ' + n + ' точках' });
   });
+  /* ---- ground_sink: герой і перехожі стоять НА покритті по всій карті (owl 27.12 з iPhone на майдані Конституції: «персонаж по пояс провалився»).
+     Причини, що були: висота під ногами білінійна, а земля намальована трикутниками 5 м (до 17 см); газон, клумби, лісок, парковка, майданчики, доріжки парків, тротуар-3D,
+     алея Бурсацького, бортик басейну не були в сітці висот (surfY) — герой ішов по ґрунту під ними; трикутники 7 м на брівці схилу висіли до 1,7 м над землею (drapeGeo тепер ділить за рельєфом);
+     земля скверу біля Сумської (сітка 1 м) малювалась сіткою 5 м (до 0,5 м над ногами).
+     Перевірка: незалежна сітка трикутників усіх видимих непрозорих поверхонь землі (userData.ly / gnd, без води й рейок), кожні 4 м по всій карті поза будинками й мостами —
+     ноги героя (surfBase) не нижче верху покриття більш ніж на 8 см; перехожі, що йдуть, — так само. ---- */
+  step('ground_sink', () => {
+    if (typeof surfBase !== 'function' || typeof surfY !== 'function') { add('ground_sink', { why: 'немає surfBase / surfY' }); return; }
+    scene.updateMatrixWorld(true); const C = 4, GR = new Map(); let TB = new Float32Array(1 << 22), nt = 0, nm = 0; const I4 = new THREE.Matrix4();
+    scene.traverse(o => { if (!o.isMesh || o.isInstancedMesh || !o.visible || !o.userData || !o.userData.dr) return; const u = o.userData; if (u.ly == null && !u.gnd) return; if (u.rail) return;
+      const m = o.material; if (!m || Array.isArray(m) || m.transparent || m.colorWrite === false || (m.userData && (m.userData.wat || m.userData.water))) return;
+      const g = o.geometry, P = g.attributes.position.array, I = g.index ? g.index.array : null, n = I ? I.length / 3 : P.length / 9, e = o.matrixWorld.elements, id = o.matrixWorld.equals(I4); nm++;
+      const v = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+      for (let t = 0; t < n; t++) { for (let q = 0; q < 3; q++) { const k = I ? I[t * 3 + q] : t * 3 + q; let x = P[k * 3], y = P[k * 3 + 1], z = P[k * 3 + 2]; if (!id) { const X = e[0] * x + e[4] * y + e[8] * z + e[12], Y = e[1] * x + e[5] * y + e[9] * z + e[13], Z = e[2] * x + e[6] * y + e[10] * z + e[14]; x = X; y = Y; z = Z; } v[q * 3] = x; v[q * 3 + 1] = y; v[q * 3 + 2] = z; }
+        const ux = v[3] - v[0], uy = v[4] - v[1], uz = v[5] - v[2], wx = v[6] - v[0], wy = v[7] - v[1], wz = v[8] - v[2], ny = uz * wx - ux * wz, nl = Math.hypot(uy * wz - uz * wy, ny, ux * wy - uy * wx); if (nl < 1e-9 || Math.abs(ny) / nl < .7) continue; /* лише пологі грані — не стінки й не бордюри */
+        const x0 = Math.floor(Math.min(v[0], v[3], v[6]) / C), x1 = Math.floor(Math.max(v[0], v[3], v[6]) / C), z0 = Math.floor(Math.min(v[2], v[5], v[8]) / C), z1 = Math.floor(Math.max(v[2], v[5], v[8]) / C); if ((x1 - x0 + 1) * (z1 - z0 + 1) > 400) continue;
+        if ((nt + 1) * 9 > TB.length) { const T2 = new Float32Array(TB.length * 2); T2.set(TB); TB = T2; } TB.set(v, nt * 9);
+        for (let gx = x0; gx <= x1; gx++) for (let gz = z0; gz <= z1; gz++) { const key = gx * 100000 + gz; let L = GR.get(key); if (!L) GR.set(key, L = []); L.push(nt); } nt++; } });
+    const top = (x, z) => { const L = GR.get(Math.floor(x / C) * 100000 + Math.floor(z / C)); if (!L) return null; let best = null; for (const t of L) { const o = t * 9, ax = TB[o], az = TB[o + 2], bx = TB[o + 3] - ax, bz = TB[o + 5] - az, cx = TB[o + 6] - ax, cz = TB[o + 8] - az, px = x - ax, pz = z - az, d = bx * cz - bz * cx; if (Math.abs(d) < 1e-9) continue; const u = (px * cz - pz * cx) / d, w = (bx * pz - bz * px) / d; if (u < -1e-4 || w < -1e-4 || u + w > 1 + 1e-4) continue; const y = TB[o + 1] + (TB[o + 4] - TB[o + 1]) * u + (TB[o + 7] - TB[o + 1]) * w; if (best == null || y > best) best = y; } return best; };
+    let X0 = 1e9, X1 = -1e9, Z0 = 1e9, Z1 = -1e9; for (const r of D.roads) for (const q of r.p) { X0 = Math.min(X0, q[0]); X1 = Math.max(X1, q[0]); Z0 = Math.min(Z0, q[1]); Z1 = Math.max(Z1, q[1]); }
+    const BH = new Map(); for (const b of D.b) { if (!b.p) continue; let a = 1e9, c = -1e9, d = 1e9, f = -1e9; for (const q of b.p) { a = Math.min(a, q[0]); c = Math.max(c, q[0]); d = Math.min(d, q[1]); f = Math.max(f, q[1]); } for (let gx = Math.floor(a / 20); gx <= Math.floor(c / 20); gx++) for (let gz = Math.floor(d / 20); gz <= Math.floor(f / 20); gz++) { const k = gx * 100000 + gz; let L = BH.get(k); if (!L) BH.set(k, L = []); L.push(b.p); } }
+    const inB = (x, z) => { const L = BH.get(Math.floor(x / 20) * 100000 + Math.floor(z / 20)); if (!L) return false; for (const p of L) if (pip(x, z, p)) return true; return false; };
+    const ST = 4, LIM = -.08, cells = new Map(); let n = 0, worst = 0;
+    for (let x = X0; x <= X1; x += ST) for (let z = Z0; z <= Z1; z += ST) { const tp = top(x, z); if (tp == null || inB(x, z) || groundH(x, z)) continue; n++; const d = surfBase(x, z) - tp; if (d < worst) worst = d;
+      if (d < LIM) { const k = Math.floor(x / 25) + ',' + Math.floor(z / 25), o = cells.get(k); if (!o || d < o[2]) cells.set(k, [x, z, d]); } }
+    for (const [x, z, d] of [...cells.values()].sort((a, b) => a[2] - b[2]).slice(0, 40)) add('ground_sink', { why: 'герой на ' + Math.round(-d * 100) + ' см нижче покриття під ногами', x: r1(x), z: r1(z) });
+    /* перехожі, що зараз ідуть: ноги (позиція групи без підйому сходами) не нижче покриття */
+    let np = 0, pw = 0; for (const p of (G.PEDS || [])) { if (!p.g || !p.g.visible || p.down > 0 || p.fly || p.free || p.inb > 0) continue; const x = p.g.position.x, z = p.g.position.z; if (inB(x, z) || groundH(x, z)) continue; const tp = top(x, z); if (tp == null) continue; np++;
+      const d = p.g.position.y - (p.fy || 0) - tp; if (d < pw) pw = d; if (d < LIM) add('ground_sink', { why: 'перехожий на ' + Math.round(-d * 100) + ' см нижче покриття', x: r1(x), z: r1(z) }); }
+    info.ground_sink = { surfaces: nm, triangles: nt, points: n, worst_cm: Math.round(worst * 100), cells_over_8cm: cells.size, peds: np, peds_worst_cm: Math.round(pw * 100) };
+    if (n < 50000 || nm < 500) add('test_broken', { step: 'ground_sink', error: 'перевірено лише ' + n + ' точок на ' + nm + ' поверхнях' });
+  });
   step('road_patches', () => {
     const M = D.roads.filter(r => r.n === 'майдан Свободи'); if (!M.length || !window.__MDN) { info.road_patches = 'немає майдану Свободи — не перевірено'; return; }
     let cx = 0, cz = 0, k = 0; for (const r of M) for (const q of r.p) { cx += q[0]; cz += q[1]; k++; } cx /= k; cz /= k;
