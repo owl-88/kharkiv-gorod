@@ -15,12 +15,13 @@ const VLAMPS=[];function nochVL(){const RT={primary:34,secondary:34,tertiary:36,
  for(const q of LAMPS)add(q);if(typeof D==='undefined'||!D||!D.roads)return;
  /* опори контактної мережі тролейбуса (06: __trollNet.tp, парами по краях вулиці) — ліхтар на консолі на самій опорі, як у Харкові, а не окремий стовп поруч */
  {const tp=(window.__trollNet&&__trollNet.tp)||[];for(let i=0;i+1<tp.length;i+=2)for(const[a,b]of[[tp[i],tp[i+1]],[tp[i+1],tp[i]]]){const x=a[0],z=a[1];if(near(x,z,9)||carEdge(x,z)<0||(typeof onIsland==='function'&&onIsland(x,z))||(typeof inCWAll==='function'&&inCWAll(x,z)))continue;/* опора на асфальті площі — без ліхтаря */const ra=Math.atan2(b[0]-x,b[1]-z);const q={x,z,ra,h:6.25,k:0,r:12,v:1,tr:1,hx:x+Math.sin(ra)*1.55,hz:z+Math.cos(ra)*1.55};add(q);VLAMPS.push(q)}}
+ /* окремий ліхтар не ставимо ближче 5 м до опори розтяжки знака, трамвайної чи тролейбусної — інакше два стовпи поруч (owl 27.12, тест pole_cluster) */const TALL=((window.__polePos||[]).concat(window.__tramPoles||[],(window.__trollNet&&__trollNet.tp)||[]));const nearTall=(x,z)=>TALL.some(e=>Math.abs(e[0]-x)<5&&Math.abs(e[1]-z)<5&&Math.hypot(e[0]-x,e[1]-z)<5);
  for(const r of D.roads){const sp=RT[r.t];if(!sp||r.arch||r.br||r.tun||!r.p||r.p.length<2)continue;const hw=(r.w||7)/2+1.1;let next=sp*.5,side=1;
   for(let i=1;i<r.p.length;i++){const[ax,az]=r.p[i-1],[bx,bz]=r.p[i],L=Math.hypot(bx-ax,bz-az);if(L<.5)continue;const ux=(bx-ax)/L,uz=(bz-az)/L;
    let t=next;for(;t<L;t+=sp*.5){const cx=ax+ux*t,cz=az+uz*t,nx=-uz*side,nz=ux*side,x=cx+nx*hw,z=cz+nz*hw;side=-side;
-    if(roadDist(x,z)<.6||carEdge(x,z)<.8||(typeof onIsland==='function'&&onIsland(x,z))||(typeof inCWAll==='function'&&inCWAll(x,z))||(typeof inFill==='function'&&inFill(x,z))||blocked(x,z,.5)||near(x,z,18))continue;const ra=Math.atan2(-nx,-nz);const q={x,z,ra,h:8.1,k:0,r:13,v:1,hx:x+Math.sin(ra)*1.55,hz:z+Math.cos(ra)*1.55};add(q);VLAMPS.push(q)}
+    if(roadDist(x,z)<.6||carEdge(x,z)<.8||(typeof onIsland==='function'&&onIsland(x,z))||(typeof inCWAll==='function'&&inCWAll(x,z))||(typeof inFill==='function'&&inFill(x,z))||blocked(x,z,.5)||near(x,z,18)||nearTall(x,z))continue;const ra=Math.atan2(-nx,-nz);const q={x,z,ra,h:8.1,k:0,r:13,v:1,hx:x+Math.sin(ra)*1.55,hz:z+Math.cos(ra)*1.55};add(q);VLAMPS.push(q)}
    next=t-L}}
- window.__vlamps=VLAMPS.map(q=>[q.x,q.z]);/* для автотесту objects_on_road */
+ window.__vlamps=VLAMPS.map(q=>[q.x,q.z]);window.__VLAMPS=VLAMPS;/* pole_cluster: окремі ліхтарі (tr — на опорі тролейбуса) *//* для автотесту objects_on_road */
  /* голова — над дорогою (як у ліхтарів з карти) */for(const q of VLAMPS){q.px=q.x;q.pz=q.z;q.x=q.hx;q.z=q.hz}
  const N=MOB?70:120,mk=(g,m)=>{const im=new THREE.InstancedMesh(g,m,N);im.count=0;im.frustumCulled=false;im.castShadow=false;im.receiveShadow=!MOB;im.userData.dr=1;scene.add(im);return im};
  const pm=new THREE.MeshLambertMaterial({color:0x6f767c}),armG=new THREE.CylinderGeometry(.045,.045,1,6);armG.rotateZ(Math.PI/2);armG.translate(.5,0,0);

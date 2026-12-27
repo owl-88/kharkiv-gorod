@@ -11,7 +11,7 @@
 function (opt) {
   const dev = typeof opt === 'string' ? opt : (opt && opt.dev) || 'pc', fast = !!(opt && opt.fast);
   const out = [], L = window.__SPL || [], r1 = v => Math.round(v * 10) / 10;
-  if (L.length < 20) out.push({ hole: '-', why: 'входов со спуском ' + L.length + ' (ждали не меньше 20)' });
+  if (L.length < 19) out.push({ hole: '-', why: 'входов со спуском ' + L.length + ' (ждали не меньше 19)' }); /* было 20: «Університет» у пр. Незалежності, 37 — вход через двери павильона, без открытого спуска (owl 27.12, тест metro_univ) */
   const DY = 3.5 / 16, DZ = 6.2 / 16, stepTop = v => v >= 3 ? 0 : v <= -3.2 ? -3.5 : -(Math.min(15, Math.floor((3 - v) / DZ)) + 1) * DY;
   const groups = scene.children.filter(o => o.userData && o.userData.metroE);
   const sv = { x: P.position.x, z: P.position.z, yaw: camYaw, pitch: camPitch, rot: P.rotation.y, S: { t: S.t, day: S.day, fo: S.fo, en: S.en, money: S.money, wanted: S.wanted } }; /* час гри й стан героя — назад після тисяч кадрів step() */

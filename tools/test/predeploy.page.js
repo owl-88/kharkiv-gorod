@@ -1710,6 +1710,118 @@
     info.hero_sink = { points: n, worst_cm: Math.round(worst * 100) };
     if (n < 20) add('test_broken', { step: 'hero_sink', error: 'промінь влучив у покриття лише в ' + n + ' точках' });
   });
+  /* ---- ground_sink: герой і перехожі стоять НА покритті по всій карті (owl 27.12 з iPhone на майдані Конституції: «персонаж по пояс провалився»).
+     Причини, що були: висота під ногами білінійна, а земля намальована трикутниками 5 м (до 17 см); газон, клумби, лісок, парковка, майданчики, доріжки парків, тротуар-3D,
+     алея Бурсацького, бортик басейну не були в сітці висот (surfY) — герой ішов по ґрунту під ними; трикутники 7 м на брівці схилу висіли до 1,7 м над землею (drapeGeo тепер ділить за рельєфом);
+     земля скверу біля Сумської (сітка 1 м) малювалась сіткою 5 м (до 0,5 м над ногами).
+     Перевірка: незалежна сітка трикутників усіх видимих непрозорих поверхонь землі (userData.ly / gnd, без води й рейок), кожні 4 м по всій карті поза будинками й мостами —
+     ноги героя (surfBase) не нижче верху покриття більш ніж на 8 см; перехожі, що йдуть, — так само. ---- */
+  step('ground_sink', () => {
+    if (typeof surfBase !== 'function' || typeof surfY !== 'function') { add('ground_sink', { why: 'немає surfBase / surfY' }); return; }
+    scene.updateMatrixWorld(true); const C = 4, GR = new Map(); let TB = new Float32Array(1 << 22), nt = 0, nm = 0; const I4 = new THREE.Matrix4();
+    scene.traverse(o => { if (!o.isMesh || o.isInstancedMesh || !o.visible || !o.userData || !o.userData.dr) return; const u = o.userData; if (u.ly == null && !u.gnd) return; if (u.rail) return;
+      const m = o.material; if (!m || Array.isArray(m) || m.transparent || m.colorWrite === false || (m.userData && (m.userData.wat || m.userData.water))) return;
+      const g = o.geometry, P = g.attributes.position.array, I = g.index ? g.index.array : null, n = I ? I.length / 3 : P.length / 9, e = o.matrixWorld.elements, id = o.matrixWorld.equals(I4); nm++;
+      const v = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+      for (let t = 0; t < n; t++) { for (let q = 0; q < 3; q++) { const k = I ? I[t * 3 + q] : t * 3 + q; let x = P[k * 3], y = P[k * 3 + 1], z = P[k * 3 + 2]; if (!id) { const X = e[0] * x + e[4] * y + e[8] * z + e[12], Y = e[1] * x + e[5] * y + e[9] * z + e[13], Z = e[2] * x + e[6] * y + e[10] * z + e[14]; x = X; y = Y; z = Z; } v[q * 3] = x; v[q * 3 + 1] = y; v[q * 3 + 2] = z; }
+        const ux = v[3] - v[0], uy = v[4] - v[1], uz = v[5] - v[2], wx = v[6] - v[0], wy = v[7] - v[1], wz = v[8] - v[2], ny = uz * wx - ux * wz, nl = Math.hypot(uy * wz - uz * wy, ny, ux * wy - uy * wx); if (nl < 1e-9 || Math.abs(ny) / nl < .7) continue; /* лише пологі грані — не стінки й не бордюри */
+        const x0 = Math.floor(Math.min(v[0], v[3], v[6]) / C), x1 = Math.floor(Math.max(v[0], v[3], v[6]) / C), z0 = Math.floor(Math.min(v[2], v[5], v[8]) / C), z1 = Math.floor(Math.max(v[2], v[5], v[8]) / C); if ((x1 - x0 + 1) * (z1 - z0 + 1) > 400) continue;
+        if ((nt + 1) * 9 > TB.length) { const T2 = new Float32Array(TB.length * 2); T2.set(TB); TB = T2; } TB.set(v, nt * 9);
+        for (let gx = x0; gx <= x1; gx++) for (let gz = z0; gz <= z1; gz++) { const key = gx * 100000 + gz; let L = GR.get(key); if (!L) GR.set(key, L = []); L.push(nt); } nt++; } });
+    const top = (x, z) => { const L = GR.get(Math.floor(x / C) * 100000 + Math.floor(z / C)); if (!L) return null; let best = null; for (const t of L) { const o = t * 9, ax = TB[o], az = TB[o + 2], bx = TB[o + 3] - ax, bz = TB[o + 5] - az, cx = TB[o + 6] - ax, cz = TB[o + 8] - az, px = x - ax, pz = z - az, d = bx * cz - bz * cx; if (Math.abs(d) < 1e-9) continue; const u = (px * cz - pz * cx) / d, w = (bx * pz - bz * px) / d; if (u < -1e-4 || w < -1e-4 || u + w > 1 + 1e-4) continue; const y = TB[o + 1] + (TB[o + 4] - TB[o + 1]) * u + (TB[o + 7] - TB[o + 1]) * w; if (best == null || y > best) best = y; } return best; };
+    let X0 = 1e9, X1 = -1e9, Z0 = 1e9, Z1 = -1e9; for (const r of D.roads) for (const q of r.p) { X0 = Math.min(X0, q[0]); X1 = Math.max(X1, q[0]); Z0 = Math.min(Z0, q[1]); Z1 = Math.max(Z1, q[1]); }
+    const BH = new Map(); for (const b of D.b) { if (!b.p) continue; let a = 1e9, c = -1e9, d = 1e9, f = -1e9; for (const q of b.p) { a = Math.min(a, q[0]); c = Math.max(c, q[0]); d = Math.min(d, q[1]); f = Math.max(f, q[1]); } for (let gx = Math.floor(a / 20); gx <= Math.floor(c / 20); gx++) for (let gz = Math.floor(d / 20); gz <= Math.floor(f / 20); gz++) { const k = gx * 100000 + gz; let L = BH.get(k); if (!L) BH.set(k, L = []); L.push(b.p); } }
+    const inB = (x, z) => { const L = BH.get(Math.floor(x / 20) * 100000 + Math.floor(z / 20)); if (!L) return false; for (const p of L) if (pip(x, z, p)) return true; return false; };
+    const ST = 4, LIM = -.08, cells = new Map(); let n = 0, worst = 0;
+    for (let x = X0; x <= X1; x += ST) for (let z = Z0; z <= Z1; z += ST) { const tp = top(x, z); if (tp == null || inB(x, z) || groundH(x, z)) continue; n++; const d = surfBase(x, z) - tp; if (d < worst) worst = d;
+      if (d < LIM) { const k = Math.floor(x / 25) + ',' + Math.floor(z / 25), o = cells.get(k); if (!o || d < o[2]) cells.set(k, [x, z, d]); } }
+    for (const [x, z, d] of [...cells.values()].sort((a, b) => a[2] - b[2]).slice(0, 40)) add('ground_sink', { why: 'герой на ' + Math.round(-d * 100) + ' см нижче покриття під ногами', x: r1(x), z: r1(z) });
+    /* перехожі, що зараз ідуть: ноги (позиція групи без підйому сходами) не нижче покриття */
+    let np = 0, pw = 0; for (const p of (G.PEDS || [])) { if (!p.g || !p.g.visible || p.down > 0 || p.fly || p.free || p.inb > 0) continue; const x = p.g.position.x, z = p.g.position.z; if (inB(x, z) || groundH(x, z)) continue; const tp = top(x, z); if (tp == null) continue; np++;
+      const d = p.g.position.y - (p.fy || 0) - tp; if (d < pw) pw = d; if (d < LIM) add('ground_sink', { why: 'перехожий на ' + Math.round(-d * 100) + ' см нижче покриття', x: r1(x), z: r1(z) }); }
+    info.ground_sink = { surfaces: nm, triangles: nt, points: n, worst_cm: Math.round(worst * 100), cells_over_8cm: cells.size, peds: np, peds_worst_cm: Math.round(pw * 100) };
+    if (n < 50000 || nm < 500) add('test_broken', { step: 'ground_sink', error: 'перевірено лише ' + n + ' точок на ' + nm + ' поверхнях' });
+  });
+  /* вивернуті трикутники (owl 27.12: «вітрини як чорні провали», темні фасади): обхід трикутника не збігається з його нормаллю —
+     двобічний матеріал світить його зі зворотного боку, і грань темніє. По всіх видимих освітлених мешах сцени.
+     Не-земля: ≥ 8 таких трикутників у меші — знахідка; земля (ly / gnd): частка > 3 % (складки рельєфу дають поодинокі). */
+  step('face_flip', () => {
+    scene.updateMatrixWorld(true); let nm = 0, nt = 0, nb = 0; const cells = new Map();
+    const skip = m => !m || m.side === THREE.BackSide || m.transparent || m.isMeshBasicMaterial || m.isShaderMaterial;
+    scene.traverse(o => { if (!o.isMesh || o.isInstancedMesh || !o.visible) return; const ms = Array.isArray(o.material) ? o.material : [o.material]; if (ms.every(skip)) return;
+      const g = o.geometry; if (!g || !g.attributes.normal || !g.attributes.position) return; const P = g.attributes.position.array, N = g.attributes.normal.array, I = g.index ? g.index.array : null, n = I ? I.length / 3 : P.length / 9;
+      const grp = g.groups && g.groups.length ? g.groups : null; nm++; let bad = 0, tot = 0, bx = 0, by = 0, bz = 0;
+      for (let t = 0; t < n; t++) { if (grp) { const G0 = grp.find(q => t * 3 >= q.start && t * 3 < q.start + q.count); if (skip(ms[G0 ? G0.materialIndex : 0])) continue; } else if (skip(ms[0])) continue;
+        const a = I ? I[t * 3] : t * 3, b = I ? I[t * 3 + 1] : t * 3 + 1, c = I ? I[t * 3 + 2] : t * 3 + 2;
+        const ux = P[b * 3] - P[a * 3], uy = P[b * 3 + 1] - P[a * 3 + 1], uz = P[b * 3 + 2] - P[a * 3 + 2], vx = P[c * 3] - P[a * 3], vy = P[c * 3 + 1] - P[a * 3 + 1], vz = P[c * 3 + 2] - P[a * 3 + 2];
+        const cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx, cl = Math.hypot(cx, cy, cz); if (cl < 1e-6) continue;
+        const nx = N[a * 3] + N[b * 3] + N[c * 3], ny = N[a * 3 + 1] + N[b * 3 + 1] + N[c * 3 + 1], nz = N[a * 3 + 2] + N[b * 3 + 2] + N[c * 3 + 2], nl = Math.hypot(nx, ny, nz); if (nl < 1e-6) continue;
+        tot++; if ((cx * nx + cy * ny + cz * nz) / (cl * nl) < -.5) { bad++; bx = P[a * 3]; by = P[a * 3 + 1]; bz = P[a * 3 + 2]; } }
+      nt += tot; nb += bad; if (!bad) return; const u = o.userData || {}, gnd = u.ly != null || u.gnd;
+      if (gnd ? bad / tot > .03 : bad >= 8) { const v = new THREE.Vector3(bx, by, bz).applyMatrix4(o.matrixWorld); const k = Math.floor(v.x / 25) + ',' + Math.floor(v.z / 25), q = cells.get(k);
+        if (!q || bad > q[2]) cells.set(k, [v.x, v.z, bad, tot, gnd ? 'земля' : (ms[0].type || '')]); } });
+    for (const [x, z, bad, tot, kind] of [...cells.values()].sort((a, b) => b[2] - a[2]).slice(0, 40)) add('face_flip', { why: bad + ' з ' + tot + ' трикутників вивернуті (світяться зі зворотного боку, темні) — ' + kind, x: r1(x), z: r1(z) });
+    info.face_flip = { meshes: nm, triangles: nt, flipped: nb, cells: cells.size };
+    if (nm < 2000 || nt < 500000) add('test_broken', { step: 'face_flip', error: 'перевірено лише ' + nm + ' мешів, ' + nt + ' трикутників' });
+  });
+  /* мости над річками (owl 27.12, Чорноглазівська: «Забор?» — герой стояв «у повітрі» над льодом біля краю мосту, огорожа обривалась).
+     По кожному мосту: усі точки русла (крок 0,25 м, мост ± 12 м), де герой може стати, мають під ногами видиме покриття (настил, дорога)
+     не нижче 25 см; і по всьому руслу (крок 2 м) — героя немає там, де нема мосту. */
+  step('bridge_gaps', () => {
+    const RVS_ = window.__RVS || (window.__RV ? [window.__RV] : []);
+    if (!RVS_.length || typeof heroBlk !== 'function' || typeof surfBase !== 'function') { add('test_broken', { step: 'bridge_gaps', error: 'немає річок або heroBlk / surfBase' }); return; }
+    scene.updateMatrixWorld(true); const isWat = m => m && (m.userData && (m.userData.water || m.userData.wat));
+    const meshes = []; scene.traverse(o => { if (!o.isMesh || o.isInstancedMesh || !o.visible) return; const ms = [].concat(o.material); if (ms.every(m => !m || isWat(m) || m.transparent)) return; if (o.userData.water || (o.userData.ly != null && o.userData.ly < 0)) return;
+      const g = o.geometry; if (!g || !g.attributes.position) return; if (!g.boundingBox) g.computeBoundingBox(); const B = g.boundingBox.clone().applyMatrix4(o.matrixWorld); meshes.push([o, B]); });
+    let nb = 0, np = 0, nw = 0; const cells = new Map();
+    const flag = (x, z, why) => { const k = Math.floor(x / 5) + ',' + Math.floor(z / 5); if (!cells.has(k)) cells.set(k, [x, z, why]); };
+    /* перетини рядка z з контуром русла — замість pip на кожну точку (контур на тисячі вершин) */
+    const rowX = (p, z) => { const xs = []; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const a = p[i], c = p[j]; if ((a[1] > z) !== (c[1] > z)) xs.push(a[0] + (c[0] - a[0]) * (z - a[1]) / (c[1] - a[1])); } return xs.sort((a, b) => a - b); };
+    const inRow = (xs, x) => { let k = 0; while (k < xs.length && xs[k] < x) k++; return k % 2 === 1; };
+    for (const RV of RVS_) { const p = RV.p;
+      for (const b of RV.BRS || []) { nb++; let x0, x1, z0, z1; if (b.ln) { x0 = Math.min(b.A[0], b.B[0]); x1 = Math.max(b.A[0], b.B[0]); z0 = Math.min(b.A[1], b.B[1]); z1 = Math.max(b.A[1], b.B[1]); const e = b.w / 2 + 12; x0 -= e; x1 += e; z0 -= e; z1 += e; } else { x0 = Math.min(b.A[0], b.B[0]) - 12; x1 = Math.max(b.A[0], b.B[0]) + 12; z0 = Math.min(b.zl, b.zr) - 14; z1 = Math.max(b.zl, b.zr) + 14; }
+        /* верхні грані (|ny| ≥ 0,7) усіх мешів біля мосту — у сітку 1 м; точка «під ногами є покриття», якщо її накриває трикутник на висоті y − 0,25 … y + 0,6 */
+        const CG = new Map(), T = [], V3 = new THREE.Vector3();
+        for (const [o, B] of meshes) { if (!(B.max.x > x0 && B.min.x < x1 && B.max.z > z0 && B.min.z < z1)) continue; const g = o.geometry, P = g.attributes.position, I = g.index ? g.index.array : null, n = I ? I.length / 3 : P.count / 3, W = [];
+          for (let t = 0; t < n; t++) { const v = []; for (let k = 0; k < 3; k++) { V3.fromBufferAttribute(P, I ? I[t * 3 + k] : t * 3 + k).applyMatrix4(o.matrixWorld); v.push(V3.x, V3.y, V3.z); }
+            const ux = v[3] - v[0], uy = v[4] - v[1], uz = v[5] - v[2], wx = v[6] - v[0], wy = v[7] - v[1], wz = v[8] - v[2], cx = uy * wz - uz * wy, cy = uz * wx - ux * wz, cz = ux * wy - uy * wx, cl = Math.hypot(cx, cy, cz); if (cl < 1e-9 || Math.abs(cy) / cl < .7) continue;
+            const ax = Math.min(v[0], v[3], v[6]), bx = Math.max(v[0], v[3], v[6]), az = Math.min(v[2], v[5], v[8]), bz = Math.max(v[2], v[5], v[8]); if (bx < x0 || ax > x1 || bz < z0 || az > z1) continue; const id = T.length; T.push(v);
+            for (let i = Math.floor(Math.max(ax, x0)); i <= Math.floor(Math.min(bx, x1)); i++) for (let j = Math.floor(Math.max(az, z0)); j <= Math.floor(Math.min(bz, z1)); j++) { const k = i + ',' + j; let c = CG.get(k); if (!c) CG.set(k, c = []); c.push(id); } } }
+        const cover = (x, z, y) => { const c = CG.get(Math.floor(x) + ',' + Math.floor(z)); if (!c) return false; for (const id of c) { const v = T[id]; const d = (v[5] - v[8]) * (v[0] - v[6]) + (v[6] - v[3]) * (v[2] - v[8]); if (Math.abs(d) < 1e-12) continue; const l1 = ((v[5] - v[8]) * (x - v[6]) + (v[6] - v[3]) * (z - v[8])) / d, l2 = ((v[8] - v[2]) * (x - v[6]) + (v[0] - v[6]) * (z - v[8])) / d, l3 = 1 - l1 - l2; if (l1 < -1e-4 || l2 < -1e-4 || l3 < -1e-4) continue; const h = l1 * v[1] + l2 * v[4] + l3 * v[7]; if (h > y - .25 && h < y + .6) return true; } return false; };
+        for (let z = z0; z <= z1; z += .25) { const xs = rowX(p, z); if (!xs.length) continue; for (let x = x0; x <= x1; x += .25) { if (!inRow(xs, x) || heroBlk(x, z, .3)) continue; np++; const y = surfBase(x, z);
+if (!cover(x, z, y)) flag(x, z, 'герой стоїть над руслом без настилу під ногами (біля мосту)'); } } }
+      const bb = RV.bb || (() => { let a = 1e9, c = 1e9, d = -1e9, e = -1e9; for (const q of p) { a = Math.min(a, q[0]); c = Math.min(c, q[1]); d = Math.max(d, q[0]); e = Math.max(e, q[1]); } return [a, c, d, e]; })();
+      for (let z = bb[1]; z <= bb[3]; z += 2) { const xs = rowX(p, z); if (!xs.length) continue; for (let x = bb[0]; x <= bb[2]; x += 2) { if (!inRow(xs, x)) continue; nw++; if (typeof rvOnBridge === 'function' && rvOnBridge(x, z)) continue; if (!heroBlk(x, z, .3)) flag(x, z, 'герой може зайти в русло поза мостом'); } } }
+    for (const [x, z, why] of [...cells.values()].slice(0, 40)) add('bridge_gaps', { why, x: r1(x), z: r1(z) });
+    info.bridge_gaps = { bridges: nb, deck_points: np, bed_points: nw, cells: cells.size };
+    if (nb < 2 || np < 5000 || nw < 3000) add('test_broken', { step: 'bridge_gaps', error: 'перевірено мостів ' + nb + ', точок на мостах ' + np + ', у руслі ' + nw });
+  });
+  /* ===== Кучка столбів (owl 27.12, майдан Конституції: три опори за 3–5 м посеред площі, над ними пучок проводів). Високі опори — тролейбусної мережі, розтяжок знаків,
+     трамвайні, окремі вуличні ліхтарі — по всій карті: дві різні опори ближче 5 м одна від одної = знахідка (опора на тому самому місці — одна й та сама). ===== */
+  step('pole_cluster', () => {
+    const tn = window.__trollNet; if (!tn || !tn.tp || !window.__polePos || !window.__VLAMPS) { add('test_broken', { step: 'pole_cluster', error: 'немає __trollNet / __polePos / __VLAMPS' }); return; }
+    const P = []; const put = (x, z, k) => { for (const q of P) if (Math.abs(q[0] - x) < .05 && Math.abs(q[1] - z) < .05) return; P.push([x, z, k]); };
+    for (const [x, z] of tn.tp) put(x, z, 'тролейбусна'); for (const [x, z] of window.__polePos) put(x, z, 'розтяжка знака'); for (const [x, z] of window.__tramPoles || []) put(x, z, 'трамвайна');
+    for (const q of window.__VLAMPS) if (!q.tr) put(q.px != null ? q.px : q.x, q.pz != null ? q.pz : q.z, 'ліхтар');
+    const G = new Map(), key = (x, z) => Math.floor(x / 5) + ',' + Math.floor(z / 5); for (const q of P) (G.get(key(q[0], q[1])) || G.set(key(q[0], q[1]), []).get(key(q[0], q[1]))).push(q);
+    const seen = new Set(); let n = 0;
+    for (const a of P) { const i = Math.floor(a[0] / 5), j = Math.floor(a[1] / 5); for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) for (const b of G.get((i + di) + ',' + (j + dj)) || []) { if (b === a) continue; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (d >= 5 || P.indexOf(b) < P.indexOf(a)) continue; n++;
+      const c = Math.round(a[0] / 10) + ',' + Math.round(a[1] / 10); if (seen.has(c) || seen.size >= 40) continue; seen.add(c); add('pole_cluster', { x: +a[0].toFixed(1), z: +a[1].toFixed(1), d: +d.toFixed(1), kinds: a[2] + ' + ' + b[2], why: 'дві опори за ' + d.toFixed(1) + ' м одна від одної' }); } }
+    info.pole_cluster = { poles: P.length, pairs: n, troll_built: tn.built };
+    if (P.length < 300) add('test_broken', { step: 'pole_cluster', error: 'замало опор: ' + P.length });
+  });
+
+  /* ===== Вхід «Університет» біля пр. Незалежності, 37 (owl 27.12, фото 2015): світлий павільйон з двома блоками скляних дверей — вхід через двері, відкритого спуску біля павільйону немає ===== */
+  step('metro_univ', () => {
+    const U = window.__univPav; if (!U) { add('metro_univ', { x: 486, z: -210, why: 'немає павільйону метро «Університет»' }); return; }
+    if (!U.f || (U.doors || []).length < 2) add('metro_univ', { x: +U.x.toFixed(1), z: +U.z.toFixed(1), why: 'у павільйону немає двох блоків дверей на стіні з точками входу OSM' });
+    for (const h of (window.__MHOLES || []).concat(window.__SPL || [])) if (Math.hypot(h.x - U.x, h.z - U.z) < 22) add('metro_univ', { x: +h.x.toFixed(1), z: +h.z.toFixed(1), why: 'біля павільйону — відкритий спуск у метро (його там немає: вхід через двері)' });
+    const zz = window.__game.Z.filter(q => q.metro === 'Університет' && Math.hypot(q.x - U.x, q.z - U.z) < 25);
+    if (!zz.length) add('metro_univ', { x: +U.x.toFixed(1), z: +U.z.toFixed(1), why: 'біля дверей павільйону немає входу в метро (кнопки «Войти»)' });
+    for (const q of zz) { if (pip(q.x, q.z, U.p)) add('metro_univ', { x: +q.x.toFixed(1), z: +q.z.toFixed(1), why: 'точка входу всередині павільйону — не дійти' }); else if (typeof heroBlk === 'function' && heroBlk(q.x, q.z, .3)) add('metro_univ', { x: +q.x.toFixed(1), z: +q.z.toFixed(1), why: 'до входу біля дверей не підійти: місце зайняте' }); }
+    info.metro_univ = { doors: (U.doors || []).length, zones: zz.length };
+  });
+
   step('road_patches', () => {
     const M = D.roads.filter(r => r.n === 'майдан Свободи'); if (!M.length || !window.__MDN) { info.road_patches = 'немає майдану Свободи — не перевірено'; return; }
     let cx = 0, cz = 0, k = 0; for (const r of M) for (const q of r.p) { cx += q[0]; cz += q[1]; k++; } cx /= k; cz /= k;
