@@ -1783,6 +1783,16 @@
     if (n < 40) add('test_broken', { step: 'river_map', error: 'мало точек вдоль русла: ' + n });
   });
 
+  /* ---- metro_spusk (owl 26.12: «Сделай возможность спуститься в метро и там уже возле двери нажать кнопку войти в метро»): на кожному підземному вході герой
+     сходить сходами до дверей і назад, не застряє й не провалюється; камера не в стінах і не в землі; кнопка «ВОЙТИ» лише біля дверей; прохожі в проріз не заходять (tools/test/spusk.page.js) */
+  /* ===== Спуск у метро пішки (26.12) — останнім: сотні кадрів step() женуть час гри, машини й перехожих далеко вперед,
+     тож інші кроки (перехожі біля «Держпрому», машини вне доріг) йшли б уже вночі й після довгої симуляції. ===== */
+  step('metro_spusk', () => {
+    if (!window.__spuskSrc || !window.__zb) { add('test_broken', { step: 'metro_spusk', error: 'нема tools/test/spusk.page.js або __zb' }); return; }
+    const t0 = performance.now(), it = __zb.run(window.__spuskSrc, { dev: 'pc', fast: true }); for (const q of it) add('metro_spusk', q);
+    info.metro_spusk = { holes: (window.__SPL || []).length, s: Math.round((performance.now() - t0) / 100) / 10 };
+  });
+
   // повертаємо сцену й гравця як були
   for (const f of undo.reverse()) { try { f(); } catch (e) {} }
   try { if (__met.on) metExit(); P.position.copy(p0); } catch (e) {}

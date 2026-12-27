@@ -53,7 +53,7 @@ function wxTick(dt){if(!WX.inited)wxInit();dt=Math.min(dt,.25);
  if(WINTER){const tw=Math.min(.45,WX.snow*.5);WX.wet=WX.wet<tw?Math.min(tw,WX.wet+dt*WX.snow/90):Math.max(0,WX.wet-dt*dry*.7);WX.pud=Math.max(0,Math.min(.22,WX.pud+(WX.snow>.3?dt/400:-dt*dry*.5)))}
  else{WX.wet=Math.max(0,Math.min(1,WX.wet+(WX.rain>.05?dt*WX.rain/40:-dt*dry)));WX.pud=Math.max(0,Math.min(1,WX.pud+(WX.rain>.05&&WX.wet>.5?dt*WX.rain/140:-dt*dry*.45)))}
  const U=WX.U;U.khWet.value=WX.wet;U.khPud.value=WX.pud;U.khRain.value=WX.rain;U.khT.value=(performance.now()/1000)%1000;
- const inside=(typeof APT!=='undefined'&&APT.on)||(typeof MET!=='undefined'&&MET.on);
+ const inside=(typeof APT!=='undefined'&&APT.on)||(typeof MET!=='undefined'&&MET.on)||(typeof spCamIn==='function'&&spCamIn());
  /* снігопад — наявні сніжинки (08): скільки їх видно і як несе вітром — від сили снігу */
  if(typeof snowGeo!=='undefined'){const n=Math.ceil(SN*Math.min(1,WX.snow*1.15));snowGeo.setDrawRange(0,n);snow.material.opacity=.85*Math.min(1,.35+WX.snow);snow.material.size=.26*(1+Math.max(0,WX.snow-.5)*.9);if(snow.visible&&WX.snow>.5){const a=snowGeo.attributes.position.array,w=dt*(WX.snow-.5)*9;for(let i=0;i<n*3;i+=3){a[i]+=w;a[i+2]+=w*.4;if(a[i]>40)a[i]-=80;if(a[i+2]>40)a[i+2]-=80}}}
  const R3=WX.rain3,rn=inside||ADM.noSnow?0:WX.rain;R3.ln.visible=rn>.02;

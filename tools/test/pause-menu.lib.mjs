@@ -40,7 +40,6 @@ const CLICKS = async () => {
   const sl = ms => new Promise(r => setTimeout(r, ms)), out = [], bad = [], box = document.getElementById('box'), menu = document.getElementById('menu');
   const st = () => ({ on: menu.classList.contains('on'), h2: (box.querySelector('h2') || {}).textContent || '' });
   const click = async (k) => { pause(); await sl(150); const b = box.querySelector(`[data-k="${k}"]`); if (!b) { bad.push('нет кнопки ' + k); return null; } b.click(); await sl(450); const s = st(); out.push([k, s]); return s; };
-  const KEY0 = localStorage.getItem(__pm.KEY);
   const sub = { set: 1, quest: 1, log: 1, bag: 1, cred: 1, adm: 1 };
   let s = await click('go'); if (s && s.on) bad.push('«Продолжить» не закрыло меню');
   for (const k of Object.keys(sub)) { if (k === 'adm' && !__pm.isAdmin()) continue; s = await click(k); if (s && (!s.on || !s.h2 || s.h2 === 'ПАУЗА')) bad.push(k + ': подменю не открылось (' + JSON.stringify(s) + ')'); }
@@ -52,6 +51,8 @@ const CLICKS = async () => {
   s = await click('reset');
   if (!s || s.h2 !== 'НАЧАТЬ ЗАНОВО?') bad.push('«Начать заново» без подтверждения: ' + (s && s.h2));
   else {
+    /* сохранение берём тут, когда меню уже открыто: пока меню открыто, игра стоит и автосохранение (раз в 10 с, 09-loop) не идёт. Раньше брали до «Продолжить», «Домой» и «Такси» — они закрывают меню, игра шла и автосохранение могло попасть между ними (тест падал через раз на телефоне, 26.12) */
+    const KEY0 = localStorage.getItem(__pm.KEY);
     const bb = [...box.querySelectorAll('button')]; if (bb.length !== 2) bad.push('в подтверждении не 2 кнопки');
     bb[0].click(); await sl(300); if (st().h2 !== 'ПАУЗА') bad.push('«Нет» не вернуло в паузу');
     if (localStorage.getItem(__pm.KEY) !== KEY0) bad.push('«Нет» изменило сохранение');

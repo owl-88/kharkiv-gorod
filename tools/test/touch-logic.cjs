@@ -36,7 +36,7 @@ const a=s.indexOf('function ctxAct()'),b=s.indexOf('let tbMode=null;');const cod
 ok=0;bad=0;
 const btn2={style:{},innerHTML:''};
 const mk=over=>{const env=Object.assign({running:true,ADM:{free:false},inCar:null,TAXI:null,P:{userData:{},position:{x:0,z:0}},Z:[],CARS:[],PARKED:[],BENCHES:[],kwNearLm:null,TOUCHDEV:true,performance:{n:0,now(){return this.n+=200}},$:()=>btn2,
- interact:()=>'i',toggleCar:()=>'c',nearBench:r=>env.BENCHES.find(q=>Math.hypot(q[0],q[1])<r),
+ interact:()=>'i',spZ:q=>q,toggleCar:()=>'c',nearBench:r=>env.BENCHES.find(q=>Math.hypot(q[0],q[1])<r),
  nearest:(list,maxD,get)=>{let best=null,bd=maxD;for(const o of list){const p=get(o);const d=Math.hypot(p.x,p.z);if(d<bd){bd=d;best=o}}return best}},over);
  const f=new Function(...Object.keys(env),code+';return{ctxAct,ctxTick}');return f(...Object.values(env))};
 let g=mk({});chk(g.ctxAct()===null,'nothing near → no button');g.ctxTick();chk(btn2.style.display==='none','hidden');
@@ -44,6 +44,7 @@ g=mk({CARS:[{g:{position:{x:2,z:0}},ai:true,kind:'car'}]});let r=g.ctxAct();chk(
 g=mk({CARS:[{g:{position:{x:2,z:0}},kind:'police'}]});chk(g.ctxAct()===null,'police car → nothing');
 g=mk({Z:[{x:1,z:0,name:'Кафе'}],CARS:[{g:{position:{x:2,z:0}},kind:'car'}]});r=g.ctxAct();chk(r[1]==='ВОЙТИ'&&r[2]()==='i','zone first');
 g=mk({Z:[{x:5,z:0,metro:'Держпром'}]});r=g.ctxAct();chk(r&&r[1]==='МЕТРО','metro within 6.5');
+g=mk({Z:[{x:1,z:0,metro:'Університет',sp:{}}]});r=g.ctxAct();chk(r&&r[1]==='ВОЙТИ'&&r[2]()==='i','metro stairs: ВОЙТИ at doors');
 g=mk({BENCHES:[[1,0,0]]});chk(g.ctxAct()[1]==='СЕСТЬ','bench');
 g=mk({P:{userData:{sit:1},position:{x:0,z:0}}});chk(g.ctxAct()[1]==='ВСТАТЬ','sitting → ВСТАТЬ');
 g=mk({inCar:{}});chk(g.ctxAct()===null,'own car → none (exit is F)');
