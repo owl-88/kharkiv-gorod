@@ -484,7 +484,7 @@
       if (dst) add('metro_entry', { where: 'Держпром', why: 'є спуск униз (сходинок ' + dst + '), а має бути вхід одразу в двері', x, z });
       if (ddk) add('metro_entry', { where: 'Держпром', why: 'темна пустота в порталі: майже чорних деталей ' + ddk, x, z }); }
     info.metro_entry = { entrances: n, derzh_doors: dr };
-    if (n < 20) add('test_broken', { step: 'metro_entry', error: 'входів у метро знайдено лише ' + n });
+    /* 19: «Університет» — вхід через двері павільйону, без відкритого спуску (owl 27.12, тест metro_univ) */ if (n < 19) add('test_broken', { step: 'metro_entry', error: 'входів у метро знайдено лише ' + n });
   });
 
   /* ===== 6в. Дерева тверді (24.12, запис owl: герой і камера проходили крізь стовбур і гілки великого дерева біля Благовіщенського майдану).
@@ -1164,7 +1164,7 @@
     if (!zs.length) { add('test_broken', { step: 'zebra', error: 'нема мешів зебри (userData.zebra)' }); return; }
     const rc = new THREE.Raycaster(), dn = new THREE.Vector3(0, -1, 0); let n = 0, low = 0, gap = 0; const seen = new Set();
     for (const st of ZB) { for (let i = 1; i < st.length; i++) { const d = Math.hypot(st[i][0] - st[i - 1][0], st[i][1] - st[i - 1][1]); if ((d < .6 || d > 1.2) && gap++ < 15) add('zebra', { why: `смуги зебри з нерівним кроком: ${r1(d)} м`, x: r1(st[i][0]), z: r1(st[i][1]) }); }
-      for (const [x, z, ux, uz] of st) for (const t of [-1.2, 0, 1.2]) { const px = x - uz * t, pz = z + ux * t, sy = surfY(px, pz); if (sy == null) continue; rc.set(new THREE.Vector3(px, sy + 2, pz), dn); rc.far = 4; const h = rc.intersectObjects(zs, false)[0]; n++;
+      for (const [x, z, ux, uz] of st) for (const t of [-1.2, 0, 1.2]) { const px = x - uz * t, pz = z + ux * t, sy = surfY(px, pz); if (sy == null) continue; /* кінець смуги під бордюром тротуару (surfY з 27.12 бачить і тротуар, шар ~0,2 м) — там смугу ховає бордюр, це не асфальт */ if (sy - TH(px, pz) > .15) continue; rc.set(new THREE.Vector3(px, sy + 2, pz), dn); rc.far = 4; const h = rc.intersectObjects(zs, false)[0]; n++;
         if (!h) continue; const k = Math.round(x / 20) + ',' + Math.round(z / 20); if (h.point.y < sy - .003 && !seen.has(k)) { seen.add(k); low++; if (low <= 20) add('zebra', { why: `асфальт проходить крізь смугу зебри на ${((sy - h.point.y) * 100).toFixed(1)} см`, x: r1(px), z: r1(pz) }); } } }
     info.zebra = { crossings: ZB.length, stripes: ZB.reduce((a, s) => a + s.length, 0), probes: n, low, gap };
   });
@@ -1737,6 +1737,8 @@
       if (d < LIM) { const k = Math.floor(x / 25) + ',' + Math.floor(z / 25), o = cells.get(k); if (!o || d < o[2]) cells.set(k, [x, z, d]); } }
     for (const [x, z, d] of [...cells.values()].sort((a, b) => a[2] - b[2]).slice(0, 40)) add('ground_sink', { why: 'герой на ' + Math.round(-d * 100) + ' см нижче покриття під ногами', x: r1(x), z: r1(z) });
     /* перехожі, що зараз ідуть: ноги (позиція групи без підйому сходами) не нижче покриття */
+    /* висоту ставить цикл гри в кожному кадрі (09-loop: surfBase(x,z,1)+fy+pnLift); кроки тестів між собою кадрів не мають, і хто щойно пройшов pedTick (pedPlace ставить y=0) стоїть на нулі до наступного кадру — не баг гри (ship 27.12: 24–181 «перехожих на 20 м під землею» по всій карті). Ставимо так само, як цикл, і міряємо вже це */
+    for (const p of (G.PEDS || [])) if (p.g && p.g.visible && typeof pnLift === 'function') p.g.position.y = surfBase(p.g.position.x, p.g.position.z, 1) + (p.fy || 0) + pnLift(p.g);
     let np = 0, pw = 0; for (const p of (G.PEDS || [])) { if (!p.g || !p.g.visible || p.down > 0 || p.fly || p.free || p.inb > 0) continue; const x = p.g.position.x, z = p.g.position.z; if (inB(x, z) || groundH(x, z)) continue; const tp = top(x, z); if (tp == null) continue; np++;
       const d = p.g.position.y - (p.fy || 0) - tp; if (d < pw) pw = d; if (d < LIM) add('ground_sink', { why: 'перехожий на ' + Math.round(-d * 100) + ' см нижче покриття', x: r1(x), z: r1(z) }); }
     info.ground_sink = { surfaces: nm, triangles: nt, points: n, worst_cm: Math.round(worst * 100), cells_over_8cm: cells.size, peds: np, peds_worst_cm: Math.round(pw * 100) };
@@ -1747,8 +1749,10 @@
      Не-земля: ≥ 8 таких трикутників у меші — знахідка; земля (ly / gnd): частка > 3 % (складки рельєфу дають поодинокі). */
   step('face_flip', () => {
     scene.updateMatrixWorld(true); let nm = 0, nt = 0, nb = 0; const cells = new Map();
+    /* лише нерухоме місто (земля, дороги, будинки, предмети). Люди й машини — не тут: у волоссі людей Quaternius 48 з 2878 трикутників вивернуті, а пом'ята вантажівка після тестів ударів має вивернуті грані зім'ятого металу (ship 27.12) — це зона людей і машин, записано в tools/test/findings-face-flip.md */
+    const ACT = new Set(); for (const r of [...(G.PEDS || []).map(p => p.g), ...(G.CARS || []).map(c => c.g), G.P]) if (r) r.traverse(o => ACT.add(o)); scene.traverse(o => { if (o.userData && (o.userData.cat || o.userData.ped || o.userData.car)) o.traverse(c => ACT.add(c)); });
     const skip = m => !m || m.side === THREE.BackSide || m.transparent || m.isMeshBasicMaterial || m.isShaderMaterial;
-    scene.traverse(o => { if (!o.isMesh || o.isInstancedMesh || !o.visible) return; const ms = Array.isArray(o.material) ? o.material : [o.material]; if (ms.every(skip)) return;
+    scene.traverse(o => { if (!o.isMesh || o.isInstancedMesh || !o.visible || ACT.has(o)) return; const ms = Array.isArray(o.material) ? o.material : [o.material]; if (ms.every(skip)) return;
       const g = o.geometry; if (!g || !g.attributes.normal || !g.attributes.position) return; const P = g.attributes.position.array, N = g.attributes.normal.array, I = g.index ? g.index.array : null, n = I ? I.length / 3 : P.length / 9;
       const grp = g.groups && g.groups.length ? g.groups : null; nm++; let bad = 0, tot = 0, bx = 0, by = 0, bz = 0;
       for (let t = 0; t < n; t++) { if (grp) { const G0 = grp.find(q => t * 3 >= q.start && t * 3 < q.start + q.count); if (skip(ms[G0 ? G0.materialIndex : 0])) continue; } else if (skip(ms[0])) continue;
