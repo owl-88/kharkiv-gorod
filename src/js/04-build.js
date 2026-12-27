@@ -532,7 +532,8 @@ function metroTopInB(p,a){const x=p.x+3.6*Math.sin(a),z=p.z+3.6*Math.cos(a);retu
 function metroAng(p){if(p._ma!=null)return p._ma;const a=metroAng0(p);return p._ma=metroTopInB(p,a)&&!metroTopInB(p,a+Math.PI)?a+Math.PI:a}
 var MHOLES=null;function metroHoles(){if(MHOLES)return MHOLES;if(typeof D==='undefined'||!D||!D.pts)return[];MHOLES=D.pts.filter(isMetroEntr).map(p=>{const a=metroAng(p);return{x:p.x,z:p.z,a,c:Math.cos(a),s:Math.sin(a),n:p.n}});window.__MHOLES=MHOLES;return MHOLES}
 /* чи точка в прорізі (з запасом e): локальні u — поперек, v — уздовж спуску */function inMetroHole(h,x,z,e){const dx=x-h.x,dz=z-h.z,u=dx*h.c-dz*h.s,v=dx*h.s+dz*h.c;return Math.abs(u)<1.6+e&&v>-3.25-e&&v<3.05+e}
-function isMetroEntr0(p){return p.t==='metro'&&Math.hypot(p.x-355,p.z-1362.5)>20&&!(p.n==='Держпром'&&Math.hypot(p.x-156.6,p.z+279.9)<3)}
+/* «Університет» біля пр. Незалежності, 37 (491,−218 і 494,−217): обидві точки OSM — на стіні павільйону, це його двоє дверей, відкритого спуску там немає (owl 27.12, фото 2015 з обведеними дверима). Вхід — через двері павільйону (06 stekliashka), тест metro_univ */
+function isMetroEntr0(p){return p.t==='metro'&&Math.hypot(p.x-355,p.z-1362.5)>20&&!(p.n==='Університет'&&Math.hypot(p.x-492.8,p.z+217.8)<4)&&!(p.n==='Держпром'&&Math.hypot(p.x-156.6,p.z+279.9)<3)}
 /* два входи OSM ближче 6 м (у будинку біля «Університету», 491,−218 і 494,−217) — сходи налазили одні на одні, переходи сходились в один. Лишаємо один: той, у якого верх сходів не в будинку (або перший). Перевіряє автотест metro_spusk */
 function metroDup(p){if(p._md!=null)return p._md;let r=false;const bp=metroTopInB(p,metroAng0(p)),ip=D.pts.indexOf(p);for(const q of D.pts){if(q===p||!isMetroEntr0(q)||Math.hypot(q.x-p.x,q.z-p.z)>=6)continue;const bq=metroTopInB(q,metroAng0(q));if((bp&&!bq)||(bp===bq&&D.pts.indexOf(q)<ip)){r=true;break}}return p._md=r}
 function isMetroEntr(p){return isMetroEntr0(p)&&!metroDup(p)}
