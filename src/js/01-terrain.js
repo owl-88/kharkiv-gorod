@@ -72,7 +72,7 @@ let LOWR=null,HG=null,NKP=null,NKY=0,NKB=null;function initH(){const h=D.hgt;HG=
 window.__TH=(x,z)=>TH(x,z);window.__HGf=()=>HG;
 function TH(x,z){if(SQ){const q=sqH(x,z);if(q!=null)return q}if(LK&&x>LK.bb[0]&&x<LK.bb[2]&&z>LK.bb[1]&&z<LK.bb[3])return lakeH(x,z);if(NKP&&x>NKB[0]&&x<NKB[2]&&z>NKB[1]&&z<NKB[3]&&pip(x,z,NKP)){let dm=1e9;for(let i=0,j=NKP.length-1;i<NKP.length;j=i++)dm=Math.min(dm,segD(x,z,NKP[j][0],NKP[j][1],NKP[i][0],NKP[i][1])[0]);if(dm>.8)return NKY}return THo(x,z)}
 function THo(x,z){if(!HG)return 0;let fx=(x-HG.x0)/HG.st,fz=(z-HG.z0)/HG.st;fx=Math.max(0,Math.min(HG.nx-1.001,fx));fz=Math.max(0,Math.min(HG.nz-1.001,fz));const i=Math.floor(fx),j=Math.floor(fz),u=fx-i,v=fz-j,a=HG.a,n=HG.nx;
- return(a[j*n+i]*(1-u)+a[j*n+i+1]*u)*(1-v)+(a[(j+1)*n+i]*(1-u)+a[(j+1)*n+i+1]*u)*v}
+ /* так само, як намальована земля (03 initGround: трикутники a,c,b / b,c,d — діагональ b–c). Раніше тут була білінійна висота, а сітка землі 5 м малюється трикутниками: на сідлі рельєфу земля стояла до 17 см над TH, і герой ішов по коліно в ґрунті (тест hero_sink, 27.12) */const A=a[j*n+i],B=a[j*n+i+1],C=a[(j+1)*n+i],Dd=a[(j+1)*n+i+1];return u+v<=1?A+(B-A)*u+(C-A)*v:Dd+(C-Dd)*(1-u)+(B-Dd)*(1-v)}
 function THmin(p){let m=1e9;for(const[x,z]of p)m=Math.min(m,TH(x,z));let cx=0,cz=0;for(const[x,z]of p){cx+=x;cz+=z}return Math.min(m,TH(cx/p.length,cz/p.length))}
 // основание дома на склоне: от нижней точки, цоколь не выше 0,9 м; с верхней стороны стена уходит в грунт, как у настоящих домов
 function baseH(p){if(p._bh!=null)return p._bh;const a=THmin(p),b=THmax(p);let f=-1e9,best=1e9,bf=-1e9,fs=0,fn=0,fsc=-1e9,fmin=1e9;

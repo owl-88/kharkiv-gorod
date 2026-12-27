@@ -911,7 +911,7 @@ function streetLife(){
     for(let t=3;t<L-3;t+=pk?6.2:4.5){const x=a[0]+ux*t,z=a[1]+uz*t;
      if(pk&&parked.length<280&&rr()<.6&&!nearJ(x,z,13)&&!nearC(x,z,8)){const px=x+rx*(w/2+.3),pz=z+rz*(w/2+.3);if(!blocked(px,pz,1.2)&&!parked.some(q=>Math.abs(q[0]-px)<4.6&&Math.abs(q[1]-pz)<4.6)){parked.push([px,pz,Math.atan2(ux,uz)+(rr()<.5?0:Math.PI)]);continue}}
      if(piles.length<1300&&rr()<.55&&!nearC(x,z,4)&&!nearJ(x,z,7)){const px=x+rx*(w/2+.75),pz=z+rz*(w/2+.75);if(!blocked(px,pz,.5)&&carEdge(px,pz)>.35)piles.push([px,pz,.5+rr()*1.1,rr()*3])}}}}}
-  ribbon(walks,.215,M_walk,4,true);curb3D(curbs);if(fill.length)ribbon(fill,.205,M_walk,4,true);treePits();
+  {const i0=scene.children.length;ribbon(walks,.215,M_walk,4,true);curb3D(curbs);if(fill.length)ribbon(fill,.205,M_walk,4,true);/* тротуар-3D — у пошук висоти під ногами (surfY): на опуклому рельєфі стрічка між вершинами вища за TH+21,5 см, і ноги йшли в плитку до 10 см (27.12) */if(window.__surfAdd)__surfAdd(i0)}treePits();
  if(false)inst(SPH,mat(0xdfe5ea),piles,(q,o)=>{o.position.set(q[0],0,q[1]);o.rotation.y=q[3];o.scale.set(q[2]*1.5,q[2]*.5,q[2]*.9)});
  /* майданчик продажу вживаних авто — смуга OSM parking уздовж Пискунівської біля Бурсацького мосту (за словами користувача): машини в ряд; решта асфальту на південь від дороги — парковка */
  {const sl=D.areas.find(a=>a.t==='parking'&&Math.abs(a.p[0][0]+265.9)<.6&&Math.abs(a.p[0][1]-1098.1)<.6);if(sl){const A=[-266.5,1100.1],B=[-310.2,1101.35],L=Math.hypot(B[0]-A[0],B[1]-A[1]),ux=(B[0]-A[0])/L,uz=(B[1]-A[1])/L;for(let t=4;t<L-2;t+=5.4)parked.push([A[0]+ux*t,A[1]+uz*t,Math.atan2(ux,uz)+(rr()<.5?0:Math.PI)])}
