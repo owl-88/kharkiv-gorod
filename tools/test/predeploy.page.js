@@ -1390,8 +1390,10 @@
     const SG = new Map(), sgk = (i, j) => i * 100003 + j; for (const rd of G.D.roads) { const w = rd.w || 6; for (let i = 1; i < rd.p.length; i++) { const A = rd.p[i - 1], B = rd.p[i]; const i0 = Math.floor((Math.min(A[0], B[0]) - w) / 20), i1 = Math.floor((Math.max(A[0], B[0]) + w) / 20), j0 = Math.floor((Math.min(A[1], B[1]) - w) / 20), j1 = Math.floor((Math.max(A[1], B[1]) + w) / 20); if ((i1 - i0 + 1) * (j1 - j0 + 1) > 400) continue; for (let ii = i0; ii <= i1; ii++) for (let jj = j0; jj <= j1; jj++) { const kk = sgk(ii, jj); (SG.get(kk) || SG.set(kk, []).get(kk)).push([A[0], A[1], B[0], B[1], w / 2]); } } }
     const edgeD = (x, z) => { let bd = 1e9; const c = SG.get(sgk(Math.floor(x / 20), Math.floor(z / 20))); if (c) for (const [ax, az, bx, bz, h] of c) { const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2)); const d = Math.hypot(ax + dx * t - x, az + dz * t - z) - h; if (d < bd) bd = d; } return bd; };
     try {
+      /* світлофори крутимо самі (цикл гри в кроці стоїть): поки машини повзли на червоний, застиглий світлофор їх не тримав; тепер вони чекають зеленого, як у грі (26.12) */
+      let T = 3000;
       for (let k = 0; k < 150 * 20; k++) {
-        for (const c of AI) aiCar(c, .05); for (const c of TR) { try { __tramTick(c, .05); } catch (e) {} }
+        sigTick(T += .05); for (const c of AI) aiCar(c, .05); for (const c of TR) { try { __tramTick(c, .05); } catch (e) {} }
         for (const c of AI) { const t = (c.sp || 0) < .3 && !(c.sd >= 0) ? (still.get(c) || 0) + .05 : 0; still.set(c, t); if (t > 90 && !long.has(c)) long.set(c, [c.g.position.x, c.g.position.z]); }
         /* car_out_of_lane — ПОКИ НЕ БЛОКУЄ (23.12: на main 14 з 25 легкових за 150 с виходять кутом кузова за бордюр, головне — після повороту кузов на 6–7 м збоку від своєї точки смуги, причину ще шукаємо; крім того roadDist міряє від точок-зразків вулиці й на кривих завищує — спершу точніша міра краю, потім блокуюча). (owl 22.12 «Где он едет?» — Клочківська, зустрічна машина лівими колесами на тротуарі): раз на секунду з 5-ї кути кузова (знахідка — 3 с поспіль: дуга на перехресті на мить зрізає кут, а в owl машина стояла на тротуарі)
            кожної легкової, що їде, не далі 0,4 м за край проїжджої частини (стрічки вулиць — відрізки осей, edgeD; площі-проїжджі частини й латки перехресть — свої) */
@@ -1407,7 +1409,71 @@
     } finally {
       G.PEDS.forEach((p, i) => p.g.visible = pv[i]); P.position.x = keep[0]; P.position.z = keep[1];
       for (const k of sv) { Object.assign(k.c, { w: k.w, i: k.i, d: k.d, s: k.s, segL: k.segL, sp: k.sp, nx: k.nx, nxk: k.nxk, kv: null, kw: 0, stun: 0, ign: 0, jt: 0 }); k.c.g.position.copy(k.p); k.c.g.rotation.y = k.r; }
-      for (const [c, v] of vis0) c.g.visible = v;
+      for (const [c, v] of vis0) c.g.visible = v; sigTick(performance.now() / 1000 + 1e-3);
+    }
+  });
+
+  /* ---- car_rules: правила руху машин міста (owl 26.12 «Машины так и не ездят по правилам»; фото з майдану Свободи: біла машина стала просто на «зебрі»).
+     Причини, знайдені 26.12: машини не знали про «зебри» (ставали на них у заторі й біля перехрестя, не пропускали людей), перехрестя за проміжною вершиною
+     вулиці бачили, вже стоячи на «зебрі», на червоний повзли 0,5 м/с (IDM з нульовою межею), швидкість лишалась від вулиці, де машина з'явилась.
+     Увесь трафік міста 150 с з власним годинником світлофорів (у кроці цикл гри стоїть, тож sigTick крутимо самі). Знахідки (з місцем):
+     стоїть на «зебрі» понад 3 с з власної волі (кузов не їде, а попереду вільно, «зебра», перехрестя, світлофор чи машина в смузі; затор, де кузов сусіда фізично не пускає, — не більше 6 на все місто); перетинає стоп-лінію, коли червоний горить уже 1,5 с; їде лівою (зустрічною) половиною вулиці з двостороннім рухом понад 2 с;
+     перевищує швидкість своєї вулиці на 25 % понад 1 с; їде проти руху односторонньою. Окремий прогін 40 с: на кожній «зебрі» (до числа людей) посеред
+     проїжджої частини стоїть людина — машина не має ні збити її, ні проїхати «зеброю», поки людина на ній (перші 4 с не рахуємо: хто був надто близько, не встигав стати). */
+  step('car_rules', () => {
+    const P = G.P, keep = [P.position.x, P.position.z], RG = __ROADG(), SPDc = window.__SPD || {}, ZEB = window.__ZEB || [];
+    if (!ZEB.length) { add('test_broken', { step: 'car_rules', error: 'немає списку «зебр» (window.__ZEB)' }); return; }
+    const vis0 = G.CARS.map(c => [c, c.g.visible]); for (const c of G.CARS) if (c !== window.inCar && !c.cop && (c.ai || c.kind === 'tram')) c.g.visible = true;
+    const V = G.CARS.filter(c => c.g.visible && c !== window.inCar), AI = V.filter(c => c.ai && !c.cop), TR = V.filter(c => c.kind === 'tram');
+    if (AI.length < 20) { for (const [c, v] of vis0) c.g.visible = v; add('test_broken', { step: 'car_rules', error: 'мало машин міста: ' + AI.length }); return; }
+    const sv = G.CARS.map(c => ({ c, w: c.w, i: c.i, d: c.d, s: c.s, segL: c.segL, p: c.g.position.clone(), r: c.g.rotation.y, sp: c.sp, nx: c.nx, nxk: c.nxk }));
+    const PV = G.PEDS.map(p => ({ p, v: p.g.visible, x: p.g.position.x, z: p.g.position.z, r: p.g.rotation.y, down: p.down, inb: p.inb })); G.PEDS.forEach(p => p.g.visible = false); P.position.x += 5000;
+    const ZG = new Map(), zk = (i, j) => i * 100003 + j; for (const q of ZEB) { const r = q.hl + 3; for (let i = Math.floor((q.x - r) / 20); i <= Math.floor((q.x + r) / 20); i++) for (let j = Math.floor((q.z - r) / 20); j <= Math.floor((q.z + r) / 20); j++) { const k = zk(i, j); (ZG.get(k) || ZG.set(k, []).get(k)).push(q); } }
+    /* кузов (точки вздовж і по краях) заходить на смугу «зебри» 4 м щонайменше на 0,5 м */
+    const onZeb = c => { const x = c.g.position.x, z = c.g.position.z, th = c.g.rotation.y, fx = Math.sin(th), fz = Math.cos(th), hl = (c.L || 4.4) / 2 - .2, hw = (c.W || 1.8) / 2 - .2; const L = ZG.get(zk(Math.floor(x / 20), Math.floor(z / 20))); if (!L) return null;
+      for (const q of L) for (let a = -hl; a <= hl + 1e-6; a += hl / 3) for (const b of [-hw, 0, hw]) { const px = x + fx * a + fz * b - q.x, pz = z + fz * a - fx * b - q.z; if (Math.abs(px * q.ux + pz * q.uz) <= q.hl - .3 && Math.abs(px * q.uz - pz * q.ux) <= 1.5) return q; } return null; };
+    const ST = new Map(), bad = {}, put = (k, c, o) => { const m = bad[k] || (bad[k] = new Map()); if (!m.has(c)) m.set(c, o); };
+    const run = (m, c, ok, lim, o) => { const t = ok ? 0 : (m.get(c) || 0) + .05; m.set(c, t); return t > lim; };
+    const zJam = new Set(), zT = new Map(), wT = new Map(), sT = new Map(), prevAl = new Map();
+    let T = 2000; const sgOld = SGN.map(s => s.st);
+    try {
+      for (let k = 0; k < 150 * 20; k++) {
+        T += .05; sigTick(T);
+        for (const c of AI) aiCar(c, .05); for (const c of TR) { try { __tramTick(c, .05); } catch (e) {} }
+        for (const c of AI) { const w = RG.list[c.w]; if (!w) continue; const x = c.g.position.x, z = c.g.position.z, th = c.g.rotation.y, fx = Math.sin(th), fz = Math.cos(th), v = c.sp || 0;
+          if (w.o && c.d < 0) put('проти руху односторонньою', c, { x: r1(x), z: r1(z) });
+          { const q = v < .3 && (c.bv == null ? v : c.bv) < .3 && k > 100 ? onZeb(c) /* c.bv — справжня швидкість кузова: на крутому повороті смуга стоїть, а кузов їде дугою */ : null; const why = c.lb ? (Array.isArray(c.lb) ? c.lb[0] : c.lb.kind ? 'машина попереду' : c.lb) : c.sd >= 0 ? 'світлофор' : 'нічого'; if (run(zT, c, !q, 3, null)) { if (why === 'body') zJam.add(c); else put('стоїть на «зебрі» понад 3 с', c, { x: r1(x), z: r1(z), why, kind: c.kind }); } }
+          const a = w.p[c.i], b = w.p[c.i + c.d]; if (a && b) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, lat = (x - a[0]) * (-uz) + (z - a[1]) * ux, s = (x - a[0]) * ux + (z - a[1]) * uz;
+            if (run(wT, c, !(k > 100 && v > 2 && !w.o && s > 14 && s < L - 14 && lat < .3), 2, null)) put('їде зустрічною половиною вулиці', c, { x: r1(x), z: r1(z), lat: r1(lat), road: w.t });
+            const lim = (SPDc[w.t] || 8) * 1.25; if (run(sT, c, !(v > lim), 1, null)) put('перевищує швидкість вулиці', c, { x: r1(x), z: r1(z), v: r1(v), limit: r1(lim / 1.25), road: w.t }); }
+          for (const sg of SGN) { if (sg.dx == null || Math.abs(sg.x - x) > 30 || Math.abs(sg.z - z) > 30 || sg.dx * fx + sg.dz * fz < .8) continue; const ax = sg.x - x, az = sg.z - z, al = ax * fx + az * fz - (c.L || 4.4) / 2; if (Math.abs(ax * sg.rx + az * sg.rz) > sg.w / 2 + 1.5) continue;
+            const pk = c.uid || (c.uid = Math.random()), key = pk + ':' + sg.j + ':' + sg.x; const pa = prevAl.get(key); prevAl.set(key, al);
+            if (pa != null && pa > 0 && al <= 0 && sg.st === 'R' && sigState(sg, T - 1.5) === 'R') put('на червоний', c, { x: r1(x), z: r1(z), v: r1(v), signal: [r1(sg.x), r1(sg.z)] }); }
+        }
+      }
+      /* людина на кожній «зебрі» посеред проїжджої частини — машини мають ставати перед «зеброю» */
+      const Z2 = ZEB.filter(q => roadDist(q.x, q.z) < -.8), peds = G.PEDS.filter(p => !p.cop && !p.chase && !p.free).slice(0, Z2.length), put2 = [];
+      peds.forEach((p, i) => { const q = Z2[i]; p.g.position.x = q.x; p.g.position.z = q.z; p.g.rotation.y = Math.atan2(q.ux, q.uz); p.g.visible = true; p.down = 0; p.inb = 0; put2.push([p, q]); });
+      const pass = new Map();
+      for (let k = 0; k < 40 * 20; k++) {
+        T += .05; sigTick(T);
+        for (const c of AI) aiCar(c, .05); for (const c of TR) { try { __tramTick(c, .05); } catch (e) {} }
+        if (k < 80) continue;
+        for (const [p, q] of put2) { if (p.down > 0) { put('збила людину на «зебрі»', p, { x: r1(q.x), z: r1(q.z) }); continue; }
+          for (const c of AI) { const dx = c.g.position.x - q.x, dz = c.g.position.z - q.z; if (Math.abs(dx) > 9 || Math.abs(dz) > 9 || (c.sp || 0) < 1) continue; const th = c.g.rotation.y, fx = Math.sin(th), fz = Math.cos(th);
+            if (Math.abs(dx * q.ux + dz * q.uz) > q.hl) continue; const al = dx * q.uz - dz * q.ux; /* центр машини відносно осі «зебри» (зі знаком сторони, без залежності від повороту кузова) */
+            let pm = pass.get(c); if (!pm) pass.set(c, pm = new Map()); const pa = pm.get(q); pm.set(q, al); /* окремо для кожної машини: uid у машин заводиться лише в заторі */ if (pa != null && pa * al <= 0 && pa !== al && Math.abs(pa) < 1.5 && Math.abs(al) < 1.5 && Math.abs(fx * q.uz - fz * q.ux) > .45) put('проїхала «зеброю» повз людину на ній', c, { x: r1(q.x), z: r1(q.z), what: c.kind, v: r1(c.sp), from_ped_m: r1(Math.abs(dx * q.ux + dz * q.uz)) }); } }
+      }
+      /* поодинокі випадки ще бувають (26.12, 4 прогони по 150 с, 153 машини): стала на «зебрі» 0–6 (здебільшого поперечна машина вже в перехресті), проїхала повз людину 0–1 (машина вже була на «зебрі», коли людина ступила). Знахідка — коли більше; червоне, швидкість, зустрічна, збита людина — жодного */
+      const LIM = { 'стоїть на «зебрі» понад 3 с': 6, 'проїхала «зеброю» повз людину на ній': 2 };
+      const rep = {}; for (const k in bad) { rep[k] = bad[k].size; if (bad[k].size <= (LIM[k] || 0)) continue; let n = 0; for (const o of bad[k].values()) if (++n <= 6) add('car_rules', Object.assign({ case: k, n: bad[k].size, limit: LIM[k] || 0 }, o)); }
+      /* затор, де кузов сусіда фізично не пускає (зустрічні на вузькій вулиці, перехресний затор), рахуємо окремо: це справа car_jam, але якщо таких на «зебрах» стає багато — теж знахідка (до 26.12 стояло 51) */
+      if (zJam.size > 6) add('car_rules', { case: 'забагато машин застрягають у заторі на «зебрі»', n: zJam.size, limit: 6 });
+      info.car_rules = Object.assign({ cars: AI.length, zebras: ZEB.length, ped_on_zebra: put2.length, zebra_jam: zJam.size }, rep);
+    } finally {
+      PV.forEach(o => { o.p.g.visible = o.v; o.p.g.position.x = o.x; o.p.g.position.z = o.z; o.p.g.rotation.y = o.r; o.p.down = o.down; o.p.inb = o.inb; }); P.position.x = keep[0]; P.position.z = keep[1];
+      for (const k of sv) { Object.assign(k.c, { w: k.w, i: k.i, d: k.d, s: k.s, segL: k.segL, sp: k.sp, nx: k.nx, nxk: k.nxk, nx2: null, nx2k: null, zc: null, cw: null, kv: null, kw: 0, stun: 0, ign: 0, jt: 0 }); k.c.g.position.copy(k.p); k.c.g.rotation.y = k.r; }
+      for (const [c, v] of vis0) c.g.visible = v; sigTick(performance.now() / 1000 + 1e-3);
     }
   });
 
@@ -1420,6 +1486,50 @@
       return h[0] || null; }; })();
   const MAIDAN = (x, z) => x > -150 && x < 480 && z > -400 && z < -30; /* смуга проспекту Науки (асфальт, z < −380) — поза майданом */
   const mdnAreas = () => (MDN.cw || []).filter(c => MAIDAN((c.bb[0] + c.bb[1]) / 2, (c.bb[2] + c.bb[3]) / 2));
+  /* ---- ped_logic: у прохожих є логіка руху (owl 26.12: «нпс ведут себя слишком хаотично», «у них нету логики движений»).
+     Причини, знайдені 26.12: половина людей ішла до випадкової точки мережі; біля переходу людина за кадр відскакувала на 1–2 м назад і так само рушала;
+     на зламі доріжки й у тупику бічний зсув перескакував на інший бік; людина з метою позаду йшла далі до кінця доріжки й поверталась; біля юрби на переході розверталися й ті, хто йшов у справах.
+     Усі перехожі міста 120 с разом із машинами й світлофорами. Знахідки: ривок (людина за 0,1 с переміщується більше ніж на 0,9 м, не відскакуючи від машини й не падаючи);
+     туди-сюди (тричі за 30 с розвертається, маючи ту саму мету: один розворот — нормально, мета позаду, ще один буває на крутому зламі доріжки; знахідка, коли таких понад 2 % людей); стоїть понад 25 с без причини (не чекає, не на переході, не розмовляє); мету має менше 70 % часу ходьби. */
+  step('ped_logic', () => {
+    const P = G.P, PEDS = G.PEDS, AI = G.CARS.filter(c => c.ai && !c.cop && c !== window.inCar), all = PEDS.filter(p => !p.free && !p.cop && !p.crowd && !p.chase && p.w != null);
+    if (all.length < 40) { add('test_broken', { step: 'ped_logic', error: 'мало перехожих: ' + all.length }); return; }
+    const svP = all.map(p => { const o = {}; for (const k in p) if (k !== 'g') o[k] = p[k]; return [p, o, p.g.position.clone(), p.g.rotation.y, p.g.visible]; });
+    const svC = AI.map(c => ({ c, w: c.w, i: c.i, d: c.d, s: c.s, segL: c.segL, p: c.g.position.clone(), r: c.g.rotation.y, sp: c.sp, nx: c.nx, nxk: c.nxk, vis: c.g.visible }));
+    const keep = P.position.clone(); P.position.x += 5000; /* гравець далеко: ніхто не обходить і не вітає його */
+    const st = new Map(); for (const p of all) st.set(p, { dir: null, lx: p.g.position.x, lz: p.g.position.z, rev: [], walkT: 0, goalT: 0, still: 0 });
+    for (const p of all) if (!(p.inb > 0) && !(p.down > 0)) { p.g.visible = true; try { pedPlace(p); } catch (e) {} } /* далеко від гравця гра людей не ставить; ставимо на доріжку до замірів */
+    const jumps = [], osc = [], frozen = [], WW = [], WG = [], WR = []; let T = 3000;
+    /* паузи людей (не шукати мету 20 с, не чекати знову) рахуються за performance.now; у кроці годинник стоїть, тож даємо час кроку — інакше хто лишився без мети, лишався без неї всі 120 с (у прогоні перед викладкою мету мали 17 %) */
+    const pnow = performance.now.bind(performance), t0 = pnow(); performance.now = () => t0 + (T - 3000) * 1000;
+    try {
+      for (let k = 0; k < 1200; k++) { const dt = .1; T += dt; sigTick(T); for (const c of AI) aiCar(c, dt);
+        for (const p of all) { if (!(p.inb > 0)) p.g.visible = true; s = st.get(p), bx = p.g.position.x, bz = p.g.position.z, calm = !(p.inb > 0) && !(p.down > 0) && !(p.panic > 0) && !p.dg && !s.hid; /* хто щойно вийшов з будинку чи метро — з'являється, а не стрибає */
+          pedTick(p, dt); s.hid = p.inb > 0; if (p.w !== s.pw || p.i !== s.pi) { s.nodes = (s.nodes || 0) + 1; s.pw = p.w; s.pi = p.i; } /* у перших кадрах гра ставить на доріжку тих, кого не рухала далеко від гравця — це не ривок */ const jd = Math.hypot(p.g.position.x - bx, p.g.position.z - bz);
+          if (k > 2 && calm && !(p.inb > 0) && !(p.down > 0) && !p.dg && jd > .9 && jd < 60 && jumps.length < 400) jumps.push({ x: r1(bx), z: r1(bz), m: r1(jd), at: p.xwt > 0 ? 'чекає переходу' : p.wait > 0 ? 'стоїть' : 'іде' });
+          if (!(p.inb > 0) && !(p.down > 0)) { if ((p.v || 0) > .3) { s.walkT += dt; WW[k / 200 | 0] = (WW[k / 200 | 0] || 0) + dt; if (p.goal && p.goal.q) { s.goalT += dt; WG[k / 200 | 0] = (WG[k / 200 | 0] || 0) + dt; } else if (p.goal) WR[k / 200 | 0] = (WR[k / 200 | 0] || 0) + dt; }
+            if ((p.v || 0) < .1 && !(p.wait > 0) && !(p.xwt > 0) && !p.rz && !(p.panic > 0)) { s.still += dt; if (s.still > 25 && !s.fz) { s.fz = 1; frozen.push({ x: r1(p.g.position.x), z: r1(p.g.position.z) }); } } else s.still = 0; } }
+        pedSeparate(dt); if (typeof rzTick === 'function') rzTick(dt); if (k % 10 === 9 && typeof pnDensity === 'function') pnDensity(); /* як у грі (lifeTick щосекунди): інакше люди виходять з будинків за застарілою картою юрби */
+        if (k % 5 === 4) for (const p of all) { const s = st.get(p), x = p.g.position.x, z = p.g.position.z, dx = x - s.lx, dz = z - s.lz, d = Math.hypot(dx, dz); s.lx = x; s.lz = z;
+          if (p.inb > 0 || p.down > 0 || d > 5) { s.dir = null; continue; } if (d < .25) continue; const a = Math.atan2(dx, dz);
+          if (p.xwt > 0 || p.s < 0) s.xk = k; /* крок назад від краю переходу і старт з того місця — не розворот */
+          if (s.dir != null && k - (s.xk ?? -99) > 15 && Math.abs(Math.atan2(Math.sin(a - s.dir), Math.cos(a - s.dir))) > 2.6 && p.goal && p.goal.q) { s.rev = s.rev.filter(r => r.g === p.goal && k - r.k < 300); s.rev.push({ g: p.goal, k });
+            if (s.rev.length >= 3 && !s.os) { s.os = 1; osc.push({ x: r1(x), z: r1(z), goal: String(p.goal.q.name || '').slice(0, 40) }); } }
+          s.dir = a; }
+      }
+      /* чому люди йдуть без мети (для розбору, якщо мало хто йде кудись) */const nw = {}, ngN = {}, ngS = []; { const now = performance.now(); for (const p of all) { if ((p.v || 0) < .3 || (p.goal && p.goal.q) || p.inb > 0 || p.down > 0) continue; if (!p.goal) { const n = st.get(p).nodes || 0, kk = n < 2 ? n : n < 6 ? '2-5' : '6+'; ngN[kk] = (ngN[kk] || 0) + 1; if (ngS.length < 6 && (st.get(p).nodes || 0) < 2) ngS.push(Object.keys(p).filter(k => k !== 'g' && p[k] && typeof p[k] !== 'object' && typeof p[k] !== 'function').map(k => k + '=' + (typeof p[k] === 'number' ? r1(p[k]) : p[k])).join(' ')); if (false) ngS.push([p.w, p.i, p.d, r1(p.s || 0), r1(p.L || 0), r1(p.v || 0), Math.round(((p.gcool || 0) - now) / 1000), p.rz ? 'rz' : '', p.wt ? 'wt' : ''].join(' ')); } const r = p.panic > 0 ? 'тікає' : G.ALERT && G.ALERT.on ? 'тривога' : p.goal ? (p.goal.rt ? 'прогулянка' : 'мета без маршруту') : p.gcool > now ? 'пауза пошуку' : 'нема мети'; nw[r] = (nw[r] || 0) + 1; } }
+      let wT = 0, gT = 0; for (const s of st.values()) { wT += s.walkT; gT += s.goalT; } const share = wT ? gT / wT : 0;
+      if (jumps.length > 2) jumps.slice(0, 8).forEach(j => add('ped_logic', Object.assign({ case: 'ривок', n: jumps.length, limit: 2 }, j))); /* 26.12 після виправлень: 0–1 за 120 с на 260 людей (було сотні) */
+      if (osc.length > Math.max(3, all.length * .02)) osc.slice(0, 8).forEach(o => add('ped_logic', Object.assign({ case: 'ходить туди-сюди з тією самою метою', n: osc.length, limit: Math.round(Math.max(3, all.length * .02)) }, o))); /* поодинокі випадки бувають (обійшла юрбу, маршрут перебудувався), знахідка — коли таких більше 2 % */
+      frozen.slice(0, 8).forEach(o => add('ped_logic', Object.assign({ case: 'стоїть понад 25 с без причини' }, o)));
+      if (share < .7) add('ped_logic', { case: 'мало хто йде кудись', share: Math.round(share * 100) + '%', limit: '70%' });
+      info.ped_logic = { peds: all.length, jumps: jumps.length, back_and_forth: osc.length, frozen: frozen.length, goal_share: Math.round(share * 100) + '%', no_goal_now: nw, ng_nodes: ngN, ng_sample: ngS, by20s: WW.map((w, i) => Math.round((WG[i] || 0) / w * 100) + '/' + Math.round((WR[i] || 0) / w * 100)), hidden_end: all.filter(p => p.inb > 0).length };
+    } finally {
+      for (const [p, o, pos, r, v] of svP) { for (const k in p) if (k !== 'g' && !(k in o)) delete p[k]; Object.assign(p, o); p.g.position.copy(pos); p.g.rotation.y = r; p.g.visible = v; }
+      for (const k of svC) { Object.assign(k.c, { w: k.w, i: k.i, d: k.d, s: k.s, segL: k.segL, sp: k.sp, nx: k.nx, nxk: k.nxk, nx2: null, nx2k: null, zc: null, cw: null, kv: null, kw: 0, stun: 0, ign: 0, jt: 0 }); k.c.g.position.copy(k.p); k.c.g.rotation.y = k.r; k.c.g.visible = k.vis; }
+      performance.now = pnow; P.position.copy(keep); sigTick(performance.now() / 1000 + 1e-3);
+    }
+  });
   step('maidan_cobble', () => {
     if (!MDN) { add('test_broken', { step: 'maidan_cobble', error: 'нема даних майдану (__MDN)' }); return; }
     const A = mdnAreas(); let n = 0, bad = 0; const cells = new Map();
