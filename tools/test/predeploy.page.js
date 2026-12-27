@@ -244,6 +244,8 @@
       if (!sup2) { const ym = (y0 + y1) / 2; for (const [dx, dz, L] of [[1, 0, (x1 - x0) / 2], [-1, 0, (x1 - x0) / 2], [0, 1, (z1 - z0) / 2], [0, -1, (z1 - z0) / 2]]) if (anyHit(cx, ym, cz, dx, 0, dz, L + 0.35, mine)) { sup2 = true; break; } }
       if (sup2) continue;
       /* прапор над дверима: похила щогла на стіні за ~1 м від фасаду (06 today). У частини будинків немає полігона колізії, тож перевірка стіни вище її не бачить — шукаємо саму стіну променем до 1,6 м */
+      /* прапор на щоглі (06k smallFlagpoles): висить від верхівки — тримає щогла, якщо промінь униз у точці щогли влучає в кульку-навершя */
+      if (o.userData && o.userData.pole) { const [px, pz, py] = o.userData.pole; if (anyHit(px, py + 0.5, pz, 0, -1, 0, 0.7, mine)) continue; }
       if (o.userData && o.userData.wallFlag) { const ym = (y0 + y1) / 2; let wf = false; for (let a = 0; a < 8 && !wf; a++) if (anyHit(cx, ym, cz, Math.cos(a * Math.PI / 4), 0, Math.sin(a * Math.PI / 4), 1.6, mine)) wf = true; if (wf) continue; }
       add('floating_objects', { what: o.name || (o.isGroup ? 'група' : 'меш') + (o.material && o.material.color ? ' #' + o.material.color.getHexString() : ''), size_m: [r1(x1 - x0), r1(y1 - y0), r1(z1 - z0)], gap_m: r1(gap), x: r1(cx), z: r1(cz) });
     }
@@ -1167,6 +1169,14 @@
     info.zebra = { crossings: ZB.length, stripes: ZB.reduce((a, s) => a + s.length, 0), probes: n, low, gap };
   });
   // меморіальні дошки й мурали з OSM — не статуї посеред тротуару (owl 26.12, Сумська: «Літературній стометрівці» — дошка на стіні, а гра ставила чорну фігуру на постаменті)
+  /* Двобічна площина з написом/прапором = лице + зворот (04-build «написи не дзеркалять»). Зворот має лежати точно на лиці: якщо геометрія зсунута від центру (прапор щогли), поворот на 180° переносив зворот на інший бік (27.12) */
+  step('flip_pairs', () => {
+    const by = new Map(); scene.traverse(o => by.set(o.uuid, o)); let n = 0; const A = new THREE.Box3(), B = new THREE.Box3(), ca = new THREE.Vector3(), cb = new THREE.Vector3();
+    scene.traverse(b => { const id = b.userData && b.userData.flipOf; if (!id) return; const o = by.get(id); if (!o) return; n++;
+      o.updateMatrixWorld(true); b.updateMatrixWorld(true); A.setFromObject(o).getCenter(ca); B.setFromObject(b).getCenter(cb); const d = ca.distanceTo(cb);
+      if (d > 0.1) add('flip_pairs', { what: o.name || 'площина', d_m: r1(d), x: r1(ca.x), z: r1(ca.z) }); });
+    info.flip_pairs = n;
+  });
   step('art_kind', () => {
     const A = D.pts.filter(p => p.t === 'art' && p.n); if (!A.length) { add('test_broken', { step: 'art_kind', error: 'нема точок art' }); return; }
     const withK = A.filter(p => p.k).length; info.art_kind = { art: A.length, withK, plaques: (window.__PLAQ || []).length };
