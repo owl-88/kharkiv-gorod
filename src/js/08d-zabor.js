@@ -3,7 +3,7 @@
    до 0,4 м  — переступає на ходу (сам робить невеликий підскок);
    до 0,6 м  — перестрибує звичайним стрибком (Пробел / кнопка стрибка), якщо в цю мить ноги вже вище верху;
    до 1,3 м  — Пробел / кнопка стрибка поруч з огорожею: перелазить (звичайний паркан 1,2 м, відбійник 0,75 м, низька стінка);
-   вище 1,3 м (стіни 2 м, сітка стадіону 3 м) і живопліт вище 0,6 м — перешкода, як і раніше.
+   вище 1,3 м (стіни 2 м, сітка стадіону 3 м) — перешкода. Лише за висотою, не за видом: живопліт до 1,3 м теж перелазимо (owl 26.12 «Забор не могу перепрыгнуть», сквер біля Сергіївського майдану).
    Прохожі й машини огорожі не перелазять. */
 const ZB={step:.4,hop:.6,climb:1.3,reach:1.1};
 function fenTop(o,x,z){const a=o.p[0],b=o.p[o.p.length-1];const[,px,pz]=segD(x,z,a[0],a[1],b[0],b[1]);return TH(px,pz)+(o.fh!=null?o.fh:o.h||1)+walkH(px,pz)}
@@ -12,7 +12,7 @@ function heroFenSkip(o,x,z){const u=P.userData,now=performance.now();if(u.vault)
  const rel=fenTop(o,x,z)-heroFoot(u);
  if(rel<=ZB.step){/* на ходу: якщо йдемо на огорожу (а не вздовж неї) — невеликий підскок, щоб ноги пройшли над нею */if(rel>.12&&!((u.jy||0)>0)&&!u.crouch&&u.hd!=null){const a=o.p[0],b=o.p[o.p.length-1];const[,px,pz]=segD(P.position.x,P.position.z,a[0],a[1],b[0],b[1]);const dx=px-P.position.x,dz=pz-P.position.z,d=Math.hypot(dx,dz)||1;if((dx*Math.sin(u.hd)+dz*Math.cos(u.hd))/d>.35){u.jv=Math.sqrt(2*JMP.g*(rel+.12));u.jy=1e-4;u.air=0;p3Act(P,'jumpS',9)}}u.fenGo={o,t:now+700};return true}
  if(rel<=ZB.hop&&o.fen!=='x'&&(u.jy||0)>=rel-.08){u.fenGo={o,t:now+700};return true}
- if(rel<=ZB.climb&&o.fen!=='h'&&!u.fenHint&&running){u.fenHint=1;try{sub(TOUCHDEV?'Кнопка прыжка у забора — перелезть':'Пробел у забора — перелезть')}catch(e){}}
+ if(rel<=ZB.climb&&!u.fenHint&&running){u.fenHint=1;try{sub(TOUCHDEV?'Кнопка прыжка у забора — перелезть':'Пробел у забора — перелезть')}catch(e){}}
  return false}
 /* рух героя пішки: як blocked, але низькі огорожі за правилами вище */
 function heroBlk(x,z,r){return blocked(x,z,r,heroFenSkip)}
@@ -22,7 +22,7 @@ function heroVault(){const u=P.userData;if(u.vault||u.sit||u.knock>0||inCar)retu
  const ex=x+fx*ZB.reach,ez=z+fz*ZB.reach;let best=null;const seen=new Set();
  for(const[qx,qz]of[[x,z],[ex,ez]]){const c=GRID.get(gk(Math.floor(qx/CS),Math.floor(qz/CS)));if(!c)continue;for(const o of c){if(!o.fen||o.dead||seen.has(o))continue;seen.add(o);const p0=o.p[0],p1=o.p[o.p.length-1];const t=fenCross(x,z,ex,ez,p0[0],p0[1],p1[0],p1[1]);if(t!=null&&(!best||t<best.t))best={o,t}}}
  if(!best)return false;const o=best.o,cx=x+fx*ZB.reach*best.t,cz=z+fz*ZB.reach*best.t,top=fenTop(o,cx,cz),y0=heroFoot(u),rel=top-y0;
- if(rel<=.12||rel>ZB.climb||(o.fen==='h'&&rel>ZB.hop))return false;
+ if(rel<=.12||rel>ZB.climb)return false;
  let land=null;for(const d of[.5,.65,.85,1.05,1.3,1.6]){const lx=cx+fx*d,lz=cz+fz*d;if(blocked(lx,lz,.35,q=>q===o))continue;const ly=surfBase(lx,lz);if(Math.abs(ly-y0)>1.2)continue;land={x:lx,z:lz,y:ly};break}
  if(!land){if(running)try{sub('Тут не перелезть')}catch(e){}return false}
  const d0=Math.hypot(cx-x,cz-z),d1=Math.hypot(land.x-cx,land.z-cz),hop=rel<=ZB.hop;

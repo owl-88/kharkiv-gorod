@@ -262,3 +262,14 @@ const UVG={generateTopUV(g,v,a,b,c){return[new THREE.Vector2(v[a*3],v[a*3+1]),ne
  generateSideWallUV(g,v,a,b,c,d){const ax=v[a*3],ay=v[a*3+1],bx=v[b*3],by=v[b*3+1];let dx=bx-ax,dy=by-ay;const L=Math.hypot(dx,dy)||1;dx/=L;dy/=L;const u=i=>v[i*3]*dx+v[i*3+1]*dy;
   return[new THREE.Vector2(u(a),v[a*3+2]),new THREE.Vector2(u(b),v[b*3+2]),new THREE.Vector2(u(c),v[c*3+2]),new THREE.Vector2(u(d),v[d*3+2])]}};
 let EXB=null;/* цоколь будинку на схилі: сірий камінь блоками 1 × 0,5 м (UV у метрах, плитка 4 м), раніше — однотонний «пластик» */const PLINTH=(()=>{const t=canvasTex(256,256,(g)=>{g.drawImage(grainCv(256,256,23,[64,32]),0,0)});t.repeat.set(1/4,1/4);return RMat({color:0x8d8780,map:t},3,4,0x0b0b0b)})();
+
+/* проводи контактної мережі (owl 26.12: «сделай провода троллейбуса тоньше, нелепо выглядят»). Лінія WebGL завжди 1 піксель буфера, а буфер на телефоні
+   менший за екран (×1,25 або ×0,8 при DPR 3) — провід ставав 2–4 фізичні пікселі і однаковий зблизька й удалині. Тепер непрозорість = частка пікселя,
+   яку закрив би справжній провід (2 см): зблизька темний, удалині блідий, але не зникає (мінімум 0,14) і не мерехтить, бо лінія лишається 1 піксель. */
+const WIRE_D=.02,WIRE_U={uF:{value:600}};const _wsz=new THREE.Vector2();
+function wireUpd(){R.getDrawingBufferSize(_wsz);WIRE_U.uF.value=_wsz.y/(2*Math.tan(cam.fov*Math.PI/360))}
+function wireMat(c){const m=new THREE.LineBasicMaterial({color:c,transparent:true,depthWrite:false});m.userData.wire=1;
+ m.onBeforeCompile=sh=>{sh.uniforms.uF=WIRE_U.uF;sh.vertexShader='varying float vWd;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n vWd=-mvPosition.z;');
+  sh.fragmentShader='uniform float uF;varying float vWd;\n'+sh.fragmentShader.replace('#include <tonemapping_fragment>','gl_FragColor.a*=clamp('+WIRE_D.toFixed(3)+'*uF/max(vWd,.1),.14,.92);\n#include <tonemapping_fragment>')};
+ m.customProgramCacheKey=()=>'wire';return m}
+window.__wireAlpha=d=>{wireUpd();return Math.min(.92,Math.max(.14,WIRE_D*WIRE_U.uF.value/Math.max(d,.1)))};

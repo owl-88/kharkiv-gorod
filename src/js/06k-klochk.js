@@ -91,8 +91,19 @@ function annunciationCathedral(){const L=KL.blg;if(!L.length||!HG)return;
  const M={w:new THREE.MeshLambertMaterial({map:tW}),dr:new THREE.MeshLambertMaterial({map:tD}),bf:new THREE.MeshLambertMaterial({map:tB}),st:new THREE.MeshLambertMaterial({map:tS}),pl:mat(0x8d8780),wh:mat(0xece5d5),rf:mat(0x32323e),
   dm:pbrMat?pbrMat(0x3c3e44,{metalness:.35,roughness:.5}):mat(0x3c3e44),au:pbrMat?pbrMat(0xd9b13a,{roughness:.3,metalness:.9}):mat(0xd9b13a)};
  const ms=A.done(M,'Благовіщенський собор');window.__BLG={parts:n,meshes:ms.length,y:Y,tris:ms.reduce((s,m)=>s+m.geometry.attributes.position.count/3,0)}}
+/* ===== звичайні флагштоки з OSM (D.flags, h<50): щогла 8 м (на даху — 4 м), прапор 1,5 × 1 м. Прапори області й міста — спрощено (поле з гербом-щитом) ===== */
+function smallFlagpoles(){const L=(D.flags||[]).filter(f=>!((f.h||0)>=50));if(!L.length)return;const A=klAcc(),out=[];const tx={};
+ const tex=f=>{const k=/Ukraine|^UA$/.test(f.c)?'ua':/EU|Europe|European/.test(f.c)?'eu':/oblast/i.test(f.c)?'obl':/Kharkiv/.test(f.c)?'city':'ua';return tx[k]||(tx[k]=canvasTex(96,64,(g,w,h)=>{
+  if(k==='ua'){g.fillStyle='#0057b8';g.fillRect(0,0,w,h/2);g.fillStyle='#ffd700';g.fillRect(0,h/2,w,h/2)}else if(k==='eu'){g.fillStyle='#1f3f9a';g.fillRect(0,0,w,h);g.fillStyle='#ffd500';for(let i=0;i<12;i++){const a=i/12*6.283;g.fillRect(w/2+Math.cos(a)*18-2,h/2+Math.sin(a)*18-2,4,4)}}
+  else{g.fillStyle=k==='obl'?'#a3264b':'#f4f4f0';g.fillRect(0,0,w,h);g.fillStyle='#2f7d3c';g.beginPath();g.moveTo(w/2-12,h/2-16);g.lineTo(w/2+12,h/2-16);g.lineTo(w/2+12,h/2+4);g.quadraticCurveTo(w/2,h/2+18,w/2-12,h/2+4);g.fill()}}))};
+ for(const f of L){let y0=TH(f.x,f.z),H=8;const roof=!!f.roof;if(roof){const b=D.b.find(b=>b.p&&pip(f.x,f.z,b.p));if(b&&b.h){y0=Math.max(y0,THmin(b.p)+b.h);H=4;/* дах буває схилом (rs=many): ставимо на поверхню даху, якщо дім уже в сцені */const rc=new THREE.Raycaster(new THREE.Vector3(f.x,y0+30,f.z),new THREE.Vector3(0,-1,0),0,40);rc.camera=cam;/* без камери промінь падає на хмарці розмови (Sprite) і флагштоки лишались без щогл — прапори висіли (27.12) */const hit=rc.intersectObjects(scene.children,true).find(i=>!/Флагшток|Прапор/.test(i.object.name||''));if(hit&&hit.point.y>y0-2&&hit.point.y<y0+8)y0=hit.point.y}}
+  A.geo('m',new THREE.CylinderGeometry(.045,.07,H,8),new THREE.Matrix4().makeTranslation(f.x,y0+H/2,f.z));A.geo('m',new THREE.SphereGeometry(.09,8,6),new THREE.Matrix4().makeTranslation(f.x,y0+H+.05,f.z));
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(1.5,1),new THREE.MeshLambertMaterial({map:tex(f),side:THREE.DoubleSide}));m.geometry.translate(.8,-.55,0);m.position.set(f.x,y0+H-.1,f.z);m.rotation.y=-.6;m.userData.dr=1;m.userData.pole=[f.x,f.z,y0+H+.05];/* для автотесту «висячі предмети»: прапор тримає щогла (кулька-навершя в цій точці) */m.name='Прапор флагштока';scene.add(m);
+  if(!roof)addPoly(Array.from({length:6},(_,i)=>{const a=i/6*Math.PI*2;return[f.x+Math.sin(a)*.25,f.z+Math.cos(a)*.25]}),.7,'Флагшток');out.push({id:f.id,x:f.x,z:f.z,y0,h:H,roof})}
+ A.done({m:mat(0xb9bec4)},'Флагшток');window.__FLAGS=out}
 /* ===== флагшток 101 м з прапором 22,5 × 15 м ===== */
-function bigFlagpole(){if(!HG)return;const x=-140,z=1405,Hm=101,y0=TH(x,z);const A=klAcc();
+function bigFlagpole(){if(!HG)return;/* місце — з OSM (man_made=flagpole, height 102, tools/flags.py): центр круглої площадки у сквері біля Сергіївського майдану. Раніше стояв за ручною точкою (−140, 1405), за 89 м (owl 26.12 «И флагшток ты не там поставил») */
+ const F0=(D.flags||[]).find(f=>(f.h||0)>=50);if(!F0)console.error('flags: нема 101-метрового флагштока в D.flags');const x=F0?F0.x:-140,z=F0?F0.z:1405,Hm=101,y0=TH(x,z);const A=klAcc();try{smallFlagpoles()}catch(e){console.error('flags',e)}
  /* щогла: 10 конічних секцій (оцинкована сталь), на стиках — кільця */
  const R0=.7,R1=.24,S=10;for(let i=0;i<S;i++){const a=i/S,b=(i+1)/S,ra=R0+(R1-R0)*a,rb=R0+(R1-R0)*b;A.geo('m',new THREE.CylinderGeometry(rb,ra,Hm/S,20,1,true),new THREE.Matrix4().makeTranslation(x,y0+Hm*(a+b)/2,z));if(i)A.geo('m',new THREE.CylinderGeometry(ra+.05,ra+.05,.35,20),new THREE.Matrix4().makeTranslation(x,y0+Hm*a,z))}
  A.geo('m',new THREE.SphereGeometry(.42,12,8),new THREE.Matrix4().makeTranslation(x,y0+Hm+.25,z));
@@ -107,7 +118,7 @@ function bigFlagpole(){if(!HG)return;const x=-140,z=1405,Hm=101,y0=TH(x,z);const
  const fm=new THREE.MeshLambertMaterial({map:t,side:THREE.DoubleSide,emissive:0xffffff,emissiveMap:t,emissiveIntensity:0});const fl=new THREE.Mesh(geo,fm);fl.position.set(x,y0+Hm-.6,z);fl.castShadow=true;fl.userData.dr=1;fl.name='Прапор флагштока';fl.frustumCulled=false;scene.add(fl);
  /* загороджувальний вогонь на верхівці (червоний, блимає вночі) */
  const av=new THREE.Mesh(new THREE.SphereGeometry(.28,8,6),new THREE.MeshBasicMaterial({color:0xff2010}));av.position.set(x,y0+Hm+.75,z);av.userData.dr=1;av.name='Вогонь флагштока';scene.add(av);
- KL.flag={fl,geo,base,fm,av,x,z,y0,t:0,yaw:0};window.__FLAG={h:Hm,w:FW,fh:FH,x,z,y0,meshes:ms.length}}
+ KL.flag={fl,geo,base,fm,av,x,z,y0,t:0,yaw:0};window.__FLAG={h:Hm,w:FW,fh:FH,x,z,y0,meshes:ms.length,osm:F0?F0.id:null}}
 function klTick(dt){const F=KL.flag;if(!F)return;F.t+=dt;const on=(typeof LC!=='undefined'&&LC.on)||0;F.fm.emissiveIntensity=.42*on;
  /* вогонь: удень — тьмяний, уночі — блимає раз на 1,5 с */F.av.visible=on>.2?(F.t%1.5)<.75:true;F.av.material.color.setHex(on>.2?0xff2010:0x8a2a22);
  const cp=cam.position,d=Math.hypot(cp.x-F.x,cp.z-F.z);if(d>900)return;if(d>350&&((F.n=(F.n||0)+1)%3))return;

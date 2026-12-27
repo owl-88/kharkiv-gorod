@@ -244,6 +244,8 @@
       if (!sup2) { const ym = (y0 + y1) / 2; for (const [dx, dz, L] of [[1, 0, (x1 - x0) / 2], [-1, 0, (x1 - x0) / 2], [0, 1, (z1 - z0) / 2], [0, -1, (z1 - z0) / 2]]) if (anyHit(cx, ym, cz, dx, 0, dz, L + 0.35, mine)) { sup2 = true; break; } }
       if (sup2) continue;
       /* прапор над дверима: похила щогла на стіні за ~1 м від фасаду (06 today). У частини будинків немає полігона колізії, тож перевірка стіни вище її не бачить — шукаємо саму стіну променем до 1,6 м */
+      /* прапор на щоглі (06k smallFlagpoles): висить від верхівки — тримає щогла, якщо промінь униз у точці щогли влучає в кульку-навершя */
+      if (o.userData && o.userData.pole) { const [px, pz, py] = o.userData.pole; if (anyHit(px, py + 0.5, pz, 0, -1, 0, 0.7, mine)) continue; }
       if (o.userData && o.userData.wallFlag) { const ym = (y0 + y1) / 2; let wf = false; for (let a = 0; a < 8 && !wf; a++) if (anyHit(cx, ym, cz, Math.cos(a * Math.PI / 4), 0, Math.sin(a * Math.PI / 4), 1.6, mine)) wf = true; if (wf) continue; }
       add('floating_objects', { what: o.name || (o.isGroup ? 'група' : 'меш') + (o.material && o.material.color ? ' #' + o.material.color.getHexString() : ''), size_m: [r1(x1 - x0), r1(y1 - y0), r1(z1 - z0)], gap_m: r1(gap), x: r1(cx), z: r1(cz) });
     }
@@ -754,6 +756,12 @@
         if (Math.abs(w.p.x) + ww / 2 > hw + .06) add('car_kinds', { kind: k, why: 'колесо виступає за кузов' });
         if (r < .25 || r > .5) add('car_kinds', { kind: k, why: `дивний радіус колеса ${r.toFixed(2)} м` }); }
       if (Math.sign(M.wh1[0].p.z) === Math.sign(M.wh1[2].p.z)) add('car_kinds', { kind: k, why: 'передні й задні колеса з одного боку' });
+      /* перед і зад не наскрізні (owl 26.12 «Баг машины, где радиатор?»: у Audi решітку викинули разом з салоном — біла порожнеча):
+         промені в середину між фарами (|x| ≤ 0,3 м, висота 25–50% кузова) мають упертися в модель не глибше 0,7 м; у сітчастих решіток частина проходить, тому межа 40% */
+      { const ms = ['body', 'det', 'glass', 'lit'].map(q => new THREE.Mesh(M[q], new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }))), rc = new THREE.Raycaster();
+        for (const [sd, nm] of [[1, 'перед'], [-1, 'зад']]) { const z1 = sd > 0 ? M.box[1][2] : M.box[0][2], y0 = M.box[0][1], y1 = M.box[1][1]; let n = 0, b = 0;
+          for (let x = -.3; x <= .301; x += .1) for (let f = .25; f <= .501; f += .05) { const y = y0 + (y1 - y0) * f; rc.set(new THREE.Vector3(x, y, z1 + sd), new THREE.Vector3(0, 0, -sd)); const h = rc.intersectObjects(ms, false)[0]; n++; if (!h || Math.abs(z1 - h.point.z) > .7) b++; }
+          res[k][nm] = `${b}/${n}`; if (b > n * .4) add('car_kinds', { kind: k, why: `${nm} машини наскрізний: ${b} з ${n} променів між фарами проходять глибше 0,7 м (нема решітки чи бампера)` }); } }
       const cs = G.CARS.filter(c => c.kind === k); res[k].traffic = cs.length; res[k].real = cs.filter(c => c.c3m).length;
       for (const c of cs) { if (!c.c3m) { add('car_kinds', { kind: k, why: 'машина в потоці без справжньої моделі', x: r1(c.g.position.x), z: r1(c.g.position.z) }); continue; }
         if (c.c3m.body.material.map !== M.bodyMap) add('car_kinds', { kind: k, why: 'фарба кузова з чужою картою (кеш кольорів)' });
@@ -958,17 +966,24 @@
      площі-проїжджа частина OSM area:highway (CWALL, зокрема асфальт майдану CWASP). Предмети: павільйони зупинок, знаки, опори розтяжок,
      світлофори, кіоски, лавки, урни, ліхтарі (точки OSM після відсуву), опори тролейбусної мережі (баг owl 22.12: посеред майдану Свободи) і відрізки огорож. Порог 0. ---- */
   step('objects_on_road', () => {
-    const deep = (x, z) => carEdge(x, z) < -0.3 ? 'смуга дороги' : inCWAll(x, z, 0.3) ? 'асфальт площі (area:highway)' : (typeof inFill === 'function' && inFill(x, z) && carEdge(x, z) < 0) ? 'латка перехрестя' : null;
+    const RD = typeof railDist === 'function' ? railDist : null; if (!RD) add('test_broken', { step: 'objects_on_road', error: 'нема railDist — трамвайні колії не перевіряються' });
+    /* 26.12: і не на трамвайних коліях (ближче 1,6 м до осі колії — габарит трамвая), owl: стовп на коліях проспекту Науки */
+    const deep = (x, z) => RD && RD(x, z) < 1.6 ? 'трамвайні колії' : carEdge(x, z) < -0.3 ? 'смуга дороги' : inCWAll(x, z, 0.3) ? 'асфальт площі (area:highway)' : (typeof inFill === 'function' && inFill(x, z) && carEdge(x, z) < 0) ? 'латка перехрестя' : null;
     /* стовпи — ще й не на острівцях посеред дороги (owl 23.12, майдан Конституції, 10-й раз): острівець безпеки OSM (D.isl, штриховка), проміжок між смугами (MEDIAN),
        вузька смужка між двома зустрічними проїжджими частинами. Зупинки, лавки, урни, кіоски й огорожі на острівцях — не стовпи, для них лише deep() */
     const onIsl = typeof window.__onIsland === 'function' ? window.__onIsland : null;
     if (!onIsl) add('test_broken', { step: 'objects_on_road', error: 'нема __onIsland — острівці не перевіряються' });
-    const POLE = new Set(['знак', 'опора розтяжки', 'опора тролейбусної мережі', 'світлофор', 'ліхтар вулиці (ніч)', 'ліхтар', 'ліхтар Сумської']);
+    const POLE = new Set(['знак', 'опора розтяжки', 'опора тролейбусної мережі', 'опора трамвайної мережі', 'світлофор', 'ліхтар вулиці (ніч)', 'ліхтар', 'ліхтар Сумської']);
     const deepP = (what, x, z) => deep(x, z) || (POLE.has(what) && onIsl && onIsl(x, z, 0) ? 'острівець посеред дороги' : null);
     const cnt = {}; const chk = (what, x, z, extra) => { cnt[what] = (cnt[what] || 0) + 1; const w = deepP(what, x, z); if (w) add('objects_on_road', Object.assign({ what, where: w, x: r1(x), z: r1(z) }, extra || {})); };
     for (const [x, z, n] of window.__stopPos || []) chk('зупинка', x, z, n ? { name: n } : null);
     for (const [x, z] of window.__signPos || []) chk('знак', x, z);
     for (const [x, z] of window.__polePos || []) chk('опора розтяжки', x, z);
+    for (const [x, z] of window.__tramPoles || []) chk('опора трамвайної мережі', x, z);
+    /* рейки не сині (owl 26.12): сталь колій напівматова, без синього відтінку — дзеркальна сталь віддзеркалювала небо */
+    { const rm = window.__railMat; if (!rm) add('test_broken', { step: 'objects_on_road', error: 'нема __railMat' }); else { const c = rm.color; if ((rm.metalness || 0) > 0.5 || c.b - c.r > 0.02) add('objects_on_road', { what: 'рейки', where: 'синій або дзеркальний матеріал', metalness: rm.metalness, rgb: [c.r, c.g, c.b].map(v => +v.toFixed(3)) }); } }
+    if (RD) { let nt = 0; for (const t of window.__TP || []) { nt++; if (RD(t[0], t[1]) < 1.6) add('objects_on_road', { what: 'дерево', where: 'трамвайні колії', x: r1(t[0]), z: r1(t[1]) }); } cnt['дерева (колії)'] = nt; }
+    if (!(window.__tramPoles || []).length) add('test_broken', { step: 'objects_on_road', error: 'не знайдено опор трамвайної мережі (__tramPoles)' });
     { const tn = window.__trollNet; for (const [x, z] of (tn && tn.tp) || []) { chk('опора тролейбусної мережі', x, z);
       /* і не впритул до стіни (≥0,6 м) чи крізь вивіску (знахідка 22.12) */
       const o = blocked(x, z, 0.6); if (isBuilding(o)) add('objects_on_road', { what: 'опора тролейбусної мережі', where: 'ближче 0,6 м до стіни', house: bName(o), x: r1(x), z: r1(z) });
@@ -1044,8 +1059,9 @@
     const RVp = window.__RV && __RV.p;
     const onBr = typeof rvOnBridge === 'function' ? rvOnBridge : null; /* під мостом вода в тіні мосту — не «газон» (23.12: була ReferenceError, крок падав) */
     const polys = [];
-    for (const a of D.areas) if (a.t === 'water' && !/Сух/.test(a.n || '') && !(window.__RV && __RV.a && a.p === __RV.a.p)) polys.push({ p: a.p, n: a.n || '', A: PA(a.p) });
-    if (RVp) polys.push({ p: RVp, n: 'Лопань (русло)', A: PA(RVp), rv: 1 });
+    const RVS_ = window.__RVS || (window.__RV ? [window.__RV] : []);
+    for (const a of D.areas) if (a.t === 'water' && !a.cov && !/Сух/.test(a.n || '') && !RVS_.some(r => r.a && a.p === r.a.p)) polys.push({ p: a.p, n: a.n || '', A: PA(a.p), hl: a.hl || [] });
+    for (const r of RVS_) polys.push({ p: r.p, n: (r.a && r.a.id === '86323003' ? 'Харків' : 'Лопань') + ' (русло)', A: PA(r.p), rv: 1 });
     const lakeC = D.lake ? [D.lake.p.reduce((s, q) => s + q[0], 0) / D.lake.p.length, D.lake.p.reduce((s, q) => s + q[1], 0) / D.lake.p.length] : null;
     const pts = []; let nAreas = 0;
     for (const w of polys) {
@@ -1056,6 +1072,7 @@
       for (let x = x0 + st / 2; x < x1; x += st) for (let z = z0 + st / 2; z < z1; z += st) {
         if (D.bx && (x < D.bx[0] + 2 || x > D.bx[1] - 2 || z < D.bz[0] + 2 || z > D.bz[1] - 2)) continue; // поза картою рельєфу немає
         if (!pip(x, z, w.p) || segD(x, z, w.p) < 1.5) continue;
+        if ((w.hl || []).some(h => pip(x, z, h) || segD(x, z, h) < 1.5)) continue; // острів у ставку (OSM inner, зоопарк) — там газон законно
         if (inBuilding(x, z)) continue; // басейн під дахом (дельфінарій «Немо»)
         if (onBr && onBr(x, z)) continue;
         pts.push([x, z, w]); k++;
@@ -1090,6 +1107,139 @@
     for (const b of bad.values()) add('water_not_grass', b);
     info.water_not_grass = { areas: nAreas, points: pts.length, ok, ms: Math.round(performance.now() - t0w) };
     if (pts.length < 50) add('test_broken', { step: 'water_not_grass', error: 'мало точек на воде: ' + pts.length });
+  });
+  /* ---- water_bodies: кожна водойма з OSM на карті (D.wat, tools/water.py: річки, ставки, фонтани, мультиполігони з острівцями) має воду в 3D і на мапі.
+     owl 26.12 «Русло есть, а вода куда уплыла?»: полігон річки Харків (way 86323003) виходив за межі вивантаження карти й випадав з даних,
+     а мультиполігони (ставки зоопарку) osm2json не читав — water_not_grass перевіряв лише те, що вже є в даних, і цього не бачив.
+     Тут еталон — OSM: D.wat перераховується tools/water.py для меж карти (D.watb), після розширення карти без нього тест не проходить. ---- */
+  step('water_bodies', () => {
+    const W = D.wat;
+    if (!W || !W.length) { add('water_bodies', { why: 'нет списка водоёмов OSM (D.wat): после osm2json запусти tools/water.py', x: 0, z: 0 }); return; }
+    if (!D.watb || D.bx && (D.watb[0] > D.bx[0] || D.watb[1] > D.bz[0] || D.watb[2] < D.bx[1] || D.watb[3] < D.bz[1])) add('water_bodies', { why: 'список водоёмов OSM (D.wat) посчитан для других границ карты: запусти tools/water.py', x: 0, z: 0 });
+    const rc = new THREE.Raycaster(), dn = new THREE.Vector3(0, -1, 0), V = new THREE.Vector3();
+    const onBr = typeof rvOnBridge === 'function' ? rvOnBridge : null;
+    const BMP = window.__bmp && window.__bmp(); const g = BMP && BMP.c.getContext('2d');
+    const isW = (x, z) => { const px = Math.round((x - BMP.X0) * BMP.s), pz = Math.round((z - BMP.Z0) * BMP.s); const d = g.getImageData(px, pz, 1, 1).data; return d[2] > d[0] + 40 && d[2] > 170; };
+    const lakeC = D.lake ? [D.lake.p.reduce((s, q) => s + q[0], 0) / D.lake.p.length, D.lake.p.reduce((s, q) => s + q[1], 0) / D.lake.p.length] : null;
+    let X0 = 1e9, Z0 = 1e9, X1 = -1e9, Z1 = -1e9; const pts = [];
+    for (const w of W) {
+      if (/Сух/.test(w.n || '')) continue; // «Сухий» фонтан — без чаші води за задумом
+      const winterDry = G.WINTER && (w.a < 2500 || lakeC && w.pt.some(([x, z]) => Math.hypot(x - lakeC[0], z - lakeC[1]) < 60) && w.a < 2500); // узимку фонтани злиті (гранітне дно)
+      for (const [x, z] of w.pt) {
+        if (D.bx && (x < D.bx[0] + 2 || x > D.bx[1] - 2 || z < D.bz[0] + 2 || z > D.bz[1] - 2)) continue;
+        if (inBuilding(x, z) || onBr && onBr(x, z)) continue;
+        pts.push([x, z, w, winterDry]); X0 = Math.min(X0, x); X1 = Math.max(X1, x); Z0 = Math.min(Z0, z); Z1 = Math.max(Z1, z);
+      }
+    }
+    const C = 32, grid = new Map(), bb = new THREE.Box3();
+    scene.traverseVisible(o => { if (!o.isMesh || o.isInstancedMesh || !o.geometry || !o.geometry.attributes.position) return; if (o.geometry.attributes.position.count > 120000) return;
+      bb.setFromObject(o); if (bb.isEmpty() || bb.max.x < X0 || bb.min.x > X1 || bb.max.z < Z0 || bb.min.z > Z1) return;
+      for (let i = Math.floor(Math.max(bb.min.x, X0) / C); i <= Math.floor(Math.min(bb.max.x, X1) / C); i++) for (let j = Math.floor(Math.max(bb.min.z, Z0) / C); j <= Math.floor(Math.min(bb.max.z, Z1) / C); j++) { const k = i + ',' + j; (grid.get(k) || grid.set(k, []).get(k)).push(o); } });
+    const bad = new Map(); let ok3 = 0, okMap = 0, n3 = 0;
+    for (const [x, z, w, dry] of pts) {
+      let w3 = true;
+      if (!dry) { n3++; rc.set(V.set(x, 400, z), dn); rc.far = 900; w3 = false;
+        for (const h of rc.intersectObjects(grid.get(Math.floor(x / C) + ',' + Math.floor(z / C)) || [], false)) { const o = h.object, m = Array.isArray(o.material) ? o.material[h.face ? h.face.materialIndex : 0] : o.material; if (m && m.userData && m.userData.water) { w3 = true; break; } }
+        if (w3) ok3++; }
+      const wm = !g || isW(x, z); if (wm) okMap++;
+      if (!w3 || !wm) { const key = w.id; const b = bad.get(key) || { name: w.n || ('водоём OSM ' + w.id), kind: w.k, m2: w.a, where: [], pts: 0, x: r1(x), z: r1(z) }; b.pts++; if (!w3 && !b.where.includes('3D')) b.where.push('3D'); if (!wm && !b.where.includes('карта')) b.where.push('карта'); bad.set(key, b); }
+    }
+    for (const b of bad.values()) add('water_bodies', Object.assign(b, { why: 'нет воды (' + b.where.join(', ') + ')' }));
+    info.water_bodies = { bodies: W.length, points: pts.length, ok3d: ok3 + '/' + n3, okMap: okMap + '/' + pts.length };
+    if (pts.length < 60) add('test_broken', { step: 'water_bodies', error: 'мало точек на воде: ' + pts.length });
+  });
+  /* ---- flagpoles: флагштоки стоять там, де в OSM (man_made=flagpole, D.flags з tools/flags.py). 26.12 owl «И флагшток ты не там поставил»: 101-метровий
+     стояв за ручною точкою за 89 м від центру круглої площадки у сквері біля Сергіївського майдану. Знахідка: нема даних; великий флагшток далі 1 м від своєї точки OSM;
+     звичайний флагшток з даних не поставлено (нема щогли в межах 0,6 м або вона не на землі / не на даху). ---- */
+  /* ---- wires_thin: проводи контактної мережі (тролейбус і трамвай) — не товсті лінії (owl 26.12). Лінія WebGL = 1 піксель буфера; на телефоні буфер менший
+     за екран, тож провід був 2–4 фізичні пікселі й однаковий удалині. Кожна LineSegments мережі має матеріал wireMat (непрозорість = частка пікселя справжнього
+     проводу 2 см): блідий удалині (≤0,3 на 60 м), темний зблизька (≥0,8 на 5 м), не зникає (≥0,14 на 400 м). Консолі тролейбусних опор ≤ 8 см. ---- */
+  /* ===== Зебри по всьому місту (owl 26.12: «брусок» на брусчатці майдану Свободи, рвана зебра на Сумській біля Грабовського):
+     смуги з рівним кроком ~1 м (не 8 смуг на кожен відрізок лінії), жодна смуга не під асфальтом (surfY — справжнє покриття під нею; проби на 1,2 м від центру смуги — кінці смуги біля бордюру впираються в його сходинку), старої текстури зебри немає ===== */
+  step('zebra', () => {
+    const ZB = window.__ZEBRA; if (!ZB || !ZB.length) { add('test_broken', { step: 'zebra', error: 'нема window.__ZEBRA (смуги переходів)' }); return; }
+    if (typeof window.surfY !== 'function') { add('test_broken', { step: 'zebra', error: 'нема surfY' }); return; }
+    const zs = []; G.scene.traverse(o => { if (o.isMesh && o.userData.zebra) zs.push(o);
+      const m = o.material; if (o.isMesh && m && m.map && m.map.image && m.map.image.width === 128 && m.map.image.height === 64 && o.renderOrder === 2) add('zebra', { why: 'стара зебра текстурою (8 смуг на відрізок)', x: r1(o.geometry.boundingSphere ? o.geometry.boundingSphere.center.x : 0), z: r1(o.geometry.boundingSphere ? o.geometry.boundingSphere.center.z : 0) }); });
+    if (!zs.length) { add('test_broken', { step: 'zebra', error: 'нема мешів зебри (userData.zebra)' }); return; }
+    const rc = new THREE.Raycaster(), dn = new THREE.Vector3(0, -1, 0); let n = 0, low = 0, gap = 0; const seen = new Set();
+    for (const st of ZB) { for (let i = 1; i < st.length; i++) { const d = Math.hypot(st[i][0] - st[i - 1][0], st[i][1] - st[i - 1][1]); if ((d < .6 || d > 1.2) && gap++ < 15) add('zebra', { why: `смуги зебри з нерівним кроком: ${r1(d)} м`, x: r1(st[i][0]), z: r1(st[i][1]) }); }
+      for (const [x, z, ux, uz] of st) for (const t of [-1.2, 0, 1.2]) { const px = x - uz * t, pz = z + ux * t, sy = surfY(px, pz); if (sy == null) continue; rc.set(new THREE.Vector3(px, sy + 2, pz), dn); rc.far = 4; const h = rc.intersectObjects(zs, false)[0]; n++;
+        if (!h) continue; const k = Math.round(x / 20) + ',' + Math.round(z / 20); if (h.point.y < sy - .003 && !seen.has(k)) { seen.add(k); low++; if (low <= 20) add('zebra', { why: `асфальт проходить крізь смугу зебри на ${((sy - h.point.y) * 100).toFixed(1)} см`, x: r1(px), z: r1(pz) }); } } }
+    info.zebra = { crossings: ZB.length, stripes: ZB.reduce((a, s) => a + s.length, 0), probes: n, low, gap };
+  });
+  // меморіальні дошки й мурали з OSM — не статуї посеред тротуару (owl 26.12, Сумська: «Літературній стометрівці» — дошка на стіні, а гра ставила чорну фігуру на постаменті)
+  /* Двобічна площина з написом/прапором = лице + зворот (04-build «написи не дзеркалять»). Зворот має лежати точно на лиці: якщо геометрія зсунута від центру (прапор щогли), поворот на 180° переносив зворот на інший бік (27.12) */
+  step('flip_pairs', () => {
+    const by = new Map(); scene.traverse(o => by.set(o.uuid, o)); let n = 0; const A = new THREE.Box3(), B = new THREE.Box3(), ca = new THREE.Vector3(), cb = new THREE.Vector3();
+    scene.traverse(b => { const id = b.userData && b.userData.flipOf; if (!id) return; const o = by.get(id); if (!o) return; n++;
+      o.updateMatrixWorld(true); b.updateMatrixWorld(true); A.setFromObject(o).getCenter(ca); B.setFromObject(b).getCenter(cb); const d = ca.distanceTo(cb);
+      if (d > 0.1) add('flip_pairs', { what: o.name || 'площина', d_m: r1(d), x: r1(ca.x), z: r1(ca.z) }); });
+    info.flip_pairs = n;
+  });
+  step('art_kind', () => {
+    const A = D.pts.filter(p => p.t === 'art' && p.n); if (!A.length) { add('test_broken', { step: 'art_kind', error: 'нема точок art' }); return; }
+    const withK = A.filter(p => p.k).length; info.art_kind = { art: A.length, withK, plaques: (window.__PLAQ || []).length };
+    if (withK < A.length * .8) add('art_kind', { why: 'у city.json нема виду пам\'ятника (k) для ' + (A.length - withK) + ' з ' + A.length + ': запусти tools/art.py', x: 0, z: 0 });
+    const statues = []; scene.traverse(o => { if (o.isMesh && o.geometry.type === 'BoxGeometry' && Math.abs(o.scale.x - 1.6) < .01 && Math.abs(o.scale.y - 1.4) < .01 && o.material.color && o.material.color.getHex() === 0x6a7078) statues.push(o); });
+    for (const p of A) { if (p.k !== 'plaque' && p.k !== 'mural') continue;
+      const st = statues.find(o => Math.hypot(o.position.x - p.x, o.position.z - p.z) < .5);
+      if (st) add('art_kind', { why: (p.k === 'plaque' ? 'меморіальна дошка' : 'мурал') + ' стоїть статуєю на постаменті', n: p.n, x: p.x, z: p.z }); }
+    for (const q of window.__PLAQ || []) { const w = wallNear(q[2], q[3], .3, 3);
+      if (!w) add('art_kind', { why: 'дошка не на стіні будинку', x: q[2], z: q[3] }); }
+  });
+
+  // світлофор ззаду темний: білий контрастний щит був видний зі спини — білі прямокутники над дорогою (owl 26.12, Сумська)
+  step('signal_back', () => {
+    const G = []; scene.traverse(o => { if (o.isGroup && o.userData.sig) G.push(o); });
+    if (!G.length) { add('test_broken', { step: 'signal_back', error: 'нема груп світлофорів (userData.sig)' }); return; }
+    const rc = new THREE.Raycaster(), V = new THREE.Vector3(), F = new THREE.Vector3(), Q = new THREE.Quaternion(); let n = 0, bad = 0;
+    for (const g of G) { g.updateMatrixWorld(true); g.getWorldQuaternion(Q); F.set(0, 0, 1).applyQuaternion(Q);
+      for (const h of g.children) { if (!h.isMesh || Math.abs(h.scale.x - .34) > .01 || Math.abs(h.scale.y - 1.05) > .01) continue; n++;
+        h.getWorldPosition(V); for (const dy of [-.5, 0, .5]) { const o = V.clone().addScaledVector(F, -3); o.y += dy; rc.set(o, F); rc.far = 3.2;
+          const hit = rc.intersectObjects(g.children, false)[0]; if (!hit) continue; const c = hit.object.material.color; const L = c ? .3 * c.r + .59 * c.g + .11 * c.b : 0;
+          if (L > .4) { bad++; if (bad <= 10) add('signal_back', { why: 'світлофор ззаду світлий (щит видно зі спини)', x: +V.x.toFixed(1), z: +V.z.toFixed(1), y: +V.y.toFixed(1) }); break; } } } }
+    info.signal_back = { groups: G.length, heads: n, bad };
+  });
+
+  // скатний дах не виходить за контур будинку: у Г/П-подібних будинків «намет» до центру лягав скатом через двір і вулицю (owl 26.12, Сумська: темна площина над головою)
+  step('roof_inside', () => {
+    const M = []; scene.traverse(o => { if (o.isMesh && o.userData.roof) M.push(o); });
+    if (!M.length) { add('test_broken', { step: 'roof_inside', error: 'нема мешів дахів (userData.roof)' }); return; }
+    const BG = new Map(); for (const b of D.b) { if (!b.p || b.p.length < 3) continue; let x1 = 1e9, x2 = -1e9, z1 = 1e9, z2 = -1e9; for (const q of b.p) { x1 = Math.min(x1, q[0]); x2 = Math.max(x2, q[0]); z1 = Math.min(z1, q[1]); z2 = Math.max(z2, q[1]); } const o = { p: b.p, x1, x2, z1, z2 };
+      for (let ci = Math.floor((x1 - 3) / 20); ci <= Math.floor((x2 + 3) / 20); ci++) for (let cj = Math.floor((z1 - 3) / 20); cj <= Math.floor((z2 + 3) / 20); cj++) { const k = ci + ',' + cj; (BG.get(k) || BG.set(k, []).get(k)).push(o); } }
+    const cell = (x, z) => BG.get(Math.floor(x / 20) + ',' + Math.floor(z / 20)) || [];
+    const near = (x, z) => { const c = cell(x, z); for (const o of c) if (x >= o.x1 && x <= o.x2 && z >= o.z1 && z <= o.z2 && pip(x, z, o.p)) return 0;
+      let bd = 1e9; for (const o of c) { if (x < o.x1 - 2 || x > o.x2 + 2 || z < o.z1 - 2 || z > o.z2 + 2) continue; for (let i = 0, j = o.p.length - 1; i < o.p.length; j = i++) { const d = segD(x, z, o.p[j][0], o.p[j][1], o.p[i][0], o.p[i][1])[0]; if (d < bd) bd = d; } } return bd; };
+    let n = 0, bad = 0; const seen = new Set();
+    for (const m of M) { const P = m.geometry.attributes.position.array; for (let i = 0; i < P.length; i += 9) { n++;
+      const x = (P[i] + P[i + 3] + P[i + 6]) / 3, z = (P[i + 2] + P[i + 5] + P[i + 8]) / 3; if (!isFinite(x) || !isFinite(z)) continue; const d = near(x, z);
+      if (d > 1.2) { bad++; const k = Math.floor(x / 20) + ',' + Math.floor(z / 20); if (!seen.has(k) && seen.size < 20) { seen.add(k); add('roof_inside', { why: 'скат даху за межами будинку на ' + d.toFixed(1) + ' м', x: +x.toFixed(1), z: +z.toFixed(1) }); } } } }
+    info.roof_inside = { meshes: M.length, tris: n, bad, hips: window.__ROOFN || 0, fixed: window.__ROOFFIX || 0, flat: window.__ROOFSKIP || 0 };
+  });
+
+  step('wires_thin', () => {
+    const ls = []; scene.traverse(o => { if (o.isLineSegments && o.userData.dr && (o.userData.trollNet || o.userData.tramNet)) ls.push(o); });
+    if (ls.length < 2) add('test_broken', { step: 'wires_thin', error: 'не знайдено ліній контактної мережі (' + ls.length + ')' });
+    for (const o of ls) if (!o.material.userData.wire) add('wires_thin', { what: o.userData.trollNet ? 'тролейбус' : 'трамвай', where: 'провід без wireMat — товста лінія' });
+    const A = window.__wireAlpha; if (!A) add('test_broken', { step: 'wires_thin', error: 'нема __wireAlpha' });
+    else { const a5 = A(5), a60 = A(60), a400 = A(400); info.wires_thin = { a5: +a5.toFixed(2), a60: +a60.toFixed(2), a400: +a400.toFixed(2) };
+      if (a5 < 0.8 || a60 > 0.3 || a400 < 0.14) add('wires_thin', { where: 'непрозорість проводу за відстанню', a5, a60, a400 }); }
+  });
+
+  step('flagpoles', () => {
+    const F = D.flags; if (!F || !F.length) { add('flagpoles', { why: 'нет флагштоков из OSM (D.flags): после osm2json запусти tools/water.py и tools/flags.py', x: 0, z: 0 }); return; }
+    const big = F.find(f => (f.h || 0) >= 50), G = window.__FLAG;
+    if (big && !G) add('flagpoles', { why: 'нет флагштока 101 м', x: big.x, z: big.z });
+    else if (big && Math.hypot(G.x - big.x, G.z - big.z) > 1) add('flagpoles', { why: 'флагшток 101 м не на своём месте: ' + Math.hypot(G.x - big.x, G.z - big.z).toFixed(1) + ' м от точки OSM', x: G.x, z: G.z });
+    const L = window.__FLAGS || [], rc = new THREE.Raycaster(); rc.camera = __game.cam; let n = 0; // Sprite (хмарка розмови, дим) без камери валить raycast
+    for (const f of F) { if ((f.h || 0) >= 50) continue; n++; const q = L.find(o => Math.hypot(o.x - f.x, o.z - f.z) < .6);
+      if (!q) { add('flagpoles', { why: 'флагшток из OSM не поставлен', id: f.id, x: f.x, z: f.z }); continue; }
+      rc.set(new THREE.Vector3(f.x + .02, q.y0 + q.h + 5, f.z + .02), new THREE.Vector3(0, -1, 0)); rc.far = q.h + 6;
+      const hit = rc.intersectObjects(scene.children, true).find(i => /Флагшток/.test(i.object.name || '') || /Флагшток/.test((i.object.parent && i.object.parent.name) || ''));
+      if (!hit) add('flagpoles', { why: 'на месте флагштока из OSM нет мачты', id: f.id, x: f.x, z: f.z });
+      if (!f.roof && Math.abs(q.y0 - TH(f.x, f.z)) > .5) add('flagpoles', { why: 'флагшток висит или утоплен: ' + (q.y0 - TH(f.x, f.z)).toFixed(2) + ' м', id: f.id, x: f.x, z: f.z }); }
+    info.flagpoles = { osm: F.length, small: n, big: big ? big.id : null };
   });
   /* ---- fill_on_sidewalk: асфальтова латка «між дорогами» (D.fill) не лежить на тротуарі однієї вулиці (нічний обхід 24.12, Клочківська (−98,6, 1022,2):
      «тёмный скошенный скат на тротуаре», 9 клітинок 2×2 м на тротуарі біля бордюру). Знахідка — клітинка в смузі до 4 м від проїжджої частини, з якої

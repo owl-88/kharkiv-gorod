@@ -468,14 +468,16 @@ function moveCar(c,dt){if(c===inCar&&c.drv&&c.drv.visible)c.drv.visible=false;co
 // ================= КАРТА =================
 const mini=$('mini').getContext('2d');let BMP=null;
 function bakeMap(){const X0=BX1-10,Z0=BZ1-10,WW=BX2-BX1+20,HH=BZ2-BZ1+20;/* iOS Safari: полотно не більше ~16,7 Мпікс — інакше порожнє або виняток */const s=Math.min(2.2,Math.sqrt((MOB?9e6:15e6)/(WW*HH)));const c=document.createElement('canvas');c.width=Math.ceil(WW*s);c.height=Math.ceil(HH*s);const g=c.getContext('2d');g.scale(s,s);g.translate(-X0,-Z0);g.fillStyle='#e4e7ea';g.fillRect(X0,Z0,WW,HH);
- const path=p=>{g.beginPath();p.forEach(([x,z],i)=>i?g.lineTo(x,z):g.moveTo(x,z))};const poly=(p,f)=>{path(p);g.closePath();g.fillStyle=f;g.fill()};
- for(const a of D.areas){const col={park:'#c3dcb6',grass:'#b8d6a8',wood:'#9fc893',plaza:'#d3d6da',square:'#cfd2d6',sett:'#c9ccd1',water:'#8fc4e4',parking:'#c9cdd1',pitch:'#acd0a6',flower:'#d6c6e0',monument:'#a9a9a9'}[a.t];if(col)poly(a.p,col)}
- /* русло Лопані: OSM-полігон води обривається на z≈1233, далі вода добудована між набережними (03 rvExtend) — на мапі теж вода до краю (owl 23.12 «Русло почему-то закончилось») */if(typeof RV!=='undefined'&&RV&&RV.p)poly(RV.p,'#8fc4e4');
+ const path=p=>{g.beginPath();p.forEach(([x,z],i)=>i?g.lineTo(x,z):g.moveTo(x,z))};const poly=(p,f,h)=>{path(p);g.closePath();for(const q of h||[]){q.forEach(([x,z],i)=>i?g.lineTo(x,z):g.moveTo(x,z));g.closePath()}g.fillStyle=f;g.fill('evenodd')};
+ /* вода — після парків і площ: інакше ставок чи фонтан у сквері зафарбовано зеленим (owl 26.12, тест water_bodies) */for(const a of [...D.areas.filter(a=>a.t!=='water'),...D.areas.filter(a=>a.t==='water')]){const col={park:'#c3dcb6',grass:'#b8d6a8',wood:'#9fc893',plaza:'#d3d6da',square:'#cfd2d6',sett:'#c9ccd1',water:'#8fc4e4',parking:'#c9cdd1',pitch:'#acd0a6',flower:'#d6c6e0',monument:'#a9a9a9'}[a.t];if(col)poly(a.p,col,a.hl)}
+ /* русло Лопані: OSM-полігон води обривається на z≈1233, далі вода добудована між набережними (03 rvExtend) — на мапі теж вода до краю (owl 23.12 «Русло почему-то закончилось») */if(typeof RVS!=='undefined')for(const r of RVS)poly(r.p,'#8fc4e4');
  g.lineCap='round';g.lineJoin='round';for(const p of D.paths){g.strokeStyle='#f6f3ea';g.lineWidth=p.t==='pedestrian'?6:2.4;path(p.p);g.stroke()}
  const RW=r=>Math.max(6,r.w*1.15);for(const r of D.roads){g.strokeStyle='#9aa1a8';g.lineWidth=RW(r)+2.5;path(r.p);g.stroke()}
  for(const r of D.roads){g.strokeStyle=r.t==='primary'||r.t==='secondary'?'#fff3c4':'#ffffff';g.lineWidth=RW(r);path(r.p);g.stroke()}
  for(const r of D.rails){g.strokeStyle='rgba(90,90,100,.6)';g.lineWidth=1.2;g.setLineDash([3,3]);path(r);g.stroke();g.setLineDash([])}
  for(const o of POLYS){if(o.tree||o.name==='car'||o.name==='stop'||o.name==='fountain')continue;poly(o.p,'#bfae94')}g.strokeStyle='#8f7c63';g.lineWidth=.7;for(const o of POLYS){if(o.tree||o.name==='car'||o.name==='stop'||o.name==='fountain')continue;path(o.p);g.closePath();g.stroke()}
+ /* ставки й фонтани — ще раз поверх доріжок і колізій (чаша, каскад, бортики фонтанів давали коричневу пляму замість води; тест water_bodies, 26.12). Річки (rv) — ні: по них мости */
+ for(const a of D.areas)if(a.t==='water'&&!a.rv)poly(a.p,'#8fc4e4',a.hl);for(const p of D.mapWater||[])poly(p,'#8fc4e4');
  BMP={c,s,X0,Z0,WW,HH}}
 window.__bmp=()=>{if(!BMP)bakeMap();return BMP};/* для автотесту river_map */
 function drawMini(tp){const g=mini,s=1.35,c=190;g.save();g.clearRect(0,0,380,380);g.beginPath();g.arc(c,c,c,0,7);g.clip();g.fillStyle='#e8ecef';g.fillRect(0,0,380,380);

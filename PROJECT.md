@@ -44,6 +44,9 @@ for-gemini/         — старый экспорт кода частями (н�
 | `lake.py` | каскадное озеро в саду Шевченко → `D.lake` |
 | `zoo.py` | зоопарк |
 | `signs.py` | дорожные знаки OSM → `D.sig` |
+| `water.py` | реки и водоёмы OSM (кеш /map) → вода и русла в `city.json`. `python3 tools/water.py src/city.json [кеш]` |
+| `flags.py` | флагштоки OSM → `D.flags` (после water.py, тот же кеш) |
+| `art.py` | вид памятника OSM (доска, мурал, бюст, стела, статуя) → поле `k` у точек `art` (после osm2json) |
 | `routes.py` | маршруты автобусов/троллейбусов OSM → `D.routes`. `python3 tools/routes.py map.osm src/city.json` |
 | `flatpad.py` | (не используется) выравнивание DTM под «Никольским» |
 | `test/t_sq.py` | скриншоты в headless Chrome: `python3 t_sq.py "имя|x,z|[cx,cy,cz,tx,ty,tz]"` (TH(x,z) — высота земли). Env `PRE` — JS до съёмки |

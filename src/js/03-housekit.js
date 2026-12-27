@@ -163,7 +163,9 @@ function curb3D(list){const pos=[];const CQ=window.__curbQ=[];/* верх кож
  for(const gg of drapeGeo(g,6)){gg.computeVertexNormals();const m=new THREE.Mesh(gg,M_curb);m.receiveShadow=true;m.userData.dr=1;m.userData.curb=1;scene.add(m)}}
 /* up: грані лицем угору. Без нього трикутники дивляться вниз і з DoubleSide Lambert світить їх як зворотні — лише розсіяне світло, без сонця й тіней (через це газони були майже чорні, 22.12). Газонам up=1; іншим поверхням поки як було (знахідка в tools/test/findings-trees.md) */
 /* плоскі покриття лицем угору (23.12, owl «площади, парковки и вода почти чёрные»): раніше грані дивилися вниз, а нормаль — угору, і DoubleSide Lambert/Phong світив їх як зворотні — лише розсіяне світло від землі, без сонця й тіней. up=-1 — стара (вниз) орієнтація */
-function flat(polys,y,m2,uvScale,uvf,up){const geos=[];const pos=[],uv=[],idx=[];let n=0;for(const p of polys){if(p.length<3)continue;const s=new THREE.Shape(p.map(([x,z])=>new THREE.Vector2(x,-z)));const g=new THREE.ShapeGeometry(s);const a=g.attributes.position.array;const ix=g.index?g.index.array:null;
+/* фігура з полігона [[x,z]…]; p.hl — острівці (дірки), напр. ставки зоопарку */
+function shp(p){const s=new THREE.Shape(p.map(([x,z])=>new THREE.Vector2(x,-z)));for(const h of p.hl||[])s.holes.push(new THREE.Path(h.map(([x,z])=>new THREE.Vector2(x,-z))));return s}
+function flat(polys,y,m2,uvScale,uvf,up){const geos=[];const pos=[],uv=[],idx=[];let n=0;for(const p of polys){if(p.length<3)continue;const s=shp(p);const g=new THREE.ShapeGeometry(s);const a=g.attributes.position.array;const ix=g.index?g.index.array:null;
   for(let i=0;i<a.length;i+=3){pos.push(a[i],y,-a[i+1]);if(uvf)uv.push(...uvf(a[i],-a[i+1]));else uv.push(a[i]/uvScale,-a[i+1]/uvScale)}if(ix)for(let i=0;i<ix.length;i+=3)if(up!==-1)idx.push(ix[i]+n,ix[i+1]+n,ix[i+2]+n);else idx.push(ix[i]+n,ix[i+2]+n,ix[i+1]+n);n+=a.length/3}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('normal',new THREE.Float32BufferAttribute(new Float32Array(pos.length).map((v,i)=>i%3===1?1:0),3));g.setIndex(idx);
  m2.side=THREE.DoubleSide;let m0=null;for(const gg of drapeGeo(g,7)){const m=new THREE.Mesh(gg,m2);m.receiveShadow=m2!==M_plain;m.userData.dr=1;m.userData.ly=y;scene.add(m);m0=m0||m}return m0}
@@ -328,17 +330,26 @@ function buildTerrain(){if(HG){// рельеф земли — сетка по к
    const f=.625,W=Math.round((gx1-gx0)/f)+1,H=Math.round((gz1-gz0)/f)+1,ps=new Float32Array(W*H*3),us=new Float32Array(W*H*2);for(let j=0;j<H;j++)for(let i=0;i<W;i++){const k=j*W+i,x=gx0+i*(gx1-gx0)/(W-1),z=gz0+j*(gz1-gz0)/(H-1);ps[k*3]=x;ps[k*3+1]=TH(x,z)-.03;ps[k*3+2]=z;us[k*2]=x/10;us[k*2+1]=-z/10}
    const ix=[];for(let j=0;j<H-1;j++)for(let i=0;i<W-1;i++){const a=j*W+i,b=a+1,c=a+W,d=c+1;ix.push(a,c,b,b,c,d)}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(ps,3));g.setAttribute('uv',new THREE.BufferAttribute(us,2));g.setIndex(ix);g.computeVertexNormals();const m=new THREE.Mesh(g,tm);m.receiveShadow=true;m.userData.dr=1;m.userData.ly=-1;scene.add(m)}}}
 // ===== річка Лопань: русло з бетонними стінками набережних, лід/вода ~3,5 м нижче берега; Бурсацький міст (OSM 38108623) — настил, гранітна опора посередині, парапети з гранітними стовпчиками й чавунними перилами (форма — за фото Лопанського мосту, uk.wikipedia, від користувача) =====
-let RV=null;
-function initRiver(){if(!HG||!D.areas)return;let best=null,ba=0;for(const a of D.areas){if(a.t!=='water'||a.p.length<20)continue;const A=Math.abs(a.p.reduce((s,q,i)=>{const n=a.p[(i+1)%a.p.length];return s+q[0]*n[1]-n[0]*q[1]},0))/2;if(A>ba){ba=A;best=a}}if(!best||ba<20000)return;
- const XC=(D.bx?D.bx[0]:-500)-30,P=best.p,o=[];for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length],ia=a[0]>=XC,ib=b[0]>=XC;if(ia)o.push([a[0],a[1],0]);if(ia!==ib){const t=(XC-a[0])/(b[0]-a[0]);o.push([XC,a[1]+(b[1]-a[1])*t,1])}}if(o.length<3)return;
+let RV=null,RVS=[];
+/* річки з набережними: Лопань (найбільша) і Харків (tools/water.py, rv=1). Раніше річка була одна (RV) — полігон Харкова не потрапив у дані, русло стояло без води (owl 26.12) */
+function initRiver(){if(!HG||!D.areas)return;const PA=a=>Math.abs(a.p.reduce((s,q,i)=>{const n=a.p[(i+1)%a.p.length];return s+q[0]*n[1]-n[0]*q[1]},0))/2;
+ const rs=D.areas.filter(a=>a.t==='water'&&!a.cov&&a.p.length>=20&&(a.rv||PA(a)>=20000)).sort((a,b)=>PA(b)-PA(a));
+ for(const a of rs){const r=initRiver1(a);if(r)RVS.push(r)}RV=RVS[0]||null;window.__RV=RV;window.__RVS=RVS}
+function initRiver1(best){const lop=!RVS.length;
+ const XC=(D.bx?D.bx[0]:-500)-30,P=best.p,o=[];
+ if(lop){for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length],ia=a[0]>=XC,ib=b[0]>=XC;if(ia)o.push([a[0],a[1],0]);if(ia!==ib){const t=(XC-a[0])/(b[0]-a[0]);o.push([XC,a[1]+(b[1]-a[1])*t,1])}}}
+ else{/* інші річки tools/water.py уже обрізав по межах карти +30 м: ребро по цій рамці — «зріз» без стінок */const E=[(D.bx?D.bx[0]:-500)-30,(D.bz?D.bz[0]:-500)-30,(D.bx?D.bx[1]:500)+30,(D.bz?D.bz[1]:500)+30],on=(x,z)=>Math.abs(x-E[0])<.1||Math.abs(x-E[2])<.1||Math.abs(z-E[1])<.1||Math.abs(z-E[3])<.1;for(const q of P)o.push([q[0],q[1],on(q[0],q[1])?1:0])}
+ if(o.length<3)return null;
  // OSM-полігон Лопані обривається на z≈1233, далі русло йде між гранітними огорожами набережних (fen) до краю карти: добудовуємо воду між ними
- rvExtend(o);
+ if(lop)rvExtend(o);
  const p=o.map(q=>[q[0],q[1]]),cl=o.map(q=>q[2]);let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9;for(const[x,z]of p){x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z)}
  // береги вздовж контуру (щільніше, крок ≤4 м) і їх висоти
  const S=[];for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length];if(cl[i]&&cl[(i+1)%p.length])continue;const L=Math.hypot(b[0]-a[0],b[1]-a[1]),k=Math.max(1,Math.ceil(L/4));for(let t=0;t<k;t++){const x=a[0]+(b[0]-a[0])*t/k,z=a[1]+(b[1]-a[1])*t/k;S.push([x,z,THo(x,z)])}}
  // мости: Бурсацький (38108623) і Соборний узвіз (537304484); настил — смуга zl..zr уздовж осі з нахилом k (dz/dx)
- const BRS=[];for(const[id,zl,zr]of[['38108623',1096.3,1120.0],['537304484',1440.6,1458.4]]){const br=D.roads.find(r=>String(r.id)===id);if(!br)continue;const[A,B]=br.p;const k=(B[1]-A[1])/(B[0]-A[0]||1),xc=(A[0]+B[0])/2,zc=(A[1]+B[1])/2;BRS.push({id,A,B,zl,zr,k,xc,zc:(zl+zr)/2,dz:zc-(zl+zr)/2})}
- RV={a:best,p,cl,S,bb:[x0-1,z0-1,x1+1,z1+1],BR:BRS[0]||null,BRS,dep:3.5};window.__RV=RV}
+ const BRS=[];if(lop)for(const[id,zl,zr]of[['38108623',1096.3,1120.0],['537304484',1440.6,1458.4]]){const br=D.roads.find(r=>String(r.id)===id);if(!br)continue;const[A,B]=br.p;const k=(B[1]-A[1])/(B[0]-A[0]||1),xc=(A[0]+B[0])/2,zc=(A[1]+B[1])/2;BRS.push({id,A,B,zl,zr,k,xc,zc:(zl+zr)/2,dz:zc-(zl+zr)/2})}
+ return{a:best,p,cl,S,bb:[x0-1,z0-1,x1+1,z1+1],BR:BRS[0]||null,BRS,dep:3.5,lop}}
+function rvIn(x,z){for(const r of RVS)if(x>r.bb[0]&&x<r.bb[2]&&z>r.bb[1]&&z<r.bb[3]&&pip(x,z,r.p))return r;return null}
+function rvNear(x,z){let b=RV,bd=1e18;for(const r of RVS){const cx=Math.max(r.bb[0],Math.min(r.bb[2],x)),cz=Math.max(r.bb[1],Math.min(r.bb[3],z)),d=(cx-x)**2+(cz-z)**2;if(d<bd){bd=d;b=r}}return b}
 // русло Лопані між огорожами набережних: схід 414791075 → 1347327360, захід 414791077 → 1347115243; вода на 3 м (захід) / 4 м (схід, за мостом) всередині від огорожі; до мосту на сході — край смуги газону
 function rvExtend(o){const F=id=>{const f=(D.fen||[]).find(q=>String(q.id)===id);return f?f.p:null};const e1=F('414791075'),e2=F('1347327360'),w1=F('414791077'),w2=F('1347115243');if(!e1||!e2||!w1||!w2)return;
  let k=-1;for(let i=0;i<o.length;i++){const a=o[i],b=o[(i+1)%o.length];if(a[1]>1220&&b[1]>1220&&a[0]>-215&&a[0]<-200&&b[0]<-240&&b[0]>-260){k=i;break}}if(k<0)return;
@@ -356,24 +367,46 @@ function rvExtend(o){const F=id=>{const f=(D.fen||[]).find(q=>String(q.id)===id)
  // край карти — «зріз» без стінок
  east[east.length-1][2]=1;west[0][2]=1;
  o.splice(k+1,0,...east,...west)}
-function rvLvl(x,z){let s=0,w=0;for(const q of RV.S){const d=(q[0]-x)**2+(q[1]-z)**2+1;const k=1/(d*d);s+=q[2]*k;w+=k}return s/w-RV.dep}
-function rvOnBridge(x,z){if(!RV||!RV.BRS)return false;for(const b of RV.BRS){const d=b.k*(x-b.xc);if(z>b.zl+d-.3&&z<b.zr+d+.3&&x>Math.min(b.A[0],b.B[0])-1&&x<Math.max(b.A[0],b.B[0])+1)return true}return false}
-function rvMask(){const[x0,z0,x1,z1]=RV.bb,W=512,H=2048;const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,W,H);g.fillStyle='#fff';g.beginPath();RV.p.forEach(([x,z],i)=>{const u=(x-x0)/(x1-x0)*W,v=(z-z0)/(z1-z0)*H;i?g.lineTo(u,v):g.moveTo(u,v)});g.closePath();g.fill();
+function rvLvl(x,z,r){r=r||rvNear(x,z);let s=0,w=0;for(const q of r.S){const d=(q[0]-x)**2+(q[1]-z)**2+1;const k=1/(d*d);s+=q[2]*k;w+=k}return s/w-r.dep}
+function rvOnBridge(x,z){for(const R of RVS)for(const b of R.BRS){if(b.ln){const dx=b.B[0]-b.A[0],dz=b.B[1]-b.A[1],L=dx*dx+dz*dz||1,t=Math.max(0,Math.min(1,((x-b.A[0])*dx+(z-b.A[1])*dz)/L));if(Math.hypot(b.A[0]+dx*t-x,b.A[1]+dz*t-z)<b.w/2+.3)return true;continue}const d=b.k*(x-b.xc);if(z>b.zl+d-.3&&z<b.zr+d+.3&&x>Math.min(b.A[0],b.B[0])-1&&x<Math.max(b.A[0],b.B[0])+1)return true}return false}
+function rvMask(R){const[x0,z0,x1,z1]=R.bb,ar=(x1-x0)/(z1-z0),W=R===RV?512:Math.min(2048,Math.round(1024*Math.sqrt(ar))),H=R===RV?2048:Math.min(2048,Math.round(1024/Math.sqrt(ar)));const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,W,H);g.fillStyle='#fff';g.beginPath();R.p.forEach(([x,z],i)=>{const u=(x-x0)/(x1-x0)*W,v=(z-z0)/(z1-z0)*H;i?g.lineTo(u,v):g.moveTo(u,v)});g.closePath();g.fill();
  const t=new THREE.CanvasTexture(c);t.generateMipmaps=false;t.minFilter=t.magFilter=THREE.LinearFilter;return t}
-function rvPatch(tm){if(!RV)return;const U={rvM:{value:rvMask()},rvO:{value:new THREE.Vector2(RV.bb[0],RV.bb[1])},rvS:{value:new THREE.Vector2(RV.bb[2]-RV.bb[0],RV.bb[3]-RV.bb[1])}};const prev=tm.onBeforeCompile;
+function rvPatch(tm){if(!RVS.length)return;const U={};let dec='',body='';RVS.forEach((R,i)=>{U['rvM'+i]={value:rvMask(R)};U['rvO'+i]={value:new THREE.Vector2(R.bb[0],R.bb[1])};U['rvS'+i]={value:new THREE.Vector2(R.bb[2]-R.bb[0],R.bb[3]-R.bb[1])};dec+=`uniform sampler2D rvM${i};uniform vec2 rvO${i},rvS${i};`;body+=`{vec2 r=(vWP.xz-rvO${i})/rvS${i};if(r.x>0.&&r.y>0.&&r.x<1.&&r.y<1.&&texture2D(rvM${i},vec2(r.x,1.-r.y)).r>.5)discard;}`});const prev=tm.onBeforeCompile;
  tm.onBeforeCompile=sh=>{if(prev)prev(sh);Object.assign(sh.uniforms,U);if(!/varying vec3 vWP/.test(sh.vertexShader)){sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWP;').replace('#include <project_vertex>','#include <project_vertex>\nvWP=(modelMatrix*vec4(transformed,1.)).xyz;');sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWP;')}
-  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D rvM;uniform vec2 rvO,rvS;').replace('void main() {','void main() {\n{vec2 r=(vWP.xz-rvO)/rvS;if(r.x>0.&&r.y>0.&&r.x<1.&&r.y<1.&&texture2D(rvM,vec2(r.x,1.-r.y)).r>.5)discard;}')};tm.customProgramCacheKey=()=>'rv'}
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\n'+dec).replace('void main() {','void main() {\n'+body)};tm.customProgramCacheKey=()=>'rv'+RVS.length}
 // вода: улітку — темна гладь з відблиском неба (scene.environment) і дрібною брижею; узимку — лід зі снігом латками
-let WTM=null;function waterMat(){if(WTM)return WTM;if(WINTER){const t=canvasTex(256,256,(g,w,h)=>{g.fillStyle='#b9cbd3';g.fillRect(0,0,w,h);const R=mulberry(7);for(let i=0;i<70;i++){const x=R()*w,y=R()*h,r=10+R()*40;const gr=g.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,'rgba(246,248,250,.95)');gr.addColorStop(1,'rgba(246,248,250,0)');g.fillStyle=gr;g.fillRect(x-r,y-r,2*r,2*r)}g.strokeStyle='rgba(120,145,158,.35)';g.lineWidth=1;for(let i=0;i<14;i++){g.beginPath();let x=R()*w,y=R()*h;g.moveTo(x,y);for(let k=0;k<5;k++){x+=(R()-.5)*60;y+=(R()-.5)*60;g.lineTo(x,y)}g.stroke()}});t.wrapS=t.wrapT=THREE.RepeatWrapping;
+let WTM=null;function waterMat(){if(WTM)return WTM;if(WINTER){const t=canvasTex(256,256,(g,w,h)=>{/* лід темніший за сніг на берегах і з меншими латками снігу — інакше річка взимку виглядала як засніжене поле, «не прогружается» (owl 26.12) */g.fillStyle='#8fa6b2';g.fillRect(0,0,w,h);const R=mulberry(7);for(let i=0;i<30;i++){const x=R()*w,y=R()*h,r=8+R()*26;const gr=g.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,'rgba(246,248,250,.95)');gr.addColorStop(1,'rgba(246,248,250,0)');g.fillStyle=gr;g.fillRect(x-r,y-r,2*r,2*r)}g.strokeStyle='rgba(120,145,158,.35)';g.lineWidth=1;for(let i=0;i<14;i++){g.beginPath();let x=R()*w,y=R()*h;g.moveTo(x,y);for(let k=0;k<5;k++){x+=(R()-.5)*60;y+=(R()-.5)*60;g.lineTo(x,y)}g.stroke()}});t.wrapS=t.wrapT=THREE.RepeatWrapping;
   WTM=LIN(new THREE.MeshPhongMaterial({color:0xffffff,map:t,shininess:40,specular:0x404448}));WTM.userData.water=1;return WTM}
  const n=canvasTex(256,256,(g,w,h)=>{const H=new Float32Array(w*h),R=mulberry(11),W=[];for(let i=0;i<16;i++){const f=2+Math.floor(R()*12);W.push([f,Math.floor((R()-.5)*f*1.6),R()*6.28,(.3+R()*.7)/f])}for(let y=0;y<h;y++)for(let x=0;x<w;x++){let v=0;for(const[a,b,ph,am]of W)v+=am*Math.sin((a*x+b*y)/w*6.2832+ph);H[y*w+x]=v}
   const im=g.createImageData(w,h);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const dx=H[y*w+(x+1)%w]-H[y*w+(x+w-1)%w],dy=H[((y+1)%h)*w+x]-H[((y+h-1)%h)*w+x],k=6,L=Math.hypot(dx*k,dy*k,1),i=(y*w+x)*4;im.data[i]=128-dx*k/L*127;im.data[i+1]=128-dy*k/L*127;im.data[i+2]=128+127/L;im.data[i+3]=255}g.putImageData(im,0,0)});n.wrapS=n.wrapT=THREE.RepeatWrapping;
  WTM=LITE?new THREE.MeshPhongMaterial({color:0x34463f,shininess:80,specular:0x7f8c88,normalMap:n,normalScale:new THREE.Vector2(.25,.25)}):new THREE.MeshStandardMaterial({color:0x2c3d38,metalness:0,roughness:.12,normalMap:n,normalScale:new THREE.Vector2(.22,.22),envMapIntensity:.85});WTM.userData.water=1;return WTM=LIN(WTM)}
-function buildRiver(){if(!RV)return;const p=RV.p,W=WINTER;
+function buildRiver(){for(const R of RVS)buildRiver1(R)}
+/* мости з даних (owl 26.12, річка Харків): дорога чи доріжка OSM, що перетинає русло, — це міст. Раніше настилу, бортів і огорожі не було — асфальт висів над водою, а колізія русла не пускала на міст. Лопань — свої мости вище (BRS). */
+function rvAutoBridges(RV){if(RV.lop)return;const p=RV.p,out=[];
+ const run=(pl,w,id)=>{for(let i=0;i+1<pl.length;i++){const a=pl[i],b=pl[i+1],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<1)continue;const n=Math.ceil(L);let t0=-1;for(let k=0;k<=n;k++){const t=k/n,x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t,inn=pip(x,z,p);if(inn&&t0<0)t0=t;if((!inn||k===n)&&t0>=0){const t1=inn?t:(k-1)/n;if((t1-t0)*L>3){const e=3/L,ta=Math.max(0,t0-e),tb=Math.min(1,t1+e);out.push({ln:1,id,A:[a[0]+(b[0]-a[0])*ta,a[1]+(b[1]-a[1])*ta],B:[a[0]+(b[0]-a[0])*tb,a[1]+(b[1]-a[1])*tb],w,wa:[a[0]+(b[0]-a[0])*t0,a[1]+(b[1]-a[1])*t0],wb:[a[0]+(b[0]-a[0])*t1,a[1]+(b[1]-a[1])*t1]})}t0=-1}}}};
+ const RWD={primary:15,secondary:12,tertiary:10,residential:7.5,unclassified:7,living_street:6,service:4.5};/* як у 04 build (дороги будуються пізніше за річку) */for(const r of D.roads)run(r.p,(r.w||(r.t==='service'?4.5:r.l?Math.max(6,r.l*3.4):RWD[r.t]||7))+(r.t==='service'?1:7)/* тротуари гра малює всім дорогам, крім service, по 3,5 м (04 build: sw.push w+7) — міст на всю ширину, інакше край тротуару висів над водою за огорожею (тест water_not_grass, 26.12) */,String(r.id));for(const q of D.paths)if(q.t!=='steps')run(q.p,q.t==='pedestrian'?6:3.4,String(q.id||''));
+ /* тротуар-доріжка OSM уздовж мостової дороги — частина того ж мосту: розширюємо міст дороги, окремого «мосту в мосту» з огорожею посередині немає */
+ const rd=out.filter(b=>b.w>6),res=[];for(const b of out){if(b.w>6){res.push(b);continue}const L=Math.hypot(b.B[0]-b.A[0],b.B[1]-b.A[1]),ux=(b.B[0]-b.A[0])/L,uz=(b.B[1]-b.A[1])/L;let host=null,off=0;
+  for(const r of rd){const Lr=Math.hypot(r.B[0]-r.A[0],r.B[1]-r.A[1]),rx=(r.B[0]-r.A[0])/Lr,rz=(r.B[1]-r.A[1])/Lr;if(Math.abs(ux*rx+uz*rz)<.95)continue;const o=Math.max(...[b.A,b.B].map(q=>Math.abs(-(q[0]-r.A[0])*rz+(q[1]-r.A[1])*rx)));if(o<r.w/2+4){host=r;off=o;break}}
+  if(host)host.w=Math.max(host.w,2*(off+b.w/2));else res.push(b)}
+ RV.BRS.push(...res);return res}
+function rvLineBridge(b,RV){const{A,B,w}=b,L=Math.hypot(B[0]-A[0],B[1]-A[1]),ux=(B[0]-A[0])/L,uz=(B[1]-A[1])/L,nx=-uz,nz=ux,n=Math.max(2,Math.ceil(L));
+ const deck=[],side=[],cap=[],rl=[];const q=(arr,a,b2,c,d)=>arr.push(...a,...b2,...c,...a,...c,...d);const P=(t,o)=>[A[0]+ux*t*L+nx*o,A[1]+uz*t*L+nz*o];
+ for(let i=0;i<n;i++){const t0=i/n,t1=(i+1)/n;const e=[];for(const o of[-w/2,w/2])for(const t of[t0,t1]){const[x,z]=P(t,o);e.push([x,TH(x,z),z])}const[l0,l1,r0,r1]=e;
+  /* настил: верх трохи нижче дороги (дорога лежить поверх), товщина 1,2 м */q(deck,[l0[0],l0[1]-.04,l0[2]],[l1[0],l1[1]-.04,l1[2]],[r1[0],r1[1]-.04,r1[2]],[r0[0],r0[1]-.04,r0[2]]);q(deck,[l0[0],l0[1]-1.2,l0[2]],[r0[0],r0[1]-1.2,r0[2]],[r1[0],r1[1]-1.2,r1[2]],[l1[0],l1[1]-1.2,l1[2]]);
+  for(const[a,c,s2]of[[l0,l1,-1],[r0,r1,1]]){q(side,[a[0],a[1]+.35,a[2]],[c[0],c[1]+.35,c[2]],[c[0],c[1]-1.2,c[2]],[a[0],a[1]-1.2,a[2]]);const ox=nx*s2*.35,oz=nz*s2*.35;
+   q(cap,[a[0],a[1]+.35,a[2]],[c[0],c[1]+.35,c[2]],[c[0]-ox,c[1]+.35,c[2]-oz],[a[0]-ox,a[1]+.35,a[2]-oz]);q(cap,[a[0]-ox,a[1]+.35,a[2]-oz],[c[0]-ox,c[1]+.35,c[2]-oz],[c[0]-ox,c[1]-.04,c[2]-oz],[a[0]-ox,a[1]-.04,a[2]-oz]);
+   const hx=-ox/2,hz=-oz/2;q(rl,[a[0]+hx,a[1]+1.15,a[2]+hz],[c[0]+hx,c[1]+1.15,c[2]+hz],[c[0]+hx,c[1]+1.07,c[2]+hz],[a[0]+hx,a[1]+1.07,a[2]+hz]);q(rl,[a[0]+hx,a[1]+.75,a[2]+hz],[c[0]+hx,c[1]+.75,c[2]+hz],[c[0]+hx,c[1]+.71,c[2]+hz],[a[0]+hx,a[1]+.71,a[2]+hz]);
+   if(i%2===0)q(rl,[a[0]+hx,a[1]+1.15,a[2]+hz],[a[0]+hx+ux*.08,a[1]+1.15,a[2]+hz+uz*.08],[a[0]+hx+ux*.08,a[1]+.35,a[2]+hz+uz*.08],[a[0]+hx,a[1]+.35,a[2]+hz])}}
+ const mk=(arr,col)=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(arr,3));g.computeVertexNormals();const ms=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:col,side:THREE.DoubleSide}));ms.userData.dr=1;ms.name='Міст';ms.castShadow=ms.receiveShadow=true;scene.add(ms)};
+ mk(deck,0x8a8884);mk(side,0x8e8d88);mk(cap,0x9b968e);mk(rl,0x24272a);
+ /* огорожа мосту — лише над водою (з набережної на міст заходимо вільно) */const T=t=>[A[0]+ux*t,A[1]+uz*t],ta=Math.hypot(b.wa[0]-A[0],b.wa[1]-A[1])-1,tb=Math.hypot(b.wb[0]-A[0],b.wb[1]-A[1])+1;
+ for(const s2 of[-1,1]){const o=s2*(w/2-.17),a=T(ta),c=T(tb);addPoly([[a[0]+nx*(o-.2),a[1]+nz*(o-.2)],[c[0]+nx*(o-.2),c[1]+nz*(o-.2)],[c[0]+nx*(o+.2),c[1]+nz*(o+.2)],[a[0]+nx*(o+.2),a[1]+nz*(o+.2)]],1.2,'rail').tree=1}}
+function buildRiver1(RV){const p=RV.p,W=WINTER;rvAutoBridges(RV);
  // дзеркало: лід узимку / вода; трикутники дрібнимо до ≤8 м, висота — від берегів
  {const s=new THREE.Shape(p.map(([x,z])=>new THREE.Vector2(x,-z)));const g0=new THREE.ShapeGeometry(s);const a=g0.attributes.position.array,ix=g0.index?Array.from(g0.index.array):[...Array(a.length/3).keys()];let T=[];for(let i=0;i<ix.length;i+=3)T.push([0,1,2].map(k=>[a[ix[i+k]*3],-a[ix[i+k]*3+1]]));
   for(let it=0;it<7;it++){const N=[];let ch=false;for(const t of T){const e=[0,1,2].map(k=>Math.hypot(t[k][0]-t[(k+1)%3][0],t[k][1]-t[(k+1)%3][1]));const m=Math.max(...e);if(m<=8){N.push(t);continue}ch=true;const k=e.indexOf(m),A=t[k],B=t[(k+1)%3],C=t[(k+2)%3],M=[(A[0]+B[0])/2,(A[1]+B[1])/2];N.push([A,M,C],[M,B,C])}T=N;if(!ch)break}
-  const pos=[],uv=[],cache=new Map();const H=(x,z)=>{const k=x.toFixed(2)+','+z.toFixed(2);let v=cache.get(k);if(v==null){v=rvLvl(x,z);cache.set(k,v)}return v};for(const t of T)for(const[x,z]of[t[0],t[2],t[1]]){pos.push(x,H(x,z),z);uv.push(x/12,z/12)}
+  const pos=[],uv=[],cache=new Map();const H=(x,z)=>{const k=x.toFixed(2)+','+z.toFixed(2);let v=cache.get(k);if(v==null){v=rvLvl(x,z,RV);cache.set(k,v)}return v};for(const t of T)for(const[x,z]of[t[0],t[2],t[1]]){pos.push(x,H(x,z),z);uv.push(x/12,z/12)}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.computeVertexNormals();
   const ms=new THREE.Mesh(g,waterMat());ms.receiveShadow=true;ms.userData.dr=1;ms.userData.water='river';scene.add(ms)}
  // стінки набережних (бетон) + гранітний бортик і металеве огородження по верху; під мостом — лише стінка (устой)
@@ -382,7 +415,7 @@ function buildRiver(){if(!RV)return;const p=RV.p,W=WINTER;
   // список відрізків без кліп-ребра
   const segs=[];{let k=0;for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length];if(RV.cl[i]&&RV.cl[(i+1)%p.length])continue;const L=Math.hypot(b[0]-a[0],b[1]-a[1]),m=Math.max(1,Math.ceil(L/4));for(let t=0;t<m;t++){const c=S[k++],d=t+1<m?[a[0]+(b[0]-a[0])*(t+1)/m,a[1]+(b[1]-a[1])*(t+1)/m]:b;segs.push([c[0],c[1],d[0],d[1]])}}}
   const PB=new THREE.BoxGeometry(.09,1,.09);const posts=[];let acc=0;
-  for(const[ax,az,bx,bz]of segs){const ta=THo(ax,az),tb=THo(bx,bz),la=rvLvl(ax,az)-.6,lb=rvLvl(bx,bz)-.6;quad(wp,[ax,ta+.02,az],[bx,tb+.02,bz],[bx,lb,bz],[ax,la,az]);
+  for(const[ax,az,bx,bz]of segs){const ta=THo(ax,az),tb=THo(bx,bz),la=rvLvl(ax,az,RV)-.6,lb=rvLvl(bx,bz,RV)-.6;quad(wp,[ax,ta+.02,az],[bx,tb+.02,bz],[bx,lb,bz],[ax,la,az]);
    const mx=(ax+bx)/2,mz=(az+bz)/2;if(rvOnBridge(mx,mz))continue;
    // бортик 0,45×0,3 м назовні від краю
    const L=Math.hypot(bx-ax,bz-az)||1,nx=-(bz-az)/L,nz=(bx-ax)/L;const s=pip(mx+nx*.5,mz+nz*.5,p)?-1:1;const ox=nx*s*.45,oz=nz*s*.45;
@@ -394,8 +427,8 @@ function buildRiver(){if(!RV)return;const p=RV.p,W=WINTER;
   const im=new THREE.InstancedMesh(new THREE.BoxGeometry(.07,.85,.07),iron,posts.length);const d=new THREE.Object3D();posts.forEach(([x,y,z],i)=>{d.position.set(x,y+.425,z);d.updateMatrix();im.setMatrixAt(i,d.matrix)});im.userData.dr=1;scene.add(im)}
  // колізія: у русло не зайти, міст прохідний
  {const o=addPoly(p,1.2,'river');o.tree=1;o.pass=rvOnBridge}
- for(const b of RV.BRS||[])try{bursBridge(b)}catch(e){console.error('bridge',e);window.__RVe=String(e)}}
-function bursBridge(b){const{A,B,zl,zr}=b,k=b.k||0,xc=b.xc||0,Wz=(x,zz)=>zz+k*(x-xc),RY=-Math.atan(k),SL=Math.hypot(1,k);const p=RV.p;const G=new THREE.Group();G.userData.dr=1;scene.add(G);
+ for(const b of RV.BRS||[])try{if(b.ln)rvLineBridge(b,RV);else bursBridge(b,RV)}catch(e){console.error('bridge',e);window.__RVe=String(e)}}
+function bursBridge(b,RV){const{A,B,zl,zr}=b,k=b.k||0,xc=b.xc||0,Wz=(x,zz)=>zz+k*(x-xc),RY=-Math.atan(k),SL=Math.hypot(1,k);const p=RV.p;const G=new THREE.Group();G.userData.dr=1;scene.add(G);
  // межі русла на осі мосту
  const xs=[];for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length];for(const zz of[zl,zr,(zl+zr)/2])if((a[1]>zz)!==(b[1]>zz)){xs.push([zz,a[0]+(b[0]-a[0])*(zz-a[1])/(b[1]-a[1])])}}
  const xm=xs.filter(q=>Math.abs(q[0]-(zl+zr)/2)<.01).map(q=>q[1]).filter(x=>x>Math.min(A[0],B[0])-2&&x<Math.max(A[0],B[0])+2).sort((a,b)=>a-b);if(xm.length<2)return;
@@ -408,7 +441,7 @@ function bursBridge(b){const{A,B,zl,zr}=b,k=b.k||0,xc=b.xc||0,Wz=(x,zz)=>zz+k*(x
  const mk=(arr,m,u)=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(arr,3));if(u)g.setAttribute('uv',new THREE.Float32BufferAttribute(u,2));g.computeVertexNormals();const ms=new THREE.Mesh(g,m);ms.receiveShadow=true;ms.castShadow=true;ms.userData.dr=1;G.add(ms);return ms};
  mk(top,topM,uv);mk(bot,deckM).material.side=THREE.DoubleSide;mk(side,deckM).material.side=THREE.DoubleSide;
  // опора посередині: гранітна стінка вздовж течії з напівкруглими волорізами
- if(b.id==='38108623'){const zc=(zl+zr)/2,L=zr-zl+1,yb=Y(PX,zc)-1.3,yl=rvLvl(PX,zc)-.6,h=yb-yl;const g=new THREE.Mesh(new THREE.BoxGeometry(2.2,h,L),gran);g.position.set(PX,yl+h/2,zc);g.castShadow=true;G.add(g);for(const s of[-1,1]){const c=new THREE.Mesh(new THREE.CylinderGeometry(1.1,1.1,h,16),gran);c.position.set(PX,yl+h/2,zc+s*L/2);G.add(c)}}
+ if(b.id==='38108623'){const zc=(zl+zr)/2,L=zr-zl+1,yb=Y(PX,zc)-1.3,yl=rvLvl(PX,zc,RV)-.6,h=yb-yl;const g=new THREE.Mesh(new THREE.BoxGeometry(2.2,h,L),gran);g.position.set(PX,yl+h/2,zc);g.castShadow=true;G.add(g);for(const s of[-1,1]){const c=new THREE.Mesh(new THREE.CylinderGeometry(1.1,1.1,h,16),gran);c.position.set(PX,yl+h/2,zc+s*L/2);G.add(c)}}
  // парапети: гранітний цоколь, гранітні стовпчики ~3,6 м, між ними — чавунні грати
  const rail=canvasTex(256,128,(g,w,h)=>{g.clearRect(0,0,w,h);g.fillStyle='#1d1f21';g.fillRect(0,0,w,12);g.fillRect(0,h-14,w,14);for(let x=8;x<w;x+=21){g.fillRect(x,0,6,h)}g.lineWidth=5;g.strokeStyle='#1d1f21';for(let x=-10;x<w;x+=42){g.beginPath();g.ellipse(x+21,h/2,17,30,0,0,Math.PI*2);g.stroke()}});
  const rm=new THREE.MeshLambertMaterial({map:rail,transparent:true,alphaTest:.5,side:THREE.DoubleSide});
