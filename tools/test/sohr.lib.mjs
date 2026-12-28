@@ -14,6 +14,10 @@ export async function checkSohr(page, dev, { car = false } = {}) {
         if (ev === 'visibilitychange') { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); tgt.dispatchEvent(new Event(ev)); delete document.hidden; }
         else tgt.dispatchEvent(new Event(ev));
         const now = stored(); if (!now || now.money !== S.money) out.push({ why: 'после «' + ev + '» сохранение не записалось (в памяти ' + (now && now.money) + ' ₴, в игре ' + S.money + ' ₴)' }); }
+      // 1б) пауза пишет сохранение; повторная пауза без изменений в игре его не переписывает («Нет» в «Начать заново?» снова зовёт pause(), меню перед этим закрывается — pause_menu падал на этом, 28.12)
+      if (typeof pause === 'function' && typeof closeMenu === 'function') { closeMenu(); S.money = 777333; pause(); const p1 = localStorage.getItem(KEY); if (!p1 || JSON.parse(p1).money !== 777333) out.push({ why: 'вход в паузу не записал сохранение' });
+        await sleep(20); closeMenu(); pause(); if (localStorage.getItem(KEY) !== p1) out.push({ why: 'повторная пауза без изменений в игре переписала сохранение' });
+        closeMenu(); S.money = 777334; pause(); const p2 = localStorage.getItem(KEY); if (!p2 || JSON.parse(p2).money !== 777334) out.push({ why: 'после изменения в игре пауза не записала сохранение' }); closeMenu(); }
       // 2) версия формата и обязательные поля
       H.save(); let o = stored();
       if (!o || o.v !== H.V) out.push({ why: 'в сохранении нет версии формата v=' + H.V + ' (есть ' + (o && o.v) + ')' });

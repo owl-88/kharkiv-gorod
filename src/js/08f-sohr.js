@@ -23,14 +23,17 @@ function sohrData(){const w=sohrWhere();const m=S.mission;
   mission:m?{n:m.n,x:m.x,z:m.z,pay:m.pay,t:Math.max(1,Math.round(m.t))}:null,wp:S.wp&&!S.wp.tt?{n:S.wp.n,x:S.wp.x,z:S.wp.z}:null,fq:S.fq||null})}
 /* запись: если память браузера заполнена (обычно альбом снимков), убираем старые снимки и пробуем снова — игра важнее фото */
 function sohrWrite(o){let s;try{s=JSON.stringify(o)}catch(e){SOHR.fail++;return false}
- for(let k=0;k<25;k++){try{localStorage.setItem(KEY,s);SOHR.n++;SOHR.last=o.at;return true}catch(e){
+ for(let k=0;k<25;k++){try{localStorage.setItem(KEY,s);SOHR.str=s;SOHR.n++;SOHR.last=o.at;return true}catch(e){
   let A=null;try{A=JSON.parse(localStorage.getItem('kharkiv-album')||'[]')}catch(_){A=[]}
   if(!Array.isArray(A)||!A.length){SOHR.fail++;if(!SOHR.warned){SOHR.warned=true;try{sub('Не удалось сохранить игру: память браузера заполнена.')}catch(_){}}return false}
   const drop=Math.max(1,Math.ceil(A.length/4));A.splice(A.length-drop,drop);/* в альбоме новые снимки в начале — убираем самые старые */
   try{if(A.length)localStorage.setItem('kharkiv-album',JSON.stringify(A));else localStorage.removeItem('kharkiv-album')}catch(_){try{localStorage.removeItem('kharkiv-album')}catch(__){}}
   SOHR.albumCut=(SOHR.albumCut||0)+drop}}SOHR.fail++;return false}
 function sohrSave(){if(!running||SOHR.off)return false;/* SOHR.off — только тесты (sohr.mjs): подменить сохранение перед перезагрузкой *//* до начала игры S ещё не загружен — не затираем сохранение значениями по умолчанию */
- let o;try{o=sohrData()}catch(e){console.warn('sohr',e);SOHR.fail++;return false}const ok=sohrWrite(o);
+ let o;try{o=sohrData()}catch(e){console.warn('sohr',e);SOHR.fail++;return false}
+ /* ничего в игре не изменилось с прошлой записи (отличалось бы только время записи at) — не переписываем: пауза, «Нет» в «Начать заново?» и повторные события ухода со страницы не трогают сохранение (pause_menu, 28.12) */
+ let sig=null;try{sig=JSON.stringify(Object.assign({},o,{at:0}));if(sig===SOHR.sig&&localStorage.getItem(KEY)===SOHR.str)return true}catch(e){}
+ const ok=sohrWrite(o);if(ok)SOHR.sig=sig;
  if(ok&&SOHR.albumCut&&!SOHR.cutSaid){SOHR.cutSaid=true;try{sub('Память браузера заполнилась — удалили старые снимки из альбома ('+SOHR.albumCut+'), чтобы сохранить игру.')}catch(_){}}return ok}
 /* старые форматы → текущий. v3 (до 28.12) без поля v: те же поля, без направления взгляда, доставки и метки */
 function sohrMigrate(o){if(!o.v)o.v=3;if(o.v<4){o.v=4}return o}
