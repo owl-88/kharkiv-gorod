@@ -1180,6 +1180,19 @@
     info.stop_shelters = { footprints: n, stops: SP.length };
     if (n < 4) add('test_broken', { step: 'stop_shelters', error: 'мало навісів OSM біля зупинок: ' + n });
   });
+  /* ---- venue_signs: у закладу з OSM є вивіска й дія — і в одноповерховому домі (OSM levels=1, 3,3 м), і коли заклад названо лише будівлею без точки poi (ресторан «Нікас», Університетська, 2). owl 28.12 «Тут ресторан Никас должен быть». Причина: placeVenues пропускав будинки нижче 5 м (129 закладів без вивіски) і не бачив назв будівель. ---- */
+  step('venue_signs', () => {
+    if (!Array.isArray(Zs) || !window.__venB) { add('test_broken', { step: 'venue_signs', error: 'нема G.Z або __venB' }); return; }
+    const has = (n, x, zz) => Zs.some(q => q.name === n && Math.hypot(q.x - x, q.z - zz) < 30);
+    let low = 0, got = 0; const miss = [];
+    for (const p of D.pts) { if (p.t !== 'poi' || !p.n) continue; let bd = 20, bo = null; for (const b of D.b) { if (b.part) continue; const P = b.p; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const d = segD(p.x, p.z, P[j][0], P[j][1], P[i][0], P[i][1])[0]; if (d < bd) { bd = d; bo = b; } } }
+      if (!bo || bo.h < 2.7 || bo.h >= 5 || /Книжковий ринок/.test(bo.n || '')) continue; low++; if (has(p.n, p.x, p.z)) got++; else miss.push([p.n, r1(p.x), r1(p.z)]); }
+    if (low < 50) add('test_broken', { step: 'venue_signs', error: 'мало закладів в одноповерхових домах: ' + low });
+    else if (got < low * .85) for (const [n, x, z] of miss.slice(0, 20)) add('venue_signs', { why: 'заклад в одноповерховому домі без вивіски: ' + n, x, z });
+    for (const q of window.__venB) if (!has(q.n, q.x, q.z)) add('venue_signs', { why: 'заклад, названий будівлею, без вивіски: ' + q.n, x: r1(q.x), z: r1(q.z) });
+    if (!window.__venB.some(q => q.n === 'Нікас')) add('venue_signs', { why: 'ресторан «Нікас» (Університетська, 2) не знайдено серед закладів', x: 40, z: 1156 });
+    info.venue_signs = { low, got, venB: window.__venB.length };
+  });
   step('zebra', () => {
     const ZB = window.__ZEBRA; if (!ZB || !ZB.length) { add('test_broken', { step: 'zebra', error: 'нема window.__ZEBRA (смуги переходів)' }); return; }
     if (typeof window.surfY !== 'function') { add('test_broken', { step: 'zebra', error: 'нема surfY' }); return; }
