@@ -1156,6 +1156,30 @@
      проводу 2 см): блідий удалині (≤0,3 на 60 м), темний зблизька (≥0,8 на 5 м), не зникає (≥0,14 на 400 м). Консолі тролейбусних опор ≤ 8 см. ---- */
   /* ===== Зебри по всьому місту (owl 26.12: «брусок» на брусчатці майдану Свободи, рвана зебра на Сумській біля Грабовського):
      смуги з рівним кроком ~1 м (не 8 смуг на кожен відрізок лінії), жодна смуга не під асфальтом (surfY — справжнє покриття під нею; проби на 1,2 м від центру смуги — кінці смуги біля бордюру впираються в його сходинку), старої текстури зебри немає ===== */
+  /* ---- verge_on_road: плитка від бордюру (vergeFill, window.__vfill) не лягає на асфальт — ні на смугу дороги, ні на острівці безпеки зі штриховкою (D.isl), ні на суцільний асфальт між дорогами (D.fill). owl 28.12, майдан Конституції: «Что с дорогой?» — плитка рваним багатокутником і круглими латками на острівцях. Причина: заливка бачила лише смугу дороги (carEdge), а круглі латки на кінцях (пів ширини, до 7 м) виходили за бордюр. До виправлення: 57 місць по місту. ---- */
+  step('verge_on_road', () => {
+    const L = (window.__vfill && window.__vfill.lines) || []; if (L.length < 500) { add('test_broken', { step: 'verge_on_road', error: 'мало смуг __vfill: ' + L.length }); return; }
+    if (typeof inIsl !== 'function' || typeof inFill !== 'function') { add('test_broken', { step: 'verge_on_road', error: 'нема inIsl/inFill' }); return; }
+    const onR = (x, z) => carEdge(x, z) < -.3 ? 'проїжджа частина' : inIsl(x, z, .3) ? 'острівець безпеки' : inFill(x, z) ? 'асфальт між дорогами' : '';
+    let n = 0, spots = 0; const seen = new Set();
+    for (const [p, w] of L) { const h = w / 2 - .05; for (let i = 1; i < p.length; i++) { const a = p[i - 1], b = p[i], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / d, uz = (b[1] - a[1]) / d;
+      for (let t = 0; t <= d + 1e-6; t += .5) for (let s = -h; s <= h + 1e-6; s += .5) { const x = a[0] + ux * t - uz * s, z = a[1] + uz * t + ux * s, r = onR(x, z); if (!r) continue; n++; const k = Math.round(x / 10) + ',' + Math.round(z / 10); if (seen.has(k)) continue; seen.add(k); spots++; if (spots <= 25) add('verge_on_road', { why: 'плитка тротуару на асфальті: ' + r, x: r1(x), z: r1(z), w }); } } }
+    for (const [x, z] of [[212.6, 1287], [200.8, 1258]]) for (const [p, w] of L) for (let i = 1; i < p.length; i++) if (segD(x, z, p[i - 1][0], p[i - 1][1], p[i][0], p[i][1])[0] < w / 2 - .1) add('verge_on_road', { why: 'плитка на острівці майдану Конституції (снімок owl 28.12)', x, z });
+    info.verge_on_road = { lines: L.length, bad: n, spots };
+  });
+  /* ---- stop_shelters: навіс зупинки, намальований в OSM будівлею без висоти (майдан Конституції, Ярмарковий провулок), — павільйон зупинки, а не сіра будка з жалюзі (owl 28.12 «Вместо вытяжек тут остановки автобусные должны быть»). Біля кожного такого контуру стоїть павільйон (__stopPos), будки smallBox там нема. До виправлення: 6 будок. ---- */
+  step('stop_shelters', () => {
+    const SP = window.__stopPos || []; if (SP.length < 20) { add('test_broken', { step: 'stop_shelters', error: 'мало павільйонів __stopPos: ' + SP.length }); return; }
+    const PA = p => Math.abs(p.reduce((s, q, i) => { const n = p[(i + 1) % p.length]; return s + q[0] * n[1] - n[0] * q[1]; }, 0)) / 2;
+    const boxes = []; G.scene.traverse(o => { if (o.isMesh && o.userData.smallBox) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); const c = o.geometry.boundingBox.getCenter(new THREE.Vector3()).applyMatrix4(o.matrixWorld); boxes.push([c.x, c.z]); } });
+    let n = 0;
+    for (const b of D.b) { if (b.part || b.n || b.ad || Math.abs(b.h - 9.9) > .01 || b.k === 'kiosk' || PA(b.p) >= 40) continue; const cx = b.p.reduce((s, q) => s + q[0], 0) / b.p.length, cz = b.p.reduce((s, q) => s + q[1], 0) / b.p.length;
+      if (!D.pts.some(q => q.t === 'stop' && q.sh !== 'no' && Math.hypot(q.x - cx, q.z - cz) < 8)) continue; if (carEdge(cx, cz) < .5) continue; n++;
+      if (boxes.some(([x, z]) => Math.hypot(x - cx, z - cz) < 4)) add('stop_shelters', { why: 'будка з жалюзі замість навісу зупинки', x: r1(cx), z: r1(cz) });
+      if (!SP.some(([x, z]) => Math.hypot(x - cx, z - cz) < 5)) add('stop_shelters', { why: 'на місці навісу OSM нема павільйону зупинки', x: r1(cx), z: r1(cz) }); }
+    info.stop_shelters = { footprints: n, stops: SP.length };
+    if (n < 4) add('test_broken', { step: 'stop_shelters', error: 'мало навісів OSM біля зупинок: ' + n });
+  });
   step('zebra', () => {
     const ZB = window.__ZEBRA; if (!ZB || !ZB.length) { add('test_broken', { step: 'zebra', error: 'нема window.__ZEBRA (смуги переходів)' }); return; }
     if (typeof window.surfY !== 'function') { add('test_broken', { step: 'zebra', error: 'нема surfY' }); return; }
