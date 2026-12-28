@@ -1972,7 +1972,8 @@ if (!cover(x, z, y)) flag(x, z, 'герой стоїть над руслом б�
     const r1 = v => Math.round(v * 10) / 10, BB = new THREE.Box3(), C = new THREE.Color(), hs = {};
     scene.updateMatrixWorld(true); let nm = 0, np = 0;
     scene.traverse(o => { if (o.userData && o.userData.metroE) { nm++; const gx = o.position.x, gz = o.position.z, g0 = TH(gx, gz);
-        o.traverse(q => { if (!q.isMesh || !q.material || !q.material.userData || !q.material.userData.mgran) return; BB.setFromObject(q); const cx = (BB.min.x + BB.max.x) / 2, cz = (BB.min.z + BB.max.z) / 2, top = BB.max.y - Math.max(TH(cx, cz), g0 - .5);
+        o.traverse(q => { if (!q.isMesh || !q.material || !q.material.userData || !q.material.userData.mgran) return; BB.setFromObject(q); const cx = (BB.min.x + BB.max.x) / 2, cz = (BB.min.z + BB.max.z) / 2;
+          /* висота над тротуаром — у кожній вершині над землею саме під нею (похила балюстрада сходів на схилі узвозу на верхньому кінці 1 м над сходинкою, а не над землею посередині), 28.12 */let top = -1e9; const PA = q.geometry && q.geometry.attributes && q.geometry.attributes.position; if (PA) { const VV = new THREE.Vector3(); for (let i = 0; i < PA.count; i++) { VV.fromBufferAttribute(PA, i).applyMatrix4(q.matrixWorld); top = Math.max(top, VV.y - Math.max(TH(VV.x, VV.z), g0 - .5)); } } else top = BB.max.y - Math.max(TH(cx, cz), g0 - .5);
           if (top > 1.3) add('metro_box', { where: String(o.userData.metroE), why: 'гранітна стінка ' + r1(top) + ' м над тротуаром', x: r1(cx), z: r1(cz) });
           C.copy(q.material.color); C.getHSL(hs); if (hs.l < .12) add('metro_box', { where: String(o.userData.metroE), why: 'граніт майже чорний (світлість ' + r1(hs.l) + ')', x: r1(cx), z: r1(cz) }); }); }
       if (o.isMesh && o.userData && (o.userData.smallPart || o.userData.smallBox)) { np++; const ms = Array.isArray(o.material) ? o.material : [o.material], w = ms[1] || ms[0];
