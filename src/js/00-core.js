@@ -120,13 +120,13 @@ const SEASON_PICK=(()=>{const q=(location.search.match(/[?&]season=(summer|winte
 const SEASON=SEASON_PICK==='summer'||SEASON_PICK==='winter'?SEASON_PICK:SEASON_DATE;const WINTER=SEASON==='winter';
 /* місяць у грі: якщо вибрано не той сезон, що зараз, — липень (літо) або січень (зима): від нього висота сонця, дата на екрані, ялинка */
 const GMONTH=SEASON===SEASON_DATE?MONTH:SEASON==='summer'?7:1;
-/* кольорокорекція «як у кіно» — у самому тонмапінгу кожного матеріалу (ПК і телефон, без зайвого проходу): трохи соковитіші кольори, тепліші світла, холодніші тіні, м'яка S-крива; ?nograde — вимкнути для порівняння */
+/* кольорокорекція «як у кіно» — у самому тонмапінгу кожного матеріалу (ПК і телефон, без зайвого проходу): трохи соковитіші кольори, тепліші світла, холодніші тіні, м'яка S-крива (з 28.12 вона не чіпає темні тони: темний асфальт після неї ставав майже чорно-синім); ?nograde — вимкнути для порівняння */
 const GRADE=!/[?&]nograde/.test(location.search);
 if(GRADE&&THREE.ShaderChunk&&THREE.ShaderChunk.tonemapping_pars_fragment){/* 23.12 (ТЗ owl): холодніші тіні й небо, тепліші світла (вікна, ліхтарі, фари), зелень не жовта, а глибока синьо-зелена, як на образцах */const G=WINTER?{sat:1.07,wa:'1.06,1.0,0.92',co:'0.88,0.97,1.13',ct:1.14,gr:.18}:{sat:1.13,wa:'1.06,1.0,0.92',co:'0.90,0.98,1.10',ct:1.15,gr:.26};
  THREE.ShaderChunk.tonemapping_pars_fragment=THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 ACESFilmicToneMapping( vec3 color ) {','vec3 ACESFilmicToneMapping0( vec3 color ) {')+`
 vec3 ACESFilmicToneMapping( vec3 color ) {vec3 c=ACESFilmicToneMapping0(color);float gm=clamp((c.g-max(c.r,c.b))/(c.g+.02)*2.5,0.,1.);c*=mix(vec3(1.),vec3(1.-${G.gr},1.,1.+${G.gr}*.45),gm);float l=dot(c,vec3(.2126,.7152,.0722));
  c=max(mix(vec3(l),c,${G.sat.toFixed(3)}),0.);c*=mix(vec3(${G.co}),vec3(${G.wa}),smoothstep(.02,.45,l));
- vec3 g=pow(clamp(c,0.,1.),vec3(1./2.2));g=mix(g,g*g*(3.-2.*g),${(G.ct-1).toFixed(3)}*2.);return pow(g,vec3(2.2));}`}
+ vec3 g=pow(clamp(c,0.,1.),vec3(1./2.2));g=mix(g,g*g*(3.-2.*g),${(G.ct-1).toFixed(3)}*2.*smoothstep(.08,.4,g));return pow(g,vec3(2.2));}`}
 /* «не пластик» (образцы owl 21.12): поверхні не однотонні — плями бруду й нерівного фарбування (метри), на стінах — вертикальні потьоки від дощу й снігу.
    Шум від світових координат прямо в шейдері Lambert/Phong: без текстур і без додаткових проходів, однаково на ПК і телефоні. ?noweather — вимкнути (порівняння) */
 const WEATHER=!LITE&&!/[?&]noweather/.test(location.search);
