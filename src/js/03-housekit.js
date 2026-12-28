@@ -1,10 +1,15 @@
 /* скло будинків з об'ємними вікнами (вітрини й вікна поверхів) вночі світиться зсередини (28.12, owl «свечение витрин»; раніше ці вікна вночі були всі чорні): тепле світло, частина холодна (LED), частина темна —
    за хешем місця (вітрина ~2,6 м), один спільний перемикач SHOPU.on (ставить 07f-noch). Шейдер, 0 трикутників, ПК і телефон; ?noshop — вимкнути */
-const SHOPU={on:{value:0}},SHOP_OFF=/[?&]noshop/.test(location.search);
-function shopGlassMat(m){if(SHOP_OFF)return m;m.onBeforeCompile=function(sh,r){THREE.Material.prototype.onBeforeCompile.call(this,sh,r);sh.uniforms.khShop=SHOPU.on;
-  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vKhSW;').replace('#include <project_vertex>','#include <project_vertex>\nvKhSW=(modelMatrix*vec4(transformed,1.)).xyz;');
-  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vKhSW;uniform float khShop;').replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\nif(khShop>0.){vec3 cl=floor(vKhSW/vec3(2.6,3.2,2.6));float h=fract(sin(dot(cl,vec3(12.9898,78.233,37.719)))*43758.5453);float lit=step(.3,h);vec3 wc=mix(vec3(1.,.66,.36),vec3(.8,.88,1.),step(.84,h));float fy=fract(vKhSW.y/3.2);totalEmissiveRadiance+=wc*khShop*lit*(.4+.6*fract(h*7.31))*(1.2-vColor.g)*(.75+.5*smoothstep(.9,.1,fy));}')};
- m.customProgramCacheKey=()=>'khshop';return m}
+const SHOPU={on:{value:0},sb:{value:new THREE.Color(.55,.6,.66)},st:{value:new THREE.Color(.35,.45,.6)}},SHOP_OFF=/[?&]noshop/.test(location.search);
+/* вдень скло не однотонне синє «пластикове», а відбиває, як справжнє: зверху небо (колір неба з погоди), нижче — силуети будинків навпроти й темна вулиця; що косіше дивишся, то сильніше (Френель). Вночі відбиття слабне, щоб було видно світло зсередини. ?noref — вимкнути */
+const SHOP_REF=/[?&]noref/.test(location.search)?'':`{vec3 V=normalize(vKhSW-cameraPosition),N=normalize(vKhSN);if(dot(N,V)>0.)N=-N;vec3 Rf=reflect(V,N);float F=.1+.9*pow(1.-clamp(dot(-V,N),0.,1.),4.);
+ float az=atan(Rf.z,Rf.x)*5.;float hb=fract(sin(floor(az)*91.37)*437.58),hh=.07+.26*hb*hb*step(.18,hb);float el=Rf.y;
+ vec3 sky=mix(khSB,khST,clamp(el*1.6,0.,1.)),bld=khSB*vec3(.36,.34,.33)*(.8+.4*hb),gnd=khSB*.2;
+ vec3 rc=el<0.?gnd:mix(bld,sky,smoothstep(hh-.01,hh+.01,el));float k=clamp(F,0.,.82)*(1.-.7*khShop/.4);outgoingLight=mix(outgoingLight,rc,clamp(k,0.,.82));}`;
+function shopGlassMat(m){if(SHOP_OFF)return m;m.onBeforeCompile=function(sh,r){THREE.Material.prototype.onBeforeCompile.call(this,sh,r);sh.uniforms.khShop=SHOPU.on;const WU=typeof WX!=='undefined'&&WX.U;sh.uniforms.khSB=WU?WU.khSkyB:SHOPU.sb;sh.uniforms.khST=WU?WU.khSkyT:SHOPU.st;
+  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vKhSW,vKhSN;').replace('#include <project_vertex>','#include <project_vertex>\nvKhSW=(modelMatrix*vec4(transformed,1.)).xyz;vKhSN=mat3(modelMatrix)*objectNormal;');
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vKhSW,vKhSN;uniform float khShop;uniform vec3 khSB,khST;').replace('#include <envmap_fragment>','#include <envmap_fragment>\n'+SHOP_REF).replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\nif(khShop>0.){vec3 cl=floor(vKhSW/vec3(2.6,3.2,2.6));float h=fract(sin(dot(cl,vec3(12.9898,78.233,37.719)))*43758.5453);float lit=step(.3,h);vec3 wc=mix(vec3(1.,.66,.36),vec3(.8,.88,1.),step(.84,h));float fy=fract(vKhSW.y/3.2);totalEmissiveRadiance+=wc*khShop*lit*(.4+.6*fract(h*7.31))*(1.2-vColor.g)*(.75+.5*smoothstep(.9,.1,fy));}')};
+ m.customProgramCacheKey=()=>'khshop2';return m}
 
 function houseKit(b,K){let kBase=null;if(K.h)b.h=K.h;const p=b.p,H=b.h;let cx=0,cz=0;for(const q of p){cx+=q[0];cz+=q[1]}cx/=p.length;cz/=p.length;const y0=EXB!=null?EXB:(HG?THmin(p):0);
  const gf=K.gf||Math.min(5,Math.max(3.4,H*.2)),att=K.att||.9;const W=hx3(K.wall),T=hx3(K.trim||'#f1ece2'),B=hx3(K.base||K.wall),DK=hx3('#2a2623'),RS=hx3(K.rust||'#000');const Gm={pos:[],nor:[],col:[],idx:[],lin:0},Gg={pos:[],nor:[],col:[],idx:[]};
