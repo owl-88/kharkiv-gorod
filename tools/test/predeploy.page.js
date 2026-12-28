@@ -1211,7 +1211,9 @@
       let nd = 0, np = 0; g.traverse(q => { if (q.userData.mdoorB) nd++; if (q.userData.mpier) np++; });
       if (nd < 3) add('metro_burs', { why: 'дверей у вестибюль ' + nd + ', а на фото owl три', x: 59, z: 1107.9 });
       if (np < 2 || !f.pier || f.pier.length < 2) add('metro_burs', { why: 'проріз не поділений на три (простінків ' + np + ')', x: 59, z: 1107.9 });
-      else { const ed = [-f.wP].concat(f.pier.slice().sort((a, b) => a - b)).concat([f.wP]); for (let i = 1; i < ed.length; i++) { const w = ed[i] - ed[i - 1] - ((i > 1 ? 1 : 0) + (i < ed.length - 1 ? 1 : 0)) * (f.pw || .36) / 2; if (w < 1.4) add('metro_burs', { why: 'проріз ' + i + ' завузький: ' + r1(w) + ' м', x: 59, z: 1107.9 }); } } }
+      else { const ed = [-f.wP].concat(f.pier.slice().sort((a, b) => a - b)).concat([f.wP]); for (let i = 1; i < ed.length; i++) { const w = ed[i] - ed[i - 1] - ((i > 1 ? 1 : 0) + (i < ed.length - 1 ? 1 : 0)) * (f.pw || .36) / 2; if (w < 2.4) add('metro_burs', { why: 'проріз ' + i + ' завузький: ' + r1(w) + ' м', x: 59, z: 1107.9 }); }
+        /* owl 28.12 «Нет, шире двери должны быть»: двері займають стіну між підніжжями обох сходів (зазор до сходів не більше 1 м), а не смугу посередині */
+        const sN = f.st.filter(q => q.up < 0).map(q => q.u1), sS = f.st.filter(q => q.up > 0).map(q => q.u0); if (sN.length && sS.length) { const gN = -f.wP - Math.max(...sN), gS = Math.min(...sS) - f.wP; if (gN < .2 || gS < .2) add('metro_burs', { why: 'двері заходять під сходи', x: 59, z: 1107.9 }); else if (gN > 1 && gS > 1) add('metro_burs', { why: 'двері вузькі: до сходів лишається ' + r1(gN) + ' і ' + r1(gS) + ' м глухої стіни', x: 59, z: 1107.9 }); } } }
     info.metro_burs = { granite: gr, light: lg, sign: b.sign, fore: f ? { floor: f.floor, u0: f.u0, u1: f.u1, v1: f.v1, pl: !!f.pl } : null, gap };
   });
   /* ===== Заглиблена площа перед входом у метро (28.12, metroFC): у площі нічого чужого — ні предметів міста, ні шару плитки чи снігу, натягнутого на рельєф (з площі знизу він був видний «стелею»: drapeGeo вирізав лише ±4 м від входу); маска над площею малюється до землі. По всіх входах з userData.fore ===== */
