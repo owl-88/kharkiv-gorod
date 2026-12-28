@@ -1206,7 +1206,12 @@
         /* площа — по той бік стіни, де сходи з карти */const fl = W(0, 5); if (TH(fl[0], fl[1]) - g.position.y < f.floor + .5) add('metro_burs', { why: 'площа перед прорізом не нижче землі — проріз дивиться не на площу', x: r1(fl[0]), z: r1(fl[1]) }); }
       for (const s2 of D.paths || []) { if (s2.t !== 'steps' || !s2.p || s2.p.length < 2) continue; const m = s2.p[Math.floor(s2.p.length / 2)], a0 = s2.p[0], b0 = s2.p[s2.p.length - 1], c = [(a0[0] + b0[0]) / 2, (a0[1] + b0[1]) / 2]; if (Math.hypot(c[0] - 59, c[1] - 1107.9) > 16 || Math.hypot(b0[0] - a0[0], b0[1] - a0[1]) < 2.5) continue; const [u, v] = L(c[0], c[1]);
         if (!(u > f.u0 - 1 && u < f.u1 + 1 && v > f.v0 - .2 && v < f.v1 + 1)) continue; if (!f.st.some(q => u > q.u0 - .6 && u < q.u1 + .6 && v > q.v0 - .6 && v < q.v1 + .6) && !(v > f.vw - .6)) add('metro_burs', { why: 'сходи з карти тут, а в грі на цьому місці сходів площі нема', x: r1(c[0]), z: r1(c[1]) }); }
-      if (!f.st.some(q => q.up > 0)) add('metro_burs', { why: 'нема сходів із боку Бурсацького узвозу (південних)', x: 59, z: 1120 }); }
+      if (!f.st.some(q => q.up > 0)) add('metro_burs', { why: 'нема сходів із боку Бурсацького узвозу (південних)', x: 59, z: 1120 }); 
+      /* три двері у вестибюль (owl 28.12: «три двери входа в вестибюль метро, а не одна»): три рами дверей у кінці переходу, два простінки в прорізі, кожен проріз не вужчий за 1,4 м */
+      let nd = 0, np = 0; g.traverse(q => { if (q.userData.mdoorB) nd++; if (q.userData.mpier) np++; });
+      if (nd < 3) add('metro_burs', { why: 'дверей у вестибюль ' + nd + ', а на фото owl три', x: 59, z: 1107.9 });
+      if (np < 2 || !f.pier || f.pier.length < 2) add('metro_burs', { why: 'проріз не поділений на три (простінків ' + np + ')', x: 59, z: 1107.9 });
+      else { const ed = [-f.wP].concat(f.pier.slice().sort((a, b) => a - b)).concat([f.wP]); for (let i = 1; i < ed.length; i++) { const w = ed[i] - ed[i - 1] - ((i > 1 ? 1 : 0) + (i < ed.length - 1 ? 1 : 0)) * (f.pw || .36) / 2; if (w < 1.4) add('metro_burs', { why: 'проріз ' + i + ' завузький: ' + r1(w) + ' м', x: 59, z: 1107.9 }); } } }
     info.metro_burs = { granite: gr, light: lg, sign: b.sign, fore: f ? { floor: f.floor, u0: f.u0, u1: f.u1, v1: f.v1, pl: !!f.pl } : null, gap };
   });
   /* ===== Заглиблена площа перед входом у метро (28.12, metroFC): у площі нічого чужого — ні предметів міста, ні шару плитки чи снігу, натягнутого на рельєф (з площі знизу він був видний «стелею»: drapeGeo вирізав лише ±4 м від входу); маска над площею малюється до землі. По всіх входах з userData.fore ===== */

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru">
-<head><script>window.__BUILD="20261228182628";window.__CITY="city.json?v=47c9710064";window.__CITYN=3215458</script><link rel="preload" href="city.json?v=47c9710064" as="fetch" crossorigin="anonymous">
+<head><script>window.__BUILD="20261228190942";window.__CITY="city.json?v=47c9710064";window.__CITYN=3215458</script><link rel="preload" href="city.json?v=47c9710064" as="fetch" crossorigin="anonymous">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Харьков. Город</title>
@@ -4394,13 +4394,14 @@ function derzhPortal(){const p=D.pts.find(q=>q.t==='metro'&&q.n==='Держпр�
   else if(au<11.25&&v<-3.4&&v>=-11&&P.position.y>y0+Hf-1.3)h=Hf+.1;
   if(h<0)return 0;const x=cx+u*nz+v*nx,z=cz-u*nx+v*nz;return Math.max(.001,y0+h-TH(x,z))}})}/* фасад порталу: бічні пілони і центральна колона — перешкоди повної глибини (раніше в колону можна було «зайти») */for(const[a0,a1]of[[-11,-8.2],[-1.05,1.05],[8.2,11]])addPoly([W(a0,0),W(a1,0),W(a1,-3.2),W(a0,-3.2)],Hf,'Метро «Держпром»');/* вхід у метро: зона перед прольотами (раніше її не було — зайти було неможливо) */for(const lx of[-4.6,4.6]){const zp=W(lx,1.6);Z.push({name:'Метро «Держпром»',x:zp[0],z:zp[1],metro:'Держпром',acts:[]})}}
 /* перехід під землею за спуском (owl 24.12): як у харківському метро — світлий мармур, гранітна підлога, смуга світла на стелі, у кінці скляні двері вестибюля з теплим світлом. Усе нижче землі, видно лише крізь проріз спуску. Позначки для автотесту metro_entry: userData.mstep (сходинки), mlit (світло й скло дверей). */
-let MPS=null;function metroPassage(g){if(!MPS){MPS={wall:new THREE.MeshLambertMaterial({color:0xd9d3c6,emissive:0x2e2a24}),fl:new THREE.MeshLambertMaterial({color:0x8c8781,emissive:0x15130f}),ce:new THREE.MeshLambertMaterial({color:0xe9e6df,emissive:0x2a2722}),lamp:new THREE.MeshBasicMaterial({color:0xfff4dc}),gl:new THREE.MeshBasicMaterial({color:0xffe2a8}),fr:mat(0x3a3f45)}}
- const L=4.6,z0=-3.65,zc=z0-L/2,ze=z0-L;
- mesh(BOX,MPS.fl,0,-3.55,zc,2.9,.1,L,g,true);mesh(BOX,MPS.ce,0,-1.05,zc,2.9,.1,L,g,true);for(const sx of[-1,1])mesh(BOX,MPS.wall,sx*1.5,-2.3,zc,.1,2.4,L,g,true);
- for(let k=0;k<3;k++){const lm=mesh(BOX,MPS.lamp,0,-1.11,z0-.8-k*1.5,1.6,.03,.3,g,true);lm.userData.mlit=1}
- mesh(BOX,MPS.wall,0,-2.3,ze-.05,2.9,2.4,.1,g,true);
- for(const dx of[-.7,.7]){mesh(BOX,MPS.fr,dx,-2.4,ze+.02,1.3,2.2,.06,g,true);for(const px of[-.3,.3]){const gl=mesh(PLANE,MPS.gl,dx+px,-2.45,ze+.06,.5,1.9,1,g,true);gl.userData.mlit=1}}
- const tr=mesh(PLANE,MPS.gl,0,-1.3,ze+.06,2.6,.3,1,g,true);tr.userData.mlit=1}
+let MPS=null;function metroPassage(g,hw,dxs){if(!MPS){MPS={wall:new THREE.MeshLambertMaterial({color:0xd9d3c6,emissive:0x2e2a24}),fl:new THREE.MeshLambertMaterial({color:0x8c8781,emissive:0x15130f}),ce:new THREE.MeshLambertMaterial({color:0xe9e6df,emissive:0x2a2722}),lamp:new THREE.MeshBasicMaterial({color:0xfff4dc}),gl:new THREE.MeshBasicMaterial({color:0xffe2a8}),fr:mat(0x3a3f45)}}
+ /* hw — півширина переходу (звичайний вхід 1,45 м), dxs — середини дверей у кінці (кожні — рама з двома скляними стулками) */hw=hw||1.45;const nb=dxs?dxs.length:0;const W2=2*hw,L=4.6,z0=-3.65,zc=z0-L/2,ze=z0-L;
+ mesh(BOX,MPS.fl,0,-3.55,zc,W2,.1,L,g,true);mesh(BOX,MPS.ce,0,-1.05,zc,W2,.1,L,g,true);for(const sx of[-1,1])mesh(BOX,MPS.wall,sx*(hw+.05),-2.3,zc,.1,2.4,L,g,true);
+ for(let k=0;k<3;k++){const lm=mesh(BOX,MPS.lamp,0,-1.11,z0-.8-k*1.5,nb?W2-1.2:1.6,.03,.3,g,true);lm.userData.mlit=1}
+ mesh(BOX,MPS.wall,0,-2.3,ze-.05,W2,2.4,.1,g,true);
+ const DX=nb?dxs:[-.7,.7],FW=nb?Math.min(1.4,W2/nb-.35):1.3;
+ for(const dx of DX){const fr=mesh(BOX,MPS.fr,dx,-2.4,ze+.02,FW,2.2,.06,g,true);fr.userData.mdoorB=1;for(const px of[-FW/4.4,FW/4.4]){const gl=mesh(PLANE,MPS.gl,dx+px,-2.45,ze+.06,FW/2.6,1.9,1,g,true);gl.userData.mlit=1}}
+ const tr=mesh(PLANE,MPS.gl,0,-1.3,ze+.06,W2-.3,.3,1,g,true);tr.userData.mlit=1}
 /* прорізи входів у метро (owl 24.12, «Майдан Конституції»): усе, що натягується на рельєф (drapeGeo — плитка, доріжки, тротуари, дороги), вирізається в прямокутнику прорізу 3,2×6,3 м. Раніше трикутники доріжки майдану (до 6 м) на схилі піднімалися вище маски прорізу і збоку закривали перші сходинки. Кут — той самий, що в metroEntrance (по найближчій дорозі). Перевіряє автотест metro_entry */
 function metroAng0(p){let best=null,bd=25;for(const r of D.roads){if(r.t==='service')continue;for(let i=1;i<r.p.length;i++){const[d]=segD(p.x,p.z,r.p[i-1][0],r.p[i-1][1],r.p[i][0],r.p[i][1]);if(d<bd){bd=d;best=[r.p[i-1],r.p[i]]}}}return best?Math.atan2(best[1][0]-best[0][0],best[1][1]-best[0][1]):0}
 /* верх сходів не в будинку (26.12, спуск пішки): точка входу OSM буває на стіні будинку (вхід «Університет» 491,−218 без дороги поруч) — тоді сходи починались усередині будинку й зайти на них було не можна. Якщо верх у будинку, а з другого боку ні — розвертаємо спуск (перехід іде під будинок). Перевіряє автотест metro_spusk */
@@ -4412,7 +4413,7 @@ function metroAng(p){if(p._ma!=null)return p._ma;const F=metroFC(p);if(F)return 
 function metroPos(p){const F=metroFC(p);if(F)return{x:F.x,z:F.z};const m=metroOSM(p);if(m)return{x:p.x-3*Math.sin(m.a),z:p.z-3*Math.cos(m.a)};return{x:p.x,z:p.z}}
 /* площа перед входом нижче вулиці (owl 28.12, «Метро так и не похоже», панорами 2015 Бурсацького узвозу): біля «Історичного музею» вхід — не траншея в рівній землі, а заглиблена на 3,5 м площа з сірої плитки, до якої ведуть широкі сходи вздовж парапету; проріз — у високій гранітній підпірній стіні на рівні нижньої площі, табличка станції на стіні над ним. Причина старого вигляду: metroEntrance будував кожен вхід як прорізь 3,2×6,3 м, а маска, вирізка плитки, стіни, підлога для героя й камера знали лише цей прямокутник. Тепер у входу може бути площа fc (локальні u — поперек, від балюстради до західної стіни; v — від торцевої стіни до північної), і її знають маска, drapeGeo, колізії й 08e-spusk. Тест metro_burs і spusk.page.js (п. 8) */
 let BUFC=null;function metroFC(p){if(!(p.n==='Історичний музей'&&(Math.hypot(p.x-59,p.z-1107.9)<3||(p._pos&&Math.hypot(p._pos.x-59,p._pos.z-1107.9)<3))))return null;/* межі — з підпірних стін OSM навколо входу (202304444 з прорізом 3,2 м на x 60,7, z 1106,3–1109,5; 414615771 — південна по z 1121,3; 414615772 — північна по z 1096,7) і сходів (steps 414615776 — північні, 414615770 — південні до Бурсацького узвозу). Локально: v — на захід від стіни з прорізом (v0 = −3,25 — її лице), u — на південь; площа на рівні −14,4, на заході — широкі сходинки до скверу */
- return BUFC||(BUFC={pl:1,x:57.25,z:1107.9,ang:-Math.PI/2,floor:-14.0,dep:3.5,u0:-11.2,u1:13.4,v0:-3.25,vw:12.75,v1:15.25,st:[{u0:-11.4,u1:-5.1,v0:-3.25,v1:0,up:-1,sw:[0,.45]},{u0:6.9,u1:13.6,v0:-3.25,v1:1.0,up:1,sw:[1.0,1.45]}]})}
+ return BUFC||(BUFC={pl:1,x:57.25,z:1107.9,ang:-Math.PI/2,floor:-14.0,dep:3.5,wP:2.6,pier:[-.9,.9],pw:.36,u0:-11.2,u1:13.4,v0:-3.25,vw:12.75,v1:15.25,st:[{u0:-11.4,u1:-5.1,v0:-3.25,v1:0,up:-1,sw:[0,.45]},{u0:6.9,u1:13.6,v0:-3.25,v1:1.0,up:1,sw:[1.0,1.45]}]})}
 var MHOLES=null;function metroHoles(){if(MHOLES)return MHOLES;if(typeof D==='undefined'||!D||!D.pts)return[];MHOLES=D.pts.filter(isMetroEntr).map(p=>{const a=metroAng(p);const fc=metroFC(p),o=metroPos(p);return{x:o.x,z:o.z,px:p.x,pz:p.z,a,c:Math.cos(a),s:Math.sin(a),n:p.n,fc,R:fc?Math.hypot(Math.max(-fc.u0,fc.u1)+3,Math.max(-fc.v0,fc.v1)+1)+1:4}});window.__MHOLES=MHOLES;return MHOLES}
 /* чи точка в прорізі (з запасом e): локальні u — поперек, v — уздовж спуску */function inMetroHole(h,x,z,e){const dx=x-h.x,dz=z-h.z,u=dx*h.c-dz*h.s,v=dx*h.s+dz*h.c;const f=h.fc;if(f&&f.pl){if(u>f.u0-e&&u<f.u1+e&&v>f.v0-e&&v<f.v1+e)return true;for(const q of f.st)if(u>q.u0-e&&u<q.u1+e&&v>q.v0-e&&v<q.v1+e)return true;return false}return Math.abs(u)<1.6+e&&v>-3.25-e&&v<3.05+e}
 /* «Університет» біля пр. Незалежності, 37 (491,−218 і 494,−217): обидві точки OSM — на стіні павільйону, це його двоє дверей, відкритого спуску там немає (owl 27.12, фото 2015 з обведеними дверима). Вхід — через двері павільйону (06 stekliashka), тест metro_univ */
@@ -4432,8 +4433,8 @@ let MGRAN=null,MGRANB=null,MPAVB=null,MTILER=null;const MEX={};function metroEnt
   const hr=mesh(CYL8,ST,sx*1.45,-1.75+.9,-.1,.03,6.6,.03,g,true);hr.rotation.x=Math.atan2(6.2,3.5)}
  g.userData.metroE=p.n||1;/* торцева стіна з прорізом 2,9×2,4 м у світлий перехід (owl 24.12: «Должен быть нормальный вход, а не темное пятно») */if(PL){}else if(BU){/* торцева стіна на всю ширину стінок, до 1,25 м над тротуаром, проріз 3,0×2,5 м */for(const sx of[-1,1])mesh(BOX,GRb,sx*1.83,-1.4,-3.45,.54,5.3,.4,g);mesh(BOX,GRb,0,.075,-3.45,4.2,2.35,.4,g);mesh(BOX,GRb,0,1.29,-3.45,4.3,.08,.5,g);mesh(BOX,GR,0,-3.8,-3.45,4.2,.4,.4,g)}else{for(const sx of[-1,1])mesh(BOX,GR,sx*1.685,-1.5,-3.45,.47,5,.4,g);mesh(BOX,GR,0,-.05,-3.45,3.84,2.1,.4,g);mesh(BOX,GR,0,-3.8,-3.45,3.84,.4,.4,g)}// торцевая стена: от низа прохода до высоты парапетов (раньше — глухая чёрная стена 2,7 м над тротуаром)
  if(!PL)mesh(BOX,GR,0,-3.7,-.2,3.84,.2,6.6,g,true);// дно
- metroPassage(g);// світлий перехід за торцем: мармурові стіни, світильники, скляні двері вестибюля в кінці
- const lampG=mesh(BOX,new THREE.MeshBasicMaterial({color:0xfff3d6}),0,-.95,-3.2,2.4,.06,.25,g,true);// светильник над проходом
+ metroPassage(g,PL?FC.wP:0,PL&&FC.pier?(e=>e.slice(1).map((b,i)=>(b+e[i])/2))([-FC.wP].concat(FC.pier).concat([FC.wP])):null);// світлий перехід за торцем: мармурові стіни, світильники, скляні двері вестибюля в кінці
+ const lampG=mesh(BOX,new THREE.MeshBasicMaterial({color:0xfff3d6}),0,-.95,-3.2,PL?2*FC.wP-.4:2.4,.06,.25,g,true);// светильник над проходом
  const sg=mesh(PLANE,new THREE.MeshLambertMaterial({map:metroSignTex(p.n||'',(MEX[p.n]=(MEX[p.n]||0)+1)),emissive:0x111111}),0,BU?(FC?-.42:.82):2.15,BU?-3.235:-3.24,BU?2.85:3.6,BU?.62:.79,1,g,true);if(BU){sg.renderOrder=-3;g.userData.burs={sign:sg.position.y,wall:1.25,par:3,open:-1.1,fc:FC}}
  if(PL){g.position.y=FC.floor+FC.dep;g.userData.dr=1;metroPlaza(p,g,ang,FC,GRb,TR);g.traverse(o=>{if(o.isMesh&&!(o.material&&o.material.colorWrite===false)&&o.position.y<.2&&o.position.y>-5&&!o.userData.mtile)o.renderOrder=-2})}
  if(!BU){const FR=mat(0x3b4046);mesh(BOX,FR,0,2.15,-3.33,3.78,.95,.08,g);/* тонкая рамка вывески */for(const sx of[-1,1])mesh(CYL8,FR,sx*1.8,1.6,-3.33,.05,1.2,.05,g)}// вывеска на двух стойках над торцом
@@ -4458,8 +4459,9 @@ function metroPlaza(p,g,ang,F,GRb,TR){const ca=Math.cos(ang),sa=Math.sin(ang),Wl
  const ramp=(cu,wu,a,b,ya,yb,bot)=>{const ge=new THREE.BoxGeometry(wu,1,b-a),P=ge.attributes.position;for(let i=0;i<P.count;i++){const z=P.getZ(i),k=(z+(b-a)/2)/(b-a);P.setY(i,P.getY(i)>0?ya+(yb-ya)*k:Array.isArray(bot)?bot[0]+(bot[1]-bot[0])*k:bot)}ge.translate(cu,0,(a+b)/2);ge.computeVertexNormals();const m=new THREE.Mesh(ge,GRb);m.castShadow=m.receiveShadow=true;g.add(m);return m};
  const wallV=(v0,v1,u0,u1,t,n,ut)=>{for(let i=0;i<n;i++){const a=v0+(v1-v0)*i/n,b=v0+(v1-v0)*(i+1)/n,ya=THl(ut,a)+t,yb=THl(ut,b)+t;const w=ramp((u0+u1)/2,u1-u0,a,b,ya,yb,D0-.12);w.userData.mfore=1;w.userData.mwall=1;ramp((u0+u1)/2,u1-u0+.1,a-.001,b+.001,ya+.08,yb+.08,[ya,yb])}};
  /* висока стіна з прорізом: верх на 1,1 м над тротуаром Університетської; проріз 3,0 м до −1,1 (як стеля переходу) */
- /* верх стіни рівний, як на фото: 4 м над площею, але не нижче 0,8 м над тротуаром за нею */const EU0=-11.6,EU1=13.8,vE0=F.v0-.4,vE1=F.v0,vt=F.v0-.6;let lt=D0+4;for(let u=EU0;u<=EU1;u+=1)lt=Math.max(lt,THl(u,vt)+.8);wallU(EU0,-1.5,vE0,vE1,lt,5,null);wallU(1.5,EU1,vE0,vE1,lt,6,null);
-{const w=mesh(BOX,GRb,0,(lt-1.1)/2,(vE0+vE1)/2,3.0,lt+1.1,vE1-vE0,g);w.userData.mfore=1;w.userData.mwall=1;mesh(BOX,GRb,0,lt+.04,(vE0+vE1)/2,3.04,.08,vE1-vE0+.1,g)}
+ /* верх стіни рівний, як на фото: 4 м над площею, але не нижче 0,8 м над тротуаром за нею */const EU0=-11.6,EU1=13.8,vE0=F.v0-.4,vE1=F.v0,vt=F.v0-.6;let lt=D0+4;for(let u=EU0;u<=EU1;u+=1)lt=Math.max(lt,THl(u,vt)+.8);const wP=F.wP||1.5;wallU(EU0,-wP,vE0,vE1,lt,5,null);wallU(wP,EU1,vE0,vE1,lt,6,null);
+{const w=mesh(BOX,GRb,0,(lt-1.1)/2,(vE0+vE1)/2,2*wP,lt+1.1,vE1-vE0,g);w.userData.mfore=1;w.userData.mwall=1;mesh(BOX,GRb,0,lt+.04,(vE0+vE1)/2,2*wP+.04,.08,vE1-vE0+.1,g)}
+ /* три двері у вестибюль (owl 28.12: «три двери входа в вестибюль метро, а не одна»): широкий проріз ділять два гранітні простінки на три прорізи, за кожним — свої скляні двері (metroPassage). Тест metro_burs */for(const pu of F.pier||[]){const w=mesh(BOX,GRb,pu,(D0-1.1)/2,(vE0+vE1)/2-.05,F.pw||.36,-1.1-D0,vE1-vE0+.1,g);w.userData.mpier=1}
  g.userData.burs.wall=lt;
  /* північна й південна стінки: до рівня вулиці + 0,6 */wallV(.45,F.v1+.4,F.u0-.4,F.u0,.6,10,F.u0-.6);wallV(1.45,F.v1+.4,F.u1,F.u1+.4,.6,10,F.u1+.6);
  /* сходи вздовж стіни: верх — рельєф вулиці біля верхньої сходинки; похилий парапет з боку площі */
@@ -4471,7 +4473,7 @@ function metroPlaza(p,g,ang,F,GRb,TR){const ca=Math.cos(ang),sa=Math.sin(ang),Wl
   /* за верхньою сходинкою — підступенок до рельєфу, щоб між сходинкою й землею не було щілини */for(let i=0;i<12;i++){const a=F.u0-.2+(F.u1-F.u0+.4)*i/12,b=F.u0-.2+(F.u1-F.u0+.4)*(i+1)/12,top=Math.max(THl(a,F.v1+.2),THl(b,F.v1+.2),THl((a+b)/2,F.v1+.2),THl(a,F.v1),THl(b,F.v1))+.02;mesh(BOX,PAV,(a+b)/2,(top+D0)/2,F.v1+.1,b-a+.01,top-D0,.2,g,true).userData.mfore=1}
  /* червоно-бура бруківка вздовж парапетів нагорі */const up=(u,v)=>THl(u,v)+.06;for(const q of[[-13.8,F.u0-.4,.45,F.v1+.4],[F.u1+.4,15.8,1.45,F.v1+.4],[EU0,EU1,F.v0-2.8,vE0]]){const t=sheet(TIL,q[0],q[1],q[2],q[3],up,1.6);t.userData.mtile=1;t.renderOrder=1}
  /* маски над площею немає: землю над нею не малює сам рельєф (03-housekit, TQ), а верх маски на 0,4 м над землею ховав край скверу за площею */if(0){const MU=[-11.4,-5.1,0,6.9,13.6],MV=[F.v0,0,1.45,6,F.vw,F.v1];for(let i=0;i<MU.length-1;i++)for(let j=0;j<MV.length-1;j++){const a=MU[i],b=MU[i+1],c=MV[j],d=MV[j+1];let mn=1e9,mx=-1e9;for(const u of[a,(a+b)/2,b])for(const v of[c,(c+d)/2,d]){const y=THl(u,v);mn=Math.min(mn,y);mx=Math.max(mx,y)}const hm=new THREE.Mesh(BOX,new THREE.MeshBasicMaterial({colorWrite:false}));hm.scale.set(b-a,mx-mn+.45,d-c);hm.position.set((a+b)/2,(mn-.06+mx+.39)/2,(c+d)/2);hm.renderOrder=-1;g.add(hm)}}
- g.userData.fore={pl:1,floor:D0,u0:F.u0,u1:F.u1,v0:F.v0,v1:F.v1,vw:F.vw,st:F.st}}
+ g.userData.fore={pl:1,floor:D0,u0:F.u0,u1:F.u1,v0:F.v0,v1:F.v1,vw:F.vw,st:F.st,wP:F.wP,pier:F.pier,pw:F.pw}}
 /* заглиблена площа перед входом (metroFC): сіра плитка внизу на глибині fc.dep, висока світла гранітна підпірна стіна з прорізом (продовження торцевої), західна й північна стінки з парапетом 1 м над вулицею, балюстрада між сходами й площею зі ступінчастим верхом, нижні сходинки до площі, червоно-бура бруківка вздовж парапетів нагорі, невидима маска над площею (по шматках, кожен — до свого рельєфу) */
 function metroFore(p,g,ang,F,GRb,TR){const ca=Math.cos(ang),sa=Math.sin(ang),Wl=(u,v)=>[p.x+u*ca+v*sa,p.z-u*sa+v*ca],THl=(u,v)=>TH(...Wl(u,v))-g.position.y,D0=-F.dep;
 metroMats();const PAV=MPAVB,TIL=MTILER;
@@ -8899,12 +8901,13 @@ function spAdd(o){o.door={x:o.x+(-7.75)*o.s,z:o.z+(-7.75)*o.c};o.top={x:o.x+3.8*
 function spW(h,u,v){return{x:h.x+u*h.c+v*h.s,z:h.z-u*h.s+v*h.c}}
 /* площа «Історичного музею» (metroPlaza, 04-build.js): площа, обидві сходи, західні сходинки й прохід за прорізом у перехід (|u| < wP) */
 function spPl(h){return!!(h&&h.fc&&h.fc.pl)}
-function spPU(h,u,v,e,np){const f=h.fc;e=e||0;if(u>f.u0-e&&u<f.u1+e&&v>f.v0-e&&v<f.v1+e)return true;for(const q of f.st)if(u>q.u0-e&&u<q.u1+e&&v>q.v0-e&&v<q.v1+e)return true;return!np&&Math.abs(u)<SPK.wP+e&&v>SPK.door-e&&v<=f.v0+.01}
+function spPU(h,u,v,e,np){const f=h.fc;e=e||0;if(u>f.u0-e&&u<f.u1+e&&v>f.v0-e&&v<f.v1+e)return true;for(const q of f.st)if(u>q.u0-e&&u<q.u1+e&&v>q.v0-e&&v<q.v1+e)return true;return!np&&Math.abs(u)<(f.wP||SPK.wP)+e&&v>SPK.door-e&&v<=f.v0+.01}
 function spPFloor(h,u,v){const f=h.fc,D0=-f.dep;if(v<f.v0)return spFloor(v);for(const q of f.st)if(u>q.u0&&u<q.u1&&v>q.v0&&v<q.v1&&q.yt!=null){const uT=q.up<0?q.u0:q.u1,k=Math.min(1,Math.max(0,1-Math.abs(u-uT)/Math.abs(q.u1-q.u0)));return D0+(q.yt-D0)*k}
  if(v>f.vw){const w=spW(h,u,f.v1),yE=TH(w.x,w.z)-h.y;return D0+(yE-D0)*Math.min(1,(v-f.vw)/(f.v1-f.vw))}return D0}
 /* смуга парапету між сходами й площею */
 function spPPar(h,u,v,r){for(const q of h.fc.st)if(u>q.u0-r&&u<q.u1+r&&v>q.sw[0]-r&&v<q.sw[1]+r)return q;return null}
 /* вихід нагору: за верхньою сходинкою сходів або за західними сходинками */
+/* простінки між прорізами (три двері на Бурсацькому) */function spPier(f,u,r){for(const pu of f.pier||[])if(Math.abs(u-pu)<(f.pw||.36)/2+r)return true;return false}
 function spPExit(h,u,v,r){const f=h.fc;for(const q of f.st){if(v>q.v0+r&&v<q.v1-r&&(q.up<0?u<q.u0+r:u>q.u1-r))return true}return v>f.v1-r&&u>f.u0+r&&u<f.u1-r}
 function spL(h,x,z){const dx=x-h.x,dz=z-h.z;return[dx*h.c-dz*h.s,dx*h.s+dz*h.c]}
 /* висота підлоги спуску (від h.y): плавна похила по середині сходинок, унизу — підлога переходу */
@@ -8924,7 +8927,7 @@ function spUpd(){const x=P.position.x,z=P.position.z;if(inCar||(typeof MET!=='un
 function spUnder(){const h=SP.h;return!!h&&P.position.y<h.y-1}
 /* перешкоди для героя біля входу: усередині — тільки стіни спуску й переходу; згори — заходимо в проріз між парапетами */
 function spBlk(x,z,r,base){for(const h of SP.L){if(Math.abs(x-h.x)>(spPl(h)?20:10)||Math.abs(z-h.z)>(spPl(h)?20:10))continue;const[u,v]=spL(h,x,z),au=Math.abs(u);
-  if(spPl(h)){const f=h.fc;if(SP.h===h){/* усередині: вільно в площі, на сходах і в переході, крім парапетів; нагору — лише за верхньою сходинкою чи західними сходинками */if(spPExit(h,u,v,r)&&!spPU(h,u,v,-r)){/* вихід нагору: смуга над верхньою сходинкою (свій многокутник «спуск в метро» базова колізія вважає ямою) — вільна в ширину маршу; далі вулиця */for(const q of f.st)if(v>q.v0+r&&v<q.v1-r&&(q.up<0?u>q.u0-r-.5&&u<q.u0+r:u<q.u1+r+.5&&u>q.u1-r))return false;if(v>f.v1-r&&v<f.v1+r+.5&&u>f.u0+r&&u<f.u1-r)return false;return base(x,z,r)}if(spPPar(h,u,v,r))return true;if(v<f.v0+r&&v>f.v0-.5-r)return au>SPK.wP-r;/* проріз у стіні */if(v<=f.v0-.5-r)return au>SPK.wP-r||v<SPK.door+r;return!spPU(h,u,v,-r)}
+  if(spPl(h)){const f=h.fc;if(SP.h===h){/* усередині: вільно в площі, на сходах і в переході, крім парапетів; нагору — лише за верхньою сходинкою чи західними сходинками */if(spPExit(h,u,v,r)&&!spPU(h,u,v,-r)){/* вихід нагору: смуга над верхньою сходинкою (свій многокутник «спуск в метро» базова колізія вважає ямою) — вільна в ширину маршу; далі вулиця */for(const q of f.st)if(v>q.v0+r&&v<q.v1-r&&(q.up<0?u>q.u0-r-.5&&u<q.u0+r:u<q.u1+r+.5&&u>q.u1-r))return false;if(v>f.v1-r&&v<f.v1+r+.5&&u>f.u0+r&&u<f.u1-r)return false;return base(x,z,r)}if(spPPar(h,u,v,r))return true;const wP=f.wP||SPK.wP;if(v<f.v0+r&&v>f.v0-.5-r)return au>wP-r||spPier(f,u,r);/* проріз у стіні; простінки між трьома дверима */if(v<=f.v0-.5-r)return au>wP-r||v<SPK.door+r;return!spPU(h,u,v,-r)}
    /* нагорі: у площу ступаємо лише з верхньої сходинки чи з заходу */if(!spPU(h,u,v,r+.6,1)&&!(v>f.v0-.8&&v<f.v1+r+.6&&u>f.u0-r-.6&&u<f.u1+r+.6))continue;if(spPU(h,u,v,r,1)&&spPExit(h,u,v,r))return false;/* біля верхньої сходинки (у межах радіуса героя) — вхід вільний; раніше смуга u1..u1+r тримала героя на краю (бігом із Бурсацького застрягав) */if(spPU(h,u,v,r,1))return true;return base(x,z,r)}if(!(au<1.92+r&&v<2.9+r&&v>SPK.door-r-.5)&&!spFC(h,u,v,r+.6))continue;
   const[u0,v0]=spL(h,P.position.x,P.position.z);const mouth=SP.h===h||(Math.abs(u0)<SPK.wS&&v0>=2.85&&v0<3.6);if(!mouth)continue;/* свій спуск важливіший за сусідній */
   if(h.fc&&SP.h===h&&u>SPK.wS-r&&v>SPK.end&&v<h.fc.v1+r+.6){const f=h.fc;if(u<2.1+r&&v>f.bal-r)return true;/* балюстрада */return u>f.u1-r||v>f.v1-r||v<f.v0+r}/* площа: її стінки */
@@ -8940,8 +8943,8 @@ function spHint(){if(SP.h)return'';for(const h of SP.L){if(h.tops.some(t=>Math.h
 function spFix(){SP.h=null;const x=P.position.x,z=P.position.z;for(const h of SP.L){const[u,v]=spL(h,x,z);if(spPl(h)?spPU(h,u,v,.6):((Math.abs(u)<2.3&&v>SPK.door-.6&&v<3.2)||spFC(h,u,v,.6))){P.position.set(h.top.x,0,h.top.z);return true}}return false}
 /* чи вільна точка для камери (світові координати) */
 function spFree(h,x,y,z){const[u,v]=spL(h,x,z),au=Math.abs(u),yl=y-h.y;
- if(spPl(h)){const f=h.fc;if(v<f.v0-.42){if(v<SPK.door-.4||au>1.5)return y>TH(x,z)+.45;return(au<1.3&&v>SPK.door+.15&&yl>-3.3&&yl<-1.25)||(yl>-.5&&y>TH(x,z)+.45)}
-  if(v<f.v0+.02&&v>f.v0-.42&&u>-11.62&&u<13.82){if(au<1.4&&yl>-3.3&&yl<-1.2)return true;return yl>(h.g&&h.g.userData.burs?h.g.userData.burs.wall:2)+.2}
+ if(spPl(h)){const f=h.fc,wP=f.wP||1.45;if(v<f.v0-.42){if(v<SPK.door-.4||au>wP+.05)return y>TH(x,z)+.45;return(au<wP-.15&&v>SPK.door+.15&&yl>-3.3&&yl<-1.25)||(yl>-.5&&y>TH(x,z)+.45)}
+  if(v<f.v0+.02&&v>f.v0-.42&&u>-11.62&&u<13.82){if(au<wP-.05&&!spPier(f,u,.05)&&yl>-3.3&&yl<-1.2)return true;return yl>(h.g&&h.g.userData.burs?h.g.userData.burs.wall:2)+.2}
   const q=spPPar(h,u,v,.1);if(q){const k=Math.min(1,Math.max(0,1-Math.abs(u-(q.up<0?q.u0:q.u1))/Math.abs(q.u1-q.u0)));return yl>-f.dep+1+(q.yt-(-f.dep))*k+.15}
   if(spPU(h,u,v))return yl>spPFloor(h,u,v)+.3;
   if(u>f.u0-.45&&u<f.u1+.45&&v>f.v0&&v<f.v1+.45)return y>TH(x,z)+.75;return y>TH(x,z)+.45}

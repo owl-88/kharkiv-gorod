@@ -9,12 +9,13 @@ function spAdd(o){o.door={x:o.x+(-7.75)*o.s,z:o.z+(-7.75)*o.c};o.top={x:o.x+3.8*
 function spW(h,u,v){return{x:h.x+u*h.c+v*h.s,z:h.z-u*h.s+v*h.c}}
 /* площа «Історичного музею» (metroPlaza, 04-build.js): площа, обидві сходи, західні сходинки й прохід за прорізом у перехід (|u| < wP) */
 function spPl(h){return!!(h&&h.fc&&h.fc.pl)}
-function spPU(h,u,v,e,np){const f=h.fc;e=e||0;if(u>f.u0-e&&u<f.u1+e&&v>f.v0-e&&v<f.v1+e)return true;for(const q of f.st)if(u>q.u0-e&&u<q.u1+e&&v>q.v0-e&&v<q.v1+e)return true;return!np&&Math.abs(u)<SPK.wP+e&&v>SPK.door-e&&v<=f.v0+.01}
+function spPU(h,u,v,e,np){const f=h.fc;e=e||0;if(u>f.u0-e&&u<f.u1+e&&v>f.v0-e&&v<f.v1+e)return true;for(const q of f.st)if(u>q.u0-e&&u<q.u1+e&&v>q.v0-e&&v<q.v1+e)return true;return!np&&Math.abs(u)<(f.wP||SPK.wP)+e&&v>SPK.door-e&&v<=f.v0+.01}
 function spPFloor(h,u,v){const f=h.fc,D0=-f.dep;if(v<f.v0)return spFloor(v);for(const q of f.st)if(u>q.u0&&u<q.u1&&v>q.v0&&v<q.v1&&q.yt!=null){const uT=q.up<0?q.u0:q.u1,k=Math.min(1,Math.max(0,1-Math.abs(u-uT)/Math.abs(q.u1-q.u0)));return D0+(q.yt-D0)*k}
  if(v>f.vw){const w=spW(h,u,f.v1),yE=TH(w.x,w.z)-h.y;return D0+(yE-D0)*Math.min(1,(v-f.vw)/(f.v1-f.vw))}return D0}
 /* смуга парапету між сходами й площею */
 function spPPar(h,u,v,r){for(const q of h.fc.st)if(u>q.u0-r&&u<q.u1+r&&v>q.sw[0]-r&&v<q.sw[1]+r)return q;return null}
 /* вихід нагору: за верхньою сходинкою сходів або за західними сходинками */
+/* простінки між прорізами (три двері на Бурсацькому) */function spPier(f,u,r){for(const pu of f.pier||[])if(Math.abs(u-pu)<(f.pw||.36)/2+r)return true;return false}
 function spPExit(h,u,v,r){const f=h.fc;for(const q of f.st){if(v>q.v0+r&&v<q.v1-r&&(q.up<0?u<q.u0+r:u>q.u1-r))return true}return v>f.v1-r&&u>f.u0+r&&u<f.u1-r}
 function spL(h,x,z){const dx=x-h.x,dz=z-h.z;return[dx*h.c-dz*h.s,dx*h.s+dz*h.c]}
 /* висота підлоги спуску (від h.y): плавна похила по середині сходинок, унизу — підлога переходу */
@@ -34,7 +35,7 @@ function spUpd(){const x=P.position.x,z=P.position.z;if(inCar||(typeof MET!=='un
 function spUnder(){const h=SP.h;return!!h&&P.position.y<h.y-1}
 /* перешкоди для героя біля входу: усередині — тільки стіни спуску й переходу; згори — заходимо в проріз між парапетами */
 function spBlk(x,z,r,base){for(const h of SP.L){if(Math.abs(x-h.x)>(spPl(h)?20:10)||Math.abs(z-h.z)>(spPl(h)?20:10))continue;const[u,v]=spL(h,x,z),au=Math.abs(u);
-  if(spPl(h)){const f=h.fc;if(SP.h===h){/* усередині: вільно в площі, на сходах і в переході, крім парапетів; нагору — лише за верхньою сходинкою чи західними сходинками */if(spPExit(h,u,v,r)&&!spPU(h,u,v,-r)){/* вихід нагору: смуга над верхньою сходинкою (свій многокутник «спуск в метро» базова колізія вважає ямою) — вільна в ширину маршу; далі вулиця */for(const q of f.st)if(v>q.v0+r&&v<q.v1-r&&(q.up<0?u>q.u0-r-.5&&u<q.u0+r:u<q.u1+r+.5&&u>q.u1-r))return false;if(v>f.v1-r&&v<f.v1+r+.5&&u>f.u0+r&&u<f.u1-r)return false;return base(x,z,r)}if(spPPar(h,u,v,r))return true;if(v<f.v0+r&&v>f.v0-.5-r)return au>SPK.wP-r;/* проріз у стіні */if(v<=f.v0-.5-r)return au>SPK.wP-r||v<SPK.door+r;return!spPU(h,u,v,-r)}
+  if(spPl(h)){const f=h.fc;if(SP.h===h){/* усередині: вільно в площі, на сходах і в переході, крім парапетів; нагору — лише за верхньою сходинкою чи західними сходинками */if(spPExit(h,u,v,r)&&!spPU(h,u,v,-r)){/* вихід нагору: смуга над верхньою сходинкою (свій многокутник «спуск в метро» базова колізія вважає ямою) — вільна в ширину маршу; далі вулиця */for(const q of f.st)if(v>q.v0+r&&v<q.v1-r&&(q.up<0?u>q.u0-r-.5&&u<q.u0+r:u<q.u1+r+.5&&u>q.u1-r))return false;if(v>f.v1-r&&v<f.v1+r+.5&&u>f.u0+r&&u<f.u1-r)return false;return base(x,z,r)}if(spPPar(h,u,v,r))return true;const wP=f.wP||SPK.wP;if(v<f.v0+r&&v>f.v0-.5-r)return au>wP-r||spPier(f,u,r);/* проріз у стіні; простінки між трьома дверима */if(v<=f.v0-.5-r)return au>wP-r||v<SPK.door+r;return!spPU(h,u,v,-r)}
    /* нагорі: у площу ступаємо лише з верхньої сходинки чи з заходу */if(!spPU(h,u,v,r+.6,1)&&!(v>f.v0-.8&&v<f.v1+r+.6&&u>f.u0-r-.6&&u<f.u1+r+.6))continue;if(spPU(h,u,v,r,1)&&spPExit(h,u,v,r))return false;/* біля верхньої сходинки (у межах радіуса героя) — вхід вільний; раніше смуга u1..u1+r тримала героя на краю (бігом із Бурсацького застрягав) */if(spPU(h,u,v,r,1))return true;return base(x,z,r)}if(!(au<1.92+r&&v<2.9+r&&v>SPK.door-r-.5)&&!spFC(h,u,v,r+.6))continue;
   const[u0,v0]=spL(h,P.position.x,P.position.z);const mouth=SP.h===h||(Math.abs(u0)<SPK.wS&&v0>=2.85&&v0<3.6);if(!mouth)continue;/* свій спуск важливіший за сусідній */
   if(h.fc&&SP.h===h&&u>SPK.wS-r&&v>SPK.end&&v<h.fc.v1+r+.6){const f=h.fc;if(u<2.1+r&&v>f.bal-r)return true;/* балюстрада */return u>f.u1-r||v>f.v1-r||v<f.v0+r}/* площа: її стінки */
@@ -50,8 +51,8 @@ function spHint(){if(SP.h)return'';for(const h of SP.L){if(h.tops.some(t=>Math.h
 function spFix(){SP.h=null;const x=P.position.x,z=P.position.z;for(const h of SP.L){const[u,v]=spL(h,x,z);if(spPl(h)?spPU(h,u,v,.6):((Math.abs(u)<2.3&&v>SPK.door-.6&&v<3.2)||spFC(h,u,v,.6))){P.position.set(h.top.x,0,h.top.z);return true}}return false}
 /* чи вільна точка для камери (світові координати) */
 function spFree(h,x,y,z){const[u,v]=spL(h,x,z),au=Math.abs(u),yl=y-h.y;
- if(spPl(h)){const f=h.fc;if(v<f.v0-.42){if(v<SPK.door-.4||au>1.5)return y>TH(x,z)+.45;return(au<1.3&&v>SPK.door+.15&&yl>-3.3&&yl<-1.25)||(yl>-.5&&y>TH(x,z)+.45)}
-  if(v<f.v0+.02&&v>f.v0-.42&&u>-11.62&&u<13.82){if(au<1.4&&yl>-3.3&&yl<-1.2)return true;return yl>(h.g&&h.g.userData.burs?h.g.userData.burs.wall:2)+.2}
+ if(spPl(h)){const f=h.fc,wP=f.wP||1.45;if(v<f.v0-.42){if(v<SPK.door-.4||au>wP+.05)return y>TH(x,z)+.45;return(au<wP-.15&&v>SPK.door+.15&&yl>-3.3&&yl<-1.25)||(yl>-.5&&y>TH(x,z)+.45)}
+  if(v<f.v0+.02&&v>f.v0-.42&&u>-11.62&&u<13.82){if(au<wP-.05&&!spPier(f,u,.05)&&yl>-3.3&&yl<-1.2)return true;return yl>(h.g&&h.g.userData.burs?h.g.userData.burs.wall:2)+.2}
   const q=spPPar(h,u,v,.1);if(q){const k=Math.min(1,Math.max(0,1-Math.abs(u-(q.up<0?q.u0:q.u1))/Math.abs(q.u1-q.u0)));return yl>-f.dep+1+(q.yt-(-f.dep))*k+.15}
   if(spPU(h,u,v))return yl>spPFloor(h,u,v)+.3;
   if(u>f.u0-.45&&u<f.u1+.45&&v>f.v0&&v<f.v1+.45)return y>TH(x,z)+.75;return y>TH(x,z)+.45}
