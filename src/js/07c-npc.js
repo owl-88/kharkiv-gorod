@@ -154,46 +154,7 @@ function pnLinks(list){const out=list.slice(),C=8,G=new Map(),deg=new Map();
    for(const[d,p,q]of[...best.values()].sort((a,b)=>a[0]-b[0])){if(f(p[2])===f(q[2]))continue;if(roadDist(p[0],p[1])<-.3||roadDist(q[0],q[1])<-.3)continue;const rd=onRoad([p[0],p[1]],[q[0],q[1]]);if(rd>(d>12?.5:1.5))continue;add(p,q);u(p[2],q[2]);nz++;ST.gap=(ST.gap||0)+1}}
   ST.isl=nz}
  window.__pnL=out.length-list.length;return out}
-/* ---------- пасажири метро (користувач 19.12: «мають рухатися логічно і не проходити крізь них») ----------
-   Рух як у справжніх пасажирів: від дверей вестибюля через турнікети на ескалатор униз (ліва стрічка), з ескалатора — між пілонами на
-   платформу, там чекають потяг обличчям до колії; коли потяг стоїть — сідають. З потяга, що прибув, виходять люди й ідуть до ескалатора
-   (права стрічка вгору), через турнікети до виходу. На ескалаторі стоять (стрічка їде 0,75 м/с). Люди обходять одне одного й героя,
-   а герой не проходить крізь них: кожен пасажир — перешкода для руху й камери. Координати — у системі станції (як MET.R/MET.C). */
-const MPX={L:null,G:null,n0:0,gaps:null,ph:{}};window.__mpx=MPX;
-const mpY=x=>x<=-16?7:x>=0?0:-x*7/16;
-function mpGaps(){if(MPX.gaps)return MPX.gaps;const B=MET.C.slice(0,MPX.n0).filter(c=>c[0]>0&&Math.abs(c[1])>2.5&&Math.abs(c[1])<7),out=[];
- for(let x=7;x<=74;x+=.5){if(B.every(c=>Math.abs(x-c[0])>c[2]+.55))out.push(x)}/* середини вільних проміжків */const g=[];let run=[];for(const x of out){if(run.length&&x-run[run.length-1]>.6){g.push((run[0]+run[run.length-1])/2);run=[]}run.push(x)}if(run.length)g.push((run[0]+run[run.length-1])/2);return MPX.gaps=g.length?g:[10,30,50,70]}
-const mpGap=x=>{const g=mpGaps();let b=g[0];for(const v of g)if(Math.abs(v-x)<Math.abs(b-x))b=v;return b};
-const mpTurn=()=>[-4.5,-3,-1.5,0,1.5,3,4.5][Math.floor(Math.random()*7)];/* проходи між турнікетами */
-function mpRoute(a,kind){const sd=Math.random()<.5?-1:1,r=Math.random;a.sd=sd;a.wp=[];a.ride=0;
- if(kind==='in'){const tz=mpTurn(),wx=8+r()*62,gx=mpGap(wx);a.x=-33.2;a.z=(r()-.5)*8;a.wp=[[-24,tz],[-20.5,tz],[-16.6,-1.75,1],[.6,-1.75],[3,(r()-.5)*3],[gx,sd*3.2],[gx,sd*6.2],[wx,sd*(6.6+r()*1.6)]];a.then='wait'}
- else{const x0=8+r()*62,gx=mpGap(x0),tz=mpTurn();a.x=x0;a.z=sd*8.7;a.wp=[[gx,sd*6.2],[gx,sd*3.2],[2.5,1.75],[.4,1.75,1],[-16.6,1.75],[-20.5,tz],[-24,tz],[-33.3,(r()-.5)*8]];a.then='gone'}
- a.g.visible=true;a.st='walk';a.t=0}
-function metPaxInit(G){const n=MOB?11:18,L=[];MPX.G=G;MPX.n0=MET.C.length;MPX.gaps=null;MPX.ph={};
- for(let k=0;k<n;k++){const g=randPerson();G.add(g);const a={g,sp:1.15+Math.random()*.35,st:'gone',t:Math.random()*20,x:0,z:0,wp:[]};
-  if(k<2){/* двоє розмовляють у залі */a.st='talk';a.x=20+k*.9;a.z=k?.4:-.4;g.userData.talk3=true}
-  else if(k<n*.55){mpRoute(a,'in');/* на старті — уже хто де: на платформі чекають */a.st='wait';a.wp=[];a.x=8+Math.random()*62;a.z=a.sd*(6.6+Math.random()*1.6)}
-  else if(k<n*.75){mpRoute(a,'in');const s=Math.floor(Math.random()*3);a.wp.splice(0,s)}
-  else{a.st='gone';a.t=Math.random()*25;g.visible=false}
-  g.position.set(a.x,mpY(a.x),a.z);L.push(a)}MPX.L=L}
-function metPaxTick(dt){const L=MPX.L;if(!L||!MPX.G||!MPX.G.visible)return;MET.C.length=MPX.n0;const hx=P.position.x-MET.AX,hz=P.position.z-MET.AZ;
- /* потяг прибув і став (фаза 8..30 с): частина людей виходить */for(const sd of[-1,1]){const t=metPhase(sd),dw=t>=8&&t<30;if(dw&&!MPX.ph[sd]){let k=1+Math.floor(Math.random()*3);for(const a of L){if(k<=0)break;if(a.st==='gone'&&a.t<=0){mpRoute(a,'out');a.sd=sd;a.z=sd*8.7;a.wp[0][1]=sd*6.2;a.wp[1][1]=sd*3.2;k--}}}MPX.ph[sd]=dw}
- for(const a of L){const g=a.g,u=g.userData;
-  if(a.st==='gone'){a.t-=dt;if(a.t<=0&&Math.random()<dt*.15){mpRoute(a,'in')}continue}
-  if(a.st==='talk'){animWalk(g,0,dt);continue}
-  if(a.st==='wait'){animWalk(g,0,dt);const ty=a.sd>0?0:Math.PI;let da=ty-g.rotation.y;da=Math.atan2(Math.sin(da),Math.cos(da));g.rotation.y+=da*Math.min(1,dt*3);
-   const t=metPhase(a.sd);if(t>=9&&t<27&&Math.random()<dt*.6){a.st='walk';a.wp=[[a.x,a.sd*8.7]];a.then='board'}continue}
-  /* ідемо до наступної точки */const w=a.wp[0];if(!w){if(a.then==='wait'){a.st='wait'}else{a.st='gone';a.t=6+Math.random()*20;g.visible=false}continue}
-  const onEsc=a.x>-16.8&&a.x<.5&&Math.abs(a.z)>1&&Math.abs(a.z)<2.5&&a.ride;let vx=w[0]-a.x,vz=w[1]-a.z;const d=Math.hypot(vx,vz);
-  if(d<.25){a.wp.shift();a.ride=w[2]?1:0;if(a.then==='board'&&!a.wp.length){a.st='gone';a.t=15+Math.random()*25;g.visible=false}continue}
-  let sp=onEsc?.75:a.sp;vx/=d;vz/=d;
-  if(!onEsc){/* обходимо інших і героя: бічне зміщення від сусідів попереду, зупинка, якщо шлях перекрито */let sx=0,sz=0,stop=false;
-   const near=(ox,oz,R)=>{const dx=ox-a.x,dz=oz-a.z,dd=Math.hypot(dx,dz);if(dd>R||dd<1e-3)return;const ah=dx*vx+dz*vz;if(ah>0&&ah<R){const lt=dx*-vz+dz*vx;const s=lt>0?-1:1;sx+=-vz*s*(R-dd);sz+=vx*s*(R-dd);if(dd<.75&&ah>.3)stop=true}if(dd<.55){sx-=dx/dd*(.55-dd)*3;sz-=dz/dd*(.55-dd)*3}};
-   for(const b of L)if(b!==a&&b.g.visible&&b.st!=='gone')near(b.x,b.z,1.4);if(!inCar)near(hx,hz,1.8);
-   vx+=sx*1.2;vz+=sz*1.2;const l=Math.hypot(vx,vz)||1;vx/=l;vz/=l;if(stop)sp*=.25}
-  const nx=a.x+vx*sp*dt,nz=a.z+vz*sp*dt;/* не входити в стіни станції */if(onEsc||!__met.blk(MET.AX+nx,MET.AZ+nz,.22)){a.x=nx;a.z=nz}else if(!__met.blk(MET.AX+a.x,MET.AZ+nz,.22))a.z=nz;else if(!__met.blk(MET.AX+nx,MET.AZ+a.z,.22))a.x=nx;else{a.x+=(w[0]-a.x)*.02;a.z+=(w[1]-a.z)*.02}
-  g.position.set(a.x,mpY(a.x),a.z);const ry=Math.atan2(vx,vz);let da=ry-g.rotation.y;da=Math.atan2(Math.sin(da),Math.cos(da));g.rotation.y+=da*Math.min(1,dt*8);animWalk(g,onEsc?0:sp,dt)}
- /* пасажири — перешкоди для героя (і для камери від першої особи) */MET.C.length=MPX.n0;for(const a of L)if(a.g.visible&&a.st!=='gone')MET.C.push([a.x,a.z,.24,.24])}
+/* пасажири метро — у 08m-metro.js (28.12.2026) */
 /* ---------- лавочка: таз героя — на сидінні, спина біля спинки (користувач 19.12: «сидить максимально криво») ----------
    Кліп сидіння 3D-тіла зсуває таз на ~0,33 м назад від точки опори, тож герой «сідав» на спинку. Підганяємо положення героя так,
    щоб таз був над серединою сидіння (трохи ближче до спинки) і по центру довжини лавки. */

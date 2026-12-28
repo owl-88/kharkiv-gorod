@@ -561,6 +561,7 @@
       const all = []; scene.traverse(o => { if (!o.isMesh) return; let p = o; while (p && p !== scene) { if (dyn.has(p) || others.has(p)) return; p = p.parent; }
         if (!o.isInstancedMesh) { o.geometry.computeBoundingSphere(); o.geometry.computeBoundingBox(); } BX.setFromObject(o); if (BX.isEmpty() || !BX.intersectsBox(SB)) return; DS(o); all.push(o); });
       const castAll = (ox, oy, oz, dx, dy, dz, far) => { rc.set(V.set(ox, oy, oz), new THREE.Vector3(dx, dy, dz)); rc.far = far; return rc.intersectObjects(all, false).length > 0; };
+      if (M.N0 != null) M.C.length = M.N0; /* пасажири — не стіни (їх тіла не ловляться променем) */
       const F = [], W = []; let nf = 0;
       for (let x = M.AX - 40; x <= M.AX + 90; x += 1) for (let z = M.AZ - 12; z <= M.AZ + 12; z += 1) {
         if (M.blk(x, z, .3)) continue; nf++; const fy = M.y + M.fy(x - M.AX, z - M.AZ);
@@ -571,6 +572,12 @@
       grp(F, 'metro_floor_holes', s, 1, 'під рівнем, на якому гра тримає гравця, нема підлоги (гравець провалюється або висить)');
       grp(W, 'metro_wall_holes', s, 2, 'з прохідного місця в бік стіни видно порожнечу');
       info['metro_' + s] = { floor_cells: nf, meshes: all.length };
+      /* metro_pax (owl 28.12: «Ну и нпс там не просто стоять должны»): 5 хв гри на станції — люди проходять турнікети, їдуть ескалатором, сідають і виходять із поїздів, ніхто не стоїть довше 75 с, не стоїть у пілонах чи один в одному, не чекає на краю платформи без поїзда */
+      try { if (typeof metSim !== 'function') add('test_broken', { step: 'metro_pax', error: 'нема metSim' }); else { const q = metSim(s, 300), V = q.vis || [], minV = V.length ? Math.min(...V) : 0, why = [];
+        if (q.maxStill > 75) why.push('стоїть ' + Math.round(q.maxStill) + ' с (' + q.still + ')'); if (q.board < 4) why.push('сідають у поїзд лише ' + q.board); if (q.alight < 4) why.push('виходять лише ' + q.alight);
+        if (q.tap < 3) why.push('через турнікети лише ' + q.tap); if (q.esc < 4) why.push('ескалатором лише ' + q.esc); if (q.over > 20) why.push('один в одному ' + q.over); if (q.inWall > 0) why.push('у пілонах/стінах ' + q.inWall + ' ' + (q.exW || []).join('; '));
+        if (q.edge > 0) why.push('на краю платформи без поїзда ' + q.edge); if (minV < 3) why.push('на станції людей ' + minV); if (q.stuck > 2) why.push('застрягли ' + q.stuck);
+        if (why.length) add('metro_pax', { station: s, why: why.join(', ') }); info['metro_pax_' + s] = { board: q.board, alight: q.alight, tap: q.tap, esc: q.esc, maxStill: Math.round(q.maxStill), minVisible: minV }; } } catch (e) { add('code_errors', { where: 'metSim(' + s + ')', error: String(e && e.message || e) }); }
       try { metExit(); spawnCheck('вихід із метро «' + s + '»', P.position.x, P.position.z); } catch (e) { add('code_errors', { where: 'metExit(' + s + ')', error: String(e && e.message || e) }); }
     }
   });
