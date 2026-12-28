@@ -32,7 +32,7 @@ export function serve(root, overrides = {}) {
 }
 
 // Відкрити гру. THREE_JS — локальна копія three.min.js r128, якщо cdnjs недоступний із цієї мережі.
-export async function openGame(url, { query = '', timeout = 600000, viewport = { width: 800, height: 600 }, userAgent = null, isMobile = false, gcDuringLoad = false, holdRender = false, lowMem = false } = {}) {
+export async function openGame(url, { query = '', timeout = 600000, viewport = { width: 800, height: 600 }, userAgent = null, isMobile = false, gcDuringLoad = false, holdRender = false, lowMem = false, webgl1 = false } = {}) {
   /* lowMem (23.12, «перевірки» на ПК з 8 ГБ): V8 --optimize-for-size + holdRender + gcDuringLoad — пік завантаження ?nostream 6,3 → 4,1 ГБ */
   if (lowMem) { gcDuringLoad = true; holdRender = true; }
   const { chromium } = loadPlaywright();
@@ -48,6 +48,8 @@ export async function openGame(url, { query = '', timeout = 600000, viewport = {
      займе відеопам'ять під усю геометрію. Після завантаження й прибирання сміття (gcDuringLoad) малювання вмикається; на логіку гри не впливає */
   if (holdRender) await page.addInitScript(() => { window.__holdRender = true; let T; Object.defineProperty(window, 'THREE', { configurable: true, get() { return T; }, set(v) { T = v; let R;
     Object.defineProperty(v, 'WebGLRenderer', { configurable: true, enumerable: true, get() { return R; }, set(C) { R = function (...a) { const r = new C(...a); const f = r.render; r.render = function () { if (window.__holdRender) return; return f.apply(this, arguments); }; return r; }; R.prototype = C.prototype; } }); } }); });
+  /* webgl1 (28.12): старий телефон без WebGL2 — гра отримує лише WebGL1 (GLSL ES 1.0, суворіші правила шейдерів) */
+  if (webgl1) await page.addInitScript(() => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, o) { if (t === 'webgl2') return null; return g.call(this, t, o); }; });
   const errors = [], consoleErrors = [];
   page.on('pageerror', e => errors.push(String(e && e.message || e) + (process.env.PD_STACK && e && e.stack ? ' @ ' + String(e.stack).split('\n').slice(1, 6).map(q => q.trim()).join(' < ') : '')));
   page.on('console', m => { if (m.type() === 'error') consoleErrors.push(m.text().slice(0, 300)); });
