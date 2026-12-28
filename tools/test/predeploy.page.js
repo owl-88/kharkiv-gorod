@@ -1181,6 +1181,17 @@
     if (n < 4) add('test_broken', { step: 'stop_shelters', error: 'мало навісів OSM біля зупинок: ' + n });
   });
   /* ---- venue_signs: у закладу з OSM є вивіска й дія — і в одноповерховому домі (OSM levels=1, 3,3 м), і коли заклад названо лише будівлею без точки poi (ресторан «Нікас», Університетська, 2). owl 28.12 «Тут ресторан Никас должен быть». Причина: placeVenues пропускав будинки нижче 5 м (129 закладів без вивіски) і не бачив назв будівель. ---- */
+  /* ---- metro_burs: вхід «Історичний музей» на Бурсацькому узвозі (59, 1108) — як на фото owl 28.12: світло-сірі гранітні стінки, табличка станції на торцевій гранітній стіні над прорізом, без табличок на стійках і залізних поручнів поверх стінок (була темна коробка). ---- */
+  step('metro_burs', () => {
+    let g = null; scene.traverse(o => { if (o.userData && o.userData.metroE === 'Історичний музей' && Math.hypot(o.position.x - 59, o.position.z - 1107.9) < 3) g = o; });
+    if (!g) { add('metro_burs', { why: 'нема входу «Історичний музей» на Бурсацькому узвозі', x: 59, z: 1107.9 }); return; }
+    const b = g.userData.burs; if (!b) { add('metro_burs', { why: 'вхід на Бурсацькому — звичайна темна коробка, не за фото', x: 59, z: 1107.9 }); return; }
+    const C = new THREE.Color(), hs = {}; let lg = 0, gr = 0;
+    g.traverse(q => { if (!q.isMesh || !q.material || !q.material.userData || !q.material.userData.mgran || q.position.y + q.scale.y / 2 < .2) return; gr++; C.copy(q.material.color).convertLinearToSRGB(); C.getHSL(hs); if (hs.l > .6) lg++; });
+    if (lg < gr * .8) add('metro_burs', { why: 'граніт стінок темний: світлих деталей ' + lg + ' з ' + gr, x: 59, z: 1107.9 });
+    if (!(b.sign > .4 && b.sign < b.wall)) add('metro_burs', { why: 'табличка станції не на торцевій стіні (висота ' + b.sign + ')', x: 59, z: 1107.9 });
+    info.metro_burs = { granite: gr, light: lg, sign: b.sign };
+  });
   step('venue_signs', () => {
     if (!Array.isArray(Zs) || !window.__venB) { add('test_broken', { step: 'venue_signs', error: 'нема G.Z або __venB' }); return; }
     const has = (n, x, zz) => Zs.some(q => q.name === n && Math.hypot(q.x - x, q.z - zz) < 30);
