@@ -1,3 +1,10 @@
+/* скло будинків з об'ємними вікнами (вітрини й вікна поверхів) вночі світиться зсередини (28.12, owl «свечение витрин»; раніше ці вікна вночі були всі чорні): тепле світло, частина холодна (LED), частина темна —
+   за хешем місця (вітрина ~2,6 м), один спільний перемикач SHOPU.on (ставить 07f-noch). Шейдер, 0 трикутників, ПК і телефон; ?noshop — вимкнути */
+const SHOPU={on:{value:0}},SHOP_OFF=/[?&]noshop/.test(location.search);
+function shopGlassMat(m){if(SHOP_OFF)return m;m.onBeforeCompile=function(sh,r){THREE.Material.prototype.onBeforeCompile.call(this,sh,r);sh.uniforms.khShop=SHOPU.on;
+  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vKhSW;').replace('#include <project_vertex>','#include <project_vertex>\nvKhSW=(modelMatrix*vec4(transformed,1.)).xyz;');
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vKhSW;uniform float khShop;').replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\nif(khShop>0.){vec3 cl=floor(vKhSW/vec3(2.6,3.2,2.6));float h=fract(sin(dot(cl,vec3(12.9898,78.233,37.719)))*43758.5453);float lit=step(.3,h);vec3 wc=mix(vec3(1.,.66,.36),vec3(.8,.88,1.),step(.84,h));float fy=fract(vKhSW.y/3.2);totalEmissiveRadiance+=wc*khShop*lit*(.4+.6*fract(h*7.31))*(1.2-vColor.g)*(.75+.5*smoothstep(.9,.1,fy));}')};
+ m.customProgramCacheKey=()=>'khshop';return m}
 
 function houseKit(b,K){let kBase=null;if(K.h)b.h=K.h;const p=b.p,H=b.h;let cx=0,cz=0;for(const q of p){cx+=q[0];cz+=q[1]}cx/=p.length;cz/=p.length;const y0=EXB!=null?EXB:(HG?THmin(p):0);
  const gf=K.gf||Math.min(5,Math.max(3.4,H*.2)),att=K.att||.9;const W=hx3(K.wall),T=hx3(K.trim||'#f1ece2'),B=hx3(K.base||K.wall),DK=hx3('#2a2623'),RS=hx3(K.rust||'#000');const Gm={pos:[],nor:[],col:[],idx:[],lin:0},Gg={pos:[],nor:[],col:[],idx:[]};
@@ -34,7 +41,7 @@ function houseKit(b,K){let kBase=null;if(K.h)b.h=K.h;const p=b.p,H=b.h;let cx=0,
     else box(u,yc+wh/2+.1,.08,ww+.26,.12,.16,T);
     if(K.balc&&K.balc.includes(f)&&(k%(K.balcEvery||2)===1||n<3)){box(u,y+.12,.55,ww+1.1,.14,1.0,T);for(let t=-.5;t<=.5;t+=.125)box(u+t*(ww+1),y+.6,1.0,.035,.9,.035,DK);box(u,y+1.05,1.0,ww+1.1,.05,.05,DK)}}}}
  const gM=geoFrom(Gm);const mm=new THREE.Mesh(gM,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}));mm.position.y=y0;mm.userData.dr=1;mm.castShadow=mm.receiveShadow=true;scene.add(mm);
- const gG=geoFrom(Gg);const gm2=new THREE.Mesh(gG,new THREE.MeshPhongMaterial({color:0xffffff,vertexColors:true,shininess:90,specular:0x8899aa,side:THREE.DoubleSide}));gm2.position.y=y0;gm2.userData.dr=1;scene.add(gm2)}
+ const gG=geoFrom(Gg);const gm2=new THREE.Mesh(gG,shopGlassMat(new THREE.MeshPhongMaterial({color:0xffffff,vertexColors:true,shininess:90,specular:0x8899aa,side:THREE.DoubleSide})));gm2.position.y=y0;gm2.userData.dr=1;scene.add(gm2)}
 // ярус вежі горсовету: білий камінь, пілястри, високі вікна між ними, пояс із рослинним ліпним фризом (розетки), карниз
 function towerKit(b,from,to){const p=b.p;extrude(p,from,to,[mat(0xefece4),stuccoMat('#efece4')]);const y0=(EXB!=null?EXB:0);const G={pos:[],nor:[],col:[],idx:[]},Gg={pos:[],nor:[],col:[],idx:[]};const T=hx3('#f7f5ef'),O=hx3('#e2ded4'),GL=hx3('#2a3640');
  for(let i=0;i<p.length;i++){const A=p[i],C=p[(i+1)%p.length],L=Math.hypot(C[0]-A[0],C[1]-A[1]);if(L<2)continue;const ux=(C[0]-A[0])/L,uz=(C[1]-A[1])/L;let nx=-uz,nz=ux;if(pip((A[0]+C[0])/2+nx*.4,(A[1]+C[1])/2+nz*.4,p)){nx=-nx;nz=-nz}

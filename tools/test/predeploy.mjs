@@ -287,7 +287,10 @@ if (!checks.code_errors) {
       g = await openGame(url, { query: '?check&nofree', viewport: { width: 390, height: 844 }, userAgent: IPH, isMobile: true, webgl1: true, lowMem: true });
       await g.page.evaluate(() => { document.querySelectorAll('[data-lp]').forEach(e => e.remove()); begin(null, 'derzh'); });
       await g.page.waitForTimeout(8000);
-      const st = await g.page.evaluate(() => ({ gl2: __game.R.capabilities.isWebGL2, progs: __game.R.info.programs.length, kao: window.__kao ? !!window.__kao.done : null }));
+      /* ніч і сніг (28.12): нічні шейдери — конуси світла під ліхтарями, світло у вікнах, туман із сяйвом сонця — збираються лише коли видно, тож вмикаємо ніч у тому ж старому телефоні */
+      await g.page.evaluate(() => { try { __game.S.t = 20 * 60; window.__wx && __wx.set && __wx.set('snow'); } catch (e) { } });
+      await g.page.waitForTimeout(5000);
+      const st = await g.page.evaluate(() => ({ gl2: __game.R.capabilities.isWebGL2, progs: __game.R.info.programs.length, kao: window.__kao ? !!window.__kao.done : null, cones: window.__noch ? __noch().cones : null }));
       info.webgl1 = st;
       if (st.gl2) put('test_broken', { step: 'webgl1', error: 'WebGL2 не вимкнувся — WebGL1 не перевірено' });
       for (const e of g.consoleErrors) if (/shader error|not compiled|ERROR: \d/i.test(e)) put('shader_webgl1', { error: e.slice(0, 300) });
