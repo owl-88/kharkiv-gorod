@@ -15,8 +15,8 @@ function heroMenu(done){if(document.pointerLockElement)document.exitPointerLock(
  HPV.iv=setInterval(()=>{if(!$('hcv')){clearInterval(HPV.iv);return}if(dr==null){HPV.a+=.03;heroDraw()}},60)}
 const S={alerts:true,money:2000,fo:70,en:90,t:8*60,day:1,wanted:0,wantT:0,ach:{},mission:null,delivered:0,wp:null};
 let inCar=null,camYaw=Math.PI,camPitch=.3,running=false;const KEY='kharkiv-city-v3';
-function save(){try{localStorage.setItem(KEY,JSON.stringify({money:S.money,fo:S.fo,en:S.en,t:S.t,day:S.day,ach:S.ach,alerts:S.alerts,delivered:S.delivered,rep:S.rep,kwq:S.kwq,story:S.story,inv:S.inv||{},taxi:S.taxi||null,home:S.home||null,eggs:S.eggs||{},myCar:S.myCar||null,bag:S.bag||null,hero:HERO,...(()=>{/* у квартирі (вона поза містом) зберігаємо вулицю біля під'їзду, а не координати квартири */if(typeof MET!=='undefined'&&MET.on&&MET.ret)return{x:MET.ret[0],z:MET.ret[1]};const ap=typeof APT!=='undefined'&&APT.on;if(ap&&typeof aptStreet==='function'){const q=aptStreet();return{x:q[0],z:q[1]}}const h=S.home;const x=ap?(h?h.x:(APT.ret||[0])[0]):P.position.x,z=ap?(h?h.z:(APT.ret||[0,0])[1]):P.position.z;return{x,z}})()}))}catch(e){}}
-function loadSave(){try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return null}}
+/* запис і читання — у 08f-sohr.js (версія формату, напрям погляду, доставка, мітка GPS, машина, заповнена пам'ять) */function save(){return sohrSave()}
+function loadSave(){return sohrLoad()}
 const K={};let drag=null;const cv=$('c');
 addEventListener('keydown',e=>{if(e.target&&/INPUT|TEXTAREA/.test(e.target.tagName))return;/* пишемо імʼя — не керуємо персонажем */if(e.code==='KeyM'&&running&&!$('menu').classList.contains('on')){mapOpen()?closeMap():openMap();return}if(mapOpen()){if(e.code==='Escape')closeMap();return}if($('menu').classList.contains('on'))return;K[e.code]=1;if(e.code==='KeyF')toggleCar();if(e.code==='KeyT')callTaxi();if(e.code==='KeyE')interact();if(!e.repeat&&!inCar&&!ADM.free){if(e.code==='Space')heroJump();if(e.code==='KeyC')heroCrouch()}if(e.code==='Escape')pause()});addEventListener('keyup',e=>K[e.code]=0);/* клавіша «залипла»: вікно втратило фокус — скидаємо всі натискання */const kReset=()=>{for(const k in K)K[k]=0};addEventListener('blur',kReset);document.addEventListener('visibilitychange',kReset);
 /* нахил камери (20.12.2026, за словами власника: «камера не опускается ниже и нельзя глянуть что выше персонажа»): від −0,7 (знизу, видно небо й верх будинків над героєм) до 1,3 (майже згори) */const PITCH_LO=-.7,PITCH_HI=1.3;function pitchC(v){return Math.max(PITCH_LO,Math.min(PITCH_HI,v))}
@@ -130,7 +130,7 @@ function pauseItems(){const it={go:['Продолжить',null],set:['Наст�
   log:['Журнал событий',kwJournal,'что уже было в игре'],
   bag:['Сумка',bagMenu,'покупки из магазинов'],look:['Внешность персонажа',()=>heroMenu(()=>{save();closeMenu()}),'одежда, причёска, борода'],
   cred:['Источники и авторы',creditsMenu],reset:['Начать заново',restartAsk]};if(isAdmin())it.adm=['АДМИН',()=>admMenu()];return it}
-function pause(){if(document.pointerLockElement)document.exitPointerLock();for(const k in K)K[k]=0;const it=pauseItems();
+function pause(){try{save()}catch(e){}if(document.pointerLockElement)document.exitPointerLock();for(const k in K)K[k]=0;const it=pauseItems();
  const b=(k,c)=>it[k]?`<button data-k="${k}"${c?` class="${c}"`:''}>${esc(it[k][0])}${it[k][2]?`<small>${esc(it[k][2])}</small>`:''}</button>`:'';
  $('box').innerHTML=`<h2>ПАУЗА</h2><p class="pz-sv">Деньги, время и место сохраняются автоматически.</p><div class="pz">${b('go','pz-go')}${b('set','pz-set')}
   <section class="pz-g pz-city"><h3>В городе</h3><div class="pz-t">${b('quest')}${b('home')}${b('taxi')}${b('log')}</div></section>
@@ -379,11 +379,12 @@ function creditsMenu(){const P=CREDITS.photos.map(([w,f,a,l,u])=>`<b>${esc(w)}</
 let beam=null;
 function startMission(from){if(S.mission){sub('Посылка уже у вас. Везите по жёлтой метке.');return}const pool=LM.map(([n,x,z])=>({n,x,z})).concat(Z.filter(q=>!q.metro&&!q.door&&q.name!==from.name).map(q=>({n:q.name,x:q.x,z:q.z})));
  const d=pool[Math.floor(Math.random()*pool.length)];const dist=Math.hypot(d.x-P.position.x,d.z-P.position.z);if(dist<60)return startMission(from);
- S.mission={n:d.n,x:d.x,z:d.z,pay:Math.round(120+dist*1.3),t:Math.round(60+dist*1.35/3.2)};// маршрут по улицам ~1,35× прямой; быстрый шаг/лёгкий бег ~3,2 м/сbeam=mesh(CYL,new THREE.MeshBasicMaterial({color:0xf2b705,transparent:true,opacity:.4,depthWrite:false}),d.x,30,d.z,2.5,60,2.5,null,true);
+ S.mission={n:d.n,x:d.x,z:d.z,pay:Math.round(120+dist*1.3),t:Math.round(60+dist*1.35/3.2)};/* маршрут по улицам ~1,35× прямой; быстрый шаг/лёгкий бег ~3,2 м/с. Раньше создание жёлтого столба стояло в этом же комментарии после «//» — столба не было (найдено 28.12) */missionBeam(S.mission);
  big('ДОСТАВКА');sub(`Посылка из «${from.name}»: ${d.n}. Оплата ${S.mission.pay}₴, время ${S.mission.t} с.`)}
+function missionBeam(m){if(beam)scene.remove(beam);beam=mesh(CYL,missionBeam.M||(missionBeam.M=new THREE.MeshBasicMaterial({color:0xf2b705,transparent:true,opacity:.4,depthWrite:false})),m.x,30,m.z,2.5,60,2.5,null,true);window.__mbeam=beam}
 function missionTick(dt){const m=S.mission;if(!m)return;m.t-=dt;const tp=inCar?inCar.g.position:P.position;
  if(Math.hypot(m.x-tp.x,m.z-tp.z)<8){S.money+=m.pay;S.delivered++;big('ДОСТАВЛЕНО','#7CFC5A');sub(`+${m.pay}₴. Доставок: ${S.delivered}`);gain('np','Курьер в центре Харькова');end();save()}else if(m.t<=0){big('ОПОЗДАЛИ','#ff5050');sub('Посылку вернули на склад.');end()}
- function end(){scene.remove(beam);beam=null;S.mission=null}}
+ function end(){if(beam)scene.remove(beam);beam=null;window.__mbeam=null;S.mission=null}}
 // полиция
 function ensurePolice(){const n=CARS.filter(c=>c.cop).length;for(let i=n;i<Math.min(4,S.wanted);i++){const tp=inCar?inCar.g.position:P.position;let best=null,bd=1e9;for(const w of ROADG.list)for(const p of w.p){const d=Math.hypot(p[0]-tp.x,p[1]-tp.z);if(d>90&&d<bd){bd=d;best=p}}if(!best)return;const c=car(best[0],best[1],0,0xffffff,'police');c.cop=true}}
 function policeTick(dt){const tgt=inCar?inCar.g.position:P.position;let close=false;const blink=Math.floor(performance.now()/180)%2;
