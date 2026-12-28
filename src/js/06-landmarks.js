@@ -1129,11 +1129,22 @@ function nikas(b,cx,cz,o){const p=b.p,E0=EXB||0,H=4.9;
   /* великі світлі літери NIKAS біля рогу — на фасаді з терасою */if(f===ter){const t=canvasTex(512,128,(c,w,h)=>{c.clearRect(0,0,w,h);c.fillStyle='#ffffff';c.font='600 112px "Helvetica Neue",Arial,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('NIKAS',w/2,h/2+4)},true);
    const ex=[f.A,f.C].map(q=>street.some(s=>s!==f&&Math.min(...[s.A,s.C].map(r=>Math.hypot(r[0]-q[0],r[1]-q[1])))<4)),u=(f.A[0]-f.cx)*f.nz-(f.A[1]-f.cz)*f.nx;let lxp=W/2-2.8;if(ex[0]&&!ex[1])lxp=Math.sign(u)*(W/2-2.8);else if(ex[1]&&!ex[0])lxp=-Math.sign(u)*(W/2-2.8);
    const lm=new THREE.Mesh(new THREE.PlaneGeometry(4.4,1.1),new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false}));lm.position.set(lxp,H+.5,.6);g.add(lm);window.__nikas.letters++;
-   /* тераса: гранітний цоколь, скляна огорожа, плоский навіс зі світловою смугою на тонких стійках */const tx0=-W/2+.4,tx1=W/2-.4-(Math.sign(lxp)>0?3.2:0)+(Math.sign(lxp)<0?0:0),ta=Math.sign(lxp)<0?-W/2+3.6:tx0,tb=Math.sign(lxp)<0?W/2-.4:tx1,TD=2.8,tw=tb-ta,tm=(ta+tb)/2;
-   let gmin=1e9,gmax=-1e9;for(let s=0;s<=8;s++)for(const z of[.3,TD]){const[qx,qz]=lx(ta+tw*s/8,z);const h=TH(qx,qz)-E0;gmin=Math.min(gmin,h);gmax=Math.max(gmax,h)}const yf=gmax+.25;
-   mesh(BOX,GRN,tm,(gmin-.1+yf)/2,TD/2,tw,yf-gmin+.1,TD,g);mesh(BOX,mat(0x6e6860),tm,yf+.01,TD/2,tw-.1,.02,TD-.1,g,1);
-   mesh(BOX,GRN,tm,yf+.25,TD-.15,tw,.5,.3,g);mesh(BOX,LED,tm,yf+.5,TD-.15,tw,.03,.32,g,1);const GLS=new THREE.MeshPhongMaterial({color:0xc9d6dc,transparent:true,opacity:.28,shininess:120,specular:0xffffff,depthWrite:false});mesh(BOX,GLS,tm,yf+1.0,TD-.15,tw,.9,.02,g,1);
-   mesh(BOX,STL,tm,yf+3.1,TD/2+.2,tw+.2,.14,TD+.4,g);mesh(BOX,LED,tm,yf+3.02,TD+.38,tw+.2,.04,.04,g,1);for(let k=0;k<=Math.max(1,Math.round(tw/4));k++){const x=ta+tw*k/Math.max(1,Math.round(tw/4));mesh(BOX,STL,x,yf+1.55,TD+.3,.09,3.1,.09,g)}
-   for(let k=0;k<Math.floor(tw/2.6);k++){const x=ta+1.3+k*2.6;mesh(CYL8,mat(0x3a2a20),x,yf+.38,1.4,.38,.04,.38,g);mesh(CYL8,STL,x,yf+.19,1.4,.05,.38,.05,g)}
-   const P=[lx(ta,.0),lx(tb,.0),lx(tb,TD),lx(ta,TD)];addPoly(P,yf+1.45-gmin,'Нікас, тераса');window.__nikas.terrace=P}}
+   nikasTerrace(E0,GRN,LED,STL)}}
 }
+
+/* літня тераса «Нікаса» (owl 28.12: «Там где обвел это летняя терраса никаса» — уся смуга між північним фасадом і тротуаром Бурсацького узвозу, від рогу Університетської до жовтого дому Бурсацький узвіз, 3; за фото ресторану): три уступи по схилу на гранітному цоколі,
+   низький гранітний бортик зі скляною огорожею, широкий темний навіс на всю глибину на тонких стійках зі світловою смугою, під ним столики з кріслами й теплі лампи. Межі — з даних карти: від стіни до тротуару (дорога з z<1136), захід — до жовтого дому (x>28,7). Тест venue_signs (__nikas.terrace) */
+function nikasTerrace(E0,GRN,LED,STL){const X0=29.6,X1=59.2,Z0=1136.6,Z1=1143.4,NS=3,sw=(X1-X0)/NS,D=Z1-Z0;
+ const DECK=mat(0x8a7a68),GLS=new THREE.MeshPhongMaterial({color:0xc9d6dc,transparent:true,opacity:.26,shininess:120,specular:0xffffff,depthWrite:false}),CAN=mat(0x252628),CANU=new THREE.MeshLambertMaterial({color:0x3a2c1e,emissive:0x4a3420}),
+  TG=new THREE.Group(),TAB=mat(0xe9e4da),CH=mat(0x3b2f27),BUL=new THREE.MeshBasicMaterial({color:0xffd59a}),secs=[];let tables=0,bulbs=0;
+ for(let s=0;s<NS;s++){const a=X0+s*sw,b=a+sw,cx=(a+b)/2,cz=(Z0+Z1)/2;let gmin=1e9,gmax=-1e9;for(let i=0;i<=6;i++)for(const z of[Z0,cz,Z1]){const h=TH(a+(b-a)*i/6,z);gmin=Math.min(gmin,h);gmax=Math.max(gmax,h)}const yf=gmax+.3;
+  mesh(BOX,GRN,cx,(gmin-.15+yf)/2,cz,sw,yf-gmin+.15,D,TG);mesh(BOX,DECK,cx,yf+.01,cz,sw-.12,.03,D-.12,TG,1);
+  /* бортик і скло: спереду, а на крайніх уступах — і збоку; уступи між собою — сходинка цоколю */
+  const edges=[[a,Z0,b,Z0]];if(s===0)edges.push([a,Z0,a,Z1]);if(s===NS-1)edges.push([b,Z0,b,Z1]);
+  for(const[x0,z0,x1,z1]of edges){const L=Math.hypot(x1-x0,z1-z0),mx=(x0+x1)/2,mz=(z0+z1)/2,sx=Math.abs(x1-x0)>.1?L:.3,sz=Math.abs(z1-z0)>.1?L:.3;mesh(BOX,GRN,mx,yf+.18,mz,sx,.36,sz,TG);mesh(BOX,GLS,mx,yf+.36+.47,mz,sx>1?sx:.02,.94,sz>1?sz:.02,TG,1);mesh(BOX,STL,mx,yf+1.31,mz,sx>1?sx:.05,.04,sz>1?sz:.05,TG,1)}
+  /* навіс на всю глибину, трохи на схил до тротуару, з білою смугою по краю; стійки спереду */const yc=yf+3.05;const cn=mesh(BOX,CAN,cx,yc,cz-.15,sw+.1,.16,D+.3,TG);cn.rotation.x=-.03;/* тепло освітлена стеля навісу знизу */const cu=mesh(BOX,CANU,cx,yc-.1,cz-.15,sw,.01,D+.2,TG,1);cu.rotation.x=-.03;mesh(BOX,LED,cx,yc-.1,Z0-.3,sw+.1,.04,.05,TG,1);
+  const np=Math.max(2,Math.round(sw/3.3));for(let k=0;k<=np;k++){const x=a+.12+(sw-.24)*k/np;mesh(BOX,STL,x,yf+1.5,Z0+.12,.09,3.0,.09,TG)}
+  /* столики (2 ряди) з кріслами й лампи під навісом */for(const zz of[Z0+1.9,Z0+4.6])for(let k=0;k<3;k++){const x=a+sw*(k+.5)/3;mesh(CYL8,TAB,x,yf+.75,zz,.42,.04,.42,TG);mesh(CYL8,STL,x,yf+.37,zz,.05,.74,.05,TG);for(const d of[-.62,.62]){mesh(BOX,CH,x+d,yf+.45,zz,.42,.06,.42,TG);mesh(BOX,CH,x+d*1.3,yf+.75,zz,.06,.6,.42,TG)}tables++;
+   mesh(CYL8,BUL,x,yc-.55,zz,.09,.12,.09,TG,1);mesh(CYL8,STL,x,yc-.3,zz,.01,.45,.01,TG,1);bulbs++}
+  addPoly([[a,Z0],[b,Z0],[b,Z1],[a,Z1]],yf+1.4-gmin,'Нікас, літня тераса');secs.push({x0:a,x1:b,z0:Z0,z1:Z1,yf,yc})}
+ TG.userData.dr=1;scene.add(TG);/* висоти вже світові: dr — liftScene (05) не садить групу на рельєф ще раз */window.__nikas.terrace=secs;window.__nikas.tables=tables;window.__nikas.bulbs=bulbs}

@@ -28,7 +28,8 @@ function (opt) {
       const solid = (x, y, z) => { const [u, v] = spL(h, x, z), yl = y - g.position.y;
         for (const b of B) if (Math.abs(u - b[0]) < b[3] - .02 && Math.abs(yl - b[1]) < b[4] - .02 && Math.abs(v - b[2]) < b[5] - .02) return 'в детали входа';
         const inSt = Math.abs(u) < 1.58 && v > -3.25 && v < 3.05 && yl > stepTop(v) - .15, inPs = Math.abs(u) < 1.45 && v <= -3.25 && v > -8.25 && yl > -3.5 && yl < -1.1;
-        if (!inSt && !inPs && y < TH(x, z) - .03) return 'в земле'; return null };
+        const fo = g.userData.fore, inFo = !!fo && u > 1.58 && u < fo.u1 && v > fo.v0 && v < fo.v1 && yl > fo.floor - .02; /* заглиблена площа перед входом (metroFC) — відкрита зверху */
+        if (!inSt && !inPs && !inFo && y < TH(x, z) - .03) return 'в земле'; return null };
       let camBad = 0;
       const camCk = (where) => { if (camBad >= 2) return; const c = cam.position, s = solid(c.x, c.y, c.z); if (s) { camBad++; add('камера ' + s + ' (' + where + ')', { cam: [r1(c.x), r1(c.y - g.position.y), r1(c.z)], v: r1(spL(h, c.x, c.z)[1]) }); return }
         const hx = P.position.x, hy = P.position.y + 1.6, hz = P.position.z; for (let k = 1; k < 12; k++) { const t = k / 12, x = hx + (c.x - hx) * t, y = hy + (c.y - hy) * t, z = hz + (c.z - hz) * t, q = solid(x, y, z); if (q) { camBad++; add('между камерой и героем препятствие: ' + q + ' (' + where + ')', { v: r1(spL(h, x, z)[1]), yl: r1(y - g.position.y) }); return } } };
@@ -73,6 +74,17 @@ function (opt) {
         for (const k in K) K[k] = 0; if (fell || minU < 1.85) add('сбоку прошёл сквозь парапет в проём', { u: r1(minU) }) }
       for (const v of [-4.6, -6.2, -7.8]) { const [x, z] = W(0, v); if (blocked(x, z, .38)) continue; reset(); SP.h = null; P.position.set(x, surfBase(x, z), z); fr(6);
         if (SP.h || P.position.y < surfBase(x, z) - .3) { add('на тротуаре над переходом провалился вниз', { v }); break } }
+      // 8) заглиблена площа перед входом (owl 28.12, Бурсацький): з низу сходів герой виходить на площу й стоїть на її плитці, стінки площі не пускає; з вулиці в площу не падає
+      const fo = g.userData.fore; if (fo) {
+        { const [x, z] = W(0, -2.8); reset(); SP.h = h; P.position.set(x, g.position.y + spFloor(-2.8), z); fr(2); const ad = Math.atan2(h.c, -h.s); K.KeyW = 1; let maxU = -9, lo = null;
+          for (let f = 0; f < 120; f++) { camYaw = ad - Math.PI; camPitch = .3; step(.05, performance.now()); const [u, v] = spL(h, P.position.x, P.position.z); maxU = Math.max(maxU, u); if (u > 2.4 && SP.h === h) { const d = P.position.y - g.position.y - fo.floor; if (Math.abs(d) > .3 && !lo) lo = { u: r1(u), d: r1(d) } } if (SP.h !== h) break; camCk('площа'); }
+          for (const k in K) K[k] = 0; fr(4);
+          if (maxU < 5) add('с низа лестницы не выходит на площадь перед входом', { u: r1(maxU) }); if (lo) add('на площади перед входом не на плитке (висит или провалился)', lo); if (SP.h !== h) add('на площади перед входом игра потеряла спуск (герой наверху или в земле)');
+          const [u1] = spL(h, P.position.x, P.position.z); if (u1 > fo.u1 - .2) add('прошёл сквозь стену площади', { u: r1(u1) }); }
+        { const [x, z] = W(6, fo.v1 + 2.4); if (!blocked(x, z, .38)) { reset(); SP.h = null; P.position.set(x, surfBase(x, z), z); const ad = Math.atan2(-h.s, -h.c); K.KeyW = 1; let fell = false;
+          for (let f = 0; f < 50; f++) { camYaw = ad - Math.PI; step(.05, performance.now()); if (SP.h || P.position.y < surfBase(P.position.x, P.position.z) - .5) fell = true }
+          for (const k in K) K[k] = 0; if (fell) add('с улицы упал через парапет в площадь перед входом') } }
+      }
       // 7) прохожі
       let open = 0; for (let v = -3; v <= 2.8; v += .5) for (let u = -1.2; u <= 1.21; u += .6) { const [x, z] = W(u, v); if (!blocked(x, z, .3)) open++ }
       if (open) add('прохожие могут зайти в проём (' + open + ' точек)');

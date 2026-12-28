@@ -1189,8 +1189,30 @@
     const C = new THREE.Color(), hs = {}; let lg = 0, gr = 0;
     g.traverse(q => { if (!q.isMesh || !q.material || !q.material.userData || !q.material.userData.mgran || q.position.y + q.scale.y / 2 < .2) return; gr++; C.copy(q.material.color).convertLinearToSRGB(); C.getHSL(hs); if (hs.l > .6) lg++; });
     if (lg < gr * .8) add('metro_burs', { why: 'граніт стінок темний: світлих деталей ' + lg + ' з ' + gr, x: 59, z: 1107.9 });
-    if (!(b.sign > .4 && b.sign < b.wall)) add('metro_burs', { why: 'табличка станції не на торцевій стіні (висота ' + b.sign + ')', x: 59, z: 1107.9 });
-    info.metro_burs = { granite: gr, light: lg, sign: b.sign };
+    if (!(b.sign > (b.open != null ? b.open : .4) && b.sign < b.wall)) add('metro_burs', { why: 'табличка станції не на стіні над прорізом (висота ' + b.sign + ', верх прорізу ' + b.open + ')', x: 59, z: 1107.9 });
+    /* 28.12 (owl «Метро так и не похоже»): перед входом — площа нижче вулиці, проріз у високій підпірній стіні на рівні площі */
+    const f = g.userData.fore; if (!f) add('metro_burs', { why: 'перед входом немає заглибленої площі — вхід знову траншея в рівній землі', x: 59, z: 1107.9 });
+    else { const area = (f.u1 - 2.1) * (f.v1 - f.v0); if (f.floor > -3) add('metro_burs', { why: 'площа перед входом лише на ' + (-f.floor) + ' м нижче вулиці (треба 3–4 м)', x: 59, z: 1107.9 }); if (area < 60) add('metro_burs', { why: 'площа перед входом мала: ' + Math.round(area) + ' м²', x: 59, z: 1107.9 }); if (!(b.open > f.floor + 2)) add('metro_burs', { why: 'проріз у стіні не на рівні площі або низький', x: 59, z: 1107.9 }); }
+    info.metro_burs = { granite: gr, light: lg, sign: b.sign, fore: f ? { floor: f.floor, u1: f.u1, v1: f.v1 } : null };
+  });
+  /* ===== Заглиблена площа перед входом у метро (28.12, metroFC): у площі нічого чужого — ні предметів міста, ні шару плитки чи снігу, натягнутого на рельєф (з площі знизу він був видний «стелею»: drapeGeo вирізав лише ±4 м від входу); маска над площею малюється до землі. По всіх входах з userData.fore ===== */
+  step('metro_fore', () => {
+    const G = []; scene.traverse(o => { if (o.userData && o.userData.metroE && o.userData.fore) G.push(o); });
+    const V = new THREE.Vector3(), B = new THREE.Box3(); let foreign = 0, lyTri = 0, masks = 0;
+    for (const g of G) { const f = g.userData.fore, ca = Math.cos(g.rotation.y), sa = Math.sin(g.rotation.y), loc = (x, z) => { const dx = x - g.position.x, dz = z - g.position.z; return [dx * ca - dz * sa, dx * sa + dz * ca]; };
+      const inP = (x, z, e) => { const [u, v] = loc(x, z); return u > 2.1 + e && u < f.u1 - e && v > f.v0 + e && v < f.v1 - e; };
+      g.traverse(q => { if (q.isMesh && q.material && q.material.colorWrite === false && q.renderOrder < 0) masks++; });
+      const own = q => { let p = q; while (p) { if (p === g) return true; p = p.parent; } return false; };
+      const nm = String(g.userData.metroE), gx = r1(g.position.x), gz = r1(g.position.z);
+      scene.traverse(q => { if (!(q.isMesh || q.isInstancedMesh) || !q.visible || own(q) || q === P) return; let pp = q; while (pp && pp !== scene) { if (pp === P || (pp.userData && pp.userData.ped)) return; pp = pp.parent; }
+        if (q.userData && q.userData.ly !== undefined) { if (q.userData.ly < 0 || (q.material && q.material.side === THREE.FrontSide)) return; /* сам рельєф (ly −1) і одностороння земля знизу не видні */ const a = q.geometry.attributes.position.array, I = q.geometry.index ? q.geometry.index.array : null, n = I ? I.length / 3 : a.length / 9; q.updateMatrixWorld(); const e = q.matrixWorld.elements;
+          for (let t = 0; t < n && lyTri < 5; t++) { let cx = 0, cz = 0; for (let k = 0; k < 3; k++) { const i = I ? I[t * 3 + k] : t * 3 + k; cx += a[i * 3] * e[0] + a[i * 3 + 2] * e[8] + e[12]; cz += a[i * 3] * e[2] + a[i * 3 + 2] * e[10] + e[14]; } cx /= 3; cz /= 3; if (inP(cx, cz, .3)) { lyTri++; add('metro_fore', { where: nm, why: 'шар землі/плитки/снігу натягнутий над заглибленою площею (видно знизу)', x: r1(cx), z: r1(cz) }); } } return; }
+        if (q.isInstancedMesh) { const M = new THREE.Matrix4(); for (let i = 0; i < q.count; i++) { q.getMatrixAt(i, M); V.setFromMatrixPosition(M).applyMatrix4(q.matrixWorld); if (inP(V.x, V.z, .2) && V.y < g.position.y - .3) { foreign++; if (foreign < 6) add('metro_fore', { where: nm, why: 'чужий предмет у заглибленій площі', x: r1(V.x), z: r1(V.z) }); } } return; }
+        B.setFromObject(q); if (B.isEmpty()) return; const cx = (B.min.x + B.max.x) / 2, cz = (B.min.z + B.max.z) / 2; if (B.max.x - B.min.x > 40 || B.max.z - B.min.z > 40) return;
+        if (inP(cx, cz, .2) && B.min.y < g.position.y - .3) { foreign++; if (foreign < 6) add('metro_fore', { where: nm, why: 'чужий предмет у заглибленій площі (' + (q.name || q.geometry.type) + ')', x: r1(cx), z: r1(cz) }); } });
+    }
+    if (!G.length) add('metro_fore', { why: 'жодного входу із заглибленою площею (чекали «Історичний музей» на Бурсацькому)' });
+    info.metro_fore = { n: G.length, masks, foreign, lyTri };
   });
   step('venue_signs', () => {
     if (!Array.isArray(Zs) || !window.__venB) { add('test_broken', { step: 'venue_signs', error: 'нема G.Z або __venB' }); return; }
@@ -1207,6 +1229,13 @@
     if (!nk) add('venue_signs', { why: 'ресторан «Нікас» без свого фасаду (сіра коробка)', x: 40, z: 1156 });
     else for (const [k, m, w] of [['glass', 4, 'вітрин'], ['led', 10, 'світлих смуг карниза'], ['letters', 1, 'літер NIKAS'], ['awning', 1, 'маркізи над входом']]) if (!(nk[k] >= m)) add('venue_signs', { why: 'у фасаду «Нікаса» мало ' + w + ': ' + (nk[k] || 0), x: 40, z: 1156 });
     if (nk && !nk.terrace) add('venue_signs', { why: 'у «Нікаса» нема тераси з навісом', x: 46, z: 1142 });
+    /* літня тераса — на всю смугу між фасадом і тротуаром до жовтого дому (owl 28.12), не в чужому домі й не на дорозі */
+    if (nk && Array.isArray(nk.terrace)) { const T = nk.terrace, span = T.length ? Math.max(...T.map(t => t.x1)) - Math.min(...T.map(t => t.x0)) : 0;
+      if (span < 25) add('venue_signs', { why: 'літня тераса «Нікаса» коротка: ' + r1(span) + ' м (має бути до жовтого дому)', x: 46, z: 1140 });
+      if (!(nk.tables >= 12)) add('venue_signs', { why: 'на літній терасі «Нікаса» мало столиків: ' + (nk.tables || 0), x: 46, z: 1140 });
+      for (const t of T) for (const [x, z] of [[t.x0 + .3, t.z0 + .3], [t.x1 - .3, t.z0 + .3], [t.x0 + .3, t.z1 - .3], [t.x1 - .3, t.z1 - .3], [(t.x0 + t.x1) / 2, (t.z0 + t.z1) / 2]]) {
+        const ob = D.b.find(b => !b.part && b.n !== 'Нікас' && b.p && b.p.length > 2 && pip(x, z, b.p)); if (ob) add('venue_signs', { why: 'літня тераса «Нікаса» заходить у будинок ' + (ob.ad || ob.n || ''), x: r1(x), z: r1(z) });
+        if (carEdge(x, z) < 0) add('venue_signs', { why: 'літня тераса «Нікаса» на проїжджій частині', x: r1(x), z: r1(z) }); } }
     info.venue_signs = { low, got, venB: window.__venB.length, nikas: nk && { glass: nk.glass, led: nk.led, letters: nk.letters, awning: nk.awning, terrace: !!nk.terrace } };
   });
   step('zebra', () => {
