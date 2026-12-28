@@ -261,6 +261,7 @@ if(!b.part&&b.n==='Будинок Торгівлі'){houseKit(b,{gf:4.4,wall:'#d
   if(b.part&&/Виконавчий комітет Харківської міської ради/.test(b.pn||'')&&b.h>24){// башня горсовета: ярус з ліпним рослинним фризом і вікнами між пілястрами (фото 2020, Serhii Bobok)
    towerKit(b,Math.max(m0||0,23.9),b.h);continue}
   if(b.part&&/Виконавчий комітет Харківської міської ради/.test(b.pn||'')&&b.h<=24.5)continue;// нижні частини перекриває основний корпус з фото — без двоїння
+  if(!b.part&&b.n==='Нікас'){nikas(b,m.cx,m.cz,o);continue}/* ресторан на Університетській, 2 — за фото owl 28.12 (06) */
   if(b.n==='ТРЦ «Нікольський»'){nikolsky(b,m.cx,m.cz);continue}
   if(b.n==='Кіноконцертна зала "Україна"'){kkzUkraina(b);continue}
   if(b.n==='Villa Tartufo'){villaTartufo(b);tmpc.set('#2a2e31');tmpc.lerp(snowC,WINTER?.2:0);hipRoof(b.p,4.7+(EXB||0),3.2,m.cx,m.cz,ROOF,tmpc);continue}

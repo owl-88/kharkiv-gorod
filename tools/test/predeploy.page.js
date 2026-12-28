@@ -1191,7 +1191,12 @@
     else if (got < low * .85) for (const [n, x, z] of miss.slice(0, 20)) add('venue_signs', { why: 'заклад в одноповерховому домі без вивіски: ' + n, x, z });
     for (const q of window.__venB) if (!has(q.n, q.x, q.z)) add('venue_signs', { why: 'заклад, названий будівлею, без вивіски: ' + q.n, x: r1(q.x), z: r1(q.z) });
     if (!window.__venB.some(q => q.n === 'Нікас')) add('venue_signs', { why: 'ресторан «Нікас» (Університетська, 2) не знайдено серед закладів', x: 40, z: 1156 });
-    info.venue_signs = { low, got, venB: window.__venB.length };
+    /* фасад «Нікаса» за фото owl 28.12: гранит, світлі смуги карниза, вітрини, літери NIKAS, маркіза над входом, тераса з навісом — не сіра коробка */
+    const nk = window.__nikas;
+    if (!nk) add('venue_signs', { why: 'ресторан «Нікас» без свого фасаду (сіра коробка)', x: 40, z: 1156 });
+    else for (const [k, m, w] of [['glass', 4, 'вітрин'], ['led', 10, 'світлих смуг карниза'], ['letters', 1, 'літер NIKAS'], ['awning', 1, 'маркізи над входом']]) if (!(nk[k] >= m)) add('venue_signs', { why: 'у фасаду «Нікаса» мало ' + w + ': ' + (nk[k] || 0), x: 40, z: 1156 });
+    if (nk && !nk.terrace) add('venue_signs', { why: 'у «Нікаса» нема тераси з навісом', x: 46, z: 1142 });
+    info.venue_signs = { low, got, venB: window.__venB.length, nikas: nk && { glass: nk.glass, led: nk.led, letters: nk.letters, awning: nk.awning, terrace: !!nk.terrace } };
   });
   step('zebra', () => {
     const ZB = window.__ZEBRA; if (!ZB || !ZB.length) { add('test_broken', { step: 'zebra', error: 'нема window.__ZEBRA (смуги переходів)' }); return; }

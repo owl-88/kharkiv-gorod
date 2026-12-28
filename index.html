@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru">
-<head><script>window.__BUILD="20261228095951";window.__CITY="city.json?v=47c9710064";window.__CITYN=3215458</script><link rel="preload" href="city.json?v=47c9710064" as="fetch" crossorigin="anonymous">
+<head><script>window.__BUILD="20261228121001";window.__CITY="city.json?v=47c9710064";window.__CITYN=3215458</script><link rel="preload" href="city.json?v=47c9710064" as="fetch" crossorigin="anonymous">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Харьков. Город</title>
@@ -4128,6 +4128,7 @@ if(!b.part&&b.n==='Будинок Торгівлі'){houseKit(b,{gf:4.4,wall:'#d
   if(b.part&&/Виконавчий комітет Харківської міської ради/.test(b.pn||'')&&b.h>24){// башня горсовета: ярус з ліпним рослинним фризом і вікнами між пілястрами (фото 2020, Serhii Bobok)
    towerKit(b,Math.max(m0||0,23.9),b.h);continue}
   if(b.part&&/Виконавчий комітет Харківської міської ради/.test(b.pn||'')&&b.h<=24.5)continue;// нижні частини перекриває основний корпус з фото — без двоїння
+  if(!b.part&&b.n==='Нікас'){nikas(b,m.cx,m.cz,o);continue}/* ресторан на Університетській, 2 — за фото owl 28.12 (06) */
   if(b.n==='ТРЦ «Нікольський»'){nikolsky(b,m.cx,m.cz);continue}
   if(b.n==='Кіноконцертна зала "Україна"'){kkzUkraina(b);continue}
   if(b.n==='Villa Tartufo'){villaTartufo(b);tmpc.set('#2a2e31');tmpc.lerp(snowC,WINTER?.2:0);hipRoof(b.p,4.7+(EXB||0),3.2,m.cx,m.cz,ROOF,tmpc);continue}
@@ -5765,7 +5766,7 @@ const SIGNOCC={};function placeVenues(){const COL={cafe:['#5a3a26','#fff'],resta
  /* заклад, названий лише будівлею OSM (ресторан «Нікас» на Університетській, 2; KASKAD, AVATR…), без точки poi: вивіска з назви будівлі на стіні до найближчої дороги — інакше місце є, а вигляду нема (owl 28.12 «Тут ресторан Никас должен быть», тест venue_signs) */
  const VPTS=D.pts.slice();window.__venB=[];for(const b of D.b){if(b.part||!b.n||!/^(commercial|retail)$/.test(b.k||'')||/^Пам/.test(b.n))continue;const cx=b.p.reduce((s,q)=>s+q[0],0)/b.p.length,cz=b.p.reduce((s,q)=>s+q[1],0)/b.p.length;if(D.pts.some(p=>p.t==='poi'&&p.n&&(pip(p.x,p.z,b.p)||p.n===b.n&&Math.hypot(p.x-cx,p.z-cz)<40)))continue;
   let bq=null,bc=1e9;for(let i=0,j=b.p.length-1;i<b.p.length;j=i++){const[ax,az]=b.p[j],[bx,bz]=b.p[i],L=Math.hypot(bx-ax,bz-az);if(L<4)continue;let nx=-(bz-az)/L,nz=(bx-ax)/L;const mx=(ax+bx)/2,mz=(az+bz)/2;if(pip(mx+nx*.5,mz+nz*.5,b.p)){nx=-nx;nz=-nz}const ce=carEdge(mx+nx*1.5,mz+nz*1.5);if(ce<bc){bc=ce;bq=[mx+nx*.3,mz+nz*.3]}}
-  if(bq){const q={x:bq[0],z:bq[1],t:'poi',n:b.n,a:/[Рр]естор|Restaurant|^Нікас$/.test(b.n)?'restaurant':/[Гг]отел|Hotel/.test(b.n)?'hotel':undefined,ad:b.ad};VPTS.push(q);window.__venB.push(q)}}
+  if(bq){const q={x:bq[0],z:bq[1],t:'poi',nosign:b.n==='Нікас'?1:0/* свою вивіску й літери малює nikas() */,n:b.n,a:/[Рр]естор|Restaurant|^Нікас$/.test(b.n)?'restaurant':/[Гг]отел|Hotel/.test(b.n)?'hotel':undefined,ad:b.ad};VPTS.push(q);window.__venB.push(q)}}
  for(const p of VPTS){if(p.t!=='poi'||!p.n)continue;let best=null,bd=20;const c=[];for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const g=GRID.get(gk(Math.floor(p.x/CS)+i,Math.floor(p.z/CS)+j));if(g)c.push(...g)}
   for(const o of new Set(c))for(let i=0,j=o.p.length-1;i<o.p.length;j=i++){const[d,px,pz]=segD(p.x,p.z,o.p[j][0],o.p[j][1],o.p[i][0],o.p[i][1]);if(d<bd){bd=d;best={o,px,pz,ax:o.p[j][0],az:o.p[j][1],bx:o.p[i][0],bz:o.p[i][1]}}}
   if(!best)continue;let ex=best.bx-best.ax,ez=best.bz-best.az;const L=Math.hypot(ex,ez)||1;let nx=-ez/L,nz=ex/L;if(pip(best.px+nx*.5,best.pz+nz*.5,best.o.p)){nx=-nx;nz=-nz}
@@ -5774,7 +5775,7 @@ const SIGNOCC={};function placeVenues(){const COL={cafe:['#5a3a26','#fff'],resta
   /* одноповерхові заклади (OSM levels=1, 3,3 м — 129 вивісок по місту) теж з вивіскою: нижче, під дахом; раніше будинки нижче 5 м пропускались — ні вивіски, ні дії (тест venue_signs) */if(best.o.h<2.7)continue;best.o.shop=1;const w=Math.min(5,Math.max(2,1.3+p.n.length*.27));let sx=best.px+nx*.1,sz=best.pz+nz*.1;
   {const ux=ex/L,uz=ez/L;const key=best.ax+','+best.az+'|'+best.bx+','+best.bz;const occ=SIGNOCC[key]||(SIGNOCC[key]=[]);const t0=(best.px-best.ax)*ux+(best.pz-best.az)*uz;let tt=null;
    for(const dt of[0,.5,-.5,1,-1,1.5,-1.5,2,-2,2.5,-2.5,3,-3,4,-4,5,-5]){const t=t0+dt;if(t-w/2<.4||t+w/2>L-.4)continue;if(occ.some(([a,b2])=>t+w/2+.3>a&&t-w/2-.3<b2))continue;tt=t;break}
-    if(tt!=null){sx=best.ax+ux*tt+nx*.1;sz=best.az+uz*tt+nz*.1;/* вивіска не вище за дах: на схилі вулиця може бути майже на рівні даху (будинок нижче по схилу) — тоді знижуємо, а якщо стіни над тротуаром < 2,4 м — не вішаємо (автотест float_obj, 22.12) */let sy=Math.min(3.55,best.o.h-.75);if(HG){const room=baseH(best.o.p)+best.o.h-TH(sx,sz);sy=Math.min(3.55,room-.75);if(sy<1.9)continue}occ.push([tt-w/2,tt+w/2]);signX(p.n,sx,sy,sz,Math.atan2(nx,nz),bg,fg,w,undefined,.1)}}
+    if(tt!=null){sx=best.ax+ux*tt+nx*.1;sz=best.az+uz*tt+nz*.1;/* вивіска не вище за дах: на схилі вулиця може бути майже на рівні даху (будинок нижче по схилу) — тоді знижуємо, а якщо стіни над тротуаром < 2,4 м — не вішаємо (автотест float_obj, 22.12) */let sy=Math.min(3.55,best.o.h-.75);if(HG){const room=baseH(best.o.p)+best.o.h-TH(sx,sz);sy=Math.min(3.55,room-.75);if(sy<1.9)continue}occ.push([tt-w/2,tt+w/2]);if(!p.nosign)signX(p.n,sx,sy,sz,Math.atan2(nx,nz),bg,fg,w,undefined,.1)}}
   const acts=/Буфет/.test(p.n||'')?[['Квадратна піца',-45,{fo:25}],['Піца і томатний сік',-70,{fo:28,en:5}],['Окрошка в склянці',-55,{fo:15}]]:p.a==='post_office'&&/Нова пошта|Укрпошта|Meest/.test(p.n)?[['Взять посылку (миссия)',0,{mission:1}]]:/coworking/i.test(p.n)?[['Фриланс 3 ч (+1100₴)',1100,{t:180,en:-15}],['Кофе',-80,{en:15}]]:(SHOPCAT[p.a]||[])[1]||ACT[p.a]||[['Осмотреться',0,{t:5}]];
   if(acts)Z.push({name:p.n,x:sx+nx*1.6,z:sz+nz*1.6,acts,a:p.a,oh:p.oh,ad:p.ad})}}
 // граф дорог
@@ -5806,6 +5807,48 @@ const PG={};function pgeo(){if(PG.coat)return PG;const L=(pts,n)=>new THREE.Lath
  PG.coat=L([[0,-.02],[.2,-.02],[.205,.12],[.19,.32],[.2,.48],[.215,.56],[.2,.62],[.12,.66],[0,.67]]);PG.coatF=L([[0,-.5],[.24,-.5],[.215,-.2],[.19,.1],[.19,.32],[.2,.48],[.215,.56],[.2,.62],[.12,.66],[0,.67]]);PG.skirtM=L([[0,-.22],[.205,-.22],[.205,0],[0,0]]);
  PG.limb=new THREE.CylinderGeometry(1,.86,1,10);PG.ball=new THREE.SphereGeometry(1,12,9);PG.head=new THREE.SphereGeometry(1,16,12);
  PG.shoe=(()=>{const g=new THREE.SphereGeometry(1,10,8,0,Math.PI*2,0,Math.PI/2);g.scale(1,1,1);return g})();PG.collar=new THREE.TorusGeometry(.1,.035,6,14);return PG}
+
+/* ресторан «Нікас» (Університетська, 2) — за фото owl 28.12 (сайт ресторану): одноповерховий павільйон, облицьований полірованим чорним гранітом, ступінчастий карниз
+   з білими світловими смугами під кожним уступом, великі вітрини з теплим світлом між гранітними пілонами, великі літери NIKAS біля рогу, сіра маркіза «NIKAS RESTAURANT»
+   над входом, уздовж довгого фасаду — тераса на гранітному цоколі зі скляною огорожею і плоским навісом. Раніше тут була сіра коробка з темними вікнами
+   (owl 28.12 «Тут ресторан Никас должен быть», тест nikas) */
+function nikas(b,cx,cz,o){const p=b.p,E0=EXB||0,H=4.9;
+ const GRN=new THREE.MeshPhongMaterial({shininess:90,specular:0x5a5a5e,map:canvasTex(256,256,(c,w,h)=>{c.fillStyle='#1c1d20';c.fillRect(0,0,w,h);for(let k=0;k<3600;k++){const v=Math.random()<.8?48+Math.random()*44|0:160+Math.random()*90|0;c.fillStyle=`rgb(${v},${v},${v+4})`;c.fillRect(Math.random()*w,Math.random()*h,1+(Math.random()<.2),1)}c.fillStyle='rgba(0,0,0,.5)';c.fillRect(0,h-2,w,2);c.fillRect(w-2,0,2,h)})});GRN.map.wrapS=GRN.map.wrapT=THREE.RepeatWrapping;GRN.map.repeat.set(1/1.2,1/1.2);
+ const LED=new THREE.MeshBasicMaterial({color:0xf6f3ec}),FR=mat(0x1c1d1f),AW=mat(0x45484b),RF=mat(0x2a2b2d),STL=mat(0x2f3134);
+ const WIN=new THREE.MeshPhongMaterial({shininess:110,specular:0x9aa0a6,map:canvasTex(256,256,(c,w,h)=>{const g=c.createLinearGradient(0,0,0,h);g.addColorStop(0,'#3a2a1c');g.addColorStop(.55,'#5b4128');g.addColorStop(1,'#2a1f17');c.fillStyle=g;c.fillRect(0,0,w,h);
+   /* лампи під стелею, столи й стільці силуетом, відблиск скла */for(let k=0;k<7;k++){const x=18+k*36+Math.random()*8,y=30+Math.random()*12;const r=c.createRadialGradient(x,y,1,x,y,22);r.addColorStop(0,'rgba(255,220,150,.95)');r.addColorStop(1,'rgba(255,200,120,0)');c.fillStyle=r;c.fillRect(x-22,y-22,44,44)}
+   c.fillStyle='rgba(20,14,10,.8)';for(let k=0;k<5;k++){const x=10+k*52+Math.random()*10;c.fillRect(x,170,34,6);c.fillRect(x+14,176,6,40);c.fillRect(x-8,180,8,36);c.fillRect(x+34,180,8,36)}
+   c.fillStyle='rgba(255,255,255,.10)';c.beginPath();c.moveTo(w*.15,0);c.lineTo(w*.35,0);c.lineTo(w*.05,h);c.lineTo(0,h);c.fill()},true),emissive:0x2b1e12});
+ WIN.emissiveMap=WIN.map;
+ extrude(p,THmin(p)-E0-.05,H,[RF,GRN]);if(o)o.h=H+1;
+ /* ребра контуру: майже прямі сусідні — одна стіна */const E=[];for(let i=0;i<p.length;i++){const A=p[i],C=p[(i+1)%p.length],l=Math.hypot(C[0]-A[0],C[1]-A[1]);if(l<.01)continue;const e=E[E.length-1];if(e){const ux=e[1][0]-e[0][0],uz=e[1][1]-e[0][1],ul=Math.hypot(ux,uz);if(((C[0]-A[0])*ux+(C[1]-A[1])*uz)/(l*ul)>.985){e[1]=C;continue}}E.push([A,C])}
+ const F=[];for(const[A,C]of E){const L=Math.hypot(C[0]-A[0],C[1]-A[1]);if(L<1)continue;let nx=-(C[1]-A[1])/L,nz=(C[0]-A[0])/L;const mx=(A[0]+C[0])/2,mz=(A[1]+C[1])/2;if(pip(mx+nx*.4,mz+nz*.4,p)){nx=-nx;nz=-nz}F.push({A,C,L,cx:mx,cz:mz,nx,nz,rd:roadDist(mx+nx*4,mz+nz*4)})}
+ /* фасади до вулиць — схід (Університетська) і північ; вхід — на найближчому до дороги довгому фасаді, тераса — на найдовшому з вуличних */
+ const street=F.filter(f=>f.rd<14&&(f.nz<-.7||f.nx>.7));const ent=street.filter(f=>f.L>8).sort((a,b)=>a.rd-b.rd)[0],ter=street.filter(f=>f!==ent).sort((a,b)=>b.L-a.L)[0];
+ window.__nikas={walls:F.length,street:street.length,ent:!!ent,ter:!!ter,glass:0,led:0,letters:0,awning:0};
+ for(const f of F){const g=facGroup(f,0),W=f.L,lx=(x,z)=>[f.cx+f.nx*z+f.nz*x,f.cz+f.nz*z-f.nx*x];
+  /* ступінчастий карниз: три уступи, під кожним — біла світлова смуга */for(const[y0,y1,dz]of[[H-.05,H+.35,.18],[H+.35,H+.7,.36],[H+.7,H+1.0,.54]]){mesh(BOX,GRN,0,(y0+y1)/2,dz/2-.06,W+dz*2,y1-y0,dz+.12,g);mesh(BOX,LED,0,y0-.02,dz-.03,W+dz*2-.04,.035,.05,g,1);window.__nikas.led++}
+  if(!street.includes(f))continue;
+  /* вітрини між гранітними пілонами; світлова смуга над вітринами */const n=Math.max(1,Math.round(W/3.6)),bw=W/n;
+  for(let k=0;k<=n;k++)mesh(BOX,GRN,-W/2+k*bw,(H-.05)/2-.6,.1,.55,H-.05+1.2,.2,g);
+  mesh(BOX,LED,0,3.92,.17,W-.2,.04,.05,g,1);
+  for(let k=0;k<n;k++){const x=-W/2+(k+.5)*bw,[wx,wz]=lx(x,.3),gl=TH(wx,wz)-E0,y0=Math.max(.35,gl+.35);if(3.8-y0<1.2)continue;
+   if(f===ent&&k===Math.floor(n/2)){/* вхід: скляні двері в темній рамі, маркіза з написом */mesh(BOX,FR,x,(Math.max(gl,0)+3.0)/2,.06,bw-.6,3.0-Math.max(gl,0),.1,g);mesh(BOX,WIN,x,(Math.max(gl,0)+2.55)/2+.02,.12,Math.min(1.9,bw-.9),2.5-Math.max(gl,0),.03,g);mesh(BOX,WIN,x,3.42,.12,bw-.7,.7,.03,g);
+    const aw=new THREE.Mesh(BOX,AW);aw.position.set(x,3.05,.75);aw.scale.set(Math.min(3,bw-.4),.08,1.4);aw.rotation.x=.32;aw.castShadow=true;g.add(aw);mesh(BOX,AW,x,2.82,1.42,Math.min(3,bw-.4),.32,.04,g);
+    const[sx,sz]=lx(x,1.47);sign('NIKAS RESTAURANT',sx,E0+2.82,sz,Math.atan2(f.nx,f.nz),'#45484b','#f2f2f2',Math.min(2.6,bw-.6),false);window.__nikas.awning++;
+    const[zx,zz]=lx(x,2.2);window.__nikas.door=[zx,zz];continue}
+   mesh(BOX,FR,x,(y0+3.8)/2,.05,bw-.55,3.8-y0,.08,g);mesh(BOX,WIN,x,(y0+3.8)/2,.1,bw-.7,3.8-y0-.12,.03,g);mesh(BOX,FR,x,3.05,.12,bw-.7,.06,.04,g);window.__nikas.glass++}
+  /* великі світлі літери NIKAS біля рогу — на фасаді з терасою */if(f===ter){const t=canvasTex(512,128,(c,w,h)=>{c.clearRect(0,0,w,h);c.fillStyle='#ffffff';c.font='600 112px "Helvetica Neue",Arial,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('NIKAS',w/2,h/2+4)},true);
+   const ex=[f.A,f.C].map(q=>street.some(s=>s!==f&&Math.min(...[s.A,s.C].map(r=>Math.hypot(r[0]-q[0],r[1]-q[1])))<4)),u=(f.A[0]-f.cx)*f.nz-(f.A[1]-f.cz)*f.nx;let lxp=W/2-2.8;if(ex[0]&&!ex[1])lxp=Math.sign(u)*(W/2-2.8);else if(ex[1]&&!ex[0])lxp=-Math.sign(u)*(W/2-2.8);
+   const lm=new THREE.Mesh(new THREE.PlaneGeometry(4.4,1.1),new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false}));lm.position.set(lxp,H+.5,.6);g.add(lm);window.__nikas.letters++;
+   /* тераса: гранітний цоколь, скляна огорожа, плоский навіс зі світловою смугою на тонких стійках */const tx0=-W/2+.4,tx1=W/2-.4-(Math.sign(lxp)>0?3.2:0)+(Math.sign(lxp)<0?0:0),ta=Math.sign(lxp)<0?-W/2+3.6:tx0,tb=Math.sign(lxp)<0?W/2-.4:tx1,TD=2.8,tw=tb-ta,tm=(ta+tb)/2;
+   let gmin=1e9,gmax=-1e9;for(let s=0;s<=8;s++)for(const z of[.3,TD]){const[qx,qz]=lx(ta+tw*s/8,z);const h=TH(qx,qz)-E0;gmin=Math.min(gmin,h);gmax=Math.max(gmax,h)}const yf=gmax+.25;
+   mesh(BOX,GRN,tm,(gmin-.1+yf)/2,TD/2,tw,yf-gmin+.1,TD,g);mesh(BOX,mat(0x6e6860),tm,yf+.01,TD/2,tw-.1,.02,TD-.1,g,1);
+   mesh(BOX,GRN,tm,yf+.25,TD-.15,tw,.5,.3,g);mesh(BOX,LED,tm,yf+.5,TD-.15,tw,.03,.32,g,1);const GLS=new THREE.MeshPhongMaterial({color:0xc9d6dc,transparent:true,opacity:.28,shininess:120,specular:0xffffff,depthWrite:false});mesh(BOX,GLS,tm,yf+1.0,TD-.15,tw,.9,.02,g,1);
+   mesh(BOX,STL,tm,yf+3.1,TD/2+.2,tw+.2,.14,TD+.4,g);mesh(BOX,LED,tm,yf+3.02,TD+.38,tw+.2,.04,.04,g,1);for(let k=0;k<=Math.max(1,Math.round(tw/4));k++){const x=ta+tw*k/Math.max(1,Math.round(tw/4));mesh(BOX,STL,x,yf+1.55,TD+.3,.09,3.1,.09,g)}
+   for(let k=0;k<Math.floor(tw/2.6);k++){const x=ta+1.3+k*2.6;mesh(CYL8,mat(0x3a2a20),x,yf+.38,1.4,.38,.04,.38,g);mesh(CYL8,STL,x,yf+.19,1.4,.05,.38,.05,g)}
+   const P=[lx(ta,.0),lx(tb,.0),lx(tb,TD),lx(ta,TD)];addPoly(P,yf+1.45-gmin,'Нікас, тераса');window.__nikas.terrace=P}}
+}
 /*@@MOD:06a-eztree@@*/
 // ================= ЛИСТЯНІ ДЕРЕВА EZ-Tree (22.12, owl: «Дома и деревья») =================
 /* Замість саморобних голих дерев з хрестом із гілочок-карток («пластик», образці owl 21.12) — дерева з генератора EZ-Tree (dgreenheck/ez-tree, MIT;
