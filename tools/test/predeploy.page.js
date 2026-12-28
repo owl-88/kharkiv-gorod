@@ -470,7 +470,9 @@
       let st = 0, lit = 0, dk = 0, mk = null; g.traverse(q => { if (!q.isMesh) return; if (q.userData.mstep) st++; if (q.userData.mlit) lit++; if (q.material && q.material.colorWrite === false) mk = q; else if (dark(q)) dk++; });
       if (st < 12) add('metro_entry', { where: nm, why: 'сходинок униз лише ' + st, x, z });
       let tp = 0; g.traverse(q => { if (q.isMesh && q.userData.mtop) tp++; }); if ((g.userData.mtopH || 0) > .1 && !tp) add('metro_entry', { where: nm, why: 'тротуар вищий за верхню сходинку на ' + r1(g.userData.mtopH) + ' м, а уступ нічим не закритий (плитка висить над сходами)', x, z });
-      if (!mk) add('metro_entry', { where: nm, why: 'нема прорізу (маски) — вхід замурований', x, z });
+      const PLq = g.userData.fore && g.userData.fore.pl; /* площа (Бурсацький): земля над площею вирізається в шейдері землі (__TQ), масок нема */
+      if (PLq) { if (!(window.__TQ >= 1)) add('metro_entry', { where: nm, why: 'земля над площею метро не вирізана — площу закриває плитка', x, z }); }
+      else if (!mk) add('metro_entry', { where: nm, why: 'нема прорізу (маски) — вхід замурований', x, z });
       else if (!(mk.renderOrder < minG)) add('metro_entry', { where: nm, why: 'проріз малюється після землі — спуск замурований плиткою чи снігом', x, z });
       if (lit < 3) add('metro_entry', { where: nm, why: 'унизу темно: світних деталей ' + lit, x, z });
       if (dk) add('metro_entry', { where: nm, why: 'темна пляма: майже чорних деталей ' + dk, x, z });
@@ -1183,7 +1185,7 @@
   /* ---- venue_signs: у закладу з OSM є вивіска й дія — і в одноповерховому домі (OSM levels=1, 3,3 м), і коли заклад названо лише будівлею без точки poi (ресторан «Нікас», Університетська, 2). owl 28.12 «Тут ресторан Никас должен быть». Причина: placeVenues пропускав будинки нижче 5 м (129 закладів без вивіски) і не бачив назв будівель. ---- */
   /* ---- metro_burs: вхід «Історичний музей» на Бурсацькому узвозі (59, 1108) — як на фото owl 28.12: світло-сірі гранітні стінки, табличка станції на торцевій гранітній стіні над прорізом, без табличок на стійках і залізних поручнів поверх стінок (була темна коробка). ---- */
   step('metro_burs', () => {
-    let g = null; scene.traverse(o => { if (o.userData && o.userData.metroE === 'Історичний музей' && Math.hypot(o.position.x - 59, o.position.z - 1107.9) < 3) g = o; });
+    let g = null; scene.traverse(o => { if (o.userData && o.userData.metroE === 'Історичний музей' && Math.hypot(o.position.x - 58, o.position.z - 1107.9) < 3.5) g = o; });
     if (!g) { add('metro_burs', { why: 'нема входу «Історичний музей» на Бурсацькому узвозі', x: 59, z: 1107.9 }); return; }
     const b = g.userData.burs; if (!b) { add('metro_burs', { why: 'вхід на Бурсацькому — звичайна темна коробка, не за фото', x: 59, z: 1107.9 }); return; }
     const C = new THREE.Color(), hs = {}; let lg = 0, gr = 0;
@@ -1192,15 +1194,27 @@
     if (!(b.sign > (b.open != null ? b.open : .4) && b.sign < b.wall)) add('metro_burs', { why: 'табличка станції не на стіні над прорізом (висота ' + b.sign + ', верх прорізу ' + b.open + ')', x: 59, z: 1107.9 });
     /* 28.12 (owl «Метро так и не похоже»): перед входом — площа нижче вулиці, проріз у високій підпірній стіні на рівні площі */
     const f = g.userData.fore; if (!f) add('metro_burs', { why: 'перед входом немає заглибленої площі — вхід знову траншея в рівній землі', x: 59, z: 1107.9 });
-    else { const area = (f.u1 - 2.1) * (f.v1 - f.v0); if (f.floor > -3) add('metro_burs', { why: 'площа перед входом лише на ' + (-f.floor) + ' м нижче вулиці (треба 3–4 м)', x: 59, z: 1107.9 }); if (area < 60) add('metro_burs', { why: 'площа перед входом мала: ' + Math.round(area) + ' м²', x: 59, z: 1107.9 }); if (!(b.open > f.floor + 2)) add('metro_burs', { why: 'проріз у стіні не на рівні площі або низький', x: 59, z: 1107.9 }); }
-    info.metro_burs = { granite: gr, light: lg, sign: b.sign, fore: f ? { floor: f.floor, u1: f.u1, v1: f.v1 } : null };
+    else { const area = f.pl ? (f.u1 - f.u0) * ((f.vw || f.v1) - f.v0) : (f.u1 - 2.1) * (f.v1 - f.v0); if (f.floor > -3) add('metro_burs', { why: 'площа перед входом лише на ' + (-f.floor) + ' м нижче вулиці (треба 3–4 м)', x: 59, z: 1107.9 }); if (area < 60) add('metro_burs', { why: 'площа перед входом мала: ' + Math.round(area) + ' м²', x: 59, z: 1107.9 }); if (!(b.open > f.floor + 2)) add('metro_burs', { why: 'проріз у стіні не на рівні площі або низький', x: 59, z: 1107.9 }); }
+    /* 28.12 (owl «Не в ту сторону повернуто», «Вход в метро со стороны спуска, а ты не там его поставил»): проріз — у розриві підпірної стіни з даних карти (OSM k 'r') і лицем від неї на площу; сходи площі — там, де сходи з карти (steps) */
+    let gap = null; if (f && f.pl) { const ca = Math.cos(g.rotation.y), sa = Math.sin(g.rotation.y), W = (u, v) => [g.position.x + u * ca + v * sa, g.position.z - u * sa + v * ca], L = (x, z) => { const dx = x - g.position.x, dz = z - g.position.z; return [dx * ca - dz * sa, dx * sa + dz * ca]; };
+      const E = []; for (const w of D.fen || []) if (w.k === 'r' && w.p && w.p.length > 1) for (const q of [w.p[0], w.p[w.p.length - 1]]) if (Math.hypot(q[0] - 59, q[1] - 1107.9) < 6) E.push(q);
+      let best = null; for (let i = 0; i < E.length; i++) for (let j = i + 1; j < E.length; j++) { const d = Math.hypot(E[i][0] - E[j][0], E[i][1] - E[j][1]); if (d > 2.4 && d < 4.5) { const c = [(E[i][0] + E[j][0]) / 2, (E[i][1] + E[j][1]) / 2], k = Math.hypot(c[0] - 59, c[1] - 1107.9); if (!best || k < best.k) best = { c, k, d: [(E[j][0] - E[i][0]) / d, (E[j][1] - E[i][1]) / d] }; } }
+      if (!best) add('metro_burs', { why: 'у даних карти нема розриву підпірної стіни біля входу — тест не може перевірити проріз', x: 59, z: 1107.9 });
+      else { const o = W(0, f.v0), dv = [sa, ca], off = Math.hypot(o[0] - best.c[0], o[1] - best.c[1]), dot = Math.abs(dv[0] * best.d[0] + dv[1] * best.d[1]); gap = { c: best.c.map(r1), off: r1(off), dot: Math.round(dot * 100) / 100 };
+        if (off > 1.2) add('metro_burs', { why: 'проріз у стіні не там, де розрив підпірної стіни з карти (' + r1(off) + ' м)', x: r1(o[0]), z: r1(o[1]) });
+        if (dot > .3) add('metro_burs', { why: 'проріз повернутий не лицем на площу (уздовж стіни з карти)', x: r1(o[0]), z: r1(o[1]) });
+        /* площа — по той бік стіни, де сходи з карти */const fl = W(0, 5); if (TH(fl[0], fl[1]) - g.position.y < f.floor + .5) add('metro_burs', { why: 'площа перед прорізом не нижче землі — проріз дивиться не на площу', x: r1(fl[0]), z: r1(fl[1]) }); }
+      for (const s2 of D.paths || []) { if (s2.t !== 'steps' || !s2.p || s2.p.length < 2) continue; const m = s2.p[Math.floor(s2.p.length / 2)], a0 = s2.p[0], b0 = s2.p[s2.p.length - 1], c = [(a0[0] + b0[0]) / 2, (a0[1] + b0[1]) / 2]; if (Math.hypot(c[0] - 59, c[1] - 1107.9) > 16 || Math.hypot(b0[0] - a0[0], b0[1] - a0[1]) < 2.5) continue; const [u, v] = L(c[0], c[1]);
+        if (!(u > f.u0 - 1 && u < f.u1 + 1 && v > f.v0 - .2 && v < f.v1 + 1)) continue; if (!f.st.some(q => u > q.u0 - .6 && u < q.u1 + .6 && v > q.v0 - .6 && v < q.v1 + .6) && !(v > f.vw - .6)) add('metro_burs', { why: 'сходи з карти тут, а в грі на цьому місці сходів площі нема', x: r1(c[0]), z: r1(c[1]) }); }
+      if (!f.st.some(q => q.up > 0)) add('metro_burs', { why: 'нема сходів із боку Бурсацького узвозу (південних)', x: 59, z: 1120 }); }
+    info.metro_burs = { granite: gr, light: lg, sign: b.sign, fore: f ? { floor: f.floor, u0: f.u0, u1: f.u1, v1: f.v1, pl: !!f.pl } : null, gap };
   });
   /* ===== Заглиблена площа перед входом у метро (28.12, metroFC): у площі нічого чужого — ні предметів міста, ні шару плитки чи снігу, натягнутого на рельєф (з площі знизу він був видний «стелею»: drapeGeo вирізав лише ±4 м від входу); маска над площею малюється до землі. По всіх входах з userData.fore ===== */
   step('metro_fore', () => {
     const G = []; scene.traverse(o => { if (o.userData && o.userData.metroE && o.userData.fore) G.push(o); });
     const V = new THREE.Vector3(), B = new THREE.Box3(); let foreign = 0, lyTri = 0, masks = 0;
     for (const g of G) { const f = g.userData.fore, ca = Math.cos(g.rotation.y), sa = Math.sin(g.rotation.y), loc = (x, z) => { const dx = x - g.position.x, dz = z - g.position.z; return [dx * ca - dz * sa, dx * sa + dz * ca]; };
-      const inP = (x, z, e) => { const [u, v] = loc(x, z); return u > 2.1 + e && u < f.u1 - e && v > f.v0 + e && v < f.v1 - e; };
+      const inP = (x, z, e) => { const [u, v] = loc(x, z); return u > (f.pl ? f.u0 : 2.1) + e && u < f.u1 - e && v > f.v0 + e && v < f.v1 - e; };
       g.traverse(q => { if (q.isMesh && q.material && q.material.colorWrite === false && q.renderOrder < 0) masks++; });
       const own = q => { let p = q; while (p) { if (p === g) return true; p = p.parent; } return false; };
       const nm = String(g.userData.metroE), gx = r1(g.position.x), gz = r1(g.position.z);
@@ -1213,6 +1227,28 @@
     }
     if (!G.length) add('metro_fore', { why: 'жодного входу із заглибленою площею (чекали «Історичний музей» на Бурсацькому)' });
     info.metro_fore = { n: G.length, masks, foreign, lyTri };
+  });
+  /* ---- metro_orient (owl 28.12: «Не в ту сторону повернуто»): кожен підземний вхід повернутий і поставлений по сходах самого входу з даних карти (OSM steps, що починаються в точці входу): точка входу — нагорі сходів, дальній кінець сходів — униз уздовж спуску. Раніше напрям брався з найближчої дороги, і 10 входів із 19 стояли боком або задом наперед. Окремо від коду гри: напрям рахується тут з D.paths, а перевіряється збудована група metroE ---- */
+  step('metro_orient', () => { let n = 0, ok = 0, noSt = 0;
+    scene.traverse(g => { if (!g.userData || !g.userData.metroE || (g.userData.fore && g.userData.fore.pl)) return; n++; const ca = Math.cos(g.rotation.y), sa = Math.sin(g.rotation.y), L = (x, z) => { const dx = x - g.position.x, dz = z - g.position.z; return [dx * ca - dz * sa, dx * sa + dz * ca]; }, top = [g.position.x + 3 * sa, g.position.z + 3 * ca];
+      let q = null, dq = 1e9; for (const p of D.pts) if (p.t === 'metro') { const d = Math.hypot(p.x - top[0], p.z - top[1]); if (d < dq) { dq = d; q = p; } }
+      if (!q || dq > 6) { add('metro_orient', { why: 'вхід далеко від точки входу з карти (' + r1(dq) + ' м)', x: r1(g.position.x), z: r1(g.position.z) }); return; }
+      let far = null, Lb = 0; for (const s2 of D.paths || []) { if (s2.t !== 'steps' || !s2.p || s2.p.length < 2) continue; const a0 = s2.p[0], b0 = s2.p[s2.p.length - 1], da = Math.hypot(a0[0] - q.x, a0[1] - q.z), db = Math.hypot(b0[0] - q.x, b0[1] - q.z), fe = da < db ? b0 : a0, Lq = Math.hypot(fe[0] - q.x, fe[1] - q.z); if (Math.min(da, db) < .6 && Lq >= 5 && Lq > Lb) { Lb = Lq; far = fe; } }
+      if (!far) { noSt++; return; }
+      const [un, vn] = L(q.x, q.z), [uf, vf] = L(far[0], far[1]), ang = Math.round(Math.atan2(uf - un, vn - vf) * 180 / Math.PI);
+      if (Math.abs(un) > 1 || Math.abs(vn - 3) > 1) add('metro_orient', { where: q.n, why: 'верх спуску не в точці входу з карти (u ' + r1(un) + ', v ' + r1(vn) + ')', x: r1(q.x), z: r1(q.z) });
+      else if (!(vf < vn - 4) || Math.abs(ang) > 20) add('metro_orient', { where: q.n, why: 'спуск повернутий не за сходами з карти (відхилення ' + ang + '°)', x: r1(q.x), z: r1(q.z) }); else ok++; });
+    if (n < 15) add('metro_orient', { why: 'входів у метро зі спуском лише ' + n });
+    info.metro_orient = { n, ok, noSteps: noSt };
+  });
+  /* ---- fence_in_venue: паркан OSM не стоїть усередині чи по краю літньої тераси закладу (owl 28.12, «Никас»: «что там делает забор?») — по всіх терасах VENUE_TERR, по кожному шматку паркану з даних карти (крок 0,5 м) ---- */
+  step('fence_in_venue', () => {
+    if (typeof VENUE_TERR === 'undefined' || !Array.isArray(VENUE_TERR) || !VENUE_TERR.length) { add('test_broken', { step: 'fence_in_venue', error: 'нема VENUE_TERR' }); return; }
+    const seen = new Set();
+    if (!Array.isArray(window.__fenOut)) { add('test_broken', { step: 'fence_in_venue', error: 'нема __fenOut (огорожі, як їх намалювала гра)' }); return; }
+    for (const fo of window.__fenOut) for (let i = 1; i < (fo.p || []).length; i++) { const a = fo.p[i - 1], b = fo.p[i]; const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / .5));
+      for (let k = 0; k <= n; k++) { const x = a[0] + (b[0] - a[0]) * k / n, z = a[1] + (b[1] - a[1]) * k / n; const t = VENUE_TERR.find(t => x > t.x0 - .8 && x < t.x1 + .8 && z > t.z0 - .8 && z < t.z1 + .8); if (!t) continue; const key = t.n + ':' + Math.round(x / 3) + ':' + Math.round(z / 3); if (seen.has(key)) continue; seen.add(key); add('fence_in_venue', { where: t.n, why: 'паркан із даних карти на терасі закладу або по її краю (у тераси свій бортик)', x: r1(x), z: r1(z) }) } }
+    info.fence_in_venue = { terr: VENUE_TERR.length, cut: window.__fenTerrCut || 0 };
   });
   step('venue_signs', () => {
     if (!Array.isArray(Zs) || !window.__venB) { add('test_broken', { step: 'venue_signs', error: 'нема G.Z або __venB' }); return; }

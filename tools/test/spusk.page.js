@@ -23,6 +23,45 @@ function (opt) {
       const add = (why, o) => { if (out.filter(q => q.hole === nm).length < 6) out.push(Object.assign({ hole: nm, why }, o || {})); };
       const g = groups.find(o => Math.abs(o.position.x - h.x) < .01 && Math.abs(o.position.z - h.z) < .01);
       if (!g) { add('нет группы входа (metroE)'); continue; }
+      /* ===== площа «Історичного музею» (owl 28.12, metroPlaza): проріз у стіні лицем на площу, двоє сходів уздовж стіни — з Бурсацького узвозу (південні) і з півночі. Герой сходить південними сходами на площу, іде до прорізу й дверей, виходить північними; з вулиць через стінки не падає; прохожі в площу не заходять. Висота сходинок — з самих коробок сходів (mstep) ===== */
+      if (h.fc && h.fc.pl) { const vBtn = () => { const q = ctxAct(); return q && q[0] === 'Ⓜ' && q[1] === 'ВОЙТИ' }, mBtn = () => { const q = ctxAct(); return !!q && q[0] === 'Ⓜ' }; const f = g.userData.fore; if (!f || !f.pl || !f.st || f.st.length < 2) { add('площа без сходов (fore.st)'); continue; }
+        const SB = []; for (const c of g.children) if (c.isMesh && c.userData.mstep && c.geometry === BOX) SB.push([c.position.x, c.position.z, Math.abs(c.scale.x) / 2, Math.abs(c.scale.z) / 2, c.position.y + Math.abs(c.scale.y) / 2]);
+        const BX = []; for (const c of g.children) if (c.isMesh && c.geometry === BOX && c.material && c.material.colorWrite !== false && !c.userData.mstep) BX.push([c.position.x, c.position.y, c.position.z, Math.abs(c.scale.x) / 2, Math.abs(c.scale.y) / 2, Math.abs(c.scale.z) / 2]);
+        const grd = (u, v) => { let y = f.floor; for (const b of SB) if (Math.abs(u - b[0]) < b[2] && Math.abs(v - b[1]) < b[3]) y = Math.max(y, b[4]); return y };
+        const inU = (u, v) => (u > f.u0 && u < f.u1 && v > f.v0 && v < f.v1) || f.st.some(q => u > q.u0 && u < q.u1 && v > q.v0 && v < q.v1);
+        const solidP = (x, y, z) => { const [u, v] = spL(h, x, z), yl = y - g.position.y; for (const b of BX) if (Math.abs(u - b[0]) < b[3] - .02 && Math.abs(yl - b[1]) < b[4] - .02 && Math.abs(v - b[2]) < b[5] - .02) return 'в стене площади';
+          if (inU(u, v)) return yl < grd(u, v) - .05 ? 'в ступенях/плитке' : null; if (Math.abs(u) < 1.45 && v <= f.v0 && v > -8.25) return yl > -3.5 && yl < -1.1 ? null : 'в стене перехода'; return y < TH(x, z) - .03 ? 'в земле' : null };
+        let cb = 0; const camP = where => { if (cb >= 2) return; const c = cam.position, q = solidP(c.x, c.y, c.z); if (q) { cb++; add('камера ' + q + ' (' + where + ')', { cam: [r1(c.x), r1(c.y - g.position.y), r1(c.z)] }) } };
+        /* іти до точок (u,v): напрям руху героя — проти камери */
+        const walk = (pts, run, tag, chk) => { K.KeyW = 1; if (run) K.ShiftLeft = 1; let i = 0, lo = null, hi = null, f2 = 0; for (; f2 < 900 && i < pts.length; f2++) { const [u, v] = spL(h, P.position.x, P.position.z), [tx, tz] = W(pts[i][0], pts[i][1]); const dx = tx - P.position.x, dz = tz - P.position.z; if (Math.hypot(dx, dz) < .6) { i++; continue } camYaw = Math.atan2(-dx, -dz); camPitch = .3; step(.05, performance.now());
+            if (SP.h === h && inU(u, v)) { const d = P.position.y - g.position.y - grd(u, v); if (d < -.5 && !lo) lo = { u: r1(u), v: r1(v), d: r1(d) }; if (d > .6 && !hi) hi = { u: r1(u), v: r1(v), d: r1(d) } } if (chk) chk(u, v); camP(tag) }
+          for (const k in K) K[k] = 0; fr(6); if (i < pts.length) add(tag + ': застрял, не дошёл до точки ' + i, { u: r1(spL(h, P.position.x, P.position.z)[0]), v: r1(spL(h, P.position.x, P.position.z)[1]) }); if (lo) add(tag + ': провалился сквозь ступени/плитку', lo); if (hi) add(tag + ': висит над ступенями', hi); return i >= pts.length };
+        const S0 = f.st.find(q => q.up > 0), N0 = f.st.find(q => q.up < 0); if (!S0 || !N0) { add('нет южной или северной лестницы'); continue; }
+        const sm = (S0.v0 + S0.v1) / 2, nm2 = (N0.v0 + N0.v1) / 2;
+        /* 1) нагорі біля південних сходів (з Бурсацького узвозу) — підказка, кнопки нема */
+        { const [x, z] = W(S0.u1 + .9, sm); reset(); SP.h = null; P.position.set(x, surfBase(x, z), z); fr(3); if (mBtn()) add('наверху у южной лестницы есть кнопка метро (должна быть только у дверей)'); if (dev !== 'mob' && !/Спуститесь по лестнице/.test($('zone').innerHTML)) add('наверху у южной лестницы нет подсказки «Спуститесь по лестнице к дверям»'); }
+        /* 2) вниз південними сходами → площа → проріз → двері */
+        for (const run of fast ? [true] : [true, false]) { const [x, z] = W(S0.u1 + 1.2, sm); reset(); SP.h = null; P.position.set(x, surfBase(x, z), z); fr(2); let onBtn = false;
+          walk([[S0.u1 - .5, sm], [S0.u0 - 1, sm], [1, f.v0 + 2], [0, f.v0 + .8], [0, -5], [0, -7.3]], run, run ? 'бегом с Бурсацкого к дверям' : 'шагом с Бурсацкого к дверям', (u, v) => { if (v > -6 && mBtn()) onBtn = true });
+          if (onBtn) add('кнопка метро не у дверей (на лестнице или площади)') }
+        if (SP.h !== h) { add('у дверей игра не считает, что герой в спуске'); continue; }
+        if (!vBtn()) add('у дверей нет кнопки «ВОЙТИ» (' + JSON.stringify((ctxAct() || []).slice(0, 2)) + ')');
+        if (dev === 'mob') { ctxT = 0; ctxTick(); if (!/ВОЙТИ/.test($('tbE').innerHTML) || $('tbE').style.display === 'none') add('телефон: у дверей кнопка не «ВОЙТИ»'); }
+        interact(); { const mo = $('menu').classList.contains('on'), mt = $('menu').textContent; closeMenu(); if (!mo || !/МЕТРО «/.test(mt)) add('у дверей не открылось меню метро'); }
+        /* 4) огляд камерою біля дверей і посеред площі */
+        for (const at of [[0, -7.2], [2, 5]]) { const [x, z] = W(at[0], at[1]); P.position.x = x; P.position.z = z; fr(8); for (let k = 0; k < 6; k++) for (const pp of [-.3, .6]) { camYaw = k / 6 * Math.PI * 2; camPitch = pp; fr(2); camP('обзор у ' + at.join(',')) } }
+        /* 5) нагору північними сходами */
+        { const [x, z] = W(0, -7.2); P.position.x = x; P.position.z = z; reset(); fr(2); walk([[0, f.v0 + 1], [N0.u1 + 1.5, f.v0 + 4.5], [N0.u1 + .5, nm2], [N0.u0 + .4, nm2], [N0.u0 - 1.3, nm2]], true, 'к северной лестнице и наверх');
+          if (SP.h || Math.abs(P.position.y - surfBase(P.position.x, P.position.z)) > .3) add('наверху у северной лестницы герой не на тротуаре', { dy: r1(P.position.y - surfBase(P.position.x, P.position.z)) }) }
+        /* 6) з вулиць — у площу не падає: з півночі, з півдня, зі сходу через стіну з прорізом, і по тротуару над переходом */
+        for (const [u0, v0, u1, v1, nmw] of [[f.u0 - 1.6, 7, f.u0 + 3, 7, 'с севера через стенку'], [f.u1 + 1.6, 8, f.u1 - 3, 8, 'с юга через стенку'], [6, f.v0 - 1.5, 6, f.v0 + 3, 'с Университетской через стену']]) { const [x, z] = W(u0, v0); if (blocked(x, z, .38)) continue; reset(); SP.h = null; P.position.set(x, surfBase(x, z), z); const [tx, tz] = W(u1, v1); let fell = false; K.KeyW = 1;
+          for (let k = 0; k < 40; k++) { camYaw = Math.atan2(-(tx - P.position.x), -(tz - P.position.z)); step(.05, performance.now()); if (SP.h || P.position.y < surfBase(P.position.x, P.position.z) - .5) fell = true }
+          for (const k in K) K[k] = 0; if (fell) add('с улицы упал в площадь ' + nmw) }
+        for (const v of [-4.6, -6.2, -7.8]) { const [x, z] = W(0, v); if (blocked(x, z, .38)) continue; reset(); SP.h = null; P.position.set(x, surfBase(x, z), z); fr(6); if (SP.h || P.position.y < surfBase(x, z) - .3) { add('на тротуаре над переходом провалился вниз', { v }); break } }
+        /* 7) прохожі */
+        let open = 0; for (let v = f.v0 + .5; v < f.v1 - .3; v += 1.5) for (let u = f.u0 + .5; u < f.u1 - .3; u += 1.5) { const [x, z] = W(u, v); if (!blocked(x, z, .3)) open++ }
+        if (open) add('прохожие могут зайти на площадь (' + open + ' точек)');
+        continue; }
       const mk = g.children.find(c => c.isMesh && c.material && c.material.colorWrite === false); if (!mk) { add('нет маски проёма'); continue; }
       const B = []; for (const c of g.children) if (c.isMesh && c.geometry === BOX && c.material && c.material.colorWrite !== false) B.push([c.position.x, c.position.y, c.position.z, Math.abs(c.scale.x) / 2, Math.abs(c.scale.y) / 2, Math.abs(c.scale.z) / 2]);
       const solid = (x, y, z) => { const [u, v] = spL(h, x, z), yl = y - g.position.y;

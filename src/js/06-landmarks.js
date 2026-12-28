@@ -1134,7 +1134,7 @@ function nikas(b,cx,cz,o){const p=b.p,E0=EXB||0,H=4.9;
 
 /* літня тераса «Нікаса» (owl 28.12: «Там где обвел это летняя терраса никаса» — уся смуга між північним фасадом і тротуаром Бурсацького узвозу, від рогу Університетської до жовтого дому Бурсацький узвіз, 3; за фото ресторану): три уступи по схилу на гранітному цоколі,
    низький гранітний бортик зі скляною огорожею, широкий темний навіс на всю глибину на тонких стійках зі світловою смугою, під ним столики з кріслами й теплі лампи. Межі — з даних карти: від стіни до тротуару (дорога з z<1136), захід — до жовтого дому (x>28,7). Тест venue_signs (__nikas.terrace) */
-function nikasTerrace(E0,GRN,LED,STL){const X0=29.6,X1=59.2,Z0=1136.6,Z1=1143.4,NS=3,sw=(X1-X0)/NS,D=Z1-Z0;
+function nikasTerrace(E0,GRN,LED,STL){const VT=VENUE_TERR[0],X0=VT.x0,X1=VT.x1,Z0=VT.z0,Z1=VT.z1,NS=3,sw=(X1-X0)/NS,D=Z1-Z0;
  const DECK=mat(0x8a7a68),GLS=new THREE.MeshPhongMaterial({color:0xc9d6dc,transparent:true,opacity:.26,shininess:120,specular:0xffffff,depthWrite:false}),CAN=mat(0x252628),CANU=new THREE.MeshLambertMaterial({color:0x3a2c1e,emissive:0x4a3420}),
   TG=new THREE.Group(),TAB=mat(0xe9e4da),CH=mat(0x3b2f27),BUL=new THREE.MeshBasicMaterial({color:0xffd59a}),secs=[];let tables=0,bulbs=0;
  for(let s=0;s<NS;s++){const a=X0+s*sw,b=a+sw,cx=(a+b)/2,cz=(Z0+Z1)/2;let gmin=1e9,gmax=-1e9;for(let i=0;i<=6;i++)for(const z of[Z0,cz,Z1]){const h=TH(a+(b-a)*i/6,z);gmin=Math.min(gmin,h);gmax=Math.max(gmax,h)}const yf=gmax+.3;
