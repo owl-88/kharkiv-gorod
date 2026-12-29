@@ -28,6 +28,12 @@ cv.fire('touchstart',ev(T(3,100,150)));chk(g.joy.id===null&&g.tdrag[2]===3,'top-
 J.style.visibility='hidden';cv.fire('touchstart',ev(T(4,120,500)));chk(g.joy.id===null&&g.tdrag[2]===4,'hidden joystick = camera');cv.fire('touchend',ev(T(4,120,500)));J.style.visibility='visible';
 // 7) дотик прямо в коло джойстика в спокої
 J.fire('touchstart',ev(T(5,80,620)));chk(g.joy.id===5,'touch on joystick ring');J.fire('touchmove',ev(T(5,80+43,620)));chk(Math.abs(g.joy.x-1)<.01,`right x=${g.joy.x}`);J.fire('touchend',ev(T(5,80,620)));chk(g.joy.id===null,'ring release');
+// 8) 29.12, owl: «джойстик движения не должен нажиматься по центру экрана» — на всіх розмірах екрана (телефон вертикально й горизонтально, планшет) дотик у середню смугу (40–60 % ширини) і праворуч — лише камера; ліва частина внизу — джойстик
+for(const[w,h]of[[393,700],[375,667],[390,844],[430,932],[852,393],[932,430],[667,375],[768,1024],[1024,768]]){const J2=El([24,h-24-112]),cv2=El([0,0]);const c2=Object.assign({},ctx,{innerWidth:w,innerHeight:h,cv:cv2,$:id=>id==='joy'?J2:null});
+ const g2=new Function(...Object.keys(c2),code+';return {joy,get tdrag(){return tdrag}}')(...Object.values(c2));let mid=0,left=0,id=100;
+ for(let fx=.4;fx<=1.0001;fx+=.05)for(let fy=.05;fy<=.95;fy+=.1){const x=Math.min(w-1,w*fx),y=h*fy;cv2.fire('touchstart',ev(T(++id,x,y)));if(g2.joy.id!=null)mid++;cv2.fire('touchend',ev(T(id,x,y)))}
+ for(const fx of[.08,.2,.3])for(const fy of[.75,.9]){cv2.fire('touchstart',ev(T(++id,w*fx,h*fy)));if(g2.joy.id===id)left++;cv2.fire('touchend',ev(T(id,w*fx,h*fy)))}
+ chk(mid===0,`${w}×${h}: дотик у центр/праворуч запустив джойстик ${mid} раз`);chk(left===6,`${w}×${h}: ліворуч унизу джойстик ${left}/6`)}
 console.log(`джойстик: ok ${ok}, fail ${bad}`);if(bad)process.exitCode=1;
 
 {

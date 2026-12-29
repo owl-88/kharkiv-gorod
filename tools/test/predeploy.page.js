@@ -362,6 +362,44 @@
     info.cam_in_wall_views = n;
   });
 
+  /* камера біля стін без ривків (29.12, owl: «подходишь к стенке упирается камера и резко подымается»). По всій мапі (до ~360 стін будинків, рівномірно): герой задки підходить до стіни
+     (камера між ним і стіною) і йде вздовж стіни за 1,2 м з камерою під 50° до неї — кадри по 1/30 с, як у грі (camOrbit → camBoom → не нижче 0,6 м над рельєфом), відстань ПК 6 і телефона 7,5 м.
+     Знахідка: висота камери за кадр змінилась більше, ніж на 0,25 м понад зміну висоти самого героя (стрибок угору чи вниз); стоячи біля стіни камера «тремтить» (то вгору, то вниз понад 0,1 м за 1 с);
+     камера опинилась за стіною (відрізок голова→камера перетинає перешкоду ближче, ніж за 0,2 м від камери) */
+  step('cam_wall_jump', () => {
+    if (typeof camBoom !== 'function' || typeof camOrbit !== 'function') { add('cam_wall_jump', { what: 'немає camBoom/camOrbit' }); return; }
+    const W = [];
+    for (const b of D.b) { if (b.part || b.hid || (b.m || 0) >= 2.5 || b.h < 6) continue; const p = b.p;
+      for (let i = 0; i < p.length; i++) { const A = p[i], C = p[(i + 1) % p.length], L = Math.hypot(C[0] - A[0], C[1] - A[1]); if (L >= 8) W.push([p, A, C, L]); } }
+    const stride = Math.max(1, Math.floor(W.length / 360)), dt = 1 / 30; let n = 0, walls = 0;
+    const hy = (x, z) => TH(x, z) + (groundH(x, z) || walkH(x, z));
+    const clear = (pts) => pts.every(q => !blocked(q[0], q[1], .35));
+    for (let wi = 0; wi < W.length; wi += stride) {
+      const [p, A, C, L] = W[wi]; let nx = (C[1] - A[1]) / L, nz = -(C[0] - A[0]) / L; const mx = (A[0] + C[0]) / 2, mz = (A[1] + C[1]) / 2;
+      if (pip(mx + nx * .3, mz + nz * .3, p)) { nx = -nx; nz = -nz; } const tx = -nz, tz = nx;
+      if (!blocked(mx - nx * .3, mz - nz * .3, 0)) continue; /* контур без колізії — не стіна */
+      const scen = [];
+      { /* іде, поки не впреться (радіус героя 0,35 м), але не ближче 0,6 м від контуру */ const path = []; let d = 7, ok = !blocked(mx + nx * 7, mz + nz * 7, .35);
+        for (; ok && d > .6; d -= 4 * dt) { if (blocked(mx + nx * d, mz + nz * d, .35)) break; path.push([mx + nx * d, mz + nz * d]); }
+        if (ok && path.length > 20 && d < 2.5) { const e = path[path.length - 1]; for (let i = 0; i < 30; i++) path.push(e); scen.push(['задки до стіни', Math.atan2(-nx, -nz), path, 30]); } }
+      { const h = Math.min(L / 2 - 1, 6), pts = []; for (let s = -h; s <= h; s += .3) pts.push([mx + tx * s + nx * 1.2, mz + tz * s + nz * 1.2]); if (h > 2 && clear(pts)) { const path = []; for (let s = -h; s <= h; s += 4 * dt) path.push([mx + tx * s + nx * 1.2, mz + tz * s + nz * 1.2]); const yb = Math.atan2(-(nx * Math.cos(.87) - tx * Math.sin(.87)), -(nz * Math.cos(.87) - tz * Math.sin(.87))); scen.push(["уздовж стіни", yb, path, 0]); } }
+      if (!scen.length) continue; walls++;
+      for (const [what, yaw, path, hold] of scen) for (const dist of [6, 7.5]) {
+        n++; camBoom.reset(); let py = null, pty = null, jump = 0, jx = 0, jz = 0, behind = null; const ys = [];
+        for (let i = 0; i < path.length; i++) { const [x, z] = path[i], tp = { x, y: hy(x, z), z };
+          const o = camOrbit(tp, yaw, .3, dist, TH, 1.1), c = camBoom(tp, o[0], o[1], o[2], dt, true), cy = Math.max(TH(c[0], c[2]) + .6, c[1]);
+          if (py != null) { const j = Math.abs((cy - py) - (tp.y - pty)); if (j > jump) { jump = j; jx = x; jz = z; } } py = cy; pty = tp.y;
+          if (i >= path.length - hold) ys.push(cy);
+          if (!behind) { const t = Math.min(camHit(x, tp.y + 1.6, z, c[0], cy, c[2]), camMeshHit(x, tp.y + 1.6, z, c[0], cy, c[2])), Lc = Math.hypot(c[0] - x, cy - tp.y - 1.6, c[2] - z); if (t < 1 && Lc * (1 - t) > .2) behind = { x: r1(x), z: r1(z), m: r1(Lc * (1 - t)) }; } }
+        if (jump > .25) add('cam_wall_jump', { why: 'камера стрибнула по висоті на ' + r1(jump) + ' м за кадр (' + what + ')', x: r1(jx), z: r1(jz), dist });
+        /* тремтіння: стоячи, камера то вгору, то вниз (сума змін висоти більша за чисту зміну); плавне відходження від стіни після зупинки — не тремтіння */
+        if (ys.length > 1) { let sum = 0; for (let i = 1; i < ys.length; i++) sum += Math.abs(ys[i] - ys[i - 1]); const rg = sum - Math.abs(ys[ys.length - 1] - ys[0]); if (rg > .1) add('cam_wall_jump', { why: 'камера тремтить біля стіни, туди-назад ' + r1(rg) + ' м за 1 с', x: r1(path[path.length - 1][0]), z: r1(path[path.length - 1][1]), dist }); }
+        if (behind) add('cam_wall_jump', { why: 'камера за стіною на ' + behind.m + ' м (' + what + ')', x: behind.x, z: behind.z, dist });
+      }
+    }
+    camBoom.reset(); info.cam_wall_jump_walls = walls; info.cam_wall_jump_runs = n;
+  });
+
   step('float_far', () => {
     const SC = window.SMALLC; if (!SC || !SC.G) { info.far_checked = 0; return; }
     // що ховається за відстанню: клітинки SMALLC і дрібне SMALLS (у потоковому режимі там окремі частини будівель)
