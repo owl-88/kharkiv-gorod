@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru">
-<head><script>window.__BUILD="20261229083727";window.__CITY="city.json?v=9c887ee488";window.__CITYN=3218366</script><link rel="preload" href="city.json?v=9c887ee488" as="fetch" crossorigin="anonymous">
+<head><script>window.__BUILD="20261229114138";window.__CITY="city.json?v=9c887ee488";window.__CITYN=3218366</script><link rel="preload" href="city.json?v=9c887ee488" as="fetch" crossorigin="anonymous">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Харьков. Город</title>
@@ -85,11 +85,12 @@ canvas#c{display:block;width:100vw;height:100vh;touch-action:none}
 body.foto .hud,body.foto #mini,body.foto .jlog,body.foto .zone,body.foto .sub,body.foto .msg,body.foto #spd,body.foto #alertbar,body.foto #admhud,body.foto #tut{visibility:hidden!important}
 body.foto .tb,body.foto .tb2,body.foto #joy{opacity:0!important;transition:none}
 @keyframes blink{50%{opacity:.55}}
-.attr{position:fixed;right:8px;bottom:4px;font-size:11px;color:#fff9;z-index:2}
-/* підпис джерел — лише в меню (старт, пауза); на ігровому екрані його нема, повний список — «Источники и авторы» у паузі */#menu:not(.on)~.attr{display:none}
+.cr0{font-size:11px;color:#8a9aab;margin:10px 0 0;line-height:1.35}
+/* до старту гри (завантаження, стартове меню, вибір героя) кнопок керування й HUD нема: owl 29.12 «кнопки движения там не нужны при загрузке карты»; клас pre знімає begin() */
+body.pre .hud,body.pre #mini,body.pre #joy,body.pre #steerBtns,body.pre .tb,body.pre .tb2,body.pre #tbPh,body.pre #spd,body.pre .jlog,body.pre .zone,body.pre .sub,body.pre #tut,body.pre #admhud{display:none!important}
 </style>
 </head>
-<body>
+<body class="pre">
 <canvas id="c"></canvas>
 <div class="hud"><div class="clock" id="clk">08:00</div><div class="money" id="money">₴2000</div><div class="stars" id="stars">★★★★★</div>
 <div class="bars"><div title="Сытость"><i id="bfo" style="background:#e9902a"></i></div><div title="Энергия"><i id="ben" style="background:#3b8bff"></i></div></div><div id="rep" class="rep"></div><div id="where"></div><div id="qline" class="qline"></div></div><div id="jlog" class="jlog"></div>
@@ -103,7 +104,6 @@ body.foto .tb,body.foto .tb2,body.foto #joy{opacity:0!important;transition:none}
 <button class="tb" id="tbE" style="bottom:calc(24px + env(safe-area-inset-bottom));display:none" title="Действие (E)"></button><button class="tb" id="tbF" style="display:none" title="Выйти (F)"><b>🚪</b><small>ВЫЙТИ</small></button><button class="tb" id="tbP" style="bottom:calc(24px + var(--tu) + env(safe-area-inset-bottom))">✊</button><button class="tb jc" id="tbJ" title="Прыжок (Пробел)"><b>⤒</b><small>ПРЫЖОК</small></button><button class="tb jc" id="tbC" title="Присесть (C)"><b>⤓</b><small>ПРИСЕСТЬ</small></button><button class="tb" id="tbT" style="right:calc(16px + 64px * var(--tbs,1) + env(safe-area-inset-right));bottom:calc(24px + env(safe-area-inset-bottom));font-size:22px" title="Такси (T)">🚕</button><button class="tb" id="tbHorn" style="bottom:calc(24px + 194px * var(--tbs,1) + env(safe-area-inset-bottom));font-size:18px;width:48px;height:48px;display:none" title="Гудок (H)">📯</button><button class="tb" id="tbH" style="right:calc(16px + 64px * var(--tbs,1) + env(safe-area-inset-right));bottom:calc(24px + env(safe-area-inset-bottom));font-size:11px;width:62px;height:62px" title="Ручник (Space)">РУЧНИК</button><button class="tb" id="tbG" style="bottom:calc(24px + 2 * var(--tu) + env(safe-area-inset-bottom));width:62px;height:62px;font-size:12px;background:rgba(31,111,42,.5)" title="Газ (W)">ГАЗ</button><button class="tb" id="tbB" style="right:calc(16px + 68px * var(--tbs,1) + env(safe-area-inset-right));bottom:calc(24px + 72px * var(--tbs,1) + env(safe-area-inset-bottom));width:62px;height:62px;font-size:11px;background:rgba(138,31,31,.5)" title="Тормоз / назад (S)">ТОРМОЗ</button><div id="admhud" style="display:none;position:fixed;left:8px;bottom:4px;z-index:30;font:12px monospace;color:#0f0;background:rgba(0,0,0,.55);padding:2px 6px;pointer-events:none"></div><button class="tb tbs" id="tbM" style="top:calc(142px + env(safe-area-inset-top));right:14px;width:48px;height:48px;font-size:20px" title="Пауза (Esc)">⏸</button><button id="tbPh" type="button" aria-pressed="false" aria-label="Режим фото" title="Режим фото: скрыть интерфейс (V)"><svg class="ph-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 8h3l1.6-2.2h6.8L17 8h3v11H4z"/><circle cx="12" cy="13.3" r="3.4"/></svg><svg class="ph-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.8"/></svg></button>
 <div id="mapov"><div class="top"><b>КАРТА ЦЕНТРА</b><span style="color:#9fb0c0;font-size:14px">Тап — метка GPS · тяни — двигать · два пальца или колесо — масштаб · M/Esc — закрыть</span><button id="wpClear" style="margin-left:auto">Убрать метку</button><button id="mapClose" style="background:#f2b705;color:#111;border:0">Закрыть</button></div><canvas id="bigmap"></canvas></div>
 <div class="menu on" id="menu"><div class="box" id="box"><h2>ХАРЬКОВ</h2><p id="ld">Загружаем карту центра…</p><div class="bar0"><i id="ldb"></i></div></div></div>
-<div class="attr">© OpenStreetMap · фото: В. Білоус, Star61, S. Bobok, М. Тітаренко (Wikimedia, CC BY-SA 4.0)</div>
 <script>/* kharkiv-world-pack.js (встроен; оригинал — lib/kharkiv-world-pack.js) */
 /**
  * KHARKIV WORLD PACK (Single-file module for Claude integration)
@@ -6706,13 +6706,13 @@ function tutStart(){let done=false;try{done=localStorage.getItem('kh-tut')==='1'
 /* ===== знахідки-пасхалки: 15 золотих жетонів біля знакових місць центру; підійти — +₴300, прогрес «Находки N/15» зберігається ===== */
 const EGG={list:[],done:false};function eggsInit(){if(EGG.done)return;EGG.done=true;const L=[];const lmF=re=>{const o=(D.lm||[]).find(b=>re.test(b.n||''));return o&&[o.x,o.z]};
  const add=(k,n,xz)=>{if(!xz||!isFinite(xz[0]))return;const[x,z]=freeSpot(xz[0],xz[1]);if(x<BX1||x>BX2||z<BZ1||z>BZ2)return;L.push({k,n,x,z})};
- for(const[k,t]of SPOTS)if(!['derzh','nik','opera'].includes(k))add(k,t,spotXZ(k));
- add('gos','Госпром',[-60,-290]);add('opera','ХНАТОБ',lmF(/ХНАТОБ/));add('mus','Исторический музей',lmF(/історичний музей/i));add('rada','Горсовет',lmF(/міської ради/));add('stek','«Стекляшка»',[486,-210]);add('usp','Успенский собор',lmF(/Собор Успіння/));add('nik','«Никольский»',NIK&&NIK.door?[NIK.door[0],NIK.door[1]]:null);
+ /* «Альбом города» (сюжет 29.12, 08s-syuzhet.js): книжковий ринок і «Стекляшку» замінили пам'ятник засновникам міста й Покровський собор */for(const[k,t]of SPOTS)if(!['derzh','nik','opera','book'].includes(k))add(k,t,spotXZ(k));
+ add('gos','Госпром',[-60,-290]);add('opera','ХНАТОБ',lmF(/ХНАТОБ/));add('mus','Исторический музей',lmF(/історичний музей/i));add('rada','Горсовет',lmF(/міської ради/));{const A=(D.areas||[]).find(a=>a.t==='monument'&&/засновникам/.test(a.n||''));if(A)add('osn','Памятник основателям города',[A.p.reduce((s,q)=>s+q[0],0)/A.p.length,A.p.reduce((s,q)=>s+q[1],0)/A.p.length])}add('pokr','Покровский собор',lmF(/^Покровський собор$/));add('usp','Успенский собор',lmF(/Собор Успіння/));add('nik','«Никольский»',NIK&&NIK.door?[NIK.door[0],NIK.door[1]]:null);
  const tex=canvasTex(64,64,(g,w,h)=>{g.fillStyle='#f2c230';g.beginPath();g.arc(32,32,30,0,7);g.fill();g.strokeStyle='#a87b10';g.lineWidth=4;g.beginPath();g.arc(32,32,24,0,7);g.stroke();g.fillStyle='#8a640c';g.font='bold 30px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('Х',32,34)});
  const M=new THREE.MeshLambertMaterial({map:tex,emissive:0xffd060,emissiveMap:tex,emissiveIntensity:.5});const G=new THREE.CylinderGeometry(.35,.35,.06,20);G.rotateX(Math.PI/2);
  for(const e of L){const m=new THREE.Mesh(G,M);m.position.set(e.x,TH(e.x,e.z)+1.1,e.z);m.userData.dr=1;scene.add(m);e.m=m;if(S.eggs&&S.eggs[e.k])m.visible=false}EGG.list=L;window.__eggs=()=>L.map(e=>[e.k,Math.round(e.x),Math.round(e.z)])}
-function eggTick(dt,now){if(!EGG.list.length)return;const tp=inCar?inCar.g.position:P.position;S.eggs=S.eggs||{};for(const e of EGG.list){if(S.eggs[e.k]||!e.m)continue;e.m.rotation.y=now/500;e.m.position.y=TH(e.x,e.z)+1.1+Math.sin(now/400)*.12;if(Math.abs(e.x-tp.x)<2.5&&Math.abs(e.z-tp.z)<2.5){S.eggs[e.k]=1;e.m.visible=false;S.money+=300;const n=Object.keys(S.eggs).length;big('НАХОДКА '+n+'/'+EGG.list.length,'#f2c230');sub('Золотой жетон у места «'+e.n+'»: +₴300.'+(n===EGG.list.length?' Все находки собраны!':''));save()}}}
-function eggHud(){if(!EGG.list.length)return'';const n=Object.keys(S.eggs||{}).length;return n?` · Находки ${n}/${EGG.list.length}`:''}
+function eggTick(dt,now){if(!EGG.list.length)return;const tp=inCar?inCar.g.position:P.position;S.eggs=S.eggs||{};for(const e of EGG.list){if(S.eggs[e.k]||!e.m)continue;e.m.rotation.y=now/500;e.m.position.y=TH(e.x,e.z)+1.1+Math.sin(now/400)*.12;if(Math.abs(e.x-tp.x)<2.5&&Math.abs(e.z-tp.z)<2.5){S.eggs[e.k]=1;e.m.visible=false;S.money+=300;/* лічимо лише нинішні знахідки (у старих збереженнях лишились stek, book) */const n=EGG.list.filter(q=>S.eggs[q.k]).length;big('НАХОДКА '+n+'/'+EGG.list.length,'#f2c230');sub('Золотой жетон у места «'+e.n+'»: +₴300.'+(n===EGG.list.length?' Все находки собраны!':''));try{dispatchEvent(new CustomEvent('kh:egg',{detail:{k:e.k,n:e.n,c:n,of:EGG.list.length}}))}catch(er){}save()}}}
+function eggHud(){if(!EGG.list.length)return'';const n=EGG.list.filter(q=>(S.eggs||{})[q.k]).length;return n?` · Находки ${n}/${EGG.list.length}`:''}
 const INDM=new THREE.MeshBasicMaterial({color:0xffa31a});
 function carLightsSetup(c){const g=c.g;c.bl=[];if(c.kind!=='tram'){c.ind={'-1':[],'1':[]};for(const sd of[-1,1])for(const fz of[c.L/2+.03,-c.L/2-.03]){const m=new THREE.Mesh(BOX,INDM);m.scale.set(.14,.08,.04);/* x>0 — ліво машини (вісь z уперед) */m.position.set(-sd*(c.W/2-.12),BIGK[c.kind]?.9:.66,fz);m.visible=false;g.add(m);c.ind[sd].push(m)}}for(const m of g.children.slice())if(m.material===TLM){const b=new THREE.Mesh(m.geometry,BRKM);b.position.copy(m.position);b.position.z-=.012;b.rotation.copy(m.rotation);b.scale.copy(m.scale).multiplyScalar(1.03);b.visible=false;g.add(b);c.bl.push(b)}
  if(c.kind!=='tram'){const bm=new THREE.Mesh(carLightsSetup.G||(carLightsSetup.G=new THREE.PlaneGeometry(1,1)),BEAMM);bm.rotation.x=-Math.PI/2;bm.scale.set(c.W*1.2,BIGK[c.kind]?12:10,1);bm.position.set(0,.16,c.L/2+(BIGK[c.kind]?6:5));bm.visible=false;bm.renderOrder=3;g.add(bm);c.beam=bm}}
@@ -6912,7 +6912,7 @@ function pedSeparate(dt){const H=pedSeparate.H||(pedSeparate.H=new Map());H.clea
  for(const p of PEDS){if(!p.g.visible||p.free||p.down>0)continue;const k=Math.floor(p.g.position.x/R)*73856+Math.floor(p.g.position.z/R);let b=H.get(k);if(!b)H.set(k,b=[]);b.push(p)}
  for(const p of PEDS){if(!p.g.visible||p.free||p.down>0)continue;const cx=Math.floor(p.g.position.x/R),cz=Math.floor(p.g.position.z/R),o0=p.off||0;
   for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const b=H.get((cx+i)*73856+cz+j);if(!b)continue;for(const q of b){if(q===p)continue;let dx=p.g.position.x-q.g.position.x,dz=p.g.position.z-q.g.position.z,d=Math.hypot(dx,dz);if(d>=R)continue;if(d<1e-4){dx=Math.random()-.5;dz=Math.random()-.5;d=Math.hypot(dx,dz)}
-   /* двоє не стоять одне в одному (користувач 20.12): ближче 0,6 м — розсуваємо в просторі, навіть коли стоять (чекають, розмовляють) */if(d<.6&&!p.crowd){const k=(.6-d)/d*Math.min(1,dt*6)*.5,mx=dx*k,mz=dz*k,nx=p.g.position.x+mx,nz=p.g.position.z+mz;/* поштовх у стіну (навіс зупинки, огорожа) — убік уздовж неї: інакше двоє біля перешкоди так і стояли одне в одному (28.12, зупинка «Держпром», тест ped_overlap) */let ok=!blocked(nx,nz,.2)?[mx,mz]:null;if(!ok)for(const sg of[1,-1]){const tx=-mz*sg,tz=mx*sg;if(!blocked(p.g.position.x+tx,p.g.position.z+tz,.2)){ok=[tx,tz];break}}if(ok){p.ex=(p.ex||0)+ok[0];p.ez=(p.ez||0)+ok[1];p.g.position.x+=ok[0];p.g.position.z+=ok[1]}}
+   /* двоє не стоять одне в одному (користувач 20.12): ближче 0,6 м — розсуваємо в просторі, навіть коли стоять (чекають, розмовляють) */if(d<.6&&!p.crowd){/* ближче 0,4 м — розводимо одразу до 0,4 (зсуває той, кого обробляють першим; сусід потім бачить уже 0,4): плавний поштовх (0,6 за кадр) слабший за зустрічний крок двох людей (2×1,4 м/с), і ті, що йшли назустріч, кадр-два стояли одне в одному (ped_overlap 0,34 м біля метро «Держпром», 29.12) */const k=Math.max((.6-d)/d*Math.min(1,dt*6)*.5,(.4-d)/d),mx=dx*k,mz=dz*k,nx=p.g.position.x+mx,nz=p.g.position.z+mz;/* поштовх у стіну (навіс зупинки, огорожа) — убік уздовж неї: інакше двоє біля перешкоди так і стояли одне в одному (28.12, зупинка «Держпром», тест ped_overlap) */let ok=!blocked(nx,nz,.2)?[mx,mz]:null;if(!ok)for(const sg of[1,-1]){const tx=-mz*sg,tz=mx*sg;if(!blocked(p.g.position.x+tx,p.g.position.z+tz,.2)){ok=[tx,tz];break}}if(ok){p.ex=(p.ex||0)+ok[0];p.ez=(p.ez||0)+ok[1];p.g.position.x+=ok[0];p.g.position.z+=ok[1]}}
    if(p.chase||p.wait>0||p.xwt>0||(p.v||0)<.2)continue;/* хто женеться (бійка), лише не заходить в інших, бічний зсув доріжки йому не потрібен; хто стоїть — теж: його зсув не рухає тіла, накопичувався й, рушаючи, людина стрибала на метр (26.12) */const w=PATHG.list[p.w],a=w.p[p.i],c=w.p[p.i+p.d];if(!a||!c)continue;const ux=c[0]-a[0],uz=c[1]-a[1],L=Math.hypot(ux,uz)||1;const nx=-uz/L,nz=ux/L;/* бічна вісь, як у pedPlace */
    const side=(dx*nx+dz*nz)>=0?1:-1,push=(R-d)*1.5*dt*4;const hw=pedHalfW(w)-.3;p.off=Math.max(-hw,Math.min(hw,(p.off||0)+side*push));
    /* той, хто позаду в тому ж напрямку, не гальмує (інакше збиралися «колони»), а обходить збоку */if(q.w===p.w&&q.d===p.d&&(dx*ux+dz*uz)<0){const sd2=p.off0!=null?Math.sign(p.off0-(q.off||0))||side:side;p.off=Math.max(-hw,Math.min(hw,p.off+sd2*push*1.5))}}}
@@ -8462,7 +8462,7 @@ for(const[id,key]of[['tbG','PedG'],['tbB','PedB']]){const h=$(id);const on=v=>{K
 function ctxAct(){if(!running||ADM.free)return null;
  if(inCar)return inCar.taxi&&TAXI&&TAXI.phase==='ride'?['⏩','ДОЕХАТЬ',interact]:null;
  if(P.userData.sit)return['🧍','ВСТАТЬ',interact];
- const z=nearest(Z,3.2,spZ);if(z)return z.metro?['Ⓜ',z.sp?'ВОЙТИ':'МЕТРО',interact]:z.door?['🔔','ДОМОФОН',interact]:['👋','ВОЙТИ',interact];
+ const z=nearest(Z,3.2,spZ);if(z)return z.metro?['Ⓜ',z.sp?'ВОЙТИ':'МЕТРО',interact]:z.door?['🔔','ДОМОФОН',interact]:z.npc?['💬','ГОВОРИТЬ',interact]:['👋','ВОЙТИ',interact];
  const c=nearest(CARS,4,c=>c.g.position);if(c&&c.kind!=='police'&&c.kind!=='tram'&&!c.taxi)return['🚗',c.ai?'УГНАТЬ':'СЕСТЬ',toggleCar];
  if(nearest(PARKED,3.6,q=>({x:q[0],z:q[1]})))return['🚗','ВСКРЫТЬ',toggleCar];
  if(BENCHES.length&&nearBench(1.6))return['🪑','СЕСТЬ',interact];
@@ -8485,7 +8485,7 @@ function closeMenu(){$('menu').classList.remove('on');for(const k in K)K[k]=0}
    рідкісне й службове (источники и авторы, АДМИН) — дрібно внизу; «Начать заново» окремо внизу, з підтвердженням. Нічого не прибрано.
    Кожна кнопка має data-k — за ним її шукає тест tools/test/pause-menu.mjs (і перевірка pause_menu у predeploy) ===== */
 function pauseItems(){const it={go:['Продолжить',null],set:['Настройки',settingsMenu,'звук, управление, графика'],
-  quest:['Задания Харькова',kwQuestMenu,'репутация, гривны, метки GPS'],
+  quest:['Задания Харькова',kwQuestMenu,typeof sjNote==='function'?sjNote():'репутация, гривны, метки GPS'],
   home:S.home?['Домой: '+S.home.ad,()=>{setWp({n:'Дом',x:S.home.x,z:S.home.z});sub('Метка GPS — ваш дом.')},'метка GPS на карте']:['Указать свой дом',()=>homeMenuIngame(),'адрес на карте центра'],
   taxi:inCar&&!inCar.taxi?['Работа таксистом',shiftMenu,'клавиша E']:['Вызвать такси',callTaxi,'клавиша T'],
   log:['Журнал событий',kwJournal,'что уже было в игре'],
@@ -8493,7 +8493,7 @@ function pauseItems(){const it={go:['Продолжить',null],set:['Наст�
   cred:['Источники и авторы',creditsMenu],reset:['Начать заново',restartAsk]};if(isAdmin())it.adm=['АДМИН',()=>admMenu()];return it}
 function pause(){try{save()}catch(e){}if(document.pointerLockElement)document.exitPointerLock();for(const k in K)K[k]=0;const it=pauseItems();
  const b=(k,c)=>it[k]?`<button data-k="${k}"${c?` class="${c}"`:''}>${esc(it[k][0])}${it[k][2]?`<small>${esc(it[k][2])}</small>`:''}</button>`:'';
- $('box').innerHTML=`<h2>ПАУЗА</h2><p class="pz-sv">Деньги, время и место сохраняются автоматически.</p><div class="pz">${b('go','pz-go')}${b('set','pz-set')}
+ $('box').innerHTML=`<h2>ПАУЗА</h2><p class="pz-sv">${typeof sjGoal==='function'&&sjGoal()?'<b>Сейчас:</b> '+esc(sjGoal()):'Деньги, время и место сохраняются автоматически.'}</p><div class="pz">${b('go','pz-go')}${b('set','pz-set')}
   <section class="pz-g pz-city"><h3>В городе</h3><div class="pz-t">${b('quest')}${b('home')}${b('taxi')}${b('log')}</div></section>
   <section class="pz-g pz-hero"><h3>Персонаж</h3><div class="pz-t">${b('bag')}${b('look')}</div></section></div>
   <div class="pz-foot">${b('cred')}${b('adm')}${b('reset','pz-rst')}</div>`;
@@ -8531,13 +8531,14 @@ function sitDown(q){const u=P.userData;u.sit=q;u.v=0;P.position.x=q[0]-Math.sin(
 function sitPose(on){const u=P.userData;if(!u.legs)return;if(on){u.legs[0][0].rotation.x=u.legs[1][0].rotation.x=-1.5;u.legs[0][1].rotation.x=u.legs[1][1].rotation.x=1.5;u.arms[0][0].rotation.x=u.arms[1][0].rotation.x=-.35;u.arms[0][1].rotation.x=u.arms[1][1].rotation.x=-.5;u.hips.position.y=.5}else{u.legs.forEach(l=>{l[0].rotation.x=l[1].rotation.x=0});u.hips.position.y=.93}}
 function standUp(){const u=P.userData,q=u.sit;u.sit=null;sitPose(false);P.position.x+=Math.sin(q[2])*.7;P.position.z+=Math.cos(q[2])*.7}
 function interact(){if(!running)return;if(!inCar&&P.userData.sit){standUp();return}if(!inCar){const bq=nearBench(1.6);if(bq&&!nearest(Z,3.2,q=>q)){sitDown(bq);return}}if(inCar&&inCar.taxi){skipTaxi();return}if(inCar){shiftMenu();return}if(boardTaxi())return;const z=nearest(Z,3.2,spZ)||/* вхід у метро — з будь-якого місця біля порталу або всередині павільйону; у підземних входах — тільки біля дверей унизу (spZ, 08e-spusk.js) */nearest(Z.filter(q=>q.metro),6.5,spZ);if(!z){if(kwNearLm)kwLandmarkMenu(kwNearLm);return}
+ if(z.npc){/* персонаж сюжету (08s-syuzhet.js) */z.npc();return}
  if(z.metro&&ALERT.on){openMenu('УКРИТТЯ','Станция метро «'+z.metro+'» работает как укрытие. Переждать тревогу?',[['Спуститься и переждать',()=>{const m=Math.max(1,ALERT.end-absT());skip(m);alertTick();gain('shelter','Переждали тревогу в метро — как настоящий харьковчанин');sub('Отбой. Выходим в город.')}],['Остаться наверху',null]]);return}
  if(z.metro){const others=Z.filter(q=>q.metro&&q.metro!==z.metro);openMenu('МЕТРО «'+z.metro.toUpperCase()+'»','Жетон 8 ₴. Из центра — на соседнюю станцию.',(METIN.includes(z.metro)?[['Спуститься на станцию (8 ₴)',()=>{if(S.money<8){sub('Нет денег на жетон.');return}S.money-=8;closeMenu();metEnter(z.metro)}]]:[]).concat(others.filter((q,i,a)=>a.findIndex(w=>w.metro===q.metro)===i).map(q=>['Станция «'+q.metro+'»',()=>{if(S.money<8){sub('Нет денег на жетон.');return}S.money-=8;skip(6);P.position.set(q.x,0,q.z);sub('Вышли из метро «'+q.metro+'».');gain('metro','Прокатились на метро')}]).concat([['Остаться наверху',null]])));return}
  if(z.door){openMenu('ПОДЪЕЗД','<b>'+esc(z.name)+'</b><br>Металлическая дверь с домофоном и кодовым замком. Без ключа внутрь не попасть.',[['Позвонить в домофон',()=>{sub(INTERCOM[Math.floor(Math.random()*INTERCOM.length)])}],['Уйти',null]]);return}
  const cat=SHOPCAT[z.a];const wd=gameWeekday(),op=ohOpen(z.oh,wd,Math.floor(S.t%1440));const closed=op===false;
  const info=(cat?cat[0]+'. ':'')+(z.ad?esc(z.ad)+'. ':'')+(z.oh?'Часы работы: '+esc(OHRU(z.oh))+(op===null?'':closed?' — <b>сейчас закрыто</b>.':' — открыто.'):'Часы работы неизвестны.')+(cat?'<br><small>Цены примерные.</small>':'');
  openMenu(esc(z.name.toUpperCase()),closed?info:(info+'<br>Что берём?'),(closed?[]:z.acts).map(([n,pr,f])=>[n,()=>{if(f.fn){f.fn();return}if(f.mission){startMission(z);return}if(pr<0&&S.money<-pr){sub('Не хватает денег.');return}if(f.t&&S.en<20){sub('Слишком устали.');return}if(f.item)invAdd(f.item);if(f.cash){sub('Сняли 1000₴ наличными — карта и так работает везде.');skip(5);return}
-  S.money+=pr;S.fo=Math.min(100,Math.max(0,S.fo+(f.fo||0)));S.en=Math.min(100,Math.max(0,S.en+(f.en||0)));if(f.t)skip(f.t);sub(n+' — '+z.name+(pr?` (${pr>0?'+':''}${pr}₴)`:''));if((f.fo||0)>=30)gain('food','Наелись по-харьковски');if(f.t)gain('work','Первая работа');save()},pr<0&&S.money<-pr,pr?(pr>0?'+':'')+pr+'₴':'']).concat([['Уйти',null]]))}
+  S.money+=pr;S.fo=Math.min(100,Math.max(0,S.fo+(f.fo||0)));S.en=Math.min(100,Math.max(0,S.en+(f.en||0)));if(f.t)skip(f.t);sub(n+' — '+z.name+(pr?` (${pr>0?'+':''}${pr}₴)`:''));if((f.fo||0)>=30)gain('food','Наелись по-харьковски');if(f.t)gain('work','Первая работа');/* покупка — сюжет слухає (08s-syuzhet.js) */try{dispatchEvent(new CustomEvent('kh:buy',{detail:{a:z.a,n,pr}}))}catch(e){}save()},pr<0&&S.money<-pr,pr?(pr>0?'+':'')+pr+'₴':'']).concat([['Уйти',null]]))}
 // ===== магазины и сервисы из OpenStreetMap: ассортимент по типу (цены примерные, Харьков, 2026) =====
 const SHOPCAT={
  'shop:clothes':['Одежда',[['Шапка',-450,{item:'Шапка'}],['Шарф',-380,{item:'Шарф'}],['Перчатки',-320,{item:'Перчатки'}],['Зимняя куртка',-3200,{item:'Зимняя куртка'}]]],
@@ -8656,7 +8657,7 @@ function tdBoard(){const T=TD,o=T.o;const D2=addrList().filter(a=>a!==o&&Math.hy
   if(T.man){scene.remove(T.man);T.man=null}T.d=d;T.fare=taxiFare(r.len);T.len=r.len;T.exp=r.len/8+20;T.rt=0;T.bump=0;T.ph='ride';setWp({n:'Пассажир: '+d.n,x:d.rx,z:d.rz,td:1});big('ПАССАЖИР','#f2c200');sub(`Пассажир сел: «Мне на ${d.n}». ${(r.len/1000).toFixed(1)} км, по тарифу ${T.fare} ₴.`);return}
  sub('Клиент передумал ехать.');tdClear();T.ph='idle';T.next=6}
 function tdFinish(){const T=TD;let st=5;if(T.rt>T.exp)st--;if(T.rt>T.exp*1.6)st--;st-=Math.min(2,T.bump);st=Math.max(1,st);const tip=st>=5?Math.round(T.fare*(.1+rr()*.1)/5)*5:st===4?Math.round(T.fare*.05/5)*5:0;
- S.money+=T.fare+tip;T.earn+=T.fare+tip;T.done++;tdRate(st);
+ S.money+=T.fare+tip;T.earn+=T.fare+tip;T.done++;tdRate(st);try{dispatchEvent(new CustomEvent('kh:ride',{detail:{st}}))}catch(e){}
  {const d=T.d,L=Math.hypot(d.x-d.rx,d.z-d.rz)||1;const man=randPerson();man.position.set(d.rx+(d.x-d.rx)/L*2.5,0,d.rz+(d.z-d.rz)/L*2.5);if(!man.parent)scene.add(man);PEDS.push({g:man,free:1,sp:1.3,t:0})}
  if(S.wp&&S.wp.td)setWp(null);big('+'+(T.fare+tip)+' ₴','#7CFC5A');sub(`Приехали: ${T.d.n}. Оплата ${T.fare} ₴${tip?` + чаевые ${tip} ₴`:''}. Оценка ${'★'.repeat(st)}${'☆'.repeat(5-st)} · рейтинг ${tdAvg().toFixed(2)}.`);jlog(`Такси: ${T.d.n}, ${T.fare+tip} ₴, ${st}★.`);
  T.ph='idle';T.next=(6+rr()*10)*(S.taxi.n>=5&&tdAvg()<3.5?2:1);gain('taxidrv','Первый заработок за рулём такси');save()}
@@ -8744,7 +8745,7 @@ function startMission(from){if(S.mission){sub('Посылка уже у вас. 
  big('ДОСТАВКА');sub(`Посылка из «${from.name}»: ${d.n}. Оплата ${S.mission.pay}₴, время ${S.mission.t} с.`)}
 function missionBeam(m){if(beam)scene.remove(beam);beam=mesh(CYL,missionBeam.M||(missionBeam.M=new THREE.MeshBasicMaterial({color:0xf2b705,transparent:true,opacity:.4,depthWrite:false})),m.x,30,m.z,2.5,60,2.5,null,true);window.__mbeam=beam}
 function missionTick(dt){const m=S.mission;if(!m)return;m.t-=dt;const tp=inCar?inCar.g.position:P.position;
- if(Math.hypot(m.x-tp.x,m.z-tp.z)<8){S.money+=m.pay;S.delivered++;big('ДОСТАВЛЕНО','#7CFC5A');sub(`+${m.pay}₴. Доставок: ${S.delivered}`);gain('np','Курьер в центре Харькова');end();save()}else if(m.t<=0){big('ОПОЗДАЛИ','#ff5050');sub('Посылку вернули на склад.');end()}
+ if(Math.hypot(m.x-tp.x,m.z-tp.z)<8){S.money+=m.pay;S.delivered++;big('ДОСТАВЛЕНО','#7CFC5A');sub(`+${m.pay}₴. Доставок: ${S.delivered}`);gain('np','Курьер в центре Харькова');end();try{dispatchEvent(new CustomEvent('kh:deliver',{detail:{ok:1}}))}catch(e){}save()}else if(m.t<=0){big('ОПОЗДАЛИ','#ff5050');sub('Посылку вернули на склад.');end();try{dispatchEvent(new CustomEvent('kh:deliver',{detail:{ok:0}}))}catch(e){}}
  function end(){if(beam)scene.remove(beam);beam=null;window.__mbeam=null;S.mission=null}}
 // полиция
 function ensurePolice(){const n=CARS.filter(c=>c.cop).length;for(let i=n;i<Math.min(4,S.wanted);i++){const tp=inCar?inCar.g.position:P.position;let best=null,bd=1e9;for(const w of ROADG.list)for(const p of w.p){const d=Math.hypot(p[0]-tp.x,p[1]-tp.z);if(d>90&&d<bd){bd=d;best=p}}if(!best)return;const c=car(best[0],best[1],0,0xffffff,'police');c.cop=true}}
@@ -9067,7 +9068,7 @@ function bagMenu2(){const b=bagS(),e=Object.entries(S.inv||{});const ph=Math.rou
  const txt=(b.hand?'В руке: <b>'+esc(b.hand)+'</b>. ':'')+'Телефон: '+ph+'%'+(bagHas('Павербанк')?', павербанк '+Math.round(b.pb)+'%':'')+'.<br>'+(e.length?'Что берём?':'Сумка пуста. Покупки из магазинов попадают сюда.')+(TOUCHDEV?'':'<br><small>Q — достать/убрать, R — пользоваться, B — сумка</small>');
  const items=e.map(([n,c])=>[n+(c>1?' ×'+c:''),()=>bagItemMenu(n),false,bagInfo(n).k==='wear'?'надеть':bagInfo(n).k==='food'?'еда':bagInfo(n).k==='trash'?'мусор':bagInfo(n).g?'безделушка':'']);
  if(b.hand)items.unshift(['Убрать в сумку: '+b.hand,()=>bagStow()]);
- if(BAG.album().length)items.push(['Альбом',bagAlbum,false,BAG.album().length+' снимков']);if(APT.on)items.push(['Полка',bagShelfMenu]);
+ if(BAG.album().length)items.push(['Альбом',bagAlbum,false,BAG.album().length+' снимков']);if(typeof sjAlbum==='function'&&sjAlbum().length)items.push(['Альбом города',sjAlbumMenu,false,sjAlbum().length+' из '+((typeof EGG!=='undefined'&&EGG.list.length)||15)+' страниц']);if(APT.on)items.push(['Полка',bagShelfMenu]);
  items.push(['Закрыть',null]);openMenu('СУМКА',txt,items)}
 function bagItemMenu(n){const I=bagInfo(n),b=bagS(),L=[];if(!bagHas(n)){bagMenu2();return}
  if(I.h)L.push(['В руку',()=>bagHold(n)]);
@@ -9386,7 +9387,7 @@ function spMask(){const h=SPC;let m=null;if(h){P.traverse(o=>{if(o.isMesh&&o.ren
    Когда пишем: каждые 10 с (09-loop), после покупок и заданий (save() по коду), при паузе, при уходе со страницы
    (вкладка скрыта, телефон заблокирован, переход на другое приложение, закрытие, обновление). Проверка — tools/test/sohr.mjs (блокирующая sohr в predeploy). */
 const SOHR_V=4;const SOHR={extra:{},warned:false,n:0,fail:0,last:null};
-const SOHR_KNOWN=new Set(['v','at','build','money','fo','en','t','day','ach','alerts','delivered','rep','kwq','story','inv','taxi','home','eggs','myCar','bag','hero','x','z','ry','yaw','pitch','mission','wp','fq']);
+const SOHR_KNOWN=new Set(['v','at','build','money','fo','en','t','day','ach','alerts','delivered','rep','kwq','story','inv','taxi','home','eggs','myCar','bag','hero','x','z','ry','yaw','pitch','mission','wp','fq','sj']);
 function sohrNum(v,d,lo,hi){if(v==null||v==='')return d;v=+v;if(!isFinite(v))return d;if(lo!=null&&v<lo)v=lo;if(hi!=null&&v>hi)v=hi;return v}
 /* где стоит герой: в квартире и в метро — улица у входа; за рулём или в такси — машина (раньше писалась точка, где сели в машину) */
 function sohrWhere(){if(typeof MET!=='undefined'&&MET.on&&MET.ret)return{x:MET.ret[0],z:MET.ret[1]};const ap=typeof APT!=='undefined'&&APT.on;
@@ -9395,7 +9396,7 @@ function sohrWhere(){if(typeof MET!=='undefined'&&MET.on&&MET.ret)return{x:MET.r
  if(inCar&&inCar.g){const g=inCar.g.position,r=inCar.g.rotation.y;/* выходим справа от машины, как toggleCar */return{x:g.x+Math.cos(r)*2.4,z:g.z-Math.sin(r)*2.4,ry:r}}
  return{x:P.position.x,z:P.position.z,ry:P.rotation.y}}
 function sohrData(){const w=sohrWhere();const m=S.mission;
- return Object.assign({},SOHR.extra,{v:SOHR_V,at:Date.now(),build:window.__BUILD||'',money:S.money,fo:S.fo,en:S.en,t:S.t,day:S.day,ach:S.ach,alerts:S.alerts,delivered:S.delivered,rep:S.rep,kwq:S.kwq,story:S.story,inv:S.inv||{},taxi:S.taxi||null,home:S.home||null,eggs:S.eggs||{},myCar:S.myCar||null,bag:S.bag||null,hero:HERO,
+ return Object.assign({},SOHR.extra,{v:SOHR_V,at:Date.now(),build:window.__BUILD||'',money:S.money,fo:S.fo,en:S.en,t:S.t,day:S.day,ach:S.ach,alerts:S.alerts,delivered:S.delivered,rep:S.rep,kwq:S.kwq,story:S.story,inv:S.inv||{},taxi:S.taxi||null,home:S.home||null,eggs:S.eggs||{},myCar:S.myCar||null,bag:S.bag||null,sj:S.sj||null,hero:HERO,
   x:w.x,z:w.z,ry:w.ry!=null?+w.ry.toFixed(3):null,yaw:+camYaw.toFixed(3),pitch:+camPitch.toFixed(3),
   /* доставка с оставшимся временем, метка GPS (кроме ворот заезда на время — их ставит сам заезд), встреча с другом */
   mission:m?{n:m.n,x:m.x,z:m.z,pay:m.pay,t:Math.max(1,Math.round(m.t))}:null,wp:S.wp&&!S.wp.tt?{n:S.wp.n,x:S.wp.x,z:S.wp.z}:null,fq:S.fq||null})}
@@ -9416,10 +9417,12 @@ function sohrSave(){if(!running||SOHR.off)return false;/* SOHR.off — толь�
 /* старые форматы → текущий. v3 (до 28.12) без поля v: те же поля, без направления взгляда, доставки и метки */
 function sohrMigrate(o){if(!o.v)o.v=3;if(o.v<4){o.v=4}return o}
 /* чтение: битое или чужое значение → запасное, чтобы игра не падала и не показывала NaN ₴ */
+function okP0(p){return p&&typeof p==='object'&&isFinite(p.x)&&isFinite(p.z)}
 function sohrClean(o){o.money=sohrNum(o.money,2000);o.fo=sohrNum(o.fo,70,0,100);o.en=sohrNum(o.en,90,0,100);o.t=sohrNum(o.t,540,0,1439.99);o.day=Math.max(1,Math.floor(sohrNum(o.day,1)));
  o.rep=o.rep==null?5:sohrNum(o.rep,5,0,5);o.delivered=Math.max(0,Math.floor(sohrNum(o.delivered,0)));
  for(const k of['ach','inv','eggs'])if(!o[k]||typeof o[k]!=='object'||Array.isArray(o[k]))o[k]={};
- for(const k of['story','taxi','home','bag','kwq','fq','hero'])if(o[k]!=null&&typeof o[k]!=='object')o[k]=null;
+ for(const k of['story','taxi','home','bag','kwq','fq','hero','sj'])if(o[k]!=null&&typeof o[k]!=='object')o[k]=null;
+ /* сюжет (08s-syuzhet.js): крок — ціле 0..9, борг за кімнату ≥ 0 */if(o.sj){const j=o.sj;j.st=Math.max(0,Math.min(9,Math.floor(sohrNum(j.st,0))));j.due=Math.max(0,Math.floor(sohrNum(j.due,0)));if(j.par&&!okP0(j.par))j.par=null}
  if(!(o.x!=null&&o.z!=null&&isFinite(o.x)&&isFinite(o.z))){delete o.x;delete o.z}/* begin() без координат ставит героя у дома */
  const okP=p=>p&&typeof p==='object'&&isFinite(p.x)&&isFinite(p.z);if(o.mission&&!(okP(o.mission)&&isFinite(o.mission.t)&&o.mission.t>0))o.mission=null;if(o.wp&&!okP(o.wp))o.wp=null;if(o.fq&&!okP(o.fq))o.fq=null;
  return o}
@@ -9830,6 +9833,193 @@ function metEnter(st,where){if(inCar){sub('Сначала выйдите из м
  zz('Выход в город',-32.5,0,[['Выйти на улицу',0,{fn:metExit}]]);const X2=METX[st];if(X2)zz('Переход на «'+X2+'»',93.2,0,[['Перейти на станцию «'+X2+'»',0,{fn:()=>{closeMenu();metEnter(X2,'perehid')}}]]);
  for(const[x,z]of[[30,8.8],[30,-8.8],[60,8.8],[60,-8.8],[12,-8.8],[12,8.8]])zz('Посадка на поезд',x,z,metDest(st).map(a=>[a[0],a[1],{fn:()=>{const t=metPhase(z>0?1:-1);if(t<10.6||t>=26.6){const w=Math.ceil(t<10.6?10.6-t:80.6-t);closeMenu();sub('Поезда нет — прибудет через '+w+' с.');return}a[2].fn()}}]));
  sub(`Станция «${st}». К поезду — на край платформы (E), выход — через турникеты наверх${X2?', переход на «'+X2+'» — в конце зала':''}.`);gain('metroIn','Спустились в харьковское метро')}
+/*@@MOD:08s-syuzhet@@*//* ===== Сюжет «Свой человек в Харькове» (owl 29.12.2026: «Да, начинай» по документу «Сюжет и задания»).
+ Шаг 1 — каркас: репутация с 0★ и лестница работ («следующая ступенька» в паузе), движок кат-сцен (камера по пути, субтитры, «Пропустить»).
+ Шаг 2 — старт истории: приезд на метро «Держпром», звонок хозяйки комнаты Ганны Петрівны (персонаж придуман), 4 поручения вместо табличек обучения,
+ комната 1 500 ₴ в неделю «плати, когда сможешь» (ни штрафов, ни выселения), своя квартира — покупкой (40 000 ₴).
+ Состояние — S.sj (сохраняется, 08f-sohr.js). Свободная игра (старт у дома или у знакового места) живёт как раньше, только репутация с 0★.
+ Проверка — tools/test/syuzhet.mjs (браузер) и tools/test/syuzhet-logic.cjs (без браузера). ===== */
+const SJ={npc:null,npcZ:null,said:{},t:0};
+const SJ_RENT=1500,SJ_NAME='Ганна Петрівна';
+/* ---------- лестница работ по репутации (документ: «Работы и ступеньки»). now — уже есть в игре ---------- */
+const SJ_LAD=[[0,'Курьер пешком','посылки с почты по настоящим адресам',1],[0,'Таксист','смена в своей машине',1],[1,'Задания Харькова','поручения между известными местами',1],
+ [2,'Курьер на машине','дальние и срочные заказы',0],[3,'Бариста','смена в кофейне',0],[4,'Экскурсовод','ведёте группу по центру',0],[5,'Своя кофейная точка','своё дело',0]];
+function sjRepNow(){return typeof KWst!=='undefined'&&KWst&&KWst.reputation!=null?+KWst.reputation:+(S.rep||0)}
+function sjStars(r){return(Math.floor(r*10)/10).toLocaleString('ru-RU',{minimumFractionDigits:1,maximumFractionDigits:1})+'★'}
+/* репутация: одно место, чтобы и модуль заданий (KWst), и игра (S.rep) видели одно число */
+function sjRep(dv,why){if(!dv)return;const r0=sjRepNow(),r=Math.max(0,Math.min(5,+(r0+dv).toFixed(2)));if(typeof KWst!=='undefined'&&KWst){KWst.reputation=r}S.rep=r;try{kwHud()}catch(e){}
+ if(why&&typeof jlog==='function')try{jlog(why+' ('+(dv>0?'+':'−')+Math.abs(dv).toLocaleString('ru-RU')+' ★).')}catch(e){}
+ for(const[n,t]of SJ_LAD){if(n>0&&r0<n&&r>=n){big('НОВАЯ СТУПЕНЬКА: '+n+'★','#7CFC5A');sub(n===1?'Открылись «Задания Харькова» — в паузе или у известных мест города.':'Репутация '+n+'★: '+t+' — скоро в игре.',6);break}}}
+/* следующая ступенька — строка в паузе: что откроется и как к нему прийти */
+function sjNext(){const r=sjRepNow();const nx=SJ_LAD.find(l=>l[0]>r);let s='Репутация '+sjStars(r)+'. ';
+ if(nx)s+='С '+nx[0]+'★ — '+nx[1].toLowerCase()+(nx[3]?'':' (скоро в игре)')+'. Репутацию дают доставки вовремя, хорошие поездки в такси и помощь людям.';else s+='Все ступеньки пройдены.';
+ const h=S.home;if(h&&h.rent){const due=(S.sj&&S.sj.due)||0;s+=' Жильё: комната у хозяйки'+(due?', долг за комнату '+due.toLocaleString('ru-RU')+' ₴':'')+'. Своя квартира — 40 000 ₴.'}
+ return s}
+/* коротко для плитки паузи «Задания Харькова» (меню паузи не прокручується — tools/test/pause-menu.lib.mjs) */
+function sjNote(){const r=sjRepNow(),nx=SJ_LAD.find(l=>l[0]>r);return r<1?'откроются с 1★ · у вас '+sjStars(r):'репутация '+sjStars(r)+(nx?' · дальше '+nx[0]+'★':'')}
+/* «Задания Харькова» открываются с 1★ (документ); активное задание из старого сохранения не трогаем */
+function sjQuestLock(){if(sjRepNow()>=1||(typeof KWst!=='undefined'&&KWst&&KWst.activeQuest))return false;
+ openMenu('ЗАДАНИЯ ХАРЬКОВА','Задания откроются с репутации 1★.<br>'+esc(sjNext())+'<br><small>Доставка вовремя +0,1★, поездка в такси на 5★ +0,1★, на 4★ +0,05★.</small>',[['Понятно',null]]);return true}
+/* ---------- движок кат-сцен: камера летит по точкам (через window.__fc, 09-loop), внизу субтитры, кнопка «Пропустить» ----------
+ shots: [{p0,p1:[x,y,z] позиция камеры, l0,l1: куда смотрит, d: секунды, s: субтитр}] */
+const CUT={on:false,sh:null,i:0,t:0,done:null,el:null,prevFoto:false};
+function cutCss(){if($('cutcss'))return;const st=document.createElement('style');st.id='cutcss';st.textContent=
+ '#cut{position:fixed;inset:0;z-index:40;pointer-events:auto;touch-action:none}#cut .cb{position:absolute;left:0;right:0;height:11vh;background:#000;transition:transform .5s}#cut .ct{top:0}#cut .cbb{bottom:0}'
+ +'#cut .cs{position:absolute;left:50%;bottom:calc(11vh + 12px);transform:translateX(-50%);max-width:min(88vw,640px);color:#fff;font:600 17px/1.35 system-ui;text-align:center;text-shadow:0 1px 3px #000,0 0 8px #000;transition:opacity .3s}'
+ +'#cut .ck{position:absolute;right:max(12px,env(safe-area-inset-right));top:calc(11vh + 10px);background:#0d1620b0;color:#fff;border:1px solid #fff6;border-radius:8px;padding:7px 12px;font:600 14px system-ui;cursor:pointer}'
+ +'body.cut .tb,body.cut .tb2,body.cut #tbPh,body.cut #tut,body.cut #sub,body.cut #msg{visibility:hidden!important}';document.head.appendChild(st)}
+const cutEase=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+function cutPlay(shots,done){if(CUT.on)cutEnd(true);cutCss();CUT.on=true;CUT.sh=shots;CUT.i=0;CUT.t=0;CUT.done=done||null;CUT.prevFoto=typeof FOTO!=='undefined'&&FOTO.on;
+ for(const k in K)K[k]=0;try{joyEnd()}catch(e){}if(document.pointerLockElement)document.exitPointerLock();
+ const d=document.createElement('div');d.id='cut';d.innerHTML='<div class="cb ct"></div><div class="cb cbb"></div><div class="cs"></div><button class="ck" type="button">Пропустить ›</button>';
+ d.querySelector('.ck').onclick=e=>{e.stopPropagation();cutEnd(true)};d.addEventListener('touchstart',e=>{if(!e.target.closest('.ck'))e.preventDefault()},{passive:false});document.body.appendChild(d);CUT.el=d;
+ document.body.classList.add('cut');if(typeof fotoSet==='function')fotoSet(true);cutShot();CUT.last=performance.now();requestAnimationFrame(cutFrame)}
+function cutShot(){const s=CUT.sh[CUT.i];const c=CUT.el&&CUT.el.querySelector('.cs');if(c){c.style.opacity=0;setTimeout(()=>{if(CUT.on&&CUT.sh[CUT.i]===s){c.textContent=s.s||'';c.style.opacity=s.s?1:0}},180)}}
+function cutFrame(now){if(!CUT.on)return;requestAnimationFrame(cutFrame);const dt=Math.min(.1,(now-CUT.last)/1000);CUT.last=now;
+ /* меню поверх (звонок, пауза) — сцена ждёт */if($('menu').classList.contains('on'))return;
+ for(const k in K)K[k]=0;CUT.t+=dt;let s=CUT.sh[CUT.i];while(s&&CUT.t>=s.d){CUT.t-=s.d;CUT.i++;s=CUT.sh[CUT.i];if(s)cutShot()}if(!s){cutEnd(false);return}
+ const e=cutEase(Math.min(1,CUT.t/s.d)),L=(a,b)=>a.map((v,j)=>v+(b[j]-v)*e);const p=L(s.p0,s.p1||s.p0),l=L(s.l0,s.l1||s.l0);window.__fc=[p[0],p[1],p[2],l[0],l[1],l[2]]}
+function cutEnd(skipped){if(!CUT.on)return;CUT.on=false;window.__fc=null;if(CUT.el){CUT.el.remove();CUT.el=null}document.body.classList.remove('cut');if(typeof fotoSet==='function')fotoSet(CUT.prevFoto);
+ for(const k in K)K[k]=0;const f=CUT.done;CUT.done=null;if(f)try{f(!!skipped)}catch(e){console.warn('cut',e)}}
+/* клавиатура во время сцены: Esc — пропустить, остальное не доходит до героя (слушатели игры висят на window) */
+addEventListener('keydown',e=>{if(!CUT.on)return;e.stopPropagation();e.preventDefault();if(e.code==='Escape'&&!e.repeat)cutEnd(true)},true);
+addEventListener('keyup',e=>{if(CUT.on){e.stopPropagation()}},true);
+/* камера свободна, если до неё от точки взгляда не мешают стены (2D-проверка blocked по отрезку) */
+function cutClear(x0,z0,x1,z1){const n=Math.ceil(Math.hypot(x1-x0,z1-z0)/.7)+1;for(let i=2;i<=n;i++){const t=i/n;if(blocked(x0+(x1-x0)*t,z0+(z1-z0)*t,.3))return false}return true}
+/* выбрать угол, откуда точка (x,z) видна с расстояния r: перебор 16 направлений, предпочтение — a0 */
+function cutAngle(x,z,r,a0){for(let k=0;k<16;k++){const a=a0+(k%2?1:-1)*Math.ceil(k/2)*Math.PI/8;const cx=x+Math.sin(a)*r,cz=z+Math.cos(a)*r;if(!blocked(cx,cz,.4)&&cutClear(x,z,cx,cz))return a}return a0}
+/* ---------- кат-сцена «Прибытие»: герой у выхода метро «Держпром», камера поднимается над площадью Свободы и возвращается за спину ---------- */
+function sjArriveShots(){const h=P.position,y=h.y||TH(h.x,h.z);const G=[-60,-290];/* Госпром (как находка gos) */
+ const fa=Math.atan2(G[0]-h.x,G[1]-h.z);const a1=cutAngle(h.x,h.z,4.5,fa+Math.PI*.8),a2=cutAngle(h.x,h.z,4,fa+Math.PI*.35);
+ const at=(a,r,dy)=>[h.x+Math.sin(a)*r,y+dy,h.z+Math.cos(a)*r],hd=[h.x,y+1.5,h.z];
+ const up=[h.x-Math.sin(fa)*30,y+38,h.z-Math.cos(fa)*30],gl=[G[0],TH(G[0],G[1])+25,G[1]];
+ const back=[h.x-Math.sin(fa)*5.5,y+2.6,h.z-Math.cos(fa)*5.5];
+ return[{p0:at(a1,4.5,1.4),p1:at(a2,4,1.8),l0:hd,l1:hd,d:5,s:'Харьков. Станция метро «Держпром».'},
+  {p0:at(a2,4,2),p1:up,l0:hd,l1:gl,d:7,s:'Площадь Свободы. С собой — одна сумка, 2 000 ₴ и адрес комнаты в телефоне.'},
+  {p0:up,p1:back,l0:gl,l1:[h.x+Math.sin(fa)*4,y+1.4,h.z+Math.cos(fa)*4],d:4,s:'Звонит телефон…'}]}
+/* ---------- кат-сцена «Встреча с хозяйкой»: облёт у подъезда ---------- */
+function sjMeetShots(){const g=SJ.npc?SJ.npc.position:P.position,y=TH(g.x,g.z),h=P.position;const mx=(g.x+h.x)/2,mz=(g.z+h.z)/2;const a0=Math.atan2(h.x-g.x,h.z-g.z)+Math.PI/2;
+ const a=cutAngle(mx,mz,5,a0),b=cutAngle(mx,mz,4,a+Math.PI/5);const at=(q,r,dy)=>[mx+Math.sin(q)*r,y+dy,mz+Math.cos(q)*r],c=[mx,y+1.45,mz];
+ return[{p0:at(a,5.5,2.2),p1:at(b,4,1.7),l0:c,l1:[g.x,y+1.5,g.z],d:5,s:SJ_NAME+': «Ну здравствуй! Вот и ключ. Комната маленькая, но тёплая».'},
+  {p0:at(b,4,1.7),p1:at(b+Math.PI/6,3.2,1.6),l0:[g.x,y+1.5,g.z],l1:[g.x,y+1.5,g.z],d:5,s:'«Поднимайся, осмотрись. А потом у меня будет к тебе пару просьб».'}]}
+/* ---------- хозяйка у подъезда: обычный 3D-прохожий, который стоит на месте ---------- */
+function sjNpcSpawn(){if(SJ.npc||!S.home||!S.sj||S.sj.st<1||S.sj.st>=9)return;const h=S.home;
+ const g=person({f:true,age:'o',coat:0x5a3b36,pants:0x2b2b33,hat:0x8a2f3a,hair:0x9a948c,skin:0xe0b89c,scarf:0xb7a27a,k:.95});
+ /* стоїть збоку від дверей (не на зоні «Ваш дом»), на 2 м від стіни */let x=h.dx+h.nx*2.2+h.nz*1.8,z=h.dz+h.nz*2.2-h.nx*1.8;if(blocked(x,z,.3)){const q=freeSpot(x,z);x=q[0];z=q[1]}g.position.set(x,TH(x,z),z);g.rotation.y=Math.atan2(h.nx,h.nz);scene.add(g);
+ SJ.npc=g;PEDS.push(SJ.pd={g,free:1,sj:1,sp:0,t:0});SJ.npcZ={sjn:1,name:SJ_NAME,x,z,npc:sjTalk};Z.push(SJ.npcZ)}
+function sjNpcGone(){if(!SJ.npc)return;scene.remove(SJ.npc);const i=PEDS.indexOf(SJ.pd);if(i>=0)PEDS.splice(i,1);const j=Z.indexOf(SJ.npcZ);if(j>=0)Z.splice(j,1);SJ.npc=SJ.npcZ=SJ.pd=null}
+/* ---------- поручения (st): 0 приехал, 1 идёт к дому, 2 войти в комнату, 3 магазин, 4 принести продукты, 5 посылка соседке, 6 вернуться, 7 сюжет старта пройден ---------- */
+const SJ_GOAL=['','Дойдите до дома по метке GPS — там ждёт '+SJ_NAME+'.','Зайдите домой: E у подъезда.','Купите батон и кефир в ближайших «Продуктах» или супермаркете.','Отнесите продукты хозяйке к подъезду.','Отнесите посылку соседке по метке GPS.','Вернитесь к хозяйке — она ждёт у подъезда.',''];
+const TAR_GOAL=['Найдите Тараса у фонтана «Дзеркальний струмінь».','Заберите гитару Тараса у мастера по метке GPS.','Отнесите гитару Тарасу к фонтану.','Наклейте 3 афиши у ХНАТОБа.','Привезите колонку Тараса на машине к фонтану.','Концерт Тараса в 19:00 у «Дзеркального струменя».'];
+function sjGoal(){const sj=S.sj;if(!sj)return'';if(sj.st>0&&sj.st<7)return SJ_GOAL[sj.st];if(sj.tr!=null&&sj.tr<6&&(sj.tr>0||sj.trMsg))return TAR_GOAL[Math.floor(sj.tr)]||'';return''}
+function sjSet(st,say){S.sj.st=st;const s=sjGoal();if(say!==false&&s)sub(s,6);sjWp();try{save()}catch(e){}}
+function sjWp(){const st=S.sj&&S.sj.st,h=S.home;if(!h)return;if(st===1||st===4||st===6)setWp({n:st===1?'Дом: '+h.ad:SJ_NAME,x:h.x,z:h.z});else if(st===2)setWp({n:'Ваш подъезд',x:h.x,z:h.z});
+ else if(st===3){const s=sjShop();if(s)setWp({n:s.name,x:s.x,z:s.z})}else if(st===5&&S.sj.par)setWp({n:'Соседка: '+S.sj.par.n,x:S.sj.par.x,z:S.sj.par.z})}
+/* ближайший открытый продуктовый (Продукты, супермаркет, пекарня) */
+function sjShop(){const h=S.home||P.position,wd=gameWeekday(),m=Math.floor(S.t%1440);let best=null,bd=1e9;
+ for(const q of Z){if(!q.name||!/^shop:(convenience|supermarket|bakery)$/.test(q.a||''))continue;if(ohOpen(q.oh,wd,m)===false)continue;const d=Math.hypot(q.x-h.x,q.z-h.z);if(d<bd){bd=d;best=q}}return best}
+/* соседка: подъезд жилого дома в 80–350 м от своего (зоны подъездов z.door) */
+function sjParcel(){const h=S.home;const L=Z.filter(q=>q.door&&q.name).map(q=>[q,Math.hypot(q.x-h.x,q.z-h.z)]).filter(([,d])=>d>80&&d<350).sort((a,b)=>a[1]-b[1]);
+ const q=(L[Math.min(L.length-1,3)]||[])[0];return q?{n:q.name,x:q.x,z:q.z}:{n:'дом рядом',x:h.x+60,z:h.z+60}}
+function sjTalk(){const sj=S.sj;if(!sj){closeMenu();return}const st=sj.st;
+ if(st===1){sjSet(2,false);cutPlay(sjMeetShots(),()=>{gain('sj_meet','Познакомились с хозяйкой комнаты');sub(SJ_GOAL[2],6)});return}
+ if(st===4){const nb=sjParcel();sj.par=nb;openMenu('🧓 '+SJ_NAME.toUpperCase(),'<b>'+SJ_NAME+':</b> «Спасибо, золотой! А вот ещё: соседке посылка пришла ко мне, отнеси, будь добр. '+esc(nb.n)+', это рядом».',[['Отнесу',()=>{closeMenu();sjSet(5)}]]);return}
+ if(st===6){openMenu('🧓 '+SJ_NAME.toUpperCase(),'<b>'+SJ_NAME+':</b> «Ну вот, ты уже свой. Комната — '+SJ_RENT.toLocaleString('ru-RU')+' ₴ в неделю, плати, когда сможешь. А работу найдёшь: на «Новій пошті» всегда нужны курьеры, и в такси можно. У нас в городе всегда кто-то нужен».',
+  [['Спасибо, Ганна Петрівна!',()=>{closeMenu();sj.st=7;sj.rentDay=S.day+7;sj.due=0;setWp(null);sjNpcGone();sjRep(.2,'Обжились в Харькове');gain('sj_start','Свой в Харькове: первый вечер в городе');sub('Работа: посылки — на почте («Нова пошта», «Укрпошта»), такси — сядьте в свою машину и E. Пауза — следующая ступенька.',8);sj.tr=0;sj.trT=S.t+90;save()}]]);return}
+ const due=sj.due||0;openMenu('🧓 '+SJ_NAME.toUpperCase(),'<b>'+SJ_NAME+':</b> '+(st===2?'«Заходи, заходи, не стой на холоде».':st===3?'«Батон и кефир, в «Продуктах» за углом».':st===5?'«Посылку отнёс? Соседка ждёт».':'«Как ты, обжился?»')+(due?'<br>За комнату: '+due.toLocaleString('ru-RU')+' ₴.':''),
+  (due?[['Заплатить за комнату ('+due.toLocaleString('ru-RU')+' ₴)',()=>sjPay(),S.money<due]]:[]).concat([['Пока',null]]))}
+function sjPay(){const sj=S.sj;const due=sj&&sj.due||0;if(!due){closeMenu();return}if(S.money<due){sub('Пока не хватает денег — '+SJ_NAME+' подождёт.');return}S.money-=due;sj.due=0;sjHomeZ();closeMenu();sub('Заплатили за комнату '+due.toLocaleString('ru-RU')+' ₴. '+SJ_NAME+': «Спасибо!»');save()}
+/* покупка в магазине (событие из interact, 08-ui-hero) */
+/* репутація за роботу (документ «Работы и ступеньки»): доставка вовремя +0,1★, опоздание −0,05★; такси 5★ +0,1, 4★ +0,05, 1–2★ −0,05 */
+addEventListener('kh:deliver',e=>{const ok=e.detail&&e.detail.ok;sjRep(ok?.1:-.05,ok?'Доставка вовремя':'Опоздали с доставкой')});
+addEventListener('kh:ride',e=>{const st=e.detail&&e.detail.st||0;sjRep(st>=5?.1:st===4?.05:st<=2?-.05:0,'Поездка в такси, оценка '+st+'★')});
+addEventListener('kh:buy',e=>{const sj=S.sj,d=e.detail||{};if(!sj||sj.st!==3)return;if(!/^shop:(convenience|supermarket|bakery)$/.test(d.a||''))return;sjInv('Батон и кефир');sjSet(4)});
+function sjInv(n){try{invAdd(n)}catch(e){S.inv=S.inv||{};S.inv[n]=(S.inv[n]||0)+1}}
+function sjInvDel(n){if(S.inv&&S.inv[n]){if(--S.inv[n]<=0)delete S.inv[n]}}
+/* ---------- начало истории: begin(null,'story') ставит героя у метро «Держпром» и зовёт сюда ---------- */
+function sjBegin(){S.sj={v:1,st:0,due:0};S.home.rent=true;S.home.rooms=1;S.wp=null;setWp(null);sjHomeZ();
+ cutPlay(sjArriveShots(),()=>{if(!S.sj||S.sj.st)return;openMenu('📞 ЗВОНИТ '+SJ_NAME.toUpperCase(),'<b>'+SJ_NAME+':</b> «Алло! Ты уже в Харькове? Я на месте, жду у подъезда: '+esc(S.home.ad)+'. Иди по метке, не заблудишься».',[['Иду!',()=>{closeMenu();sjSet(1,false);sub(SJ_GOAL[1]+' '+(TOUCHDEV?'Иди: веди пальцем слева. Карта — мини-карта.':'Иди: WASD, бег — Shift. Карта — M.'),8)}]])})}
+/* ---------- каждый шаг игры (09-loop step) ---------- */
+function sjTick(dt){const sj=S.sj;if(!sj||CUT.on)return;SJ.t+=dt;if(SJ.t<.25)return;const k=SJ.t;SJ.t=0;
+ if(sj.st>=1&&sj.st<7&&!SJ.npc&&!(typeof MET!=='undefined'&&MET.on)&&!(typeof APT!=='undefined'&&APT.on))sjNpcSpawn();
+ if(SJ.npc&&sj.st>=1&&sj.st<7){/* хозяйка смотрит на героя, когда он рядом */const g=SJ.npc.position,d=Math.hypot(P.position.x-g.x,P.position.z-g.z);if(d<12)SJ.npc.rotation.y=Math.atan2(P.position.x-g.x,P.position.z-g.z);
+  if(sj.st===1&&d<4.5&&!inCar&&!$('menu').classList.contains('on'))sjTalk()}
+ if(sj.st===2&&((typeof APT!=='undefined'&&APT.on)||(typeof MET!=='undefined'&&MET.on&&MET.st==='pod'))){sjSet(3,false);sub(SJ_NAME+' (сообщение): «Устроился? Купи, пожалуйста, батон и кефир — и принеси мне к подъезду».',7)}
+ if(sj.st===5&&sj.par&&!inCar&&Math.hypot(P.position.x-sj.par.x,P.position.z-sj.par.z)<7){S.money+=150;big('ПОСЫЛКА ОТДАНА','#7CFC5A');sub('Соседка: «Ой, спасибо! Вот, возьми» (+150 ₴). Вернитесь к хозяйке.',6);sjInvDel('Батон и кефир');sjSet(6,false)}
+ sjTarTick();
+ /* аренда: раз в 7 игровых дней +1 500 ₴ к долгу, напоминание мягкое; выселения нет */
+ if(sj.st>=7&&S.home&&S.home.rent&&sj.rentDay&&S.day>=sj.rentDay){sj.rentDay+=7;sj.due=(sj.due||0)+SJ_RENT;sub(SJ_NAME+': «Напоминаю про комнату — '+sj.due.toLocaleString('ru-RU')+' ₴. Без спешки». Заплатить — у подъезда.',7);sjHomeZ();save()}}
+/* ---------- первая история: Тарас, уличный музыкант (персонаж придуман) ----------
+ tr: 0 ещё не знакомы (через полтора игровых часа после старта — сообщение от хозяйки), 1 забрать гитару у мастера-друга, 2 отнести гитару,
+ 3 расклеить 3 афиши у ХНАТОБа, 4 привезти колонку на машине, 5 вечером (19:00–23:00) прийти к «Дзеркальному струменю» — концерт, 6 история пройдена */
+const TAR_N='Тарас';
+function tarSpot(){if(SJ.tarXZ)return SJ.tarXZ;const o=(D.lm||[]).find(b=>/Дзеркальний струмінь/.test(b.n||''))||{x:390,z:533};
+ for(const r of[10,12,14,9,16])for(let k=0;k<16;k++){const a=k/16*Math.PI*2,x=o.x+Math.sin(a)*r,z=o.z+Math.cos(a)*r;if(!blocked(x,z,.5)&&!(typeof roadDist==='function'&&roadDist(x,z)<1.5))return SJ.tarXZ={x,z,fx:o.x,fz:o.z}}
+ return SJ.tarXZ={x:o.x+10,z:o.z,fx:o.x,fz:o.z}}
+function tarSpawn(){if(SJ.tar)return;const q=tarSpot();const g=person({f:false,coat:0x3a4a3a,pants:0x22252a,hat:0x2b2b2b,hair:0x3a2a20,skin:0xe3bd9f,scarf:0x8b1e1e,k:1});
+ g.position.set(q.x,TH(q.x,q.z),q.z);g.rotation.y=Math.atan2(q.fx-q.x,q.fz-q.z)+Math.PI;scene.add(g);SJ.tar=g;PEDS.push(SJ.tarP={g,free:1,sj:1,sp:0,t:0});SJ.tarZ={sjn:1,name:TAR_N,x:q.x,z:q.z,npc:tarTalk};Z.push(SJ.tarZ)}
+function tarGone(){if(!SJ.tar)return;scene.remove(SJ.tar);const i=PEDS.indexOf(SJ.tarP);if(i>=0)PEDS.splice(i,1);const j=Z.indexOf(SJ.tarZ);if(j>=0)Z.splice(j,1);SJ.tar=SJ.tarZ=SJ.tarP=null}
+/* подъезд жилого дома на расстоянии lo..hi от точки (мастер и дом Тараса — придуманы, адрес — обычный жилой дом с карты) */
+function tarDoor(x,z,lo,hi,skip){const L=Z.filter(q=>q.door&&q.name&&q.name!==skip).map(q=>[q,Math.hypot(q.x-x,q.z-z)]).filter(([,d])=>d>lo&&d<hi).sort((a,b)=>a[1]-b[1]);const q=(L[Math.min(L.length-1,2)]||[])[0];return q?{n:q.name,x:q.x,z:q.z}:{n:'дом рядом',x:x+lo,z:z}}
+/* афиши: 3 места на тротуаре вокруг театра */
+function tarPosters(){const o=(D.lm||[]).find(b=>/ХНАТОБ/.test(b.n||''))||{x:240,z:468};const P3=[];
+ for(let k=0;k<24&&P3.length<3;k++){const a=k/24*Math.PI*2*3,r=38+(k%3)*6,x=o.x+Math.sin(a)*r,z=o.z+Math.cos(a)*r;if(blocked(x,z,.6)||(typeof roadDist==='function'&&roadDist(x,z)<1))continue;if(P3.some(p=>Math.hypot(p.x-x,p.z-z)<25))continue;P3.push({x:+x.toFixed(1),z:+z.toFixed(1),d:0})}
+ while(P3.length<3)P3.push({x:o.x+40*P3.length,z:o.z+30,d:0});return P3}
+/* наклеенная афиша — тумба со столбиком (видна, пока идёт история) */
+function tarPosterMesh(p){const G=new THREE.Group();const y=TH(p.x,p.z);const pole=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,2,6),new THREE.MeshLambertMaterial({color:0x3a3a3a}));pole.position.y=1;G.add(pole);
+ const tex=canvasTex(64,96,(g,w,h)=>{g.fillStyle='#f1e4c4';g.fillRect(0,0,w,h);g.fillStyle='#8b1e1e';g.fillRect(0,0,w,22);g.fillStyle='#fff';g.font='bold 13px sans-serif';g.textAlign='center';g.fillText('КОНЦЕРТ',w/2,16);g.fillStyle='#222';g.font='bold 11px sans-serif';g.fillText('ТАРАС',w/2,44);g.font='10px sans-serif';g.fillText('гитара',w/2,60);g.fillText('19:00',w/2,78)});
+ const pl=new THREE.Mesh(new THREE.PlaneGeometry(.6,.9),new THREE.MeshLambertMaterial({map:tex,side:THREE.DoubleSide}));pl.position.y=1.55;pl.position.z=.06;G.add(pl);G.position.set(p.x,y,p.z);G.rotation.y=Math.atan2(P.position.x-p.x,P.position.z-p.z);G.userData.dr=1;scene.add(G);return G}
+function tarSet(tr,msg){S.sj.tr=tr;if(msg)sub(msg,7);tarWp();try{save()}catch(e){}}
+function tarWp(){const sj=S.sj,tr=sj&&sj.tr;if(tr==null)return;const q=tarSpot();if(tr===0&&sj.trMsg||tr===2||tr===4||tr===5)setWp({n:TAR_N+' у «Дзеркального струменя»',x:q.x,z:q.z,sj:1});else if(tr===1&&sj.trG)setWp({n:'Мастер: '+sj.trG.n,x:sj.trG.x,z:sj.trG.z,sj:1});
+ else if(tr===3&&sj.trA){const p=sj.trA.find(p=>!p.d);if(p)setWp({n:'Афиша у ХНАТОБа',x:p.x,z:p.z,sj:1})}else if(tr===4&&sj.trK&&!sj.trKk)setWp({n:'Колонка: '+sj.trK.n,x:sj.trK.x,z:sj.trK.z,sj:1})}
+function tarTalk(){const sj=S.sj;if(!sj)return;const tr=sj.tr,T=TAR_N.toUpperCase();const M=(h,it)=>openMenu('🎸 '+T,'<b>'+TAR_N+':</b> '+h,it);
+ if(tr===0){const q=tarSpot();const g=tarDoor(q.x,q.z,150,450);sj.trG=g;M('«Привет! Ты от Ганны Петровны? Выручай: моя гитара у друга-мастера, он чинил гриф. Сам не успеваю — надо готовить концерт. Заберёшь? Это '+esc(g.n)+'».',[['Заберу',()=>{closeMenu();tarSet(1,'Заберите гитару у мастера по метке GPS.')}],['Потом',null]]);return}
+ if(tr===2){/* гітару могли викласти з сумки — історія від цього не застрягає */sjInvDel('Гитара Тараса');sj.trA=tarPosters();M('«Вот она! Спасибо. Теперь афиши: наклей три штуки у оперного театра, там всегда людно».',[['Наклею',()=>{closeMenu();sjInv('Афиши');tarSet(3,'Наклейте 3 афиши у ХНАТОБа — подойдите к каждой метке.')}]]);return}
+ if(tr===4){M(sj.trKk?'«Колонка в машине? Ставь сюда. Всё, вечером играем!»':'«Колонка у меня дома, тяжёлая — нужна машина. Привезёшь сюда, к фонтану?»',[[sj.trKk?'Отлично':'Привезу',null]]);return}
+ if(tr===5){M('«Концерт в 19:00 здесь, у фонтана. Приходи!»',[['Приду',null]]);return}
+ M('«Спасибо тебе за концерт. Ещё сыграем!»',[['Пока',null]])}
+function sjTarTick(){const sj=S.sj;if(!sj||sj.st<7||sj.tr==null||sj.tr>=6)return;const tp=inCar?inCar.g.position:P.position,near=(x,z,r)=>Math.hypot(tp.x-x,tp.z-z)<r;
+ if(!SJ.tar&&!(typeof MET!=='undefined'&&MET.on)&&!(typeof APT!=='undefined'&&APT.on))tarSpawn();
+ if(sj.tr===0&&!sj.trMsg&&S.t>=(sj.trT||0)&&S.t<sj.trT+600){sj.trMsg=1;sub(SJ_NAME+' (сообщение): «Тарас, музыкант с нашей улицы, просил помощи. Он играет у фонтана «Дзеркальний струмінь» на Сумской».',8);tarWp();save()}
+ else if(sj.tr===0&&!sj.trMsg&&(S.day>1||S.t>=sj.trT+600)){sj.trT=S.t}
+ if(sj.tr===1&&sj.trG&&!inCar&&near(sj.trG.x,sj.trG.z,7)){sjInv('Гитара Тараса');big('ГИТАРА','#7CFC5A');tarSet(2,'Мастер: «Гриф как новый!» Отнесите гитару Тарасу.')}
+ if(sj.tr===3&&sj.trA){SJ.trM=SJ.trM||[];sj.trA.forEach((p,i)=>{if(p.d&&!SJ.trM[i])SJ.trM[i]=tarPosterMesh(p)});const p=sj.trA.find(p=>!p.d);
+  if(p&&!inCar&&near(p.x,p.z,3)){p.d=1;SJ.trM[sj.trA.indexOf(p)]=tarPosterMesh(p);const n=sj.trA.filter(q=>q.d).length;big('АФИША '+n+'/3','#f2c230');
+   if(n>=3){sjInvDel('Афиши');const q=tarSpot();sj.trK=tarDoor(q.x,q.z,250,600,sj.trG&&sj.trG.n);tarSet(4,'Все афиши на месте. Тарас просит привезти колонку из его дома — на машине.')}else tarSet(3)}}
+ if(sj.tr===4&&sj.trK&&!sj.trKk&&near(sj.trK.x,sj.trK.z,9)){if(inCar){sj.trKk=1;big('КОЛОНКА В БАГАЖНИКЕ','#7CFC5A');tarSet(4,'Колонка в машине. Везите к Тарасу, к фонтану.')}else if(!SJ.trWarn){SJ.trWarn=1;sub('Колонка тяжёлая — пешком не донести. Нужна машина: F — сесть.',6)}}
+ if(sj.tr===4&&sj.trKk){const q=tarSpot();if(near(q.x,q.z,16)){tarSet(5,'Колонка на месте. Концерт сегодня в 19:00 у фонтана.')}}
+ if(sj.tr===5){const q=tarSpot(),m=S.t%1440;if(m>=19*60&&m<23*60&&!inCar&&near(q.x,q.z,14)&&!$('menu').classList.contains('on')){if(typeof ALERT!=='undefined'&&ALERT.on){if(!SJ.trAl){SJ.trAl=1;sub(TAR_N+': «Тревога — сначала в укрытие. Сыграем после отбоя».',6)}}else tarConcert()}}}
+function tarConcert(){const sj=S.sj,q=tarSpot();sj.tr=5.5;const crowd=[];const a0=Math.atan2(q.x-q.fx,q.z-q.fz);
+ for(let i=0;i<9;i++){const a=a0+Math.PI+(i-4)*.32,r=4+(i%3)*1.2;let x=q.x+Math.sin(a)*r,z=q.z+Math.cos(a)*r;if(blocked(x,z,.3))continue;const g=typeof randPerson==='function'?randPerson():person({});g.position.set(x,TH(x,z),z);g.rotation.y=Math.atan2(q.x-x,q.z-z);if(!g.parent)scene.add(g);const pd={g,free:1,sj:1,sp:0,t:0};PEDS.push(pd);crowd.push(pd)}
+ const y=TH(q.x,q.z),hd=[q.x,y+1.4,q.z],at=(a,r,dy)=>[q.x+Math.sin(a)*r,y+dy,q.z+Math.cos(a)*r];const b=cutAngle(q.x,q.z,8,a0+Math.PI*.8);
+ if(SJ.tar)SJ.tar.rotation.y=a0+Math.PI;
+ cutPlay([{p0:at(b,9,3),p1:at(b+.5,7,2.2),l0:[q.fx,y+1,q.fz],l1:hd,d:5,s:'Вечер у «Дзеркального струменя». Люди останавливаются послушать.'},
+  {p0:at(b+.5,7,2.2),p1:at(b+1.2,4,1.6),l0:hd,d:5,s:TAR_N+': «Спасибо, что пришли! Эту песню — для тех, кто помогал».'},
+  {p0:at(b+1.2,4,1.6),p1:at(b+2,10,4),l0:hd,l1:[q.fx,y+2,q.fz],d:5,s:'Аплодисменты. В футляр для гитары падают гривны.'}],()=>{
+  sj.tr=6;S.money+=500;sjRep(.3,'Концерт Тараса');gain('sj_tar','Первая история: концерт у «Дзеркального струменя»');big('+500 ₴','#7CFC5A');sub(TAR_N+': «Половина сбора — твоя. Ты теперь свой в Харькове!» Репутация растёт: работы откроются быстрее.',8);setWp(null);
+  setTimeout(()=>{for(const pd of crowd){scene.remove(pd.g);const i=PEDS.indexOf(pd);if(i>=0)PEDS.splice(i,1)}if(SJ.trM)for(const m of SJ.trM)if(m)scene.remove(m);SJ.trM=null;tarGone()},45000);save()})}
+/* после загрузки сохранения: метка GPS и хозяйка на месте */
+function sjHomeZ(){if(typeof homeZ==='function')try{homeZ()}catch(e){}}
+function sjResume(){if(!S.sj)return;if(S.sj.tr===5.5)S.sj.tr=5;if(S.sj.st>0&&S.sj.st<7){sjWp();sub(sjGoal(),6)}else if(S.sj.tr!=null&&S.sj.tr<6)tarWp()}
+/* своя квартира куплена — аренда кончилась */
+function sjOwn(){if(!S.sj)return;S.sj.due=0;S.sj.own=1;gain('sj_flat','Своя квартира в Харькове');sub(SJ_NAME+': «Своя квартира! Поздравляю. Заходи на чай».',6)}
+/* ---------- «Альбом города» (шаг 3): каждая находка — страница альбома в сумке; каждые 5 находок — короткая сцена.
+ Текст страницы — только проверенные факты (документ «Сюжет и задания», раздел «Альбом»: источники проверены 29.12).
+ Где факт ещё не проверен — «подпись выцвела», текст не выдумываем (owl: «Ничего не выдумывай»). ---------- */
+const SJ_ALB={gos:'Госпром — Дом государственной промышленности. Построен в 1925–1928 годах, архитекторы Сергей Серафимов, Самуил Кравец и Марк Фельгер. В 1919–1934 годах Харьков был столицей Советской Украины.',
+ shev:'Памятник Тарасу Шевченко у входа в сад Шевченко открыт в 1935 году. Скульптор — Матвей Манизер, архитектор — Иосиф Лангбард.',
+ univ:'Харьковский университет открыт в 1805 году; его основатель — Василий Каразин. Сегодня университет носит его имя.',
+ pokr:'Покровский собор построен в 1689 году. Это самое старое из сохранившихся каменных зданий Харькова.',
+ osn:'Памятник основателям Харькова. Город основан в 1654 году.'};
+function sjAlbum(){const L=(typeof EGG!=='undefined'&&EGG.list)||[];return L.filter(e=>S.eggs&&S.eggs[e.k]).map(e=>({k:e.k,n:e.n,t:SJ_ALB[e.k]||''}))}
+function sjAlbumMenu(){const A=sjAlbum(),N=(typeof EGG!=='undefined'&&EGG.list.length)||15;
+ openMenu('АЛЬБОМ ГОРОДА',A.length+' из '+N+' страниц. Новые страницы — у золотых жетонов возле известных мест.',A.map(p=>[p.n,()=>openMenu(esc(p.n.toUpperCase()),p.t?esc(p.t):'<i>Подпись на этой странице выцвела — текст ещё уточняется.</i>',[['К альбому',sjAlbumMenu],['Закрыть',null]]),false,p.t?'':'подпись выцвела']).concat([['Закрыть',null]]))}
+/* сцена «Альбом»: камера медленно обходит героя по кругу */
+function sjAlbumShots(c,of){const h=P.position,y=TH(h.x,h.z),hd=[h.x,y+1.4,h.z];const a0=cutAngle(h.x,h.z,6,camYaw+Math.PI),at=(a,r,dy)=>[h.x+Math.sin(a)*r,y+dy,h.z+Math.cos(a)*r];
+ return[{p0:at(a0,7,3),p1:at(a0+.9,6,2.4),l0:hd,d:4,s:'Альбом города: '+c+' из '+of+' страниц.'},{p0:at(a0+.9,6,2.4),p1:at(a0+1.7,5,2),l0:hd,d:3.5,s:c>=of?'Альбом собран целиком.':'Город понемногу становится своим.'}]}
+addEventListener('kh:egg',e=>{const d=e.detail||{};const t=SJ_ALB[d.k];setTimeout(()=>sub('Новая страница «Альбома города»: '+d.n+'. Альбом — в сумке.',6),1800);
+ if(d.c&&d.c%5===0&&!inCar&&!CUT.on&&!(typeof APT!=='undefined'&&APT.on)&&!(typeof MET!=='undefined'&&MET.on))setTimeout(()=>{if(!CUT.on&&!$('menu').classList.contains('on'))cutPlay(sjAlbumShots(d.c,d.of||15),()=>{gain('alb'+d.c,'Альбом города: '+d.c+' страниц')})},2600)});
+window.__sj={SJ,CUT,SJ_ALB,play:(s,d)=>cutPlay(s,d),end:()=>cutEnd(true),rep:(v,w)=>sjRep(v,w),next:()=>sjNext(),begin:()=>sjBegin(),talk:()=>sjTalk(),shop:()=>sjShop(),parcel:()=>sjParcel(),lock:()=>sjQuestLock(),note:()=>sjNote(),album:()=>sjAlbum(),albumMenu:()=>sjAlbumMenu(),tick:dt=>{SJ.t=1;sjTick(dt||.3)},tarSpot:()=>tarSpot(),tarTalk:()=>tarTalk(),S:()=>S};
 /*@@MOD:09-loop@@*/
 const QUAL={lv:'auto',cur:'high',t0:0,n:0,done:false};try{QUAL.lv=localStorage.getItem('kh-q')||'auto'}catch(e){}if(LITE)QUAL.cur='low';
 function qualApply(c){if(LITE||c===QUAL.cur)return;QUAL.cur=c;QUAL.tc=performance.now();const hi=c==='high',lo=c==='low';window.__noPost=hi?0:1;R.setPixelRatio(Math.min(devicePixelRatio,hi?(MOB?1.25:1.5):lo?.8:1));resize();if(sun.castShadow===lo){sun.castShadow=!lo;if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}}const ms=hi&&!MOB?2048:1024;if(sun.shadow.mapSize.x!==ms){sun.shadow.mapSize.set(ms,ms);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}}const cf=lo?500:CAMFAR;/* дальність прорисовки «висока»/«середня» — CAMFAR (00-core): 760 м */if(cam.far!==cf){cam.far=cf;cam.updateProjectionMatrix()}/* купол неба (r 560) має бути ближче за дальню площину камери — інакше на «низькій» якості (far 500) середина неба обрізалась і там було видно чорний фон */if(typeof sky!=='undefined')sky.scale.setScalar(Math.min(1,cf*.85/560));}
@@ -9916,7 +10106,7 @@ function step(dt,now){
  if(!zt&&!inCar&&!MET.on&&!APT.on)zt=spHint();if(!zt&&!inCar&&!P.userData.sit&&BENCHES.length&&nearBench(1.6))zt='<b>Лавочка</b><br>E — сесть';if(!zt&&TAXI&&!inCar&&TAXI.phase==='wait'&&Math.hypot(TAXI.c.g.position.x-P.position.x,TAXI.c.g.position.z-P.position.z)<7)zt='<b>Ваше такси</b><br>E — сесть';if(TOUCHDEV&&zt)zt=zt.replace(/<br>[EF] — [^<]*$/,'');if(zt!==step.zt){step.zt=zt;$('zone').style.display=zt?'block':'none';if(zt)$('zone').innerHTML=zt}
  if((streetT+=dt)>.5){streetT=0;curStreet=streetAt(tp.x,tp.z)}
  const hh=Math.floor(S.t/60),mm=Math.floor(S.t%60);$('clk').textContent=`${DAYNUM+S.day-1} ${MONTHS[GMONTH-1]} · ${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')}`;$('money').textContent='₴'+Math.floor(S.money);if(step.sw!==S.wanted){step.sw=S.wanted;$('stars').innerHTML='<b>'+'★'.repeat(S.wanted)+'</b>'+'★'.repeat(5-S.wanted)}$('bfo').style.width=S.fo+'%';$('ben').style.width=S.en+'%';
- navTick(dt);carLightsTick(dt);nochTick(dt);try{kadrTick(dt)}catch(e){console.warn('kadr',e);KADR.off=true}wheelsTick(dt);c3Lod();try{trTick(dt)}catch(e){console.warn('trv',e)}skidTick(dt);knockTick(dt);eggTick(dt,now);ttTick(dt);tutTick(dt);callTick(dt);$('where').textContent=(inCar?inCar.name+' · ':'')+(curStreet||'Харьков')+(S.mission?` · Доставка: ${S.mission.n} (${Math.ceil(S.mission.t)} с)`:'')+(S.wp?` · ${S.wp.n}: ${NAV.hint||Math.round(Math.hypot(S.wp.x-tp.x,S.wp.z-tp.z))+' м'}`:S.mission&&NAV.hint?' · '+NAV.hint:'')+tdInfo()+eggHud()+ttHud();
+ navTick(dt);carLightsTick(dt);nochTick(dt);try{kadrTick(dt)}catch(e){console.warn('kadr',e);KADR.off=true}wheelsTick(dt);c3Lod();try{trTick(dt)}catch(e){console.warn('trv',e)}skidTick(dt);knockTick(dt);eggTick(dt,now);ttTick(dt);tutTick(dt);callTick(dt);if(typeof sjTick==='function')try{sjTick(dt)}catch(e){console.warn('sj',e)}$('where').textContent=(inCar?inCar.name+' · ':'')+(curStreet||'Харьков')+(S.mission?` · Доставка: ${S.mission.n} (${Math.ceil(S.mission.t)} с)`:'')+(S.wp?` · ${S.wp.n}: ${NAV.hint||Math.round(Math.hypot(S.wp.x-tp.x,S.wp.z-tp.z))+' м'}`:S.mission&&NAV.hint?' · '+NAV.hint:'')+tdInfo()+eggHud()+ttHud();
  if(subT>0){subT-=dt;if(subT<=0)$('sub').style.opacity=0}if(msgT>0){msgT-=dt;if(msgT<=0)$('msg').style.display='none'}if((saveT+=dt)>10){saveT=0;save()}if(!(typeof FOTO!=='undefined'&&FOTO.on))drawMini(mapTP(tp))/* у режимі фото мінікарта схована й не малюється (08c-foto.js) */}
 
 // ================= СТАРТ =================
@@ -9947,11 +10137,11 @@ function homeMenu(back,pick){const L=homesList();const opts=L.map(h=>`<option va
  openMenu('ВАШ ДОМ','Укажите адрес: улица и номер дома (только дома на карте центра). Квартиру и этаж выбирать не нужно — этаж будет случайным.',[['Назад',()=>(back||startMenu)()]]);
  const box=$('box');const d=document.createElement('div');d.innerHTML=`<input id="haddr" list="hlist" placeholder="Например: Сумська, 12" style="width:100%;font-size:16px;padding:8px;margin:6px 0;box-sizing:border-box"><datalist id="hlist">${opts}</datalist><div id="hmsg" style="min-height:1.2em;color:#ffb3a7"></div><button id="hgo">Начать у дома</button>`;box.insertBefore(d,box.querySelector('button')||null);
  const go=()=>{const h=homeFind($('haddr').value);if(!h){$('hmsg').textContent='Такого жилого дома нет на карте центра. Начните вводить улицу — появятся подсказки.';return}setHome(h);if(pick)startMenu();else begin(null,'home')};$('hgo').onclick=go;if(pick){$('hgo').textContent='Далее';if(S.home&&S.home.ad)$('haddr').value=S.home.ad}$('haddr').onkeydown=e=>{if(e.key==='Enter')go()};setTimeout(()=>{try{$('haddr').focus()}catch(e){}},50)}
-function homeZ(){if(!S.home)return;for(let i=Z.length-1;i>=0;i--)if(Z[i].home)Z.splice(i,1);Z.push({home:1,name:'Ваш дом',ad:S.home.ad,x:S.home.dx+S.home.nx*.6,z:S.home.dz+S.home.nz*.6,acts:[['Зайти домой',0,{fn:()=>podEnter('in')}],['Купить квартиру побольше',0,{fn:aptBuyMenu}]]})}
+function homeZ(){if(!S.home)return;for(let i=Z.length-1;i>=0;i--)if(Z[i].home)Z.splice(i,1);Z.push({home:1,name:'Ваш дом',ad:S.home.ad,x:S.home.dx+S.home.nx*.6,z:S.home.dz+S.home.nz*.6,acts:[['Зайти домой',0,{fn:()=>podEnter('in')}]].concat(S.home.rent&&S.sj&&S.sj.due?[['Заплатить за комнату ('+S.sj.due.toLocaleString('ru-RU')+' ₴)',0,{fn:()=>{sjPay();homeZ()}}]]:[]).concat([[S.home.rent?'Купить свою квартиру':'Купить квартиру побольше',0,{fn:aptBuyMenu}]])})}
 /* ігрові ціни (на прохання власника — щоб реально заробити таксі й доставками): повна вартість квартири; обмін — продаємо свою, доплачуємо різницю */
 const APT_PRICE={1:40000,2:100000,3:190000},USD_UAH=1;
-function aptBuyMenu(){const n=(S.home&&S.home.rooms)||1;const area=r=>Math.round(39+(r-1)*3.6*5.4*(APT.K||1.046)**2);const it=[];for(const r of[2,3]){if(r<=n)continue;const pay=Math.round((APT_PRICE[r]-APT_PRICE[n])*USD_UAH/1000)*1000;it.push([`${r}-комнатная, ≈${area(r)} м² — доплата ₴${pay.toLocaleString('ru-RU')}`,()=>{if(S.money<pay){sub('Не хватает денег на доплату.');pause();return}S.money-=pay;S.home.rooms=r;if(APT.G){scene.remove(APT.G);APT.G.traverse(o=>{if(o.geometry)o.geometry.dispose()});APT.G=null}APT.built=false;APT.scaled=0;for(let i=Z.length-1;i>=0;i--)if(Z[i].apt)Z.splice(i,1);save();sub(`Поздравляем! Теперь у вас ${r}-комнатная квартира (${area(r)} м²).`);closeMenu()},S.money<pay]);}
- openMenu('КВАРТИРА',n>=3?'У вас уже 3-комнатная.':`Сейчас: ${n}-комнатная, ${area(n)} м². Обмен: продаёте свою и доплачиваете разницу. `,it.concat([['Назад',()=>closeMenu()]]))}
+function aptBuyMenu(){const rent=!!(S.home&&S.home.rent);/* кімната в найм (сюжет, 08s-syuzhet.js): своя квартира — повна ціна */const n=rent?0:(S.home&&S.home.rooms)||1;const area=r=>Math.round(39+(r-1)*3.6*5.4*(APT.K||1.046)**2);const it=[];for(const r of[1,2,3]){if(r<=n||(!rent&&r===1))continue;const pay=Math.round((APT_PRICE[r]-(APT_PRICE[n]||0))*USD_UAH/1000)*1000;it.push([`${r}-комнатная, ≈${area(r)} м² — ${rent?'цена':'доплата'} ₴${pay.toLocaleString('ru-RU')}`,()=>{if(S.money<pay){sub('Не хватает денег на доплату.');pause();return}S.money-=pay;S.home.rooms=r;if(rent){S.home.rent=false;if(typeof sjOwn==='function')sjOwn();homeZ()}if(APT.G){scene.remove(APT.G);APT.G.traverse(o=>{if(o.geometry)o.geometry.dispose()});APT.G=null}APT.built=false;APT.scaled=0;for(let i=Z.length-1;i>=0;i--)if(Z[i].apt)Z.splice(i,1);save();sub(`Поздравляем! Теперь у вас ${r}-комнатная квартира (${area(r)} м²).`);closeMenu()},S.money<pay]);}
+ openMenu('КВАРТИРА',rent?`Сейчас вы снимаете комнату у хозяйки (${typeof SJ_RENT!=='undefined'?SJ_RENT.toLocaleString('ru-RU'):'1 500'} ₴ в неделю). Своя квартира в этом доме:`:n>=3?'У вас уже 3-комнатная.':`Сейчас: ${n}-комнатная, ${area(n)} м². Обмен: продаёте свою и доплачиваете разницу. `,it.concat([['Назад',()=>closeMenu()]]))}
 // ---- квартира
 function aptBuild(){if(APT.built)return;APT.built=true;const AX=APT.AX,AZ=APT.AZ;APT.y=TH(AX,AZ)+300;const Y=APT.y,H=APT.H=(S.home&&S.home.H)||2.7;const G=new THREE.Group();G.position.set(AX,Y,AZ);G.userData.dr=1;G.visible=false;scene.add(G);APT.G=G;APT.SEG=[];
  const tx=(w,h,f)=>{const t=canvasTex(w,h,f);t.wrapS=t.wrapT=THREE.RepeatWrapping;return t};const L=(o)=>new THREE.MeshLambertMaterial(o);
@@ -10109,7 +10299,7 @@ function admNoteMenu(){const L=admNotes();openMenu('ПОМЕТКИ',L.length?`П
 function admHud(dt){if(!ADM.dbg)return;ADM.fc++;ADM.ft+=dt;if(ADM.ft>=.5){ADM.fps=Math.round(ADM.fc/ADM.ft);ADM.fc=0;ADM.ft=0}const tp=inCar?inCar.g.position:P.position;$('admhud').textContent=`${ADM.fps} FPS · x ${tp.x.toFixed(1)} z ${tp.z.toFixed(1)} y ${tp.y.toFixed(1)} · ${QUAL.lv}`}
 /* новий гравець: персонаж → де живе (адреса) → де почати: удома або біля знакового місця */
 function homeStep(){homeMenu(()=>heroMenu(homeStep),true)}
-function startMenu(){if(!S.home){homeStep();return}openMenu('ГДЕ НАЧАТЬ?',(HERO.name?esc(HERO.name)+', в':'В')+'ыберите, где начать игру.',[['🏠 Дома',()=>begin(null,'home'),0,S.home.ad]].concat(SPOTS.filter(([k])=>k==='derzh'||k==='nik'||k==='opera'||spotXZ(k)).map(([k,t,d])=>[t,()=>begin(null,k),0,d])).concat([['Сменить адрес дома',()=>homeStep(),1],['Назад к персонажу',()=>heroMenu(homeStep),1]]))}
+function startMenu(){if(!S.home){homeStep();return}openMenu('ГДЕ НАЧАТЬ?',(HERO.name?esc(HERO.name)+', в':'В')+'ыберите, где начать игру.',[['📖 История: приезд в Харьков',()=>begin(null,'story'),0,'метро «Держпром», комната у хозяйки на '+S.home.ad],['🏠 Свободная игра: дома',()=>begin(null,'home'),0,S.home.ad]].concat(SPOTS.filter(([k])=>k==='derzh'||k==='nik'||k==='opera'||spotXZ(k)).map(([k,t,d])=>[t,()=>begin(null,k),0,d])).concat([['Сменить адрес дома',()=>homeStep(),1],['Назад к персонажу',()=>heroMenu(homeStep),1]]))}
 const k_inLake=(x,z)=>{const p=D.lake.p;let c=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[i],b=p[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])c=!c}return c};
 const STARTS={nik:{t:'Вы на площади перед ТРЦ «Никольский». E у входа — зайти внутрь.'},derzh:{t:'Площадь Свободы, у метро «Держпром». M — карта, F — машина, E — выбрать действие.'},opera:{t:'Оперный театр (ХНАТОБ), сад Шевченко рядом. M — карта, F — машина, E — выбрать действие.'}};
 
@@ -10345,29 +10535,31 @@ function kwTick(dt){gradTick();if(!KWC||!running)return;kwAcc+=dt;if(kwAcc<1)ret
  if(lm!==kwNearLm){kwNearLm=lm;if(lm&&!inCar)sub((TOUCHDEV?'':'E — ')+lm.name+': '+lm.actions.map(a=>a.label).join(', '))}kwHud()}
 function kwLandmarkMenu(l){const open=KW.isLandmarkOpen(l,Math.floor(S.t));const qs=KWC.getAvailableQuests().filter(q=>q.pickupId===l.id);
  openMenu(l.name.toUpperCase(),esc(l.description)+(open?'':' <b>Сейчас закрыто</b> (часы работы '+l.openHours[0]+':00–'+l.openHours[1]+':00).'),
-  l.actions.map(a=>[a.label,()=>{kwSyncIn();KWC.performLandmarkAction(l.id,a.id);kwSyncOut()},!open]).concat(qs.map(q=>['Взять задание: '+q.title,()=>{kwSyncIn();KWC.acceptQuest(q.id);kwSyncOut();kwGps()},!!KWst.activeQuest||!kwQuestOk(q),kwQuestNote(q)])).concat([['Задания Харькова',kwQuestMenu],['Уйти',null]]))}
+  l.actions.map(a=>[a.label,()=>{kwSyncIn();KWC.performLandmarkAction(l.id,a.id);kwSyncOut()},!open]).concat((typeof sjRepNow==='function'&&sjRepNow()<1&&!KWst.activeQuest?[]:qs).map(q=>['Взять задание: '+q.title,()=>{kwSyncIn();KWC.acceptQuest(q.id);kwSyncOut();kwGps()},!!KWst.activeQuest||!kwQuestOk(q),kwQuestNote(q)])).concat([['Задания Харькова',kwQuestMenu],['Уйти',null]]))}
 function kwQuestOk(q){const ps=KW.LANDMARKS.concat(KW.SHELTERS);return[q.pickupId,q.dropoffId].every(id=>{const p=ps.find(x=>x.id===id);return p&&p.inMap})}
 function kwQuestNote(q){if(!kwQuestOk(q))return 'точка за пределами нашей карты';return `₴${q.rewardMoney} · +${q.rewardRep}★ · ${q.deadlineMinutes} мин · нужна репутация ${q.minRep}★`}
-function kwQuestMenu(){kwSyncIn();const a=KWst.activeQuest;const list=KWC.getAvailableQuests();const all=KW.QUEST_TEMPLATES;
+function kwQuestMenu(){if(typeof sjQuestLock==='function'&&sjQuestLock())return;kwSyncIn();const a=KWst.activeQuest;const list=KWC.getAvailableQuests();const all=KW.QUEST_TEMPLATES;
  openMenu('ЗАДАНИЯ ХАРЬКОВА',a?`Сейчас: «${esc(a.title)}» — ${a.stage==='pickup'?'забрать':'доставить'}. ${esc(a.description)}`:'Выбери задание — метка GPS появится на карте.',
   (a?[['Отказаться от задания (−0.4★)',()=>{KWst.reputation=Math.max(0,+(KWst.reputation-.4).toFixed(2));jlog('Отказ от задания «'+a.title+'» (−0.4 ★).');KWst.activeQuest=null;kwSyncOut();kwGps()}]]:[])
   .concat(all.map(q=>[q.title,()=>{kwSyncIn();KWC.acceptQuest(q.id);kwSyncOut();kwGps()},!!a||!list.includes(q)||!kwQuestOk(q),list.includes(q)?kwQuestNote(q):'нужна репутация '+q.minRep+'★'])).concat([['Журнал событий',kwJournal],['Назад',null]]))}
 function kwJournal(){openMenu('ЖУРНАЛ',JLOG.length?JLOG.slice(-14).reverse().map(j=>`<small>${esc(j.d)}</small> ${esc(j.t)}`).join('<br>'):'Пока пусто.',[['Закрыть',null]])}
 function begin(sv,spot){
- if(sv){Object.assign(S,{alerts:sv.alerts!==false,money:sv.money,fo:sv.fo,en:sv.en,t:sv.t,day:sv.day,ach:sv.ach||{},delivered:sv.delivered||0,wanted:0,rep:sv.rep!=null?sv.rep:5,kwq:sv.kwq||null,story:sv.story||null,inv:sv.inv||{},taxi:sv.taxi||null,home:sv.home||null,eggs:sv.eggs||{},myCar:sv.myCar||null,bag:sv.bag||null});{let x=sv.x,z=sv.z;if(!(isFinite(x)&&isFinite(z))||(Math.abs(x+2600)<150&&Math.abs(z+2600)<150)){/* старе збереження з квартири — повертаємо на вулицю */const h=sv.home;x=h?h.x:0;z=h?h.z:0}P.position.set(x,0,z)}}
- else{Object.assign(S,{money:2000,fo:70,en:90,t:540,day:1,ach:{},delivered:0,wanted:0,rep:5,kwq:null,inv:{},eggs:{},myCar:null,bag:null});try{localStorage.removeItem(KEY+'-jlog')}catch(e){}
+ document.body.classList.remove('pre');/* гра почалась — HUD і кнопки видно */
+ if(sv){Object.assign(S,{alerts:sv.alerts!==false,money:sv.money,fo:sv.fo,en:sv.en,t:sv.t,day:sv.day,ach:sv.ach||{},delivered:sv.delivered||0,wanted:0,rep:sv.rep!=null?sv.rep:5,kwq:sv.kwq||null,story:sv.story||null,inv:sv.inv||{},taxi:sv.taxi||null,home:sv.home||null,eggs:sv.eggs||{},myCar:sv.myCar||null,bag:sv.bag||null,sj:sv.sj||null});{let x=sv.x,z=sv.z;if(!(isFinite(x)&&isFinite(z))||(Math.abs(x+2600)<150&&Math.abs(z+2600)<150)){/* старе збереження з квартири — повертаємо на вулицю */const h=sv.home;x=h?h.x:0;z=h?h.z:0}P.position.set(x,0,z)}}
+ else{Object.assign(S,{money:2000,fo:70,en:90,t:540,day:1,ach:{},delivered:0,wanted:0,rep:0,kwq:null,inv:{},eggs:{},myCar:null,bag:null,sj:null});/* репутація з 0★ (сюжет 29.12): роботи відкриваються сходинками */if(S.home){delete S.home.rent;S.home.rooms=S.home.rooms||1}try{localStorage.removeItem(KEY+'-jlog')}catch(e){}
   /* дім лишається, де б не почали */if(spot==='home'&&S.home){P.position.set(S.home.x,0,S.home.z);camYaw=Math.atan2(S.home.nx,S.home.nz);P.rotation.y=camYaw+Math.PI}else
   if(spot==='nik'&&NIK.door){const d=NIK.door;const[px,pz]=freeSpot(355+Math.sin(d[2])*4,1362.5+Math.cos(d[2])*4);P.position.set(px,0,pz);camYaw=Math.atan2(px-d[0],pz-d[1]);P.rotation.y=camYaw+Math.PI}
   else if(spot==='opera'){const o=(D.lm||[]).find(b=>/ХНАТОБ/.test(b.n))||{x:240,z:468};const[px,pz,a]=freeSpot(o.x+100,o.z+10);P.position.set(px,0,pz);camYaw=Math.atan2(px-o.x,pz-o.z);P.rotation.y=camYaw+Math.PI}
   else if(spot&&spot!=='derzh'&&spotXZ(spot)){const[x,z]=spotXZ(spot);let px,pz;for(let r=0;r<60;r+=3){let ok=false;for(let a=0;a<16&&!ok;a++){const qx=x+Math.sin(a/16*Math.PI*2)*r,qz=z+Math.cos(a/16*Math.PI*2)*r;if(!blocked(qx,qz,.6)&&!(D.lake&&k_inLake(qx,qz))&&roadDist(qx,qz)>.5){px=qx;pz=qz;ok=true}}if(ok)break}if(px==null){px=x;pz=z}P.position.set(px,0,pz);camYaw=Math.atan2(px-x,pz-z)||0;P.rotation.y=camYaw+Math.PI}
   else{const m=Z.find(q=>q.metro&&/Держпром/.test(q.metro))||Z.find(q=>q.metro)||{x:0,z:0};P.position.set(m.x,0,m.z+3);if(blocked(P.position.x,P.position.z,.4))P.position.set(m.x+3,0,m.z)}}
- spFix();/* збережено на сходах чи в переході метро — нагору до прорізу */for(const k in K)K[k]=0;applyHero(sv&&sv.hero);P.visible=true;running=true;if(!P3.H&&!P3.ld){P3.ld=1;p3Load()}c3Load();tileTick(true);if(QUAL.lv!=='auto')qualApply(QUAL.lv);closeMenu();kwInit();homeZ();eggsInit();ttInit();tutStart();setApply();if(!shopInit.done){shopInit.done=1;shopInit()}if(S.myCar){const tp=P.position;myCarSpawn(tp.x+6,tp.z+4)}for(const e of EGG.list)if(e.m)e.m.visible=!(S.eggs&&S.eggs[e.k]);sohrApply(sv);sohrPersist();save();sub((HERO.name?HERO.name+', ':'')+(sv?'с возвращением! M — карта, F — машина, E — выбрать действие.':(spot==='home'&&S.home?`Ваш дом: ${S.home.ad} (${S.home.fl}-й этаж). E у подъезда — зайти. Метка «Дом» на карте.`:STARTS[spot]?STARTS[spot].t:(SPOTS.find(q=>q[0]===spot)||[0,'Площадь Свободы'])[1]+'. M — карта, F — машина, E — выбрать действие.')))}
+ spFix();/* збережено на сходах чи в переході метро — нагору до прорізу */for(const k in K)K[k]=0;applyHero(sv&&sv.hero);P.visible=true;running=true;if(!P3.H&&!P3.ld){P3.ld=1;p3Load()}c3Load();tileTick(true);if(QUAL.lv!=='auto')qualApply(QUAL.lv);closeMenu();kwInit();homeZ();eggsInit();ttInit();if(spot==='story'||(S.sj&&S.sj.st<7)){try{localStorage.setItem('kh-tut','1')}catch(e){}if(typeof TUT!=='undefined')TUT.on=false;const te=$('tut');if(te)te.style.display='none'}else tutStart();setApply();if(!shopInit.done){shopInit.done=1;shopInit()}if(S.myCar){const tp=P.position;myCarSpawn(tp.x+6,tp.z+4)}for(const e of EGG.list)if(e.m)e.m.visible=!(S.eggs&&S.eggs[e.k]);sohrApply(sv);sohrPersist();save();if(spot==='story'&&!sv){sjBegin();return}if(sv&&S.sj)setTimeout(sjResume,600);sub((HERO.name?HERO.name+', ':'')+(sv?'с возвращением! M — карта, F — машина, E — выбрать действие.':(spot==='home'&&S.home?`Ваш дом: ${S.home.ad} (${S.home.fl}-й этаж). E у подъезда — зайти. Метка «Дом» на карте.`:STARTS[spot]?STARTS[spot].t:(SPOTS.find(q=>q[0]===spot)||[0,'Площадь Свободы'])[1]+'. M — карта, F — машина, E — выбрать действие.')))}
 (async()=>{try{D=await loadCity()}catch(e){$('box').innerHTML='<h2>Ошибка</h2><p>Не удалось загрузить карту города (city.json): '+esc(String(e&&e.message||e))+'. Обнови страницу.</p>';return}
  $('ld').textContent='Строим город…';await new Promise(r=>setTimeout(r,30));
  build();lodBuildAll();for(const p of D.pts)if(p.t==="signal")SIG.push(p);{let eco=LITE||MOB;try{const v=localStorage.getItem('kh-eco');if(v==='1')eco=true;else if(v==='0'&&!LITE)eco=false}catch(e){}spawnTraffic(eco?80:150);spawnTraffic(3,true);spawnTrams();as2Buses();spawnPeds(eco?140:260)}spawnCops(10);console.timeEnd('build');LINO(scene);liftScene();smallFix();chunkInstanced();collectSmall();kitCollect();bakeMap();freeStatic();groundOrder();
  const sv=loadSave();openMenu('ХАРЬКОВ','Настоящий центр города по карте OpenStreetMap: площадь Свободы, Госпром, Сумская, сад Шевченко. Зима, ₴2000 в кармане.',
   (sv?[['Продолжить ('+(sv.hero&&sv.hero.name?sv.hero.name+', ':'')+Math.floor(sv.money)+'₴, день '+sv.day+')',()=>begin(sv)]]:[]).concat([['Новая игра',()=>sohrNewAsk(sv,()=>{S.home=null;heroMenu(homeStep)}),0,'персонаж → где живёт → где начать']]));
  $('box').insertAdjacentHTML('beforeend','<p class="keys">WASD — идти / ехать · Shift — бег · мышь с зажатой кнопкой или двойной клик — камера · F — сесть / угнать · E — выбрать · ЛКМ — удар · Пробел — тормоз · M — карта · Esc — пауза</p>')})();
+ /* підпис джерел — не на екрані поверх гри/завантаження (owl 29.12), а дрібно в стартовому меню; повний список — пауза → «Источники и авторы» */$('box').insertAdjacentHTML('beforeend','<p class="cr0">© OpenStreetMap · фото: В. Білоус, Star61, S. Bobok, М. Тітаренко (Wikimedia, CC BY-SA 4.0) · все авторы — пауза → «Источники и авторы»</p>');
 requestAnimationFrame(loop);
 /* перевірка нової версії: раз на 3 хв читаємо version.json; якщо збірка новіша — плашка «Обновить» (прогрес зберігається) */
 (function verWatch(){if(!window.__BUILD||location.protocol==='file:')return;let shown=false;const chk=()=>{if(shown||document.hidden)return;fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(!j||!j.v||j.v<=window.__BUILD||shown)return;shown=true;const d=document.createElement('div');d.id='upd';d.style.cssText='position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:99;background:#1b2530;color:#fff;border:2px solid #f2b705;border-radius:10px;padding:8px 12px;font:600 14px system-ui;display:flex;gap:10px;align-items:center;box-shadow:0 4px 14px #0008';d.innerHTML='Вышла новая версия игры <button style="background:#f2b705;border:0;border-radius:7px;padding:6px 10px;font:700 14px system-ui">Обновить</button><span style="cursor:pointer;opacity:.7;padding:0 4px">✕</span>';d.querySelector('button').onclick=()=>{try{if(running)save()}catch(e){}location.replace(location.pathname+'?v='+j.v)};d.querySelector('span').onclick=()=>d.remove();document.body.appendChild(d)}).catch(()=>{})};setTimeout(chk,8000);setInterval(chk,180000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()})})();

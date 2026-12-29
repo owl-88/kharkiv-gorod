@@ -92,7 +92,7 @@ function bagMenu2(){const b=bagS(),e=Object.entries(S.inv||{});const ph=Math.rou
  const txt=(b.hand?'В руке: <b>'+esc(b.hand)+'</b>. ':'')+'Телефон: '+ph+'%'+(bagHas('Павербанк')?', павербанк '+Math.round(b.pb)+'%':'')+'.<br>'+(e.length?'Что берём?':'Сумка пуста. Покупки из магазинов попадают сюда.')+(TOUCHDEV?'':'<br><small>Q — достать/убрать, R — пользоваться, B — сумка</small>');
  const items=e.map(([n,c])=>[n+(c>1?' ×'+c:''),()=>bagItemMenu(n),false,bagInfo(n).k==='wear'?'надеть':bagInfo(n).k==='food'?'еда':bagInfo(n).k==='trash'?'мусор':bagInfo(n).g?'безделушка':'']);
  if(b.hand)items.unshift(['Убрать в сумку: '+b.hand,()=>bagStow()]);
- if(BAG.album().length)items.push(['Альбом',bagAlbum,false,BAG.album().length+' снимков']);if(APT.on)items.push(['Полка',bagShelfMenu]);
+ if(BAG.album().length)items.push(['Альбом',bagAlbum,false,BAG.album().length+' снимков']);if(typeof sjAlbum==='function'&&sjAlbum().length)items.push(['Альбом города',sjAlbumMenu,false,sjAlbum().length+' из '+((typeof EGG!=='undefined'&&EGG.list.length)||15)+' страниц']);if(APT.on)items.push(['Полка',bagShelfMenu]);
  items.push(['Закрыть',null]);openMenu('СУМКА',txt,items)}
 function bagItemMenu(n){const I=bagInfo(n),b=bagS(),L=[];if(!bagHas(n)){bagMenu2();return}
  if(I.h)L.push(['В руку',()=>bagHold(n)]);

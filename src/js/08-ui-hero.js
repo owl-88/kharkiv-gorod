@@ -101,7 +101,7 @@ for(const[id,key]of[['tbG','PedG'],['tbB','PedB']]){const h=$(id);const on=v=>{K
 function ctxAct(){if(!running||ADM.free)return null;
  if(inCar)return inCar.taxi&&TAXI&&TAXI.phase==='ride'?['⏩','ДОЕХАТЬ',interact]:null;
  if(P.userData.sit)return['🧍','ВСТАТЬ',interact];
- const z=nearest(Z,3.2,spZ);if(z)return z.metro?['Ⓜ',z.sp?'ВОЙТИ':'МЕТРО',interact]:z.door?['🔔','ДОМОФОН',interact]:['👋','ВОЙТИ',interact];
+ const z=nearest(Z,3.2,spZ);if(z)return z.metro?['Ⓜ',z.sp?'ВОЙТИ':'МЕТРО',interact]:z.door?['🔔','ДОМОФОН',interact]:z.npc?['💬','ГОВОРИТЬ',interact]:['👋','ВОЙТИ',interact];
  const c=nearest(CARS,4,c=>c.g.position);if(c&&c.kind!=='police'&&c.kind!=='tram'&&!c.taxi)return['🚗',c.ai?'УГНАТЬ':'СЕСТЬ',toggleCar];
  if(nearest(PARKED,3.6,q=>({x:q[0],z:q[1]})))return['🚗','ВСКРЫТЬ',toggleCar];
  if(BENCHES.length&&nearBench(1.6))return['🪑','СЕСТЬ',interact];
@@ -124,7 +124,7 @@ function closeMenu(){$('menu').classList.remove('on');for(const k in K)K[k]=0}
    рідкісне й службове (источники и авторы, АДМИН) — дрібно внизу; «Начать заново» окремо внизу, з підтвердженням. Нічого не прибрано.
    Кожна кнопка має data-k — за ним її шукає тест tools/test/pause-menu.mjs (і перевірка pause_menu у predeploy) ===== */
 function pauseItems(){const it={go:['Продолжить',null],set:['Настройки',settingsMenu,'звук, управление, графика'],
-  quest:['Задания Харькова',kwQuestMenu,'репутация, гривны, метки GPS'],
+  quest:['Задания Харькова',kwQuestMenu,typeof sjNote==='function'?sjNote():'репутация, гривны, метки GPS'],
   home:S.home?['Домой: '+S.home.ad,()=>{setWp({n:'Дом',x:S.home.x,z:S.home.z});sub('Метка GPS — ваш дом.')},'метка GPS на карте']:['Указать свой дом',()=>homeMenuIngame(),'адрес на карте центра'],
   taxi:inCar&&!inCar.taxi?['Работа таксистом',shiftMenu,'клавиша E']:['Вызвать такси',callTaxi,'клавиша T'],
   log:['Журнал событий',kwJournal,'что уже было в игре'],
@@ -132,7 +132,7 @@ function pauseItems(){const it={go:['Продолжить',null],set:['Наст�
   cred:['Источники и авторы',creditsMenu],reset:['Начать заново',restartAsk]};if(isAdmin())it.adm=['АДМИН',()=>admMenu()];return it}
 function pause(){try{save()}catch(e){}if(document.pointerLockElement)document.exitPointerLock();for(const k in K)K[k]=0;const it=pauseItems();
  const b=(k,c)=>it[k]?`<button data-k="${k}"${c?` class="${c}"`:''}>${esc(it[k][0])}${it[k][2]?`<small>${esc(it[k][2])}</small>`:''}</button>`:'';
- $('box').innerHTML=`<h2>ПАУЗА</h2><p class="pz-sv">Деньги, время и место сохраняются автоматически.</p><div class="pz">${b('go','pz-go')}${b('set','pz-set')}
+ $('box').innerHTML=`<h2>ПАУЗА</h2><p class="pz-sv">${typeof sjGoal==='function'&&sjGoal()?'<b>Сейчас:</b> '+esc(sjGoal()):'Деньги, время и место сохраняются автоматически.'}</p><div class="pz">${b('go','pz-go')}${b('set','pz-set')}
   <section class="pz-g pz-city"><h3>В городе</h3><div class="pz-t">${b('quest')}${b('home')}${b('taxi')}${b('log')}</div></section>
   <section class="pz-g pz-hero"><h3>Персонаж</h3><div class="pz-t">${b('bag')}${b('look')}</div></section></div>
   <div class="pz-foot">${b('cred')}${b('adm')}${b('reset','pz-rst')}</div>`;
@@ -170,13 +170,14 @@ function sitDown(q){const u=P.userData;u.sit=q;u.v=0;P.position.x=q[0]-Math.sin(
 function sitPose(on){const u=P.userData;if(!u.legs)return;if(on){u.legs[0][0].rotation.x=u.legs[1][0].rotation.x=-1.5;u.legs[0][1].rotation.x=u.legs[1][1].rotation.x=1.5;u.arms[0][0].rotation.x=u.arms[1][0].rotation.x=-.35;u.arms[0][1].rotation.x=u.arms[1][1].rotation.x=-.5;u.hips.position.y=.5}else{u.legs.forEach(l=>{l[0].rotation.x=l[1].rotation.x=0});u.hips.position.y=.93}}
 function standUp(){const u=P.userData,q=u.sit;u.sit=null;sitPose(false);P.position.x+=Math.sin(q[2])*.7;P.position.z+=Math.cos(q[2])*.7}
 function interact(){if(!running)return;if(!inCar&&P.userData.sit){standUp();return}if(!inCar){const bq=nearBench(1.6);if(bq&&!nearest(Z,3.2,q=>q)){sitDown(bq);return}}if(inCar&&inCar.taxi){skipTaxi();return}if(inCar){shiftMenu();return}if(boardTaxi())return;const z=nearest(Z,3.2,spZ)||/* вхід у метро — з будь-якого місця біля порталу або всередині павільйону; у підземних входах — тільки біля дверей унизу (spZ, 08e-spusk.js) */nearest(Z.filter(q=>q.metro),6.5,spZ);if(!z){if(kwNearLm)kwLandmarkMenu(kwNearLm);return}
+ if(z.npc){/* персонаж сюжету (08s-syuzhet.js) */z.npc();return}
  if(z.metro&&ALERT.on){openMenu('УКРИТТЯ','Станция метро «'+z.metro+'» работает как укрытие. Переждать тревогу?',[['Спуститься и переждать',()=>{const m=Math.max(1,ALERT.end-absT());skip(m);alertTick();gain('shelter','Переждали тревогу в метро — как настоящий харьковчанин');sub('Отбой. Выходим в город.')}],['Остаться наверху',null]]);return}
  if(z.metro){const others=Z.filter(q=>q.metro&&q.metro!==z.metro);openMenu('МЕТРО «'+z.metro.toUpperCase()+'»','Жетон 8 ₴. Из центра — на соседнюю станцию.',(METIN.includes(z.metro)?[['Спуститься на станцию (8 ₴)',()=>{if(S.money<8){sub('Нет денег на жетон.');return}S.money-=8;closeMenu();metEnter(z.metro)}]]:[]).concat(others.filter((q,i,a)=>a.findIndex(w=>w.metro===q.metro)===i).map(q=>['Станция «'+q.metro+'»',()=>{if(S.money<8){sub('Нет денег на жетон.');return}S.money-=8;skip(6);P.position.set(q.x,0,q.z);sub('Вышли из метро «'+q.metro+'».');gain('metro','Прокатились на метро')}]).concat([['Остаться наверху',null]])));return}
  if(z.door){openMenu('ПОДЪЕЗД','<b>'+esc(z.name)+'</b><br>Металлическая дверь с домофоном и кодовым замком. Без ключа внутрь не попасть.',[['Позвонить в домофон',()=>{sub(INTERCOM[Math.floor(Math.random()*INTERCOM.length)])}],['Уйти',null]]);return}
  const cat=SHOPCAT[z.a];const wd=gameWeekday(),op=ohOpen(z.oh,wd,Math.floor(S.t%1440));const closed=op===false;
  const info=(cat?cat[0]+'. ':'')+(z.ad?esc(z.ad)+'. ':'')+(z.oh?'Часы работы: '+esc(OHRU(z.oh))+(op===null?'':closed?' — <b>сейчас закрыто</b>.':' — открыто.'):'Часы работы неизвестны.')+(cat?'<br><small>Цены примерные.</small>':'');
  openMenu(esc(z.name.toUpperCase()),closed?info:(info+'<br>Что берём?'),(closed?[]:z.acts).map(([n,pr,f])=>[n,()=>{if(f.fn){f.fn();return}if(f.mission){startMission(z);return}if(pr<0&&S.money<-pr){sub('Не хватает денег.');return}if(f.t&&S.en<20){sub('Слишком устали.');return}if(f.item)invAdd(f.item);if(f.cash){sub('Сняли 1000₴ наличными — карта и так работает везде.');skip(5);return}
-  S.money+=pr;S.fo=Math.min(100,Math.max(0,S.fo+(f.fo||0)));S.en=Math.min(100,Math.max(0,S.en+(f.en||0)));if(f.t)skip(f.t);sub(n+' — '+z.name+(pr?` (${pr>0?'+':''}${pr}₴)`:''));if((f.fo||0)>=30)gain('food','Наелись по-харьковски');if(f.t)gain('work','Первая работа');save()},pr<0&&S.money<-pr,pr?(pr>0?'+':'')+pr+'₴':'']).concat([['Уйти',null]]))}
+  S.money+=pr;S.fo=Math.min(100,Math.max(0,S.fo+(f.fo||0)));S.en=Math.min(100,Math.max(0,S.en+(f.en||0)));if(f.t)skip(f.t);sub(n+' — '+z.name+(pr?` (${pr>0?'+':''}${pr}₴)`:''));if((f.fo||0)>=30)gain('food','Наелись по-харьковски');if(f.t)gain('work','Первая работа');/* покупка — сюжет слухає (08s-syuzhet.js) */try{dispatchEvent(new CustomEvent('kh:buy',{detail:{a:z.a,n,pr}}))}catch(e){}save()},pr<0&&S.money<-pr,pr?(pr>0?'+':'')+pr+'₴':'']).concat([['Уйти',null]]))}
 // ===== магазины и сервисы из OpenStreetMap: ассортимент по типу (цены примерные, Харьков, 2026) =====
 const SHOPCAT={
  'shop:clothes':['Одежда',[['Шапка',-450,{item:'Шапка'}],['Шарф',-380,{item:'Шарф'}],['Перчатки',-320,{item:'Перчатки'}],['Зимняя куртка',-3200,{item:'Зимняя куртка'}]]],
@@ -295,7 +296,7 @@ function tdBoard(){const T=TD,o=T.o;const D2=addrList().filter(a=>a!==o&&Math.hy
   if(T.man){scene.remove(T.man);T.man=null}T.d=d;T.fare=taxiFare(r.len);T.len=r.len;T.exp=r.len/8+20;T.rt=0;T.bump=0;T.ph='ride';setWp({n:'Пассажир: '+d.n,x:d.rx,z:d.rz,td:1});big('ПАССАЖИР','#f2c200');sub(`Пассажир сел: «Мне на ${d.n}». ${(r.len/1000).toFixed(1)} км, по тарифу ${T.fare} ₴.`);return}
  sub('Клиент передумал ехать.');tdClear();T.ph='idle';T.next=6}
 function tdFinish(){const T=TD;let st=5;if(T.rt>T.exp)st--;if(T.rt>T.exp*1.6)st--;st-=Math.min(2,T.bump);st=Math.max(1,st);const tip=st>=5?Math.round(T.fare*(.1+rr()*.1)/5)*5:st===4?Math.round(T.fare*.05/5)*5:0;
- S.money+=T.fare+tip;T.earn+=T.fare+tip;T.done++;tdRate(st);
+ S.money+=T.fare+tip;T.earn+=T.fare+tip;T.done++;tdRate(st);try{dispatchEvent(new CustomEvent('kh:ride',{detail:{st}}))}catch(e){}
  {const d=T.d,L=Math.hypot(d.x-d.rx,d.z-d.rz)||1;const man=randPerson();man.position.set(d.rx+(d.x-d.rx)/L*2.5,0,d.rz+(d.z-d.rz)/L*2.5);if(!man.parent)scene.add(man);PEDS.push({g:man,free:1,sp:1.3,t:0})}
  if(S.wp&&S.wp.td)setWp(null);big('+'+(T.fare+tip)+' ₴','#7CFC5A');sub(`Приехали: ${T.d.n}. Оплата ${T.fare} ₴${tip?` + чаевые ${tip} ₴`:''}. Оценка ${'★'.repeat(st)}${'☆'.repeat(5-st)} · рейтинг ${tdAvg().toFixed(2)}.`);jlog(`Такси: ${T.d.n}, ${T.fare+tip} ₴, ${st}★.`);
  T.ph='idle';T.next=(6+rr()*10)*(S.taxi.n>=5&&tdAvg()<3.5?2:1);gain('taxidrv','Первый заработок за рулём такси');save()}
@@ -383,7 +384,7 @@ function startMission(from){if(S.mission){sub('Посылка уже у вас. 
  big('ДОСТАВКА');sub(`Посылка из «${from.name}»: ${d.n}. Оплата ${S.mission.pay}₴, время ${S.mission.t} с.`)}
 function missionBeam(m){if(beam)scene.remove(beam);beam=mesh(CYL,missionBeam.M||(missionBeam.M=new THREE.MeshBasicMaterial({color:0xf2b705,transparent:true,opacity:.4,depthWrite:false})),m.x,30,m.z,2.5,60,2.5,null,true);window.__mbeam=beam}
 function missionTick(dt){const m=S.mission;if(!m)return;m.t-=dt;const tp=inCar?inCar.g.position:P.position;
- if(Math.hypot(m.x-tp.x,m.z-tp.z)<8){S.money+=m.pay;S.delivered++;big('ДОСТАВЛЕНО','#7CFC5A');sub(`+${m.pay}₴. Доставок: ${S.delivered}`);gain('np','Курьер в центре Харькова');end();save()}else if(m.t<=0){big('ОПОЗДАЛИ','#ff5050');sub('Посылку вернули на склад.');end()}
+ if(Math.hypot(m.x-tp.x,m.z-tp.z)<8){S.money+=m.pay;S.delivered++;big('ДОСТАВЛЕНО','#7CFC5A');sub(`+${m.pay}₴. Доставок: ${S.delivered}`);gain('np','Курьер в центре Харькова');end();try{dispatchEvent(new CustomEvent('kh:deliver',{detail:{ok:1}}))}catch(e){}save()}else if(m.t<=0){big('ОПОЗДАЛИ','#ff5050');sub('Посылку вернули на склад.');end();try{dispatchEvent(new CustomEvent('kh:deliver',{detail:{ok:0}}))}catch(e){}}
  function end(){if(beam)scene.remove(beam);beam=null;window.__mbeam=null;S.mission=null}}
 // полиция
 function ensurePolice(){const n=CARS.filter(c=>c.cop).length;for(let i=n;i<Math.min(4,S.wanted);i++){const tp=inCar?inCar.g.position:P.position;let best=null,bd=1e9;for(const w of ROADG.list)for(const p of w.p){const d=Math.hypot(p[0]-tp.x,p[1]-tp.z);if(d>90&&d<bd){bd=d;best=p}}if(!best)return;const c=car(best[0],best[1],0,0xffffff,'police');c.cop=true}}
