@@ -15,17 +15,31 @@ function wxLoad(){if(WX_Q&&WX_KINDS[WX_Q]){WX.k=WX_Q;WX.force=WX_Q;WX.left=1e9;c
 function wxSave(){if(navigator.webdriver&&!WX_Q)return;try{localStorage.setItem('kh-wx',JSON.stringify({s:SEASON,k:WX.k,left:WX.left|0,force:WX.force,ov:+WX.ov.toFixed(3),rain:+WX.rain.toFixed(3),snow:+WX.snow.toFixed(3),fog:+WX.fog.toFixed(3),wet:+WX.wet.toFixed(3),pud:+WX.pud.toFixed(3)}))}catch(e){}}
 /* мокрі покриття: доповнення шейдера асфальту, бруківки й тротуарів — темніші, з відблиском; калюжі (шум у світових координатах, ростуть зі ступенем pud) відбивають небо, під дощем — кола від крапель. Без нових трикутників */
 const WX_GLSL=`
-uniform float khWet,khPud,khRain,khT,khRef,khPk;uniform vec3 khSkyB,khSkyT;varying vec3 vKwW;
+${WINTER?'#define KH_WIN\n':''}${/[?&]nomat/.test(location.search)?'#define KH_NOMAT\n':''}uniform float khWet,khPud,khRain,khT,khRef,khPk;uniform vec3 khSkyB,khSkyT;varying vec3 vKwW;
 float kwH(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float kwN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(kwH(i),kwH(i+vec2(1,0)),f.x),mix(kwH(i+vec2(0,1)),kwH(i+vec2(1,1)),f.x),f.y);}
 float kwPudM(vec2 p){float n=kwN(p*.16)*.65+kwN(p*.47+7.3)*.35;float th=1.-khPud*khPk*.5;return smoothstep(th,th+.035,n);}
+/* «живі матеріали» (owl 28.12, як у реальному Харкові): асфальт — крупне зерно щебеню (3–10 см, у світових координатах, гасне з 25 до 60 м, щоб не мерехтіло вдалині) замість гладкого «пластику»; узимку — білясті розводи солі й реагентів на дорозі, сніг у швах плитки й бруківки, плями втоптаного снігу на тротуарах. ?nomat — вимкнути для порівняння */
+void kwMat(inout vec3 c,vec3 w){
+#ifndef KH_NOMAT
+float kd=length(cameraPosition-w),kf=1.-smoothstep(25.,60.,kd);
+if(khPk>.95){c*=1.+((kwH(floor(w.xz*28.))-.5)*.26+(kwH(floor(w.xz*9.+3.))-.5)*.14)*kf;}
+#ifdef KH_WIN
+float sm=kwN(w.xz*.17+1.7)*.6+kwN(w.xz*.63)*.4,pn=kwN(w.xz*.9+5.)*.7+kwN(w.xz*3.1)*.3;
+if(khPk>.95){c=mix(c,vec3(.27,.27,.26)*(.85+.3*kwN(w.xz*2.3)),smoothstep(.5,.8,sm)*.5*(1.-khWet*.7));}
+else{float L=dot(c,vec3(.3,.59,.11)),th=khPk>.6?.075:.27,sk=1.-khWet*.5;
+ c=mix(c,vec3(.72,.75,.78),smoothstep(th,th*.72,L)*smoothstep(.3,.65,pn)*.8*sk);
+ c=mix(c,vec3(.5,.52,.55)*(.9+.2*pn),smoothstep(.6,.69,kwN(w.xz*(khPk>.6?.33:.21)+9.))*(khPk>.6?.24:.5)*sk);}
+#endif
+#endif
+}
 float kwRip(vec2 p){vec2 c=floor(p*1.6),f=fract(p*1.6)-.5;float h=kwH(c);float ph=fract(khT*1.3+h*7.);vec2 o=vec2(kwH(c+3.1),kwH(c+5.7))-.5;float d=length(f-o*.4);return smoothstep(.05,0.,abs(d-ph*.45))*(1.-ph);}
 `;
 function wxPatch(m,pk){if(!m||m.userData.khWx)return;m.userData.khWx=1;const prev=m.onBeforeCompile,pck=m.customProgramCacheKey;const Uk={value:pk};
  m.onBeforeCompile=function(sh,r){(prev||THREE.Material.prototype.onBeforeCompile).call(this,sh,r);Object.assign(sh.uniforms,WX.U);sh.uniforms.khPk=Uk;if(/vKwW/.test(sh.vertexShader))return;/* уже доповнено (матеріал-копія з тим самим onBeforeCompile) */
   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vKwW;').replace('#include <project_vertex>','#include <project_vertex>\nvKwW=(modelMatrix*vec4(transformed,1.)).xyz;');
   sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\n'+WX_GLSL)
-   .replace('#include <map_fragment>','#include <map_fragment>\nfloat khPd=khPud>.001?kwPudM(vKwW.xz):0.;float khWt=khWet;diffuseColor.rgb*=mix(1.,.58,khWt)*mix(1.,.42,khPd);')
+   .replace('#include <map_fragment>','#include <map_fragment>\nkwMat(diffuseColor.rgb,vKwW);float khPd=khPud>.001?kwPudM(vKwW.xz):0.;float khWt=khWet;diffuseColor.rgb*=mix(1.,.58,khWt)*mix(1.,.42,khPd);')
    .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\nnormal=normalize(mix(normal,geometryNormal,khPd*.92));')
    .replace('#include <lights_phong_fragment>','#include <lights_phong_fragment>\nmaterial.specularShininess=mix(material.specularShininess,140.,max(khWt*.6,khPd));material.specularColor=mix(material.specularColor,vec3(.5),max(khWt*.45,khPd*.9));')
    .replace('#include <envmap_fragment>','#include <envmap_fragment>\n{vec3 khV=normalize(cameraPosition-vKwW);float khF=.04+.96*pow(1.-clamp(khV.y,0.,1.),5.);vec3 khS=mix(khSkyB,khSkyT,clamp(khV.y*1.4,0.,1.));float khK=(khPd*(.16+.5*khF)+khWt*.14*khF)*khRef;outgoingLight=mix(outgoingLight,khS*.72,clamp(khK,0.,.62));if(khRain>.01&&khPd>.01)outgoingLight+=khS*kwRip(vKwW.xz)*khRain*khPd*.35;}')};

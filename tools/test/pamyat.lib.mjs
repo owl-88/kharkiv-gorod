@@ -7,13 +7,18 @@
 //     не більші, ніж до першого, понад поріг; число геометрій і текстур після другого кола не більше, ніж після першого (перше коло — прогрів:
 //     фасади й вивіски малюються при першій появі).
 export const LIM = { abMB: 40, heapMB: 30, geoPct: 10, texPct: 10 };
+/* лічильник текстур ставимо якомога раніше (predeploy — одразу після відкриття сторінки): інакше фасади, намальовані наперед під час попередніх перевірок
+   (stream_seams уже проїжджає всю карту), не рахуються як «готові», і їхня перша поява в кадрі на другому колі виглядає як ріст (29.12: newTex 0, pendTex 0) */
+export async function texCount(page) {
+  await page.evaluate(() => { if (window.__pmTX) return; const X = window.__pmTX = { L: [], n: 0 }; for (const n of ['Texture', 'CanvasTexture']) { const C = THREE[n]; THREE[n] = class extends C { constructor(...a) { super(...a); X.n++; X.L.push(new WeakRef(this)); } }; } });
+}
 export async function checkPamyat(page, dev, { log = () => {} } = {}) {
   const items = [], info = { loops: [] };
   let cdp = null; try { cdp = await page.context().newCDPSession(page); } catch (e) { items.push({ broken: 'немає CDP — пам\'ять не заміряно: ' + e.message }); return { info, items }; }
   const heap = async () => { for (let i = 0; i < 3; i++) await cdp.send('HeapProfiler.collectGarbage'); const h = await cdp.send('Runtime.getHeapUsage'); return { heapMB: Math.round(h.usedSize / 1048576), abMB: h.backingStorageSize === undefined ? null : Math.round(h.backingStorageSize / 1048576) }; };
   /* облік текстур: кожна нова текстура (Texture/CanvasTexture) — слабке посилання; за коло рахуємо нові й ті, що створені, але ще не на відеокарті
      (фасади малюються наперед і потрапляють на відеокарту при першій появі в кадрі — це не ріст) */
-  await page.evaluate(() => { if (window.__pmTX) return; const X = window.__pmTX = { L: [], n: 0 }; for (const n of ['Texture', 'CanvasTexture']) { const C = THREE[n]; THREE[n] = class extends C { constructor(...a) { super(...a); X.n++; X.L.push(new WeakRef(this)); } }; } });
+  await texCount(page);
   const loop = (base) => page.evaluate(([mob, base]) => new Promise(res => {
     const G = __game, D = G.D, T = window.__tiles; if (!T) { res(JSON.stringify({ broken: 'немає __tiles' })); return; }
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const b of D.b) { if (b.part || !b.p || !b.p.length) continue; const [x, z] = b.p[0]; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
