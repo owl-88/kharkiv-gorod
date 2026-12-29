@@ -75,7 +75,8 @@ function sjNpcSpawn(){if(SJ.npc||!S.home||!S.sj||S.sj.st<1||S.sj.st>=9)return;co
 function sjNpcGone(){if(!SJ.npc)return;scene.remove(SJ.npc);const i=PEDS.indexOf(SJ.pd);if(i>=0)PEDS.splice(i,1);const j=Z.indexOf(SJ.npcZ);if(j>=0)Z.splice(j,1);SJ.npc=SJ.npcZ=SJ.pd=null}
 /* ---------- поручения (st): 0 приехал, 1 идёт к дому, 2 войти в комнату, 3 магазин, 4 принести продукты, 5 посылка соседке, 6 вернуться, 7 сюжет старта пройден ---------- */
 const SJ_GOAL=['','Дойдите до дома по метке GPS — там ждёт '+SJ_NAME+'.','Зайдите домой: E у подъезда.','Купите батон и кефир в ближайших «Продуктах» или супермаркете.','Отнесите продукты хозяйке к подъезду.','Отнесите посылку соседке по метке GPS.','Вернитесь к хозяйке — она ждёт у подъезда.',''];
-function sjGoal(){return S.sj&&S.sj.st>0&&S.sj.st<7?SJ_GOAL[S.sj.st]:''}
+const TAR_GOAL=['Найдите Тараса у фонтана «Дзеркальний струмінь».','Заберите гитару Тараса у мастера по метке GPS.','Отнесите гитару Тарасу к фонтану.','Наклейте 3 афиши у ХНАТОБа.','Привезите колонку Тараса на машине к фонтану.','Концерт Тараса в 19:00 у «Дзеркального струменя».'];
+function sjGoal(){const sj=S.sj;if(!sj)return'';if(sj.st>0&&sj.st<7)return SJ_GOAL[sj.st];if(sj.tr!=null&&sj.tr<6&&(sj.tr>0||sj.trMsg))return TAR_GOAL[Math.floor(sj.tr)]||'';return''}
 function sjSet(st,say){S.sj.st=st;const s=sjGoal();if(say!==false&&s)sub(s,6);sjWp();try{save()}catch(e){}}
 function sjWp(){const st=S.sj&&S.sj.st,h=S.home;if(!h)return;if(st===1||st===4||st===6)setWp({n:st===1?'Дом: '+h.ad:SJ_NAME,x:h.x,z:h.z});else if(st===2)setWp({n:'Ваш подъезд',x:h.x,z:h.z});
  else if(st===3){const s=sjShop();if(s)setWp({n:s.name,x:s.x,z:s.z})}else if(st===5&&S.sj.par)setWp({n:'Соседка: '+S.sj.par.n,x:S.sj.par.x,z:S.sj.par.z})}
@@ -89,7 +90,7 @@ function sjTalk(){const sj=S.sj;if(!sj){closeMenu();return}const st=sj.st;
  if(st===1){sjSet(2,false);cutPlay(sjMeetShots(),()=>{gain('sj_meet','Познакомились с хозяйкой комнаты');sub(SJ_GOAL[2],6)});return}
  if(st===4){const nb=sjParcel();sj.par=nb;openMenu('🧓 '+SJ_NAME.toUpperCase(),'<b>'+SJ_NAME+':</b> «Спасибо, золотой! А вот ещё: соседке посылка пришла ко мне, отнеси, будь добр. '+esc(nb.n)+', это рядом».',[['Отнесу',()=>{closeMenu();sjSet(5)}]]);return}
  if(st===6){openMenu('🧓 '+SJ_NAME.toUpperCase(),'<b>'+SJ_NAME+':</b> «Ну вот, ты уже свой. Комната — '+SJ_RENT.toLocaleString('ru-RU')+' ₴ в неделю, плати, когда сможешь. А работу найдёшь: на «Новій пошті» всегда нужны курьеры, и в такси можно. У нас в городе всегда кто-то нужен».',
-  [['Спасибо, Ганна Петрівна!',()=>{closeMenu();sj.st=7;sj.rentDay=S.day+7;sj.due=0;setWp(null);sjNpcGone();sjRep(.2,'Обжились в Харькове');gain('sj_start','Свой в Харькове: первый вечер в городе');sub('Работа: посылки — на почте («Нова пошта», «Укрпошта»), такси — сядьте в свою машину и E. Пауза — следующая ступенька.',8);save()}]]);return}
+  [['Спасибо, Ганна Петрівна!',()=>{closeMenu();sj.st=7;sj.rentDay=S.day+7;sj.due=0;setWp(null);sjNpcGone();sjRep(.2,'Обжились в Харькове');gain('sj_start','Свой в Харькове: первый вечер в городе');sub('Работа: посылки — на почте («Нова пошта», «Укрпошта»), такси — сядьте в свою машину и E. Пауза — следующая ступенька.',8);sj.tr=0;sj.trT=S.t+90;save()}]]);return}
  const due=sj.due||0;openMenu('🧓 '+SJ_NAME.toUpperCase(),'<b>'+SJ_NAME+':</b> '+(st===2?'«Заходи, заходи, не стой на холоде».':st===3?'«Батон и кефир, в «Продуктах» за углом».':st===5?'«Посылку отнёс? Соседка ждёт».':'«Как ты, обжился?»')+(due?'<br>За комнату: '+due.toLocaleString('ru-RU')+' ₴.':''),
   (due?[['Заплатить за комнату ('+due.toLocaleString('ru-RU')+' ₴)',()=>sjPay(),S.money<due]]:[]).concat([['Пока',null]]))}
 function sjPay(){const sj=S.sj;const due=sj&&sj.due||0;if(!due){closeMenu();return}if(S.money<due){sub('Пока не хватает денег — '+SJ_NAME+' подождёт.');return}S.money-=due;sj.due=0;sjHomeZ();closeMenu();sub('Заплатили за комнату '+due.toLocaleString('ru-RU')+' ₴. '+SJ_NAME+': «Спасибо!»');save()}
@@ -110,11 +111,61 @@ function sjTick(dt){const sj=S.sj;if(!sj||CUT.on)return;SJ.t+=dt;if(SJ.t<.25)ret
   if(sj.st===1&&d<4.5&&!inCar&&!$('menu').classList.contains('on'))sjTalk()}
  if(sj.st===2&&((typeof APT!=='undefined'&&APT.on)||(typeof MET!=='undefined'&&MET.on&&MET.st==='pod'))){sjSet(3,false);sub(SJ_NAME+' (сообщение): «Устроился? Купи, пожалуйста, батон и кефир — и принеси мне к подъезду».',7)}
  if(sj.st===5&&sj.par&&!inCar&&Math.hypot(P.position.x-sj.par.x,P.position.z-sj.par.z)<7){S.money+=150;big('ПОСЫЛКА ОТДАНА','#7CFC5A');sub('Соседка: «Ой, спасибо! Вот, возьми» (+150 ₴). Вернитесь к хозяйке.',6);sjInvDel('Батон и кефир');sjSet(6,false)}
+ sjTarTick();
  /* аренда: раз в 7 игровых дней +1 500 ₴ к долгу, напоминание мягкое; выселения нет */
  if(sj.st>=7&&S.home&&S.home.rent&&sj.rentDay&&S.day>=sj.rentDay){sj.rentDay+=7;sj.due=(sj.due||0)+SJ_RENT;sub(SJ_NAME+': «Напоминаю про комнату — '+sj.due.toLocaleString('ru-RU')+' ₴. Без спешки». Заплатить — у подъезда.',7);sjHomeZ();save()}}
+/* ---------- первая история: Тарас, уличный музыкант (персонаж придуман) ----------
+ tr: 0 ещё не знакомы (через полтора игровых часа после старта — сообщение от хозяйки), 1 забрать гитару у мастера-друга, 2 отнести гитару,
+ 3 расклеить 3 афиши у ХНАТОБа, 4 привезти колонку на машине, 5 вечером (19:00–23:00) прийти к «Дзеркальному струменю» — концерт, 6 история пройдена */
+const TAR_N='Тарас';
+function tarSpot(){if(SJ.tarXZ)return SJ.tarXZ;const o=(D.lm||[]).find(b=>/Дзеркальний струмінь/.test(b.n||''))||{x:390,z:533};
+ for(const r of[10,12,14,9,16])for(let k=0;k<16;k++){const a=k/16*Math.PI*2,x=o.x+Math.sin(a)*r,z=o.z+Math.cos(a)*r;if(!blocked(x,z,.5)&&!(typeof roadDist==='function'&&roadDist(x,z)<1.5))return SJ.tarXZ={x,z,fx:o.x,fz:o.z}}
+ return SJ.tarXZ={x:o.x+10,z:o.z,fx:o.x,fz:o.z}}
+function tarSpawn(){if(SJ.tar)return;const q=tarSpot();const g=person({f:false,coat:0x3a4a3a,pants:0x22252a,hat:0x2b2b2b,hair:0x3a2a20,skin:0xe3bd9f,scarf:0x8b1e1e,k:1});
+ g.position.set(q.x,TH(q.x,q.z),q.z);g.rotation.y=Math.atan2(q.fx-q.x,q.fz-q.z)+Math.PI;scene.add(g);SJ.tar=g;PEDS.push(SJ.tarP={g,free:1,sj:1,sp:0,t:0});SJ.tarZ={sjn:1,name:TAR_N,x:q.x,z:q.z,npc:tarTalk};Z.push(SJ.tarZ)}
+function tarGone(){if(!SJ.tar)return;scene.remove(SJ.tar);const i=PEDS.indexOf(SJ.tarP);if(i>=0)PEDS.splice(i,1);const j=Z.indexOf(SJ.tarZ);if(j>=0)Z.splice(j,1);SJ.tar=SJ.tarZ=SJ.tarP=null}
+/* подъезд жилого дома на расстоянии lo..hi от точки (мастер и дом Тараса — придуманы, адрес — обычный жилой дом с карты) */
+function tarDoor(x,z,lo,hi,skip){const L=Z.filter(q=>q.door&&q.name&&q.name!==skip).map(q=>[q,Math.hypot(q.x-x,q.z-z)]).filter(([,d])=>d>lo&&d<hi).sort((a,b)=>a[1]-b[1]);const q=(L[Math.min(L.length-1,2)]||[])[0];return q?{n:q.name,x:q.x,z:q.z}:{n:'дом рядом',x:x+lo,z:z}}
+/* афиши: 3 места на тротуаре вокруг театра */
+function tarPosters(){const o=(D.lm||[]).find(b=>/ХНАТОБ/.test(b.n||''))||{x:240,z:468};const P3=[];
+ for(let k=0;k<24&&P3.length<3;k++){const a=k/24*Math.PI*2*3,r=38+(k%3)*6,x=o.x+Math.sin(a)*r,z=o.z+Math.cos(a)*r;if(blocked(x,z,.6)||(typeof roadDist==='function'&&roadDist(x,z)<1))continue;if(P3.some(p=>Math.hypot(p.x-x,p.z-z)<25))continue;P3.push({x:+x.toFixed(1),z:+z.toFixed(1),d:0})}
+ while(P3.length<3)P3.push({x:o.x+40*P3.length,z:o.z+30,d:0});return P3}
+/* наклеенная афиша — тумба со столбиком (видна, пока идёт история) */
+function tarPosterMesh(p){const G=new THREE.Group();const y=TH(p.x,p.z);const pole=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,2,6),new THREE.MeshLambertMaterial({color:0x3a3a3a}));pole.position.y=1;G.add(pole);
+ const tex=canvasTex(64,96,(g,w,h)=>{g.fillStyle='#f1e4c4';g.fillRect(0,0,w,h);g.fillStyle='#8b1e1e';g.fillRect(0,0,w,22);g.fillStyle='#fff';g.font='bold 13px sans-serif';g.textAlign='center';g.fillText('КОНЦЕРТ',w/2,16);g.fillStyle='#222';g.font='bold 11px sans-serif';g.fillText('ТАРАС',w/2,44);g.font='10px sans-serif';g.fillText('гитара',w/2,60);g.fillText('19:00',w/2,78)});
+ const pl=new THREE.Mesh(new THREE.PlaneGeometry(.6,.9),new THREE.MeshLambertMaterial({map:tex,side:THREE.DoubleSide}));pl.position.y=1.55;pl.position.z=.06;G.add(pl);G.position.set(p.x,y,p.z);G.rotation.y=Math.atan2(P.position.x-p.x,P.position.z-p.z);G.userData.dr=1;scene.add(G);return G}
+function tarSet(tr,msg){S.sj.tr=tr;if(msg)sub(msg,7);tarWp();try{save()}catch(e){}}
+function tarWp(){const sj=S.sj,tr=sj&&sj.tr;if(tr==null)return;const q=tarSpot();if(tr===0&&sj.trMsg||tr===2||tr===4||tr===5)setWp({n:TAR_N+' у «Дзеркального струменя»',x:q.x,z:q.z,sj:1});else if(tr===1&&sj.trG)setWp({n:'Мастер: '+sj.trG.n,x:sj.trG.x,z:sj.trG.z,sj:1});
+ else if(tr===3&&sj.trA){const p=sj.trA.find(p=>!p.d);if(p)setWp({n:'Афиша у ХНАТОБа',x:p.x,z:p.z,sj:1})}else if(tr===4&&sj.trK&&!sj.trKk)setWp({n:'Колонка: '+sj.trK.n,x:sj.trK.x,z:sj.trK.z,sj:1})}
+function tarTalk(){const sj=S.sj;if(!sj)return;const tr=sj.tr,T=TAR_N.toUpperCase();const M=(h,it)=>openMenu('🎸 '+T,'<b>'+TAR_N+':</b> '+h,it);
+ if(tr===0){const q=tarSpot();const g=tarDoor(q.x,q.z,150,450);sj.trG=g;M('«Привет! Ты от Ганны Петровны? Выручай: моя гитара у друга-мастера, он чинил гриф. Сам не успеваю — надо готовить концерт. Заберёшь? Это '+esc(g.n)+'».',[['Заберу',()=>{closeMenu();tarSet(1,'Заберите гитару у мастера по метке GPS.')}],['Потом',null]]);return}
+ if(tr===2){/* гітару могли викласти з сумки — історія від цього не застрягає */sjInvDel('Гитара Тараса');sj.trA=tarPosters();M('«Вот она! Спасибо. Теперь афиши: наклей три штуки у оперного театра, там всегда людно».',[['Наклею',()=>{closeMenu();sjInv('Афиши');tarSet(3,'Наклейте 3 афиши у ХНАТОБа — подойдите к каждой метке.')}]]);return}
+ if(tr===4){M(sj.trKk?'«Колонка в машине? Ставь сюда. Всё, вечером играем!»':'«Колонка у меня дома, тяжёлая — нужна машина. Привезёшь сюда, к фонтану?»',[[sj.trKk?'Отлично':'Привезу',null]]);return}
+ if(tr===5){M('«Концерт в 19:00 здесь, у фонтана. Приходи!»',[['Приду',null]]);return}
+ M('«Спасибо тебе за концерт. Ещё сыграем!»',[['Пока',null]])}
+function sjTarTick(){const sj=S.sj;if(!sj||sj.st<7||sj.tr==null||sj.tr>=6)return;const tp=inCar?inCar.g.position:P.position,near=(x,z,r)=>Math.hypot(tp.x-x,tp.z-z)<r;
+ if(!SJ.tar&&!(typeof MET!=='undefined'&&MET.on)&&!(typeof APT!=='undefined'&&APT.on))tarSpawn();
+ if(sj.tr===0&&!sj.trMsg&&S.t>=(sj.trT||0)&&S.t<sj.trT+600){sj.trMsg=1;sub(SJ_NAME+' (сообщение): «Тарас, музыкант с нашей улицы, просил помощи. Он играет у фонтана «Дзеркальний струмінь» на Сумской».',8);tarWp();save()}
+ else if(sj.tr===0&&!sj.trMsg&&(S.day>1||S.t>=sj.trT+600)){sj.trT=S.t}
+ if(sj.tr===1&&sj.trG&&!inCar&&near(sj.trG.x,sj.trG.z,7)){sjInv('Гитара Тараса');big('ГИТАРА','#7CFC5A');tarSet(2,'Мастер: «Гриф как новый!» Отнесите гитару Тарасу.')}
+ if(sj.tr===3&&sj.trA){SJ.trM=SJ.trM||[];sj.trA.forEach((p,i)=>{if(p.d&&!SJ.trM[i])SJ.trM[i]=tarPosterMesh(p)});const p=sj.trA.find(p=>!p.d);
+  if(p&&!inCar&&near(p.x,p.z,3)){p.d=1;SJ.trM[sj.trA.indexOf(p)]=tarPosterMesh(p);const n=sj.trA.filter(q=>q.d).length;big('АФИША '+n+'/3','#f2c230');
+   if(n>=3){sjInvDel('Афиши');const q=tarSpot();sj.trK=tarDoor(q.x,q.z,250,600,sj.trG&&sj.trG.n);tarSet(4,'Все афиши на месте. Тарас просит привезти колонку из его дома — на машине.')}else tarSet(3)}}
+ if(sj.tr===4&&sj.trK&&!sj.trKk&&near(sj.trK.x,sj.trK.z,9)){if(inCar){sj.trKk=1;big('КОЛОНКА В БАГАЖНИКЕ','#7CFC5A');tarSet(4,'Колонка в машине. Везите к Тарасу, к фонтану.')}else if(!SJ.trWarn){SJ.trWarn=1;sub('Колонка тяжёлая — пешком не донести. Нужна машина: F — сесть.',6)}}
+ if(sj.tr===4&&sj.trKk){const q=tarSpot();if(near(q.x,q.z,16)){tarSet(5,'Колонка на месте. Концерт сегодня в 19:00 у фонтана.')}}
+ if(sj.tr===5){const q=tarSpot(),m=S.t%1440;if(m>=19*60&&m<23*60&&!inCar&&near(q.x,q.z,14)&&!$('menu').classList.contains('on')){if(typeof ALERT!=='undefined'&&ALERT.on){if(!SJ.trAl){SJ.trAl=1;sub(TAR_N+': «Тревога — сначала в укрытие. Сыграем после отбоя».',6)}}else tarConcert()}}}
+function tarConcert(){const sj=S.sj,q=tarSpot();sj.tr=5.5;const crowd=[];const a0=Math.atan2(q.x-q.fx,q.z-q.fz);
+ for(let i=0;i<9;i++){const a=a0+Math.PI+(i-4)*.32,r=4+(i%3)*1.2;let x=q.x+Math.sin(a)*r,z=q.z+Math.cos(a)*r;if(blocked(x,z,.3))continue;const g=typeof randPerson==='function'?randPerson():person({});g.position.set(x,TH(x,z),z);g.rotation.y=Math.atan2(q.x-x,q.z-z);if(!g.parent)scene.add(g);const pd={g,free:1,sj:1,sp:0,t:0};PEDS.push(pd);crowd.push(pd)}
+ const y=TH(q.x,q.z),hd=[q.x,y+1.4,q.z],at=(a,r,dy)=>[q.x+Math.sin(a)*r,y+dy,q.z+Math.cos(a)*r];const b=cutAngle(q.x,q.z,8,a0+Math.PI*.8);
+ if(SJ.tar)SJ.tar.rotation.y=a0+Math.PI;
+ cutPlay([{p0:at(b,9,3),p1:at(b+.5,7,2.2),l0:[q.fx,y+1,q.fz],l1:hd,d:5,s:'Вечер у «Дзеркального струменя». Люди останавливаются послушать.'},
+  {p0:at(b+.5,7,2.2),p1:at(b+1.2,4,1.6),l0:hd,d:5,s:TAR_N+': «Спасибо, что пришли! Эту песню — для тех, кто помогал».'},
+  {p0:at(b+1.2,4,1.6),p1:at(b+2,10,4),l0:hd,l1:[q.fx,y+2,q.fz],d:5,s:'Аплодисменты. В футляр для гитары падают гривны.'}],()=>{
+  sj.tr=6;S.money+=500;sjRep(.3,'Концерт Тараса');gain('sj_tar','Первая история: концерт у «Дзеркального струменя»');big('+500 ₴','#7CFC5A');sub(TAR_N+': «Половина сбора — твоя. Ты теперь свой в Харькове!» Репутация растёт: работы откроются быстрее.',8);setWp(null);
+  setTimeout(()=>{for(const pd of crowd){scene.remove(pd.g);const i=PEDS.indexOf(pd);if(i>=0)PEDS.splice(i,1)}if(SJ.trM)for(const m of SJ.trM)if(m)scene.remove(m);SJ.trM=null;tarGone()},45000);save()})}
 /* после загрузки сохранения: метка GPS и хозяйка на месте */
 function sjHomeZ(){if(typeof homeZ==='function')try{homeZ()}catch(e){}}
-function sjResume(){if(!S.sj)return;if(S.sj.st>0&&S.sj.st<7){sjWp();sub(sjGoal(),6)}}
+function sjResume(){if(!S.sj)return;if(S.sj.tr===5.5)S.sj.tr=5;if(S.sj.st>0&&S.sj.st<7){sjWp();sub(sjGoal(),6)}else if(S.sj.tr!=null&&S.sj.tr<6)tarWp()}
 /* своя квартира куплена — аренда кончилась */
 function sjOwn(){if(!S.sj)return;S.sj.due=0;S.sj.own=1;gain('sj_flat','Своя квартира в Харькове');sub(SJ_NAME+': «Своя квартира! Поздравляю. Заходи на чай».',6)}
 /* ---------- «Альбом города» (шаг 3): каждая находка — страница альбома в сумке; каждые 5 находок — короткая сцена.
@@ -133,4 +184,4 @@ function sjAlbumShots(c,of){const h=P.position,y=TH(h.x,h.z),hd=[h.x,y+1.4,h.z];
  return[{p0:at(a0,7,3),p1:at(a0+.9,6,2.4),l0:hd,d:4,s:'Альбом города: '+c+' из '+of+' страниц.'},{p0:at(a0+.9,6,2.4),p1:at(a0+1.7,5,2),l0:hd,d:3.5,s:c>=of?'Альбом собран целиком.':'Город понемногу становится своим.'}]}
 addEventListener('kh:egg',e=>{const d=e.detail||{};const t=SJ_ALB[d.k];setTimeout(()=>sub('Новая страница «Альбома города»: '+d.n+'. Альбом — в сумке.',6),1800);
  if(d.c&&d.c%5===0&&!inCar&&!CUT.on&&!(typeof APT!=='undefined'&&APT.on)&&!(typeof MET!=='undefined'&&MET.on))setTimeout(()=>{if(!CUT.on&&!$('menu').classList.contains('on'))cutPlay(sjAlbumShots(d.c,d.of||15),()=>{gain('alb'+d.c,'Альбом города: '+d.c+' страниц')})},2600)});
-window.__sj={SJ,CUT,SJ_ALB,play:(s,d)=>cutPlay(s,d),end:()=>cutEnd(true),rep:(v,w)=>sjRep(v,w),next:()=>sjNext(),begin:()=>sjBegin(),talk:()=>sjTalk(),shop:()=>sjShop(),parcel:()=>sjParcel(),lock:()=>sjQuestLock(),note:()=>sjNote(),album:()=>sjAlbum(),albumMenu:()=>sjAlbumMenu(),tick:dt=>{SJ.t=1;sjTick(dt||.3)},S:()=>S};
+window.__sj={SJ,CUT,SJ_ALB,play:(s,d)=>cutPlay(s,d),end:()=>cutEnd(true),rep:(v,w)=>sjRep(v,w),next:()=>sjNext(),begin:()=>sjBegin(),talk:()=>sjTalk(),shop:()=>sjShop(),parcel:()=>sjParcel(),lock:()=>sjQuestLock(),note:()=>sjNote(),album:()=>sjAlbum(),albumMenu:()=>sjAlbumMenu(),tick:dt=>{SJ.t=1;sjTick(dt||.3)},tarSpot:()=>tarSpot(),tarTalk:()=>tarTalk(),S:()=>S};
