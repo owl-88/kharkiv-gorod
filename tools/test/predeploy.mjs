@@ -64,7 +64,7 @@ import { checkPauseMenu } from './pause-menu.lib.mjs';
 import { checkSumka } from './sumka.lib.mjs';
 import { checkSohr } from './sohr.lib.mjs';
 import { checkZabory } from './zabory.lib.mjs';
-import { checkPamyat } from './pamyat.lib.mjs';
+import { checkPamyat, texCount } from './pamyat.lib.mjs';
 import { checkKvadraty } from './pamyat-kvadraty.lib.mjs';
 import { checkOsmBudynky } from './osm-budynky.mjs';
 
@@ -199,6 +199,7 @@ if (!checks.code_errors) {
       } else {
         if (g) { await g.browser.close(); g = null; }
         g = await openGame(url, { query: '?check&nofree&noao', viewport: vp, userAgent: ua, isMobile: !!ua });
+        if (dev === 'телефон') await texCount(g.page); /* до begin(): лічильник mem_long бачить і фасади, намальовані наперед під час stream_seams */
         await g.page.evaluate(() => { document.querySelectorAll('[data-lp]').forEach(e => e.remove()); begin(null, 'derzh'); __q.set('high'); });
       }
       await g.page.waitForFunction('!window.__C3||!__C3.on||__C3.ready&&__C3.all!==false', null, { timeout: 120000, polling: 1000 }).catch(() => {});
