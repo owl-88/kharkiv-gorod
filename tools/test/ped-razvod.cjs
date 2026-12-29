@@ -16,4 +16,8 @@ function still(dt,wall,dz){const ctx={Math,PEDS:[{g:{visible:true,position:{x:0,
 const m1=run(false);t(m1>=.38,'назустріч: мінімум '+m1.toFixed(2)+' м (треба ≥ 0,38)');
 const m2=run();
 for(const dt of [.016,.1]){const d=still(dt,false,.1);t(d>=.38,'стоячі (кадр '+dt+' с): '+d.toFixed(2)+' м');const w=still(dt,true,.1);t(w>=.38,'стоячі біля стіни (кадр '+dt+' с): '+w.toFixed(2)+' м')}
+/* притиснуті до стіни (обидва ближче 0,2 м до неї, вздовж стіни 0,3 м один від одного): будь-який зсув лишав їх «у стіні» за blocked(…, .2) — і пара стояла 0,34 м (ped_overlap, вхід метро «Держпром», 30.12) */
+function hug(dt){const ctx={Math,PEDS:[{g:{visible:true,position:{x:0,z:.1}},v:0,wait:1},{g:{visible:true,position:{x:.3,z:.1}},v:0,wait:1}],PATHG:{list:[]},pedHalfW:()=>1,blocked:(x,z,r)=>z<(r||0)};
+ vm.createContext(ctx);vm.runInContext(fn,ctx);ctx.pedSeparate(dt);const[q,r]=ctx.PEDS;return Math.hypot(q.g.position.x-r.g.position.x,q.g.position.z-r.g.position.z)}
+for(const dt of [.016,.1]){const h=hug(dt);t(h>=.38,'притиснуті до стіни (кадр '+dt+' с): '+h.toFixed(2)+' м')}
 console.log(fail?`ped-razvod: ok ${ok}, fail ${fail}`:`ped-razvod: OK (назустріч ${m1.toFixed(2)} м, стоячі й біля стіни — від 0,38 м за один кадр)`);process.exit(fail?1:0);

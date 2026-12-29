@@ -17,12 +17,17 @@ const IPH = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/
 const found = []; const bad = why => { found.push(why); console.log('  ✗ ' + why); }; let code = 0;
 const Q = '?nostream&nofree&noao';
 try {
-  const g = await openGame(url, { query: Q, viewport: mob ? { width: 390, height: 844 } : { width: 1000, height: 700 }, userAgent: mob ? IPH : null, isMobile: mob });
+  /* lowMem (29.12): уся карта одразу (?nostream) після злиття камери, Сумської, сюжету й метро перевищувала пам'ять тестового Chrome при перезавантаженні в спрощеній графіці (Target crashed); як у «перевірках» predeploy */
+  const g = await openGame(url, { query: Q, viewport: mob ? { width: 390, height: 844 } : { width: 1000, height: 700 }, userAgent: mob ? IPH : null, isMobile: mob, lowMem: true });
   const pg = g.page; const sleep = ms => pg.waitForTimeout(ms);
   const menuBtns = () => pg.evaluate(() => [...document.querySelectorAll('#box button')].map(b => b.textContent.trim()));
   const click = t => pg.evaluate(t => { const b = [...document.querySelectorAll('#box button')].find(b => b.textContent.trim().startsWith(t)); if (!b) return false; b.click(); return true }, t);
   /* игра сама может перезагрузить страницу (goLite в 00-core.js: сбой WebGL в тестовом Chrome → упрощённая графика и reload) — тогда page.reload падает с ERR_ABORTED; это не баг сохранения, ждём загрузку дальше (ship.sh 28.12) */
-  const reload = async () => { try { await pg.reload({ timeout: 600000 }); } catch (e) { if (!/ERR_ABORTED|detached|interrupted/i.test(String(e && e.message))) throw e; console.log('  (страница перезагрузилась сама — ждём загрузку)'); await pg.waitForLoadState('load', { timeout: 600000 }).catch(() => {}); } await pg.waitForFunction("window.__game&&document.querySelector('#box button')", null, { timeout: 600000, polling: 1000 }); };
+  /* перезавантаження з тим самим бережінням пам'яті, що й перше відкриття (lowMem): прибирання сміття під час завантаження і без кадрів, доки місто будується.
+     Без цього (30.12) пам'ять тестового Chrome росла з кожним перезавантаженням (тимчасові масиви ?nostream + відеопам'ять) — «Target crashed» на 2–4-му перезавантаженні */
+  const cdp = await pg.context().newCDPSession(pg);
+  const reload = async () => { let busy = false; const gcT = setInterval(() => { if (busy) return; busy = true; cdp.send('HeapProfiler.collectGarbage').catch(() => {}).finally(() => { busy = false; }); }, 2000); try { await reload0(); await cdp.send('HeapProfiler.collectGarbage').catch(() => {}); } finally { clearInterval(gcT); } await pg.evaluate(() => { window.__holdRender = false; }); };
+  const reload0 = async () => { try { await pg.reload({ timeout: 600000 }); } catch (e) { if (!/ERR_ABORTED|detached|interrupted/i.test(String(e && e.message))) throw e; console.log('  (страница перезагрузилась сама — ждём загрузку)'); await pg.waitForLoadState('load', { timeout: 600000 }).catch(() => {}); } await pg.waitForFunction("window.__game&&document.querySelector('#box button')", null, { timeout: 600000, polling: 1000 }); };
   try {
     // A. чистый браузер: «Продолжить» нет, новая игра без лишнего вопроса
     let b = await menuBtns(); if (b.some(t => t.startsWith('Продолжить'))) bad('в чистом браузере есть «Продолжить»: ' + b.join(' | '));

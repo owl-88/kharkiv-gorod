@@ -99,7 +99,7 @@ function bagItemMenu(n){const I=bagInfo(n),b=bagS(),L=[];if(!bagHas(n)){bagMenu2
  if(I.k==='food')L.push([(I.h==='cup'||I.h==='bottle'||I.h==='flask')?'Выпить':'Съесть',()=>bagEatBag(n),I.homeOnly&&!APT.on,I.homeOnly&&!APT.on?'дома':'']);
  if(I.k==='wear')L.push(['Надеть',()=>bagWear(n)]);
  if(I.g==='pb')L.push(['Зарядить телефон',()=>{if(b.pb<5){sub('Павербанк разряжен — зарядится дома.');return}const need=Math.min(100-b.ph,b.pb*1.2);b.ph+=need;b.pb-=need/1.2;sub('Телефон заряжен: '+Math.round(b.ph)+'%. Павербанк: '+Math.round(b.pb)+'%.');save()},b.ph>=99,Math.round(b.ph)+'%']);
- if(I.g==='map')L.push(['Посмотреть карту',()=>{openMap()},false,'находки отмечены']);
+ if(I.g==='map')L.push(['Посмотреть карту',()=>{openMap('city')},false,'находки отмечены']);
  if(I.g==='music')L.push([BAG.music?'Снять наушники':'Надеть наушники',()=>{bagMusic(!BAG.music)}]);
  const p=bagPed();if(p&&I.k!=='trash'&&I.k!=='wear'&&I.g==null)L.push(['Подарить',()=>bagGift(p,n),false,'человеку рядом']);
  if(bagUrn())L.push(['Выбросить в урну',()=>bagTrash(false,n)]);

@@ -109,7 +109,7 @@ const MCLIP=window.__MCLIP={n:0};function drapeGeo(g,maxL){if(!HG)return[g];cons
  const res=[];for(const ts of cells.values()){const nv=ts.length*3;const pos=new Float32Array(nv*3),uv=new Float32Array(nv*2);let v=0;for(const t of ts)for(let k=0;k<3;k++,v++){const b=t*15+k*5;const x=out[b],z=out[b+2];pos[v*3]=x;pos[v*3+1]=out[b+1]+TH(x,z);pos[v*3+2]=z;uv[v*2]=out[b+3];uv[v*2+1]=out[b+4]}
   const ng=new THREE.BufferGeometry();ng.setAttribute('position',new THREE.BufferAttribute(pos,3));ng.setAttribute('uv',new THREE.BufferAttribute(uv,2));ng.computeVertexNormals();const nr=ng.attributes.normal.array;for(let i=1;i<nr.length;i+=3)if(nr[i]<0){nr[i-1]*=-1;nr[i]*=-1;nr[i+1]*=-1}ng.computeBoundingSphere();res.push(ng)}
  return res}
-function extrude0(pts,y0,y1,mats){const s=new THREE.Shape(pts.map(([x,z])=>new THREE.Vector2(x,-z)));const g=new THREE.ExtrudeGeometry(s,{depth:y1-y0,bevelEnabled:false,UVGenerator:UVG});g.rotateX(-Math.PI/2);g.translate(0,y0,0);
+function extrude0(pts,y0,y1,mats){const s=new THREE.Shape(pts.map(([x,z])=>new THREE.Vector2(x,-z)));const wg=Array.isArray(mats)&&mats[1]&&mats[1].userData&&mats[1].userData.wg;UVW=wg?uvwFor(pts,wg):null;let g;try{g=new THREE.ExtrudeGeometry(s,{depth:y1-y0,bevelEnabled:false,UVGenerator:UVG})}finally{UVW=null}g.rotateX(-Math.PI/2);g.translate(0,y0,0);
  const m=new THREE.Mesh(g,mats);m.castShadow=m.receiveShadow=true;scene.add(m);return m}
 
 // ---------- коллизии ----------
@@ -117,6 +117,12 @@ const POLYS=[],GRID=new Map(),CS=40;
 const gk=(i,j)=>i*10007+j;
 function addPoly(p,h,name){let x1=1e9,z1=1e9,x2=-1e9,z2=-1e9;for(const[x,z]of p){x1=Math.min(x1,x);x2=Math.max(x2,x);z1=Math.min(z1,z);z2=Math.max(z2,z)}const o={p,x1,x2,z1,z2,h,name};POLYS.push(o);
  for(let i=Math.floor(x1/CS);i<=Math.floor(x2/CS);i++)for(let j=Math.floor(z1/CS);j<=Math.floor(z2/CS);j++){const k=gk(i,j);if(!GRID.has(k))GRID.set(k,[]);GRID.get(k).push(o)}return o}
+/* чаші фонтанів і басейни (04-build): окрема сітка 20 м, щоб перехожі за кадр швидко бачили, чи не стали в чашу (29.12) */
+const BOWLG=new Map();function bowlReg(o){o.bowl=1;for(let i=Math.floor(o.x1/20);i<=Math.floor(o.x2/20);i++)for(let j=Math.floor(o.z1/20);j<=Math.floor(o.z2/20);j++){const k=gk(i,j);if(!BOWLG.has(k))BOWLG.set(k,[]);BOWLG.get(k).push(o)}return o}
+function bowlAt(x,z,r){const c=BOWLG.get(gk(Math.floor(x/20),Math.floor(z/20)));if(!c)return null;for(const o of c){if(x<o.x1-r||x>o.x2+r||z<o.z1-r||z>o.z2+r)continue;if(pip(x,z,o.p))return o;for(let i=0,j=o.p.length-1;i<o.p.length;j=i++)if(segD(x,z,o.p[j][0],o.p[j][1],o.p[i][0],o.p[i][1])[0]<r)return o}return null}
+/* контур, розсунутий на d метрів назовні (d<0 — усередину): вершини зсуваються по бісектрисі, напрям «назовні» — за знаком площі (29.12, чаші фонтанів) */
+function growP(p,d){let A=0;for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length];A+=a[0]*b[1]-b[0]*a[1]}const sg=A>0?-1:1;
+ return p.map((q,i)=>{const a0=p[(i+p.length-1)%p.length],b0=p[(i+1)%p.length];let ex=0,ez=0;for(const[u,v]of[[a0,q],[q,b0]]){const l=Math.hypot(v[0]-u[0],v[1]-u[1])||1;ex+=-(v[1]-u[1])/l;ez+=(v[0]-u[0])/l}const l=Math.hypot(ex,ez)||1;return[q[0]+ex/l*sg*d,q[1]+ez/l*sg*d]})}
 function pip(x,z,p){let c=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const[xi,zi]=p[i],[xj,zj]=p[j];if((zi>z)!==(zj>z)&&x<(xj-xi)*(z-zi)/(zj-zi)+xi)c=!c}return c}
 function segD(x,z,ax,az,bx,bz){const dx=bx-ax,dz=bz-az;const t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1)));const px=ax+dx*t,pz=az+dz*t;return[Math.hypot(x-px,z-pz),px,pz]}
 const ARCHS=[];function inArch(x,z){for(const a of ARCHS){if(x<a.x1||x>a.x2||z<a.z1||z>a.z2)continue;const[d]=segD(x,z,a.a[0],a.a[1],a.b[0],a.b[1]);if(d<a.w/2)return true}return false}
