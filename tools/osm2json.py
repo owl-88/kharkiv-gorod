@@ -52,12 +52,19 @@ for wid,(refs,t) in W.items():
 for rel in r.findall('relation'):
     t=T(rel)
     if 'building' not in t: continue
-    for m in rel.findall('member'):
-        if m.get('type')=='way' and m.get('role')=='outer' and m.get('ref') in W:
-            refs=W[m.get('ref')][0]
-            if refs and refs[0]==refs[-1]:
-                c=coords(refs[:-1]); 
-                if len(c)>=3: blds.append(bld(c,t))
+    # зовнішній контур може бути складений з кількох ліній (вулиця Григорія Сковороди, 5 — до 28.12 таких 8 будинків не потрапляли на карту, tools/multipoly.py)
+    outs=[m.get('ref') for m in rel.findall('member') if m.get('type')=='way' and m.get('role')=='outer' and m.get('ref') in W]
+    segs=[list(W[o][0]) for o in outs]
+    while segs:
+        cur=segs.pop(0)
+        while cur[0]!=cur[-1]:
+            for i,sg in enumerate(segs):
+                if sg[0]==cur[-1]: cur+=sg[1:];segs.pop(i);break
+                if sg[-1]==cur[-1]: cur+=sg[::-1][1:];segs.pop(i);break
+            else: break
+        if len(cur)>3 and cur[0]==cur[-1]:
+            c=coords(cur[:-1])
+            if len(c)>=3: blds.append(bld(c,t))
 # drop outlines that contain parts
 def area(p): return abs(sum(p[i][0]*p[i-1][1]-p[i-1][0]*p[i][1] for i in range(len(p))))/2
 pc=[(cent(p['p']),area(p['p'])) for p in parts]

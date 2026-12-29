@@ -9,7 +9,17 @@ function freeStatic(force){if(!force&&/[?&]nofree/.test(location.search))return;
   const ms=Array.isArray(o.material)?o.material:[o.material];for(const m of ms)if(m)for(const k of['map','normalMap','emissiveMap','alphaMap']){const t=m[k];if(!t||dt.has(t)||seenT.has(t)||!t.isCanvasTexture)continue;seenT.add(t);t.onUpdate=function(){const im=this.image;if(im&&im.width)this.image={width:im.width,height:im.height}};nT++}});
  /* один кадр без відсікання — усе статичне вивантажується на GPU, і копії в JS звільняються одразу, а не під час гри */if(MOB||LITE){/* телефон: вивантаження на GPU порціями по 2000 об'єктів за кадр — без пікового стрибка пам'яті */const L2=[];scene.traverse(o=>{if(o.isMesh&&o.frustumCulled&&o.visible)L2.push(o)});window.__UPQ=L2}
  if(!MOB&&!LITE)try{const fc=[];scene.traverse(o=>{if(o.isMesh&&o.frustumCulled&&o.visible){fc.push(o);o.frustumCulled=false}});R.render(scene,cam);for(const o of fc)o.frustumCulled=true}catch(e){console.warn(e)}/* на телефоні без пікового кадру — копії звільняються поступово, коли об'єкти потрапляють у кадр */
- window.__freed=[nG,nT]}window.__free=()=>freeStatic(true);
+ FREEK.on=true;FREEK.dg=dg;FREEK.dt=dt;window.__freed=[nG,nT]}window.__free=()=>freeStatic(true);
+/* квадрати, побудовані на ходу (tileBuild), — так само, як freeStatic для статичного міста (28.12, owl: «почему-то перезагружается игра», телефон біля «Нікольського»):
+   до виправлення кожен підвантажений квадрат тримав у JS другу копію всіх вершин (~10 МБ на квадрат, 110 МБ біля «Нікольського») і полотна фасадів, уже вивантажені на відеокарту, —
+   iPhone вивантажував вкладку. Копії звільняються, щойно потрапили на відеокарту; лишаються каркасні/лінійні, скіни, деталі біля входів у метро (camMeshHit) і спільні заготовки (BOX, CYL — створені до квадрата, id ≤ g0). Автотест mem_tiles */
+const FREEK={on:false,dg:null,dt:null};
+function freeTile(objs,g0){if(!FREEK.on||!objs)return 0;const drop=function(){this.array=null},mp=D.pts.filter(p=>p.t==='metro'),sp=new THREE.Sphere();let n=0;
+ for(const r of objs)r.traverse(o=>{if(!o.isMesh||o.isSkinnedMesh)return;const g=o.geometry,ms=Array.isArray(o.material)?o.material:[o.material];
+  if(g&&g.id>g0&&g.attributes.position&&!FREEK.dg.has(g)&&!g.userData.frk&&!ms.some(m=>m&&m.wireframe)){if(!g.boundingSphere)g.computeBoundingSphere();if(!g.boundingBox)g.computeBoundingBox();o.updateMatrixWorld(true);sp.copy(g.boundingSphere).applyMatrix4(o.matrixWorld);
+   if(!(sp.radius<=25&&mp.some(p=>Math.hypot(sp.center.x-p.x,sp.center.z-p.z)<sp.radius+14))){g.userData.frk=1;for(const k in g.attributes){const at=g.attributes[k];if(!at.isInterleavedBufferAttribute)at.onUpload(drop)}if(g.index)g.index.onUpload(drop);n++}}
+  for(const m of ms)if(m)for(const k of['map','normalMap','emissiveMap','alphaMap']){const t=m[k];if(!t||!t.isCanvasTexture||t.onUpdate||FREEK.dt.has(t))continue;t.onUpdate=function(){const im=this.image;if(im&&im.width)this.image={width:im.width,height:im.height}}}});
+ return n}
 /* об'ємні деталі звичайних класичних будинків (замість пласких коробок): двоступінчастий карниз, міжповерховий поясок над першим поверхом, цоколь; одна спільна геометрія з вершинними кольорами */
 /* рельєф фасадів у двох буферах (облегчение «Тормозов», 26.12): ORN — грубе, видно завжди (профіль карниза, поясок, цоколь); ORNF — дрібне (модульйони, підвіконня, лиштви, сандрики, рами вітрин), у квадраті видно лише зблизька (FINE_R) — здалеку воно менше пікселя, а давало ~0,5 млн трикутників біля «Держпрому» */
 const ORN={pos:[],col:[]},ORNF={pos:[],col:[]};function ornRing(p,y0,h,low,base,dyA,up){let ar=0;for(let i=0;i<p.length;i++){const q=p[i],n=p[(i+1)%p.length];ar+=q[0]*n[1]-n[0]*q[1]}const sg=ar>0?-1:1;const N=p.length;
@@ -75,7 +85,7 @@ function ornFlush(){window.__ornT=(ORN.pos.length+ORNF.pos.length)/9;for(const B
 /* ===== квадрати міста: звичайні будинки будуються лише поблизу гравця (≈200 м квадрати), далекі — прибираються з пам'яті ===== */
 const ROOFMAT=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});const STREAMB=!/[?&]nostream/.test(location.search),TILE=200,TLQ=new Map();let TL_R=MOB||LITE?330:600;/* дрібний рельєф квадрата (ORNF) — лише до FINE_R від центру квадрата (+30 м, щоб не блимало на межі) */const FINE_R=MOB||LITE?190:260;window.__fineR=FINE_R;
 function tileAdd(x,z,fn){const k=Math.floor(x/TILE)+','+Math.floor(z/TILE);let t=TLQ.get(k);if(!t){t={k,cx:(Math.floor(x/TILE)+.5)*TILE,cz:(Math.floor(z/TILE)+.5)*TILE,fns:[],objs:null};TLQ.set(k,t)}t.fns.push(fn)}
-function tileBuild(t,sync){const _t0=performance.now();if(!t.bs)t.bs={i:0,RX:{pos:[],col:[]},parts:[],ms:0,sl:0};const S=t.bs,RX=S.RX,n0=scene.children.length,sv=EXB,BU=sync?1e9:TL_BUD;
+function tileBuild(t,sync){const _t0=performance.now();if(!t.bs)t.bs={i:0,RX:{pos:[],col:[]},parts:[],ms:0,sl:0,g0:new THREE.BufferGeometry().id};const S=t.bs,RX=S.RX,n0=scene.children.length,sv=EXB,BU=sync?1e9:TL_BUD;
  /* квадрат будується порціями по TL_BUD мс за кадр (раніше — увесь за один кадр: 60–500 мс, ривок на ходу); поки не добудований, його частини сховані, а замість них видно спрощені коробки квадрата (t.lm) — шва немає. Квадрати 26.12 */
  let ov=0,i0=S.i;while(S.i<t.fns.length){/* один замір часу на крок: раніше перевірка «порцію вичерпано» (після будинку) і лічильник ov (перед наступним) читали годинник окремо — на телефоні (бюджет 6 мс = поріг ov) будинок, що закінчився на 5,99 мс, давав ov на 6,01 і квадрат вважався «за один кадр» (27.12) */const el=performance.now()-_t0;if(!sync&&S.i>i0&&el>BU)break;if(!sync&&el>6)ov++;t.fns[S.i](RX);S.i++}EXB=sv;
  const done=S.i>=t.fns.length;
@@ -83,7 +93,7 @@ function tileBuild(t,sync){const _t0=performance.now();if(!t.bs)t.bs={i:0,RX:{po
  ornFlush();/* дахи й прикраси — своїм мешем за кожну порцію: один великий меш на весь квадрат будувався до 0,4 с за кадр */const nw=scene.children.slice(n0);if(!done)for(const o of nw){o.userData._v=o.visible;o.visible=false}for(const o of nw)S.parts.push(o);
  const dt=performance.now()-_t0;S.ms+=dt;S.sl++;if(ov)TLS.one.push([t.k,Math.round(dt),S.i-i0]);/* будинок почато, коли порція кадру вже вичерпана — квадрат будується суцільним шматком (автотест stream_seams) */TLS.sl.push(dt);if(TLS.sl.length>2000)TLS.sl.shift();if(!done)return false;
  for(const o of S.parts)if(o.userData._v!==undefined){o.visible=o.userData._v;delete o.userData._v}
- t.objs=S.parts;delete t.bs;for(const o of t.objs)o.userData.tile=t.k;t.fine=t.objs.filter(o=>o.userData.fine);t.fv=true;if(t.lm)t.lm.visible=false;tileSup(t);TLS.ms.push(S.ms);TLS.n++;if(TLS.ms.length>400)TLS.ms.shift();return true}
+ t.objs=S.parts;delete t.bs;for(const o of t.objs)o.userData.tile=t.k;t.frk=freeTile(t.objs,S.g0);t.fine=t.objs.filter(o=>o.userData.fine);t.fv=true;if(t.lm)t.lm.visible=false;tileSup(t);TLS.ms.push(S.ms);TLS.n++;if(TLS.ms.length>400)TLS.ms.shift();return true}
 /* недобудований квадрат, від якого герой відійшов: прибрати зроблене, почати знову, коли повернеться */
 function tileAbort(t){const S=t.bs;if(!S)return;for(const o of S.parts){scene.remove(o);o.traverse(q=>{if(q.geometry&&q.geometry!==BOX)q.geometry.dispose()})}ORN.pos=[];ORN.col=[];ORNF.pos=[];ORNF.col=[];delete t.bs}
 const TL_BUD=+(new URLSearchParams(location.search).get("tlbud"))||(MOB||LITE?6:5);let TLB=null;
