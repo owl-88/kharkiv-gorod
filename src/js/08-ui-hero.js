@@ -1,4 +1,7 @@
 
+/* хто з «вільних» перехожих зникає за 45 с: лише випадкові (водій угнаного авто, пасажири таксі). Люди історії (хозяйка, Тарас — sj:1) стоять, поки потрібні:
+ раніше їх теж прибирало, а зона «Ганна Петрівна — ГОВОРИТЬ» лишалась без людини (owl 29.12 «Хозяйка пропала», «Тараса так и не нашел»). Автотест start.cjs */
+function freeGone(p){return!!p.free&&!p.sj}
 function heroMenu(done){if(document.pointerLockElement)document.exitPointerLock();for(const k in K)K[k]=0;$('menu').classList.add('on');
  const sw=(k,list)=>`<div class="hsw">${list.map((c,i)=>`<i data-k="${k}" data-v="${i}" class="${HERO[k]===i?'on':''}" style="background:#${c.toString(16).padStart(6,'0')}"></i>`).join('')}</div>`;
  const ch=(k)=>`<div class="hch">${HOPT[k].map(([v,t])=>`<b data-k="${k}" data-v="${v}" class="${String(HERO[k])===String(v)?'on':''}">${t}</b>`).join('')}</div>`;
@@ -395,7 +398,7 @@ function policeTick(dt){const tgt=inCar?inCar.g.position:P.position;let close=fa
  let np=0;for(const c of CARS){if(!c.patrol)continue;np++;if(S.wanted>0&&Math.hypot(c.g.position.x-tgt.x,c.g.position.z-tgt.z)<80){c.patrol=false;c.ai=false;c.cop=true}}
  if(!S.wanted&&np<3&&Math.random()<dt*.05)spawnTraffic(1,true);
  if(S.wanted===0){/* погоня скінчилась — поліцейські машини прибираємо (патруль підвезе spawnTraffic), щоб не накопичувались */for(let i=CARS.length-1;i>=0;i--){const c=CARS[i];if(c.cop&&c!==inCar){scene.remove(c.g);CARS.splice(i,1)}}}
- /* «вільні» пішоходи (водій угнаного авто, пасажири таксиста) — через 45 с, коли гравець відійшов, зникають */for(let i=PEDS.length-1;i>=0;i--){const p=PEDS[i];if(!p.free)continue;p.ft=(p.ft||0)+dt;if(p.ft>45&&Math.hypot(p.g.position.x-tgt.x,p.g.position.z-tgt.z)>40){scene.remove(p.g);PEDS.splice(i,1)}}
+ /* «вільні» пішоходи (водій угнаного авто, пасажири таксиста) — через 45 с, коли гравець відійшов, зникають */for(let i=PEDS.length-1;i>=0;i--){const p=PEDS[i];if(!freeGone(p))continue;p.ft=(p.ft||0)+dt;if(p.ft>45&&Math.hypot(p.g.position.x-tgt.x,p.g.position.z-tgt.z)>40){scene.remove(p.g);PEDS.splice(i,1)}}
  for(const c of CARS){if(!c.cop)continue;c.siren[0].visible=!!blink;c.siren[1].visible=!blink;if(S.wanted===0){c.g.visible=false;continue}c.g.visible=true;
   const dx=tgt.x-c.g.position.x,dz=tgt.z-c.g.position.z,d=Math.hypot(dx,dz);let want=Math.atan2(dx,dz);if(c.stuck>0){c.stuck-=dt;want+=c.side*1.2}
   let da=want-c.g.rotation.y;da=Math.atan2(Math.sin(da),Math.cos(da));c.g.rotation.y+=Math.max(-2.2*dt,Math.min(2.2*dt,da));c.sp=d>7?Math.min(22,c.sp+16*dt):Math.max(0,c.sp-30*dt);if(!moveCar(c,dt)){c.stuck=1.2;c.side=Math.random()<.5?-1:1;c.sp=-4}
