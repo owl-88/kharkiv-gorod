@@ -972,6 +972,32 @@
       info.crash_sound = { ac_state: A.state, runs: res, oscillators: nOsc };
     } finally { A.createOscillator = oc; }
   });
+  /* ===== 7г. Звук звичайних машин (owl 29.12: «Давай звук машин пересмотрим»; 07i-motor.js). Без браузера — node tools/test/car-sound.cjs.
+     Тут: голоси збудувались (ПК 4, телефон 2); свій бензиновий мотор — швидкість відтворення = оберти / 1000, на газі й обертах гучніший; Тесла — без бензинового мотора;
+     сів у припарковану — двері й стартер; потік біля героя: голосів не більше N, сума не більша за межу, позначки _mv лише на тих, що звучать, і жодного нового вузла звуку за 300 кадрів (без витоку). ===== */
+  step('car_sound', () => {
+    const T = window.__avzT; if (!T || !T.init()) { add('test_broken', { step: 'car_sound', error: 'немає __avzT або звук не збудувався' }); return; }
+    const A = window.__avz, mob = !!window.__MOB, res = {};
+    const idle = T.drive({ kind: 'cruze', rpm: 800, pin: 0, vx: 0 }), hi = T.drive({ kind: 'cruze', rpm: 3600, pin: 1, vx: 12, gear: 2 }), ev = T.drive({ kind: 'tesla', rpm: 800, pin: 1, vx: 10 }), dz = T.drive({ kind: 'sprinter', rpm: 1500, pin: .5, vx: 6, gear: 2 });
+    res.own = { idle, hi, ev, dz };
+    if (!idle || Math.abs(idle.rate - .8) > .03) add('car_sound', { why: `холості 800 об/хв: швидкість відтворення ${idle && idle.rate} ≠ 0,8` });
+    if (!hi || Math.abs(hi.rate - 3.6) > .03) add('car_sound', { why: `3600 об/хв: швидкість відтворення ${hi && hi.rate} ≠ 3,6` });
+    if (idle && hi && !(hi.eng > idle.eng * 1.5)) add('car_sound', { why: `на газі й 3600 об/хв мотор (${hi.eng}) не гучніший за холості (${idle.eng})` });
+    if (!idle || !(idle.eng > 0)) add('car_sound', { why: 'на холостих мотор мовчить' });
+    const sh = T.drive({ kind: 'cruze', rpm: 3000, pin: 1, vx: 12, gear: 3, shift: true }); res.own.shift = sh; if (hi && sh && !(sh.eng < hi.eng * .8)) add('car_sound', { why: `перемикання передачі без провалу газу (${sh.eng} проти ${hi.eng})` });
+    if (!ev || !ev.ev) add('car_sound', { why: 'у Теслі звучить бензиновий мотор' });
+    if (!dz || dz.kind !== 'diesel') add('car_sound', { why: `Sprinter не дизель: ${dz && dz.kind}` });
+    const en = T.enter({ kind: 'corolla' }); res.enter = en; if (en.starts !== 1 || en.doors < 1) add('car_sound', { why: `сів у припарковану: стартер ${en.starts}, двері ${en.doors}` });
+    const tr = T.traffic(300); res.traffic = { made: tr.made, max: tr.max, N: tr.N, sum: +tr.sum.toFixed(4), voiced: tr.voiced, flagged: tr.flagged, voices: tr.voices };
+    if (tr.N !== (mob ? 2 : 4)) add('car_sound', { why: `голосів потоку ${tr.N}, а треба ${mob ? 2 : 4}` });
+    if (tr.max > tr.N) add('car_sound', { why: `одночасно звучить ${tr.max} машин > ${tr.N}` });
+    if (tr.sum > .1105) add('car_sound', { why: `сума потоку ${tr.sum.toFixed(3)} > 0,11 (каша)` });
+    if (tr.flagged !== tr.voiced) add('car_sound', { why: `позначок _mv ${tr.flagged}, а голосів ${tr.voiced} — гул вулиці рахує не ті машини` });
+    if (tr.made > 0) add('car_sound', { why: `за 300 кадрів потоку створено ${tr.made} вузлів звуку — витік` });
+    if (!(tr.voiced > 0)) add('car_sound', { why: 'біля героя жодна машина не звучить окремо', near: G.CARS.filter(c => c.g.visible && Math.hypot(c.g.position.x - G.P.position.x, c.g.position.z - G.P.position.z) < 130).length });
+    for (const v of A.vo) { if (v.car) v.car._mv = 0; v.car = null; }
+    info.car_sound = res;
+  });
   /* ===== 6а. Маршрути перехожих не йдуть проїжджою частиною: бруківка дороги (OSM area:highway, surface=sett), смуги доріг і (для тротуарів, які гра будує сама) парковки.
      Переходи (точки OSM crossing) не рахуємо. Користувач 20.12: «нпс идут прямо по дороге, это дорога и парковочные места вдоль дороги» ===== */
   step('ped_on_road', () => { const PG = __PATHG, cells = new Map(); let len = 0;
@@ -1638,7 +1664,8 @@
         for (const c of AI) aiCar(c, .05); for (const c of TR) { try { __tramTick(c, .05); } catch (e) {} }
         for (const c of AI) { const w = RG.list[c.w]; if (!w) continue; const x = c.g.position.x, z = c.g.position.z, th = c.g.rotation.y, fx = Math.sin(th), fz = Math.cos(th), v = c.sp || 0;
           if (w.o && c.d < 0) put('проти руху односторонньою', c, { x: r1(x), z: r1(z) });
-          { const q = v < .3 && (c.bv == null ? v : c.bv) < .3 && k > 100 ? onZeb(c) /* c.bv — справжня швидкість кузова: на крутому повороті смуга стоїть, а кузов їде дугою */ : null; const why = c.lb ? (Array.isArray(c.lb) ? c.lb[0] : c.lb.kind ? 'машина попереду' : c.lb) : c.sd >= 0 ? 'світлофор' : 'нічого'; if (run(zT, c, !q, 3, null)) { if (why === 'body') zJam.add(c); else put('стоїть на «зебрі» понад 3 с', c, { x: r1(x), z: r1(z), why, kind: c.kind }); } }
+          { const q = v < .3 && (c.bv == null ? v : c.bv) < .3 && k > 100 ? onZeb(c) /* c.bv — справжня швидкість кузова: на крутому повороті смуга стоїть, а кузов їде дугою */ : null; const why = c.lb ? (Array.isArray(c.lb) ? c.lb[0] : c.lb.kind ? 'машина попереду' : c.lb) : c.sd >= 0 ? 'світлофор' : 'нічого'; if (run(zT, c, !q, 3, null)) { if (why === 'body') zJam.add(c); else { const o = Array.isArray(c.lb) ? c.lb[1] : (c.lb && c.lb.kind ? c.lb : null), ow = o && o.g ? Array.isArray(o.lb) ? o.lb[0] : o.lb && o.lb.kind ? 'машина попереду' : o.lb || (o.sd >= 0 ? 'світлофор' : 'нічого') : null; /* хто тримає машину на «зебрі» і чому стоїть він сам (щоб розібрати причину без повтору прогону) */
+              put('стоїть на «зебрі» понад 3 с', c, { x: r1(x), z: r1(z), why, kind: c.kind, zc: c.zc != null ? 1 : 0, by: o && o.g ? { kind: o.kind, x: r1(o.g.position.x), z: r1(o.g.position.z), v: r1(o.sp || 0), why: ow, hd: r1(Math.sin(o.g.rotation.y) * fx + Math.cos(o.g.rotation.y) * fz), d: r1(Math.hypot(o.g.position.x - x, o.g.position.z - z)) } : null }); } } }
           const a = w.p[c.i], b = w.p[c.i + c.d]; if (a && b) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, lat = (x - a[0]) * (-uz) + (z - a[1]) * ux, s = (x - a[0]) * ux + (z - a[1]) * uz;
             if (run(wT, c, !(k > 100 && v > 2 && !w.o && s > 14 && s < L - 14 && lat < .3), 2, null)) put('їде зустрічною половиною вулиці', c, { x: r1(x), z: r1(z), lat: r1(lat), road: w.t });
             const lim = (SPDc[w.t] || 8) * 1.25; if (run(sT, c, !(v > lim), 1, null)) put('перевищує швидкість вулиці', c, { x: r1(x), z: r1(z), v: r1(v), limit: r1(lim / 1.25), road: w.t }); }
@@ -1661,11 +1688,12 @@
             let pm = pass.get(c); if (!pm) pass.set(c, pm = new Map()); const pa = pm.get(q); pm.set(q, al); /* окремо для кожної машини: uid у машин заводиться лише в заторі */ if (pa != null && pa * al <= 0 && pa !== al && Math.abs(pa) < 1.5 && Math.abs(al) < 1.5 && Math.abs(fx * q.uz - fz * q.ux) > .45) put('проїхала «зеброю» повз людину на ній', c, { x: r1(q.x), z: r1(q.z), what: c.kind, v: r1(c.sp), from_ped_m: r1(Math.abs(dx * q.ux + dz * q.uz)) }); } }
       }
       /* поодинокі випадки ще бувають (26.12, 4 прогони по 150 с, 153 машини): стала на «зебрі» 0–6 (здебільшого поперечна машина вже в перехресті), проїхала повз людину 0–1 (машина вже була на «зебрі», коли людина ступила). Знахідка — коли більше; червоне, швидкість, зустрічна, збита людина — жодного */
-      const LIM = { 'стоїть на «зебрі» понад 3 с': 6, 'проїхала «зеброю» повз людину на ній': 2 };
+      /* 29.12: причина знайдена й виправлена (aiCar: біля «зебри» перед зайнятим перехрестям стаємо перед нею, навіть різким гальмом; хто вже вирішив проїхати її, займає перехрестя для поперечних; за передньою, що гальмує чи стоїть у черзі, на «зебру» не заїжджаємо без місця за нею). Повний прогін: було 9 і 6, стало 0 — допуск 6 → 3 (окремий крок на свіжому потоці ще дає 0–2 поодиноких). У звіті для кожного випадку: zc (вирішила проїхати) і by — хто тримає. */
+      const LIM = { 'стоїть на «зебрі» понад 3 с': 3, 'проїхала «зеброю» повз людину на ній': 2 };
       const rep = {}; for (const k in bad) { rep[k] = bad[k].size; if (bad[k].size <= (LIM[k] || 0)) continue; let n = 0; for (const o of bad[k].values()) if (++n <= 6) add('car_rules', Object.assign({ case: k, n: bad[k].size, limit: LIM[k] || 0 }, o)); }
       /* затор, де кузов сусіда фізично не пускає (зустрічні на вузькій вулиці, перехресний затор), рахуємо окремо: це справа car_jam, але якщо таких на «зебрах» стає багато — теж знахідка (до 26.12 стояло 51) */
       if (zJam.size > 6) add('car_rules', { case: 'забагато машин застрягають у заторі на «зебрі»', n: zJam.size, limit: 6 });
-      info.car_rules = Object.assign({ cars: AI.length, zebras: ZEB.length, ped_on_zebra: put2.length, zebra_jam: zJam.size }, rep);
+      info.car_rules = Object.assign({ cars: AI.length, zebras: ZEB.length, ped_on_zebra: put2.length, zebra_jam: zJam.size }, rep, { zebra_items: [...((bad['стоїть на «зебрі» понад 3 с'] || new Map()).values())].slice(0, 12) });
     } finally {
       PV.forEach(o => { o.p.g.visible = o.v; o.p.g.position.x = o.x; o.p.g.position.z = o.z; o.p.g.rotation.y = o.r; o.p.down = o.down; o.p.inb = o.inb; }); P.position.x = keep[0]; P.position.z = keep[1];
       for (const k of sv) { Object.assign(k.c, { w: k.w, i: k.i, d: k.d, s: k.s, segL: k.segL, sp: k.sp, nx: k.nx, nxk: k.nxk, nx2: null, nx2k: null, zc: null, cw: null, kv: null, kw: 0, stun: 0, ign: 0, jt: 0 }); k.c.g.position.copy(k.p); k.c.g.rotation.y = k.r; }
