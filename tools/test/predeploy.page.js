@@ -649,7 +649,7 @@
     /* 29.12: пара «поруч» залежить від випадкової розстановки (8 нових будинків OSM зсунули її — пари не знайшлося). Тоді ставимо другого перехожого
        на 1,4 м від першого на тротуарі: перевіряємо саму розмову, а не везіння з розстановкою */
     if (!A && L.length >= 2) for (let i = 0; i < L.length && !A; i++) for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, x = L[i].g.position.x + Math.cos(a) * 1.4, z = L[i].g.position.z + Math.sin(a) * 1.4;
-      if (roadDist(x, z) > .8) { A = L[i]; B = L[i ? 0 : 1]; B.g.position.set(x, A.g.position.y, z); break; } }
+      if (roadDist(x, z) > .8) { A = L[i]; B = L[i ? 0 : 1]; B.g.position.set(x, A.g.position.y, z); A.rzFb = 1; break; } }
     if (!A) { add('test_broken', { step: 'rozmovy', error: 'немає двох перехожих поруч для перевірки розмови', peds: PEDS.length, vis: PEDS.filter(p => p.g.visible).length, cand: L.length }); return; }
     P.position.set(A.g.position.x + 6, P.position.y, A.g.position.z + 6);
     const tick = dt => { for (const p of PEDS) { if (p.free) continue; if (p.g.visible || p.down > 0) pedTick(p, dt); } pedSeparate(dt); f.rzTick(dt); };
@@ -661,7 +661,11 @@
     if (C.why !== 'договорили') bad('розмова не дійшла до кінця', Object.assign({ why_end: C.why || 'не закінчилась за 60 с', lines: C.i + '/' + C.L.length, s: r1(t) }, at));
     if (t > 45) bad('розмова довша 45 с', Object.assign({ s: r1(t) }, at)); if (far > 3) bad('співрозмовники стоять впритул або далеко', Object.assign({ frames: far }, at));
     if (face > 3) bad('співрозмовники не повернуті одне до одного', Object.assign({ frames: face }, at)); if (gest > 3) bad('жестикулює не той, хто говорить', Object.assign({ frames: gest }, at));
-    const a0 = [A.g.position.x, A.g.position.z]; for (let k = 0; k < 80; k++) tick(.1); if (Math.hypot(A.g.position.x - a0[0], A.g.position.z - a0[1]) < .8 && A.g.visible && !A.rz && !(A.down > 0) && !(A.wait > 0)) bad('після розмови не пішли далі', at);
+    /* 29.12: «пішли далі» — хоч один із двох відійшов на 0,8 м за 15 с. Один може мати власну причину стояти (чекає тролейбус на зупинці, 07h),
+       а зламана розмова тримає обох; раніше перевіряли лише A за 8 с — тест падав чи ні залежно від того, хто трапився в парі */
+    const a0 = [A.g.position.x, A.g.position.z], b0 = [B.g.position.x, B.g.position.z]; for (let k = 0; k < 150; k++) tick(.1);
+    const mA = Math.hypot(A.g.position.x - a0[0], A.g.position.z - a0[1]), mB = Math.hypot(B.g.position.x - b0[0], B.g.position.z - b0[1]), held = p => p.g.visible && !p.rz && !(p.down > 0) && !(p.wait > 0);
+    if (mA < .8 && mB < .8 && (held(A) || held(B))) bad('після розмови не пішли далі', Object.assign({ fb: !!A.rzFb, moved: r1(mA), bMoved: r1(mB), goal: !!A.goal }, at));
     /* тривога: двоє поруч не починають розмову, розмова обривається */
     /* ставимо A знову поруч з B: за 8 с ходьби A міг зайти за ріг (сховались), у дім чи ухилятись від машини, і розмова кінчалась не через тривогу (ship 24.12) */
     A.g.position.set(B.g.position.x + 1.1, A.g.position.y, B.g.position.z); A.g.visible = B.g.visible = true; A.inb = B.inb = 0; A.dg = B.dg = 0; A.faceP = B.faceP = 0;
