@@ -218,7 +218,7 @@ function trPaxInit(c){const T=c.tr;if(T.pax)return;const M=trModel(T.key),B=M.B,
  /* скільки людей уже їде: удень 35–75 % місць */const k=Math.round(B.seats.length*(.35+r()*.4));for(let i=0;i<Math.min(k,T.pax.length);i++)trSitDown(c,T.pax[i]);
  const ns=Math.round(r()*Math.min(3,T.pax.length-k));for(let i=0;i<ns;i++){const a=T.pax.find(a=>a.st==='off');if(a)trStandIn(c,a)}}
 function trFreeSeat(T){const fr=T.seat.filter(q=>!q.a);return fr.length?fr[Math.floor(T.r()*fr.length)]:null}
-function trSitDown(c,a){const T=c.tr,q=trFreeSeat(T);if(!q)return trStandIn(c,a);if(a.seat)a.seat.a=null;q.a=a;a.seat=q;const[x,y,z,ry]=q.s;a.g.position.set(x,y,z-(ry?-.06:.06));a.g.rotation.y=ry;trSitPose(a.g,true);a.g.userData.sp3=0;a.g.visible=true;a.st='seat'}
+function trSitDown(c,a){const T=c.tr,q=trFreeSeat(T);if(!q)return trStandIn(c,a);if(a.seat)a.seat.a=null;q.a=a;a.seat=q;const[x,y,z,ry]=q.s;a.g.userData.seatY=.495;a.g.position.set(x,y,z);/* середина сидіння; таз підганяє p3SitAlign (06z, 29.12) */a.g.rotation.y=ry;trSitPose(a.g,true);a.g.userData.sp3=0;a.g.visible=true;a.st='seat'}
 function trStandIn(c,a){const T=c.tr,B=trModel(T.key).B;const used=new Set(T.pax.filter(p=>p.st==='stand').map(p=>p.si));const L=B.stand.map((s,i)=>i).filter(i=>!used.has(i));if(!L.length){a.g.visible=false;a.st='off';return}
  const i=L[Math.floor(T.r()*L.length)],[x,y,z]=B.stand[i];if(a.seat){a.seat.a=null;a.seat=null}trSitPose(a.g,false);a.g.position.set(x,y,z);a.g.rotation.y=T.r()*Math.PI*2;a.g.userData.sp3=0;a.g.visible=true;a.st='stand';a.si=i}
 

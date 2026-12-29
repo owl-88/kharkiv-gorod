@@ -1,0 +1,109 @@
+// Начало истории и дом героя (owl 29.12, баги после выкладки сюжета):
+//   камера после звонка висела над майданом, герой «возле Бекетова» (свободная камера админки «Бог» оставалась включённой в новой игре);
+//   перечень мест в «Где начать»; адрес хозяйки по умолчанию и настоящий подъезд; хозяйка и Тарас пропадали (чистка «вольных» прохожих через 45 с);
+//   «Opti маркет: 5156 м» в подъезде; после 4 поручений 15 минут без цели; жетон «Альбома города» внутри фонтана.
+//   node tools/test/start.mjs [--repo .] [--mob]      Код выхода: 0 — всё в порядке; 1 — находки; 2 — браузер не запустился.
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { execFileSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
+import { serve, openGame } from './lib.mjs';
+const here = path.dirname(fileURLToPath(import.meta.url)), argv = process.argv.slice(2), arg = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
+const repo = path.resolve(arg('--repo', path.join(here, '../..'))), mob = argv.includes('--mob');
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'kh-start-'));
+fs.copyFileSync(path.join(repo, 'build.py'), path.join(tmp, 'build.py')); fs.mkdirSync(path.join(tmp, 'tools'));
+fs.copyFileSync(path.join(repo, 'tools/modules.py'), path.join(tmp, 'tools/modules.py')); fs.cpSync(path.join(repo, 'src'), path.join(tmp, 'src'), { recursive: true });
+execFileSync('python3', ['build.py'], { cwd: tmp, stdio: 'pipe' });
+const { srv, url } = await serve(repo, { '/index.html': path.join(tmp, 'index.html'), '/city.json': path.join(tmp, 'city.json') });
+const IPH = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
+const found = []; let ok = 0; const bad = why => { found.push(why); console.log('  ✗ ' + why); }; const good = why => { ok++; console.log('  ✓ ' + why); };
+const chk = (c, why, info) => c ? good(why) : bad(why + (info ? ' — ' + info : ''));
+const shots = arg('--shots', null);
+let code = 0, g;
+try {
+  g = await openGame(url, { query: '?nofree&noao', viewport: mob ? { width: 390, height: 844 } : { width: 1000, height: 700 }, userAgent: mob ? IPH : null, isMobile: mob });
+} catch (e) { console.log('браузер не запустился: ' + e.message); process.exit(2); }
+const pg = g.page; const W = ms => pg.waitForTimeout(ms);
+const until = (f, ms = 60000) => pg.waitForFunction(f, null, { timeout: ms, polling: 300 }).then(() => true, () => false);
+const btns = () => pg.evaluate(() => [...document.querySelectorAll('#box button')].map(b => b.textContent.trim()));
+try {
+  console.log('start.mjs (' + (mob ? 'телефон' : 'ПК') + ')');
+  // 1. «Где начать?»: без перечня мест, дом по умолчанию
+  const m = await pg.evaluate(() => { document.querySelectorAll('[data-lp]').forEach(e => e.remove()); __game.S.home = null; __start.step(); const h = __game.S.home; return { title: document.querySelector('#box h2').textContent, b: [...document.querySelectorAll('#box button')].map(b => b.childNodes[0].textContent.trim()), ad: h && h.ad, def: __start.HOME_DEF, dr: (__hl().find(q => q.ad === (h && h.ad)) || {}).dr } });
+  if (shots) await pg.screenshot({ path: path.join(shots, 'menu' + (mob ? '-mob' : '') + '.png') });
+  chk(/ГДЕ НАЧАТЬ/.test(m.title), 'после персонажа сразу «Где начать?» (без ввода адреса)', m.title);
+  chk(m.b.length === 4 && /История/.test(m.b[0]) && /Свободная игра/.test(m.b[1]), 'в «Где начать?» только история, свободная игра, сменить адрес, назад', m.b.join(' | '));
+  chk(!m.b.some(t => /Госпром|ХНАТОБ|Никольский|Бурсацкий|Каскад/.test(t)), 'перечня мест старта нет', m.b.join(' | '));
+  chk(m.ad === m.def, 'дом по умолчанию — ' + m.def, m.ad);
+  chk(m.dr === true, 'у дома по умолчанию двери там, где они нарисованы на фасаде');
+  // 2. новая игра с включённой свободной камерой админки
+  await pg.evaluate(() => { __pm.hero().name = 'Бог'; begin(null, 'derzh'); __adm.free = true; __adm.pp = [780, 540]; Object.assign(__adm.fp, { x: 150, y: 200, z: -300 }); });
+  await W(1500);
+  await pg.evaluate(() => { __game.S.home = null; __start.step(); begin(null, 'story'); });
+  await W(800);
+  const s0 = await pg.evaluate(() => { const P = __game.P, m = __game.Z.find(q => q.metro && /Держпром/.test(q.metro)); return { free: __adm.free, d: Math.hypot(P.position.x - m.x, P.position.z - m.z), cut: __sj.CUT.on } });
+  chk(!s0.free, 'новая игра выключает свободную камеру админки');
+  chk(s0.d < 12, 'история начинается у выхода метро «Держпром»', s0.d.toFixed(1) + ' м');
+  chk(s0.cut, 'кат-сцена «Прибытие» идёт');
+  /* у безголовому браузері сцена йде повільно — підганяємо час, доки не задзвонить хозяйка */
+  for (let i = 0; i < 80 && !(await pg.evaluate(() => !__sj.CUT.on && [...document.querySelectorAll('#box button')].some(b => /Иду/.test(b.textContent)))); i++) { await pg.evaluate(() => { if (__sj.CUT.on) __sj.CUT.t += 3 }); await W(700); }
+  const call = await pg.evaluate(() => { const b = [...document.querySelectorAll('#box button')].find(b => /Иду/.test(b.textContent)); if (b) b.click(); return !!b });
+  chk(call, 'после сцены звонит хозяйка, кнопка «Иду!»');
+  await until(() => !__sj.CUT.on && !document.getElementById('menu').classList.contains('on'), 20000);
+  await W(2500);
+  const c1 = await pg.evaluate(() => { const P = __game.P, c = __game.cam.position; return { d: Math.hypot(c.x - P.position.x, c.z - P.position.z), dy: c.y - P.position.y, pd: Math.hypot(P.position.x - 155, P.position.z + 280), dbg: JSON.stringify({ cut: __sj.CUT.on, i: __sj.CUT.i, fc: window.__fc, menu: document.getElementById('menu').className, h2: (document.querySelector('#box h2') || {}).textContent, c: [c.x, c.y, c.z].map(Math.round), p: [P.position.x, P.position.y, P.position.z].map(Math.round), free: __adm.free, st: __game.S.sj && __game.S.sj.st }) } });
+  chk(c1.d < 12 && c1.dy > 0 && c1.dy < 9, 'после звонка камера за героем, на обычной высоте', 'до героя ' + c1.d.toFixed(1) + ' м, выше на ' + c1.dy.toFixed(1) + ' м ' + c1.dbg);
+  chk(c1.pd < 15, 'герой после звонка там же, у «Держпрома»', c1.pd.toFixed(1) + ' м');
+  if (shots) await pg.screenshot({ path: path.join(shots, 'posle-zvonka' + (mob ? '-mob' : '') + '.png') });
+  // 3. подъезд дома: двери на фасаде, зона «Ваш дом» доступна, вход работает, метка в подъезде меряется от улицы
+  const d3 = await pg.evaluate(() => { const S = __game.S, h = S.home, G = __start.door(); const z = __game.Z.find(q => q.home); const DL = (window.__DOORL || []).filter(Boolean).map(d => Math.hypot(d.x - h.dx, d.z - h.dz)).sort((a, b) => a - b)[0];
+    let parts = 0, box = new THREE.Box3(); if (G) { G.traverse(o => { if (o.isMesh) parts++ }); box.setFromObject(G) }
+    return { G: !!(G && G.parent), parts, hgt: box.max.y - box.min.y, dDraw: DL, zd: z ? Math.hypot(z.x - h.dx, z.z - h.dz) : 99, zbl: z ? !!blocked(z.x, z.z, .3) : true, other: __game.Z.filter(q => q.door && Math.hypot(q.x - h.dx, q.z - h.dz) < 3).length } });
+  chk(d3.G && d3.parts >= 10 && d3.hgt > 2.3, 'у дома настоящий вход: дверь в раме, ручка, домофон, козырёк, лампа', JSON.stringify(d3));
+  chk(d3.dDraw < 1, 'вход дома совпадает с дверью на фасаде здания', d3.dDraw && d3.dDraw.toFixed(2) + ' м');
+  chk(d3.zd < 1.5 && !d3.zbl, 'к зоне «Ваш дом» можно подойти (не в стене)', JSON.stringify(d3));
+  chk(d3.other === 0, 'у своего входа нет второй зоны «Подъезд»');
+  if (shots) { await pg.evaluate(() => { if (__sj.CUT.on) __sj.end(); closeMenu(); const h = __game.S.home; __game.view(h.dx + h.nx * 5, h.dz + h.nz * 5, Math.atan2(h.nx, h.nz), .15) }); await W(2500); await pg.screenshot({ path: path.join(shots, 'podezd' + (mob ? '-mob' : '') + '.png') }); }
+  const d4 = await pg.evaluate(() => { const S = __game.S, h = S.home; __game.view(h.x, h.z); S.wp = { n: 'Тест', x: h.dx + 100, z: h.dz }; podEnter('in'); const inside = __start.met().on; return { inside, txt: document.getElementById('where').textContent } }).catch(e => ({ err: String(e) }));
+  await W(1200);
+  const d5 = await pg.evaluate(() => ({ on: __start.met().on, txt: document.getElementById('where').textContent, d: Math.round(__wpDist(__game.S.wp)) }));
+  chk(d5.on, 'E у подъезда — герой в подъезде', JSON.stringify(d4));
+  chk(d5.d > 90 && d5.d < 110, 'в подъезде расстояние до метки — от входа на улице', d5.d + ' м; ' + d5.txt);
+  await pg.evaluate(() => { const M = __start.met(); if (M.on) metExit(M.ret); __game.S.wp = null });
+  // 3б. магазин поручения: вывеска, двери, улица в цели (owl 29.12 «Оптимаркет? А как догадаться?»)
+  const e3 = await pg.evaluate(() => { const S = __game.S; S.sj.st = 3; sjWp(); const q = __sj.shop(), G = window.__shopDoor && __shopDoor(); let parts = 0; if (G) G.traverse(o => { if (o.isMesh) parts++ });
+    const all = __game.Z.filter(z => z.name && /^shop:(convenience|supermarket|bakery)$/.test(z.a || '')); const pick = all.filter(z => z.sg && !blocked(z.x, z.z, .3));
+    return { q: q && { n: q.name, sg: q.sg, bl: !!blocked(q.x, q.z, .3), ad: q.ad }, goal: sjGoal(), wp: S.wp && S.wp.n, door: !!(G && G.parent), parts, dd: G && q ? Math.hypot(G.position.x - q.wx, G.position.z - q.wz) : 99, all: all.length, pick: pick.length } });
+  chk(e3.q && e3.q.sg && !e3.q.bl, 'магазин поручения — с вывеской на стене и к нему можно подойти', JSON.stringify(e3.q));
+  chk(e3.door && e3.parts >= 8 && e3.dd < .2, 'у магазина поручения двери под вывеской', JSON.stringify({ door: e3.door, parts: e3.parts, dd: e3.dd }));
+  chk(e3.q && e3.goal.includes(e3.q.n) && (!e3.q.ad || e3.goal.includes(e3.q.ad)), 'в цели — название магазина и улица', e3.goal);
+  chk(e3.pick >= 3, 'по карте хватает продуктовых с вывеской и входом (' + e3.pick + ' из ' + e3.all + ')');
+  if (shots && e3.q) { await pg.evaluate(() => { if (__sj.CUT.on) __sj.end(); closeMenu(); const q = __sj.shop(); __game.view(q.wx + q.nx * 7, q.wz + q.nz * 7, Math.atan2(q.nx, q.nz), .1) }); await W(2500); await pg.screenshot({ path: path.join(shots, 'magazin' + (mob ? '-mob' : '') + '.png') }); }
+  // 4. хозяйка и Тарас не пропадают
+  await pg.evaluate(() => { const S = __game.S; S.sj.st = 4; });
+  await until(() => { if (__sj.CUT.on) __sj.end(); if (document.getElementById('menu').classList.contains('on')) closeMenu(); return !!__sj.SJ.npc });
+  const n1 = await pg.evaluate(() => { const SJ = __sj.SJ, P = __game.P; if (!SJ.npc) return { npc: false }; __game.view(SJ.npc.position.x + 80, SJ.npc.position.z); const pd = __game.PEDS.find(p => p.g === SJ.npc); if (pd) pd.ft = 999; return { npc: true } });
+  await W(1500);
+  const n2 = await pg.evaluate(() => { const SJ = __sj.SJ; return { npc: !!SJ.npc, inScene: !!(SJ.npc && SJ.npc.parent), inPeds: !!(SJ.npc && __game.PEDS.some(p => p.g === SJ.npc)), zone: __game.Z.some(q => q.sjn && /Ганна/.test(q.name)) } });
+  chk(n1.npc && n2.inScene && n2.inPeds, 'хозяйка у подъезда не пропадает, когда герой ушёл', JSON.stringify(n2));
+  chk(n2.zone, 'зона «Ганна Петрівна» есть, пока она стоит у подъезда');
+  // 5. после 4 поручений — сразу следующая цель; Тарас на месте
+  await pg.evaluate(() => { const S = __game.S, h = S.home; S.sj.st = 6; __game.view(h.x, h.z); __sj.talk(); });
+  await W(400);
+  const t0 = await pg.evaluate(() => { const b = [...document.querySelectorAll('#box button')].find(b => /Спасибо/.test(b.textContent)); if (b) b.click(); const S = __game.S; return { b: !!b, goal: sjGoal(), wp: S.wp && S.wp.n, wait: S.sj.trT - S.t } });
+  chk(t0.b && t0.goal && t0.wp, 'после 4 поручений есть цель и метка', JSON.stringify(t0));
+  chk(t0.wait <= 15, 'Тарас напишет через несколько минут, а не через 90 игровых', t0.wait.toFixed(1) + ' игровых мин');
+  await until(() => { if (__sj.CUT.on) __sj.end(); if (document.getElementById('menu').classList.contains('on')) closeMenu(); return !!__sj.SJ.tar });
+  const t1 = await pg.evaluate(() => { const SJ = __sj.SJ; if (!SJ.tar) return { tar: false }; __game.view(SJ.tar.position.x + 80, SJ.tar.position.z); const pd = __game.PEDS.find(p => p.g === SJ.tar); if (pd) pd.ft = 999; return { tar: true } });
+  await W(1500);
+  const t2 = await pg.evaluate(() => { const SJ = __sj.SJ; return { inScene: !!(SJ.tar && SJ.tar.parent), zone: __game.Z.some(q => q.sjn && q.name === 'Тарас') } });
+  chk(t1.tar && t2.inScene && t2.zone, 'Тарас у фонтана не пропадает', JSON.stringify(t1) + JSON.stringify(t2) + JSON.stringify(await pg.evaluate(() => ({ sj: __game.S.sj, menu: document.getElementById('menu').className, apt: typeof APT !== 'undefined' && APT.on, met: __start.met().on, cut: __sj.CUT.on }))));
+  // 6. жетоны «Альбома города» — не внутри фонтанов и постаментов
+  await pg.evaluate(() => { const S = __game.S; S.eggs = {}; });
+  const eg = await pg.evaluate(async () => { const out = []; for (const e of (window.__eggs ? __eggs() : [])) { __game.view(e[1], e[2]); await new Promise(r => setTimeout(r, 1200)); } return __eggFix() });
+  const badE = eg.filter(e => !e[1]);
+  chk(eg.length >= 8 && !badE.length, 'жетоны «Альбома города» на свободном месте (' + eg.length + ')', badE.map(e => e[0]).join(', '));
+  const dz = eg.find(e => e[0] === 'dzerk');
+  if (dz) { const c = await pg.evaluate(() => { const o = (__game.D.lm || []).find(b => /Дзеркальний/.test(b.n)); return o && [o.x, o.z] }); chk(c && Math.hypot(dz[2] - c[0], dz[3] - c[1]) > 4, 'жетон у «Дзеркального струменя» не в ротонде', c && Math.hypot(dz[2] - c[0], dz[3] - c[1]).toFixed(1) + ' м от центра'); }
+  if (g.errors.length) bad('ошибки страницы: ' + g.errors.slice(0, 3).join(' | '));
+} catch (e) { bad('тест упал: ' + (e && e.message || e)); }
+console.log(`start.mjs: ok ${ok}, находок ${found.length}`);
+await g.browser.close(); srv.close();
+process.exit(found.length ? 1 : 0);

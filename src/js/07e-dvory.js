@@ -153,9 +153,9 @@ function dvGranny(r,f){const sum=SEASON==='summer';const o={coat:dvPick(r,sum?[0
 /* поза сидячи для простої фігури (як sitPose героя, 08-ui-hero.js) */
 function dvSitPose(g){const u=g.userData;if(!u.legs)return;u.legs.forEach(l=>{l[0].rotation.x=-1.5;l[1].rotation.x=1.5});if(u.arms)u.arms.forEach(a=>{a[0].rotation.x=-.35;if(a[1])a[1].rotation.x=-.5});if(u.hips)u.hips.position.y=.5}
 function dvBenchGroup(q){if(q.G)return q.G;const r=dvRng(q.seed),n=r()<.25?1:r()<.6?2:3,G=[],ux=Math.cos(q.a),uz=-Math.sin(q.a),X=n===1?[(r()-.5)*.6]:n===2?[-.42,.42]:[-.62,0,.62];
- X.forEach((lx,i)=>{const g=dvGranny(r,!(n===3&&i===2&&r()<.2));const x=q.x+ux*lx-Math.sin(q.a)*.12,z=q.z+uz*lx-Math.cos(q.a)*.12;g.position.set(x,dvY(x,z),z);
-  g.rotation.y=q.a+(n>1?(i===0?-.35:i===n-1?.35:0):0);g.userData.sit=1;g.userData.sit3=n>1&&i===0&&r()<.7?'sitTalk':'sit';/* говорить одна, інші слухають */dvSitPose(g);G.push(g)});return q.G=G}
-function dvSeller(q){if(q.G)return q.G;const r=dvRng(q.seed),g=dvGranny(r,r()<.78);g.position.set(q.bx,dvY(q.bx,q.bz),q.bz);g.rotation.y=q.a;if(q.sit){g.userData.sit=1;g.userData.sit3='sit';dvSitPose(g)}else g.userData.talk3=r()<.4;return q.G=[g]}
+ X.forEach((lx,i)=>{const g=dvGranny(r,!(n===3&&i===2&&r()<.2));/* точка опори — середина сидіння, обличчям від спинки; таз 3D-тіла підганяє p3SitAlign (06z). Раніше −12 см до спинки й поворот крайніх на 20° — «сидят максимально криво» (owl 29.12) */const x=q.x+ux*lx,z=q.z+uz*lx;g.position.set(x,dvY(x,z),z);
+  g.rotation.y=q.a;g.userData.seatY=WINTER?.51:.48;/* дошки 44–48 см, узимку сніг до 51 */g.userData.sit=1;g.userData.sit3=n>1&&i===0&&r()<.7?'sitTalk':'sit';/* говорить одна, інші слухають */dvSitPose(g);G.push(g)});return q.G=G}
+function dvSeller(q){if(q.G)return q.G;const r=dvRng(q.seed),g=dvGranny(r,r()<.78);g.position.set(q.bx,dvY(q.bx,q.bz),q.bz);g.rotation.y=q.a;if(q.sit){g.userData.seatY=.44;/* табуретка */g.userData.sit=1;g.userData.sit3='sit';dvSitPose(g)}else g.userData.talk3=r()<.4;return q.G=[g]}
 function dvShow(G,on){for(const g of G){if(on&&!g.parent){scene.add(g);if(typeof p3Reg==='function'){const mr=Math.random;Math.random=DVR;try{p3Reg(g,g.userData.o)}finally{Math.random=mr}}}else if(!on&&g.parent){if(g.userData.r3&&typeof p3Hide==='function')p3Hide(g);scene.remove(g)}}}
 
 /* ================= кожен кадр ================= */

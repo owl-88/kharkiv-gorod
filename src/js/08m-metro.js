@@ -14,7 +14,7 @@ const METIN=['Університет','Держпром','Історичний �
 const MET={on:false,st:null,AX:-3300,AZ:-2600,y:0,G:{},R:[],C:[],clk:0,
  fy(lx,lz){if(lz<-70){/* під'їзд: марш 6→12 м піднімається на 3 м */return lx<6?0:lx<12?(lx-6)/6*3:3}if(lx<-16)return 7;/* перехід на іншу станцію: 10 сходинок угору */if(lx>80.25&&Math.abs(lz)<2.1&&lz>-70&&lz<70)return lx<83.85?(lx-80.25)/3.6*1.7:1.7;if(lx<0&&Math.abs(lz)<2.7)return 7*(-lx/16);return 0},
  blk(x,z,r){const lx=x-this.AX,lz=z-this.AZ;let ok=false;for(const q of this.R)if((!q[4]||METX[this.st])&&lx>q[0]+r&&lx<q[1]-r&&lz>q[2]+r&&lz<q[3]-r){ok=true;break}if(!ok)return{met:1};for(const c of this.C)if(Math.abs(lx-c[0])<c[2]+r&&Math.abs(lz-c[1])<c[3]+r)return{met:1};return null}};window.__met=MET;
-/* вестибюль закінчується стіною на lx=-16: межа -15,5 пускала гравця в стіну, де fy=0, і він падав на платформу (автотест 18.12) */MET.R=[[-34,-16,-7,7],[-17,1,-2.6,2.6],[0,80,-9.1,9.1],[.6,18.4,59.3,60.7],[.3,14.3,-81.2,-79.4],[12,14.3,-81.2,-77.6],[79.5,94.6,-1.75,1.75,'x']];
+/* вестибюль закінчується стіною на lx=-16: межа -15,5 пускала гравця в стіну, де fy=0, і він падав на платформу (автотест 18.12) */MET.R=[[-34,-16,-7,7],[-17,1,-2.6,2.6],[0,80,-9.1,9.1],[.6,18.4,59.3,60.7],[.3,14.3,-81.2,-79.4],[.3,5.25,-81.2,-77.8],[12,14.3,-81.2,-76.9],[79.5,94.6,-1.75,1.75,'x']];
 /* вісь колії (край платформи 9,3 — між вагоном і платформою ~10 см, як у справжньому метро; до 28.12 вісь була на 11,8 і вагон стояв за метр від краю), колійна стіна, двері вагона, довжина вагона */
 const MTZ=10.75,MTW=13.6,MRL=-1.1,MDR=[2.4,7.2,12,16.8],MCAR=19.4;
 const METX={'Університет':'Держпром','Держпром':'Університет','Історичний музей':'Майдан Конституції','Майдан Конституції':'Історичний музей'};
@@ -465,7 +465,7 @@ function mpStep(dt,clk,pre,rec){const L=MPX.L,r=MPX.r,S=MPX.stat;if(!L)return;ME
    continue}
   /* не встиг до дверей — двері зачиняються: чекає наступного */if(a.then==='inT'&&!a.ride&&(t>=27.2||t<10.6)){const l=a.wp[a.wp.length-1];if(!(a.wp.length===1&&Math.hypot(l[0]-a.x,l[1]-a.z)<.7&&t<29)){a.wp=[[a.x,a.sd*Math.min(8.6,Math.abs(a.z))]];a.then='wait';S.miss=(S.miss||0)+1}}
   /* іде за маршрутом */const w=a.wp[0];if(!w&&a.then==='wait'){/* місце зайняте — стає поруч */const o=L.find(b=>b!==a&&b!==a.pair&&b.st!=='pool'&&!b.inT&&b.st!=='arr'&&Math.hypot(b.x-a.x,b.z-a.z)<.55);if(o){const s2=a.x>=o.x?1:-1;a.wp=[[o.x+s2*.7,a.z+(r()-.5)*.3]];continue}}
-  if(!w){if(a.then==='wait'){a.st='wait';a.t=10+r()*14;a.tk=r()*2}else if(a.then==='seat'&&a.seat){const q=a.seat;a.st='seat';a.x=q.x;a.z=q.z-a.sd*.04;mpPut(a);g.rotation.y=q.ry;u.sit=1;u.sit3=r()<.3?'sitTalk':'sit';if(typeof dvSitPose==='function')dvSitPose(g)}
+  if(!w){if(a.then==='wait'){a.st='wait';a.t=10+r()*14;a.tk=r()*2}else if(a.then==='seat'&&a.seat){const q=a.seat;a.st='seat';a.x=q.x;a.z=q.z-a.sd*.04;mpPut(a);g.rotation.y=q.ry;u.sit=1;u.seatY=.48;/* лава на платформі */u.sit3=r()<.3?'sitTalk':'sit';if(typeof dvSitPose==='function')dvSitPose(g)}
     else if(a.then==='inT'){a.st='inT';g.rotation.y=a.sd>0?0:Math.PI}else mpPool(a);continue}
   if(a.ride){/* на ескалаторі: стоїть праворуч, стрічка везе 0,75 м/с */const dir=a.ride;a.x+=dir*.75*dt;a.z+=(w[1]-a.z)*Math.min(1,dt*4);mpPut(a);animWalk(g,0,dt);let da=(dir>0?Math.PI/2:-Math.PI/2)-g.rotation.y;da=Math.atan2(Math.sin(da),Math.cos(da));g.rotation.y+=da*Math.min(1,dt*6);
    if((dir>0&&a.x>=.35)||(dir<0&&a.x<=-16.45)){a.ride=0;a.wp.shift();S.esc++}continue}

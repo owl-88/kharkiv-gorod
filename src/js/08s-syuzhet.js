@@ -76,13 +76,29 @@ function sjNpcGone(){if(!SJ.npc)return;scene.remove(SJ.npc);const i=PEDS.indexOf
 /* ---------- поручения (st): 0 приехал, 1 идёт к дому, 2 войти в комнату, 3 магазин, 4 принести продукты, 5 посылка соседке, 6 вернуться, 7 сюжет старта пройден ---------- */
 const SJ_GOAL=['','Дойдите до дома по метке GPS — там ждёт '+SJ_NAME+'.','Зайдите домой: E у подъезда.','Купите батон и кефир в ближайших «Продуктах» или супермаркете.','Отнесите продукты хозяйке к подъезду.','Отнесите посылку соседке по метке GPS.','Вернитесь к хозяйке — она ждёт у подъезда.',''];
 const TAR_GOAL=['Найдите Тараса у фонтана «Дзеркальний струмінь».','Заберите гитару Тараса у мастера по метке GPS.','Отнесите гитару Тарасу к фонтану.','Наклейте 3 афиши у ХНАТОБа.','Привезите колонку Тараса на машине к фонтану.','Концерт Тараса в 19:00 у «Дзеркального струменя».'];
-function sjGoal(){const sj=S.sj;if(!sj)return'';if(sj.st>0&&sj.st<7)return SJ_GOAL[sj.st];if(sj.tr!=null&&sj.tr<6&&(sj.tr>0||sj.trMsg))return TAR_GOAL[Math.floor(sj.tr)]||'';return''}
+/* після 4 доручень (st 7) — Тарас пише через 12 ігрових хвилин (~2 справжні; було 90 — 15 хвилин без цілі, owl 29.12 «Поручения сделал, что дальше?»).
+ Поки чекаємо — ціль і мітка на найближчу пошту (підробіток). Автотест start.cjs (next_goal) */
+const SJ_TAR_WAIT=12,SJ_WAIT='Пока ждёте весточку от хозяйки — подработка: посылки на почте по метке или такси (сядьте в машину, E).';
+function sjPost(){const t=inCar?inCar.g.position:P.position;let b=null,bd=1e9;for(const q of Z){if(!q.name||q.a!=='post_office'||!/Нова пошта|Укрпошта|Meest/.test(q.name))continue;const d=Math.hypot(q.x-t.x,q.z-t.z);if(d<bd){bd=d;b=q}}return b}
+function sjWaitWp(){const q=sjPost();if(q)setWp({n:'Подработка: '+q.name,x:q.x,z:q.z,sj:1})}
+function sjGoal(){const sj=S.sj;if(!sj)return'';if(sj.st===3){const q=sjShop();if(q)return'Купите батон и кефир в «'+q.name+'»'+(q.ad?', '+q.ad:'')+' — вход под вывеской, метка у двери.'}if(sj.st>0&&sj.st<7)return SJ_GOAL[sj.st];if(sj.st>=7&&sj.tr===0&&!sj.trMsg)return SJ_WAIT;if(sj.tr!=null&&sj.tr<6&&(sj.tr>0||sj.trMsg))return TAR_GOAL[Math.floor(sj.tr)]||'';return''}
 function sjSet(st,say){S.sj.st=st;const s=sjGoal();if(say!==false&&s)sub(s,6);sjWp();try{save()}catch(e){}}
 function sjWp(){const st=S.sj&&S.sj.st,h=S.home;if(!h)return;if(st===1||st===4||st===6)setWp({n:st===1?'Дом: '+h.ad:SJ_NAME,x:h.x,z:h.z});else if(st===2)setWp({n:'Ваш подъезд',x:h.x,z:h.z});
- else if(st===3){const s=sjShop();if(s)setWp({n:s.name,x:s.x,z:s.z})}else if(st===5&&S.sj.par)setWp({n:'Соседка: '+S.sj.par.n,x:S.sj.par.x,z:S.sj.par.z})}
+ else if(st===3){const s=sjShop();if(s){setWp({n:s.name,x:s.x,z:s.z});/* двері — лише окраса: збій не має ламати доручення */try{shopDoorMesh(s)}catch(e){console.warn('shopDoor',e)}}}else if(st===5&&S.sj.par)setWp({n:'Соседка: '+S.sj.par.n,x:S.sj.par.x,z:S.sj.par.z})}
 /* ближайший открытый продуктовый (Продукты, супермаркет, пекарня) */
+/* двері магазину доручення під вивіскою: скляні в алюмінієвій рамі, ручка-труба; стоять, поки доручення не виконано */
+let SHOPDOOR=null;function shopDoorMesh(q){if(SHOPDOOR){scene.remove(SHOPDOOR);SHOPDOOR.traverse(o=>{if(o.geometry)o.geometry.dispose()});SHOPDOOR=null}if(!q||q.wx==null)return;
+ const G=new THREE.Group();const M=(c,o)=>new THREE.MeshLambertMaterial(Object.assign({color:c},o||{}));const B=(w,hh,d,x,y,z,m)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,hh,d),m);o.position.set(x,y,z);G.add(o);return o};
+ const al=M(0x9aa0a6),gl=M(0x6f8fa3,{transparent:true,opacity:.55}),dk=M(0x2a2d30);
+ B(1.36,.1,.1,0,2.25,.05,al);B(.1,2.3,.1,-.63,1.15,.05,al);B(.1,2.3,.1,.63,1.15,.05,al);B(1.36,.08,.1,0,.04,.05,al);/* рама */
+ B(1.16,2.1,.03,0,1.14,.07,gl);B(1.16,.12,.05,0,.18,.08,al);B(1.16,.06,.05,0,1.1,.08,al);/* скло, поперечка */
+ B(.04,.7,.04,.4,1.1,.14,dk);B(.04,.04,.1,.4,1.42,.11,dk);B(.04,.04,.1,.4,.78,.11,dk);/* ручка-труба */
+ B(1.5,.1,.6,0,.05,.32,M(0x9c968c));/* поріг-сходинка */
+ const sh=q.sy?Math.max(2.4,q.sy-.55):2.4;B(1.9,.08,.7,0,sh,.35,M(0x5d6166));/* козирок під вивіскою */
+ G.position.set(q.wx+q.nx*.04,TH(q.wx,q.wz),q.wz+q.nz*.04);G.rotation.y=Math.atan2(q.nx,q.nz);G.userData.shopDoor=1;scene.add(G);SHOPDOOR=G}
+window.__shopDoor=()=>SHOPDOOR;
 function sjShop(){const h=S.home||P.position,wd=gameWeekday(),m=Math.floor(S.t%1440);let best=null,bd=1e9;
- for(const q of Z){if(!q.name||!/^shop:(convenience|supermarket|bakery)$/.test(q.a||''))continue;if(ohOpen(q.oh,wd,m)===false)continue;const d=Math.hypot(q.x-h.x,q.z-h.z);if(d<bd){bd=d;best=q}}return best}
+ for(const q of Z){if(!q.name||!/^shop:(convenience|supermarket|bakery)$/.test(q.a||''))continue;/* лише магазин із вивіскою на стіні, до якого можна підійти (owl 29.12: «Оптимаркет? А как догадаться?») */if(!q.sg||blocked(q.x,q.z,.3))continue;if(ohOpen(q.oh,wd,m)===false)continue;const d=Math.hypot(q.x-h.x,q.z-h.z);if(d<bd){bd=d;best=q}}return best}
 /* соседка: подъезд жилого дома в 80–350 м от своего (зоны подъездов z.door) */
 function sjParcel(){const h=S.home;const L=Z.filter(q=>q.door&&q.name).map(q=>[q,Math.hypot(q.x-h.x,q.z-h.z)]).filter(([,d])=>d>80&&d<350).sort((a,b)=>a[1]-b[1]);
  const q=(L[Math.min(L.length-1,3)]||[])[0];return q?{n:q.name,x:q.x,z:q.z}:{n:'дом рядом',x:h.x+60,z:h.z+60}}
@@ -90,7 +106,7 @@ function sjTalk(){const sj=S.sj;if(!sj){closeMenu();return}const st=sj.st;
  if(st===1){sjSet(2,false);cutPlay(sjMeetShots(),()=>{gain('sj_meet','Познакомились с хозяйкой комнаты');sub(SJ_GOAL[2],6)});return}
  if(st===4){const nb=sjParcel();sj.par=nb;openMenu('🧓 '+SJ_NAME.toUpperCase(),'<b>'+SJ_NAME+':</b> «Спасибо, золотой! А вот ещё: соседке посылка пришла ко мне, отнеси, будь добр. '+esc(nb.n)+', это рядом».',[['Отнесу',()=>{closeMenu();sjSet(5)}]]);return}
  if(st===6){openMenu('🧓 '+SJ_NAME.toUpperCase(),'<b>'+SJ_NAME+':</b> «Ну вот, ты уже свой. Комната — '+SJ_RENT.toLocaleString('ru-RU')+' ₴ в неделю, плати, когда сможешь. А работу найдёшь: на «Новій пошті» всегда нужны курьеры, и в такси можно. У нас в городе всегда кто-то нужен».',
-  [['Спасибо, Ганна Петрівна!',()=>{closeMenu();sj.st=7;sj.rentDay=S.day+7;sj.due=0;setWp(null);sjNpcGone();sjRep(.2,'Обжились в Харькове');gain('sj_start','Свой в Харькове: первый вечер в городе');sub('Работа: посылки — на почте («Нова пошта», «Укрпошта»), такси — сядьте в свою машину и E. Пауза — следующая ступенька.',8);sj.tr=0;sj.trT=S.t+90;save()}]]);return}
+  [['Спасибо, Ганна Петрівна!',()=>{closeMenu();sj.st=7;sj.rentDay=S.day+7;sj.due=0;setWp(null);sjNpcGone();sjRep(.2,'Обжились в Харькове');gain('sj_start','Свой в Харькове: первый вечер в городе');sub('Работа: посылки — на почте («Нова пошта», «Укрпошта»), такси — сядьте в свою машину и E. Пауза — следующая ступенька.',8);sj.tr=0;sj.trT=S.t+SJ_TAR_WAIT;sjWaitWp();save()}]]);return}
  const due=sj.due||0;openMenu('🧓 '+SJ_NAME.toUpperCase(),'<b>'+SJ_NAME+':</b> '+(st===2?'«Заходи, заходи, не стой на холоде».':st===3?'«Батон и кефир, в «Продуктах» за углом».':st===5?'«Посылку отнёс? Соседка ждёт».':'«Как ты, обжился?»')+(due?'<br>За комнату: '+due.toLocaleString('ru-RU')+' ₴.':''),
   (due?[['Заплатить за комнату ('+due.toLocaleString('ru-RU')+' ₴)',()=>sjPay(),S.money<due]]:[]).concat([['Пока',null]]))}
 function sjPay(){const sj=S.sj;const due=sj&&sj.due||0;if(!due){closeMenu();return}if(S.money<due){sub('Пока не хватает денег — '+SJ_NAME+' подождёт.');return}S.money-=due;sj.due=0;sjHomeZ();closeMenu();sub('Заплатили за комнату '+due.toLocaleString('ru-RU')+' ₴. '+SJ_NAME+': «Спасибо!»');save()}
@@ -105,7 +121,7 @@ function sjInvDel(n){if(S.inv&&S.inv[n]){if(--S.inv[n]<=0)delete S.inv[n]}}
 function sjBegin(){S.sj={v:1,st:0,due:0};S.home.rent=true;S.home.rooms=1;S.wp=null;setWp(null);sjHomeZ();
  cutPlay(sjArriveShots(),()=>{if(!S.sj||S.sj.st)return;openMenu('📞 ЗВОНИТ '+SJ_NAME.toUpperCase(),'<b>'+SJ_NAME+':</b> «Алло! Ты уже в Харькове? Я на месте, жду у подъезда: '+esc(S.home.ad)+'. Иди по метке, не заблудишься».',[['Иду!',()=>{closeMenu();sjSet(1,false);sub(SJ_GOAL[1]+' '+(TOUCHDEV?'Иди: веди пальцем слева. Карта — мини-карта.':'Иди: WASD, бег — Shift. Карта — M.'),8)}]])})}
 /* ---------- каждый шаг игры (09-loop step) ---------- */
-function sjTick(dt){const sj=S.sj;if(!sj||CUT.on)return;SJ.t+=dt;if(SJ.t<.25)return;const k=SJ.t;SJ.t=0;
+function sjTick(dt){const sj=S.sj;if(!sj||CUT.on)return;SJ.t+=dt;if(SJ.t<.25)return;const k=SJ.t;SJ.t=0;/* людину історії хтось прибрав зі сцени — зону теж прибираємо, далі вона з'явиться знову (а не «ГОВОРИТЬ» з порожнім місцем) */if(SJ.npc&&!SJ.npc.parent)sjNpcGone();if(SJ.tar&&!SJ.tar.parent)tarGone();
  if(sj.st>=1&&sj.st<7&&!SJ.npc&&!(typeof MET!=='undefined'&&MET.on)&&!(typeof APT!=='undefined'&&APT.on))sjNpcSpawn();
  if(SJ.npc&&sj.st>=1&&sj.st<7){/* хозяйка смотрит на героя, когда он рядом */const g=SJ.npc.position,d=Math.hypot(P.position.x-g.x,P.position.z-g.z);if(d<12)SJ.npc.rotation.y=Math.atan2(P.position.x-g.x,P.position.z-g.z);
   if(sj.st===1&&d<4.5&&!inCar&&!$('menu').classList.contains('on'))sjTalk()}
@@ -165,7 +181,7 @@ function tarConcert(){const sj=S.sj,q=tarSpot();sj.tr=5.5;const crowd=[];const a
   setTimeout(()=>{for(const pd of crowd){scene.remove(pd.g);const i=PEDS.indexOf(pd);if(i>=0)PEDS.splice(i,1)}if(SJ.trM)for(const m of SJ.trM)if(m)scene.remove(m);SJ.trM=null;tarGone()},45000);save()})}
 /* после загрузки сохранения: метка GPS и хозяйка на месте */
 function sjHomeZ(){if(typeof homeZ==='function')try{homeZ()}catch(e){}}
-function sjResume(){if(!S.sj)return;if(S.sj.tr===5.5)S.sj.tr=5;if(S.sj.st>0&&S.sj.st<7){sjWp();sub(sjGoal(),6)}else if(S.sj.tr!=null&&S.sj.tr<6)tarWp()}
+function sjResume(){if(!S.sj)return;if(S.sj.tr===5.5)S.sj.tr=5;if(S.sj.st>0&&S.sj.st<7){sjWp();sub(sjGoal(),6)}else if(S.sj.tr===0&&!S.sj.trMsg){sjWaitWp();sub(SJ_WAIT,6)}else if(S.sj.tr!=null&&S.sj.tr<6)tarWp()}
 /* своя квартира куплена — аренда кончилась */
 function sjOwn(){if(!S.sj)return;S.sj.due=0;S.sj.own=1;gain('sj_flat','Своя квартира в Харькове');sub(SJ_NAME+': «Своя квартира! Поздравляю. Заходи на чай».',6)}
 /* ---------- «Альбом города» (шаг 3): каждая находка — страница альбома в сумке; каждые 5 находок — короткая сцена.
