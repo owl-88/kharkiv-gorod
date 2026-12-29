@@ -646,7 +646,11 @@
     /* двоє поруч з героєм на тротуарі */
     const pp = P.position.clone(); const L = PEDS.filter(p => p.g.visible && !p.free && !p.crowd && !p.cop && !p.rz && !(p.down > 0) && !(p.inb > 0) && roadDist(p.g.position.x, p.g.position.z) > .8);
     let A = null, B = null; for (let i = 0; i < L.length && !A; i++) for (let j = i + 1; j < L.length; j++) { const d = Math.hypot(L[i].g.position.x - L[j].g.position.x, L[i].g.position.z - L[j].g.position.z); if (d > .9 && d < 2.2) { A = L[i]; B = L[j]; break; } }
-    if (!A) { add('test_broken', { step: 'rozmovy', error: 'немає двох перехожих поруч для перевірки розмови' }); return; }
+    /* 29.12: пара «поруч» залежить від випадкової розстановки (8 нових будинків OSM зсунули її — пари не знайшлося). Тоді ставимо другого перехожого
+       на 1,4 м від першого на тротуарі: перевіряємо саму розмову, а не везіння з розстановкою */
+    if (!A && L.length >= 2) for (let i = 0; i < L.length && !A; i++) for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, x = L[i].g.position.x + Math.cos(a) * 1.4, z = L[i].g.position.z + Math.sin(a) * 1.4;
+      if (roadDist(x, z) > .8) { A = L[i]; B = L[i ? 0 : 1]; B.g.position.set(x, A.g.position.y, z); break; } }
+    if (!A) { add('test_broken', { step: 'rozmovy', error: 'немає двох перехожих поруч для перевірки розмови', peds: PEDS.length, vis: PEDS.filter(p => p.g.visible).length, cand: L.length }); return; }
     P.position.set(A.g.position.x + 6, P.position.y, A.g.position.z + 6);
     const tick = dt => { for (const p of PEDS) { if (p.free) continue; if (p.g.visible || p.down > 0) pedTick(p, dt); } pedSeparate(dt); f.rzTick(dt); };
     for (const q of RZ.cv.slice()) f.rzStop(q, 'тест'); const C = f.rzStart(A, B, f.RZD[0].slice(1)); let t = 0, face = 0, gest = 0, far = 0;
