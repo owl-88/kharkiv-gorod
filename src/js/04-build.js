@@ -112,6 +112,10 @@ function build(){console.time('build');initH();initLake();HX=D.hx-4;HZ=D.hz-4;if
   const PA=p=>Math.abs(p.reduce((s,q,i)=>{const n=p[(i+1)%p.length];return s+q[0]*n[1]-n[0]*q[1]},0))/2;const small=A.water.filter(p=>PA(p)<2500);A.water=A.water.filter(p=>PA(p)>=2500);
   const botT=canvasTex(256,256,(g,w,h)=>{const r=mulberry(21);g.fillStyle='#7c8084';g.fillRect(0,0,w,h);for(let y=0;y<h;y+=32)for(let x=-(y/32%2)*32;x<w;x+=64){g.fillStyle=`hsl(210,3%,${44+r()*8}%)`;g.fillRect(x+1,y+1,62,30)}for(let k=0;k<1200;k++){g.fillStyle=`rgba(235,240,245,${.15+r()*.3})`;g.fillRect(r()*w,r()*h,1+r()*2,1+r()*2)}g.fillStyle='rgba(235,240,245,.35)';g.fillRect(0,0,w,6);g.fillRect(0,0,6,h)});
   /* літом чаша з водою на рівні 30 см (раніше вода лежала на землі +6 см і на схилі саду крізь неї проступав газон парку — тест water_not_grass) */
+  /* у чашу фонтану не заходять ні герой, ні перехожі (owl 29.12, сад Шевченка: «Стоит в фонтане»): чаші — перешкода по зовнішньому краю бортика.
+     Раніше їх не було в POLYS, і герой проходив крізь бортик на дно. Басейн «Дзеркального струменя» — окремо (на його бортик стають, mirrorStream) */
+  for(const p of small){const a=D.areas.find(q=>q.p===p);if(a&&/Дзеркальн/.test(a.n||''))continue;if(D.b.some(q=>q.n&&/струмін/.test(q.n)&&Math.hypot(q.p.reduce((s2,w)=>s2+w[0],0)/q.p.length-p.reduce((s2,w)=>s2+w[0],0)/p.length,q.p.reduce((s2,w)=>s2+w[1],0)/q.p.length-p.reduce((s2,w)=>s2+w[1],0)/p.length)<14))continue;
+   bowlReg(addPoly(WINTER?growP(p,.2):growP(p,.35),.45,'чаша фонтану'))}
   if(small.length){const rim=mat(0x9a9da1);let draped=small;
    if(WINTER){const bm=new THREE.MeshLambertMaterial({map:botT});bm.userData.water='dry';flat(small,.02,bm,4)}
    else{/* літом — чаша: вода рівно, на 30 см вище найвищої точки землі під нею, гранітна стінка від землі до бортика (на схилі саду вода лягала похило й крізь неї проступав газон) */
@@ -464,7 +468,7 @@ function mirrorStream(x,z){let pool=null,pa=0;for(const a of D.areas){if(a.t!=='
  // каскад к зеркальному бассейну
  const L=pool?Math.max(6,Math.hypot(pool.cx-x,pool.cz-z)-9):8;for(let i=0;i<5;i++){const zz=6+i*(L/5);const y=1.3-i*.24;mesh(BOX,G1,0,y/2,zz,3.6,y,L/5+.05,g);mesh(BOX,ice,0,y+.02,zz,2.8,.04,L/5,g,true)}
  for(const sx of[-1,1])mesh(BOX,G2,sx*2.1,.5,7+L/2-L/10,.5,1,L,g);
- if(pool){const p=pool.a.p.concat([pool.a.p[0]]);{const G0=scene.children.length;ribbon([[p,.9]],.32,G1,1);for(let i=G0;i<scene.children.length;i++)scene.children[i].userData.gnd=1;if(window.__surfAdd)__surfAdd(G0)}/* бортик басейну 32 см — на нього стають, а не йдуть крізь нього (тест ground_sink, 27.12) */const s=[];p.forEach(q=>s.push(q));}
+ if(pool){bowlReg(addPoly(growP(pool.a.p,-.45),.4,'басейн «Дзеркального струменя»'));/* усередину — ні, на бортик — так (29.12) */const p=pool.a.p.concat([pool.a.p[0]]);{const G0=scene.children.length;ribbon([[p,.9]],.32,G1,1);for(let i=G0;i<scene.children.length;i++)scene.children[i].userData.gnd=1;if(window.__surfAdd)__surfAdd(G0)}/* бортик басейну 32 см — на нього стають, а не йдуть крізь нього (тест ground_sink, 27.12) */const s=[];p.forEach(q=>s.push(q));}
  {const ca=Math.cos(ang),sa=Math.sin(ang);const W2=(pp)=>pp.map(([u,v])=>[x+u*ca+v*sa,z-u*sa+v*ca]);
   // подиум закрыт с длинных сторон, подняться можно по лестницам с торцов; на площадке — пилоны и чаша
   for(const sv of[-1,1])addPoly(W2([[-7.6,sv*2.6],[7.6,sv*2.6],[7.6,sv*5.6],[-7.6,sv*5.6]]),3,'Дзеркальний струмінь');

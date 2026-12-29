@@ -257,7 +257,7 @@ function metCar(v){MET.CARS=MET.CARS||{};if(MET.CARS[v])return MET.CARS[v];const
  /* пасажири: перші два вагони (герой — у першому, x≈12, між поручнями). Сидять — на сидіннях між дверима, стоять — у проході біля дверей */
  const r=mulberry(4321+'E87'.indexOf(v)),RP=G.userData.RP=[],nS=MOB?8:13,nSt=MOB?3:5,spots=[];
  for(let c=0;c<2;c++)for(let i=0;i+1<MDR.length;i++){const a=c*MCAR+MDR[i]+.75,b=c*MCAR+MDR[i+1]-.75;for(let x=a+.35;x<=b-.34;x+=.62)for(const s of[-1,1])spots.push([x,s])}
- for(let k=0;k<nS&&spots.length;k++){const[x,s]=spots.splice((r()*spots.length)|0,1)[0];const g=randPerson();g.position.set(x,0,s*1.01);g.rotation.y=s>0?Math.PI:0;const u=g.userData;u.sit=1;u.sit3='sit';if(typeof dvSitPose==='function')dvSitPose(g);G.add(g);RP.push(g)}
+ for(let k=0;k<nS&&spots.length;k++){const[x,s]=spots.splice((r()*spots.length)|0,1)[0];const g=randPerson();g.position.set(x,0,s*1.01);g.rotation.y=s>0?Math.PI:0;const u=g.userData;u.sit=1;u.sit3='sit';u.seatY=.51;/* верх подушки сидіння вагона (29.12) */if(typeof dvSitPose==='function')dvSitPose(g);G.add(g);RP.push(g)}
  const st=[];for(let c=0;c<2;c++)for(const d of MDR)st.push(c*MCAR+d);for(let k=0;k<nSt&&st.length;k++){const x=st.splice((r()*st.length)|0,1)[0]+(r()-.5)*.6;if(Math.abs(x-12)<1.3){k--;continue}const g=randPerson();g.position.set(x,0,(r()<.5?-1:1)*(.15+r()*.3));g.rotation.y=r()*6.28;G.add(g);RP.push(g)}
  return G}
 /* під'їзд житлового будинку (фото moniacs.kh.ua від користувача 16.12): стіни знизу сині, згори білі, чавунні сходинки з візерунком, червоно-коричневі чавунні перила з дерев'яним поручнем, двері квартири темно-вишневі.

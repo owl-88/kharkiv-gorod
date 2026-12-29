@@ -2081,6 +2081,61 @@ if (!cover(x, z, y)) flag(x, z, 'герой стоїть над руслом б�
     info.obhod_25_12 = { thin_tall_parts: nt, solid_walls: nw, dropped_parts: (window.__dropParts || []).length };
   });
 
+  /* ===== Чаші фонтанів і басейни: герой і перехожі не стоять усередині (owl 29.12, сад Шевченка: «Стоит в фонтане»).
+     По всіх водоймах міста до 2500 м² (чаші, ставки зоопарку; «Сухий» фонтан — без чаші, по ньому ходять): (а) усередині чаші, за 0,4 м від краю, — перешкода для героя;
+     (б) маршрути перехожих не заходять у чашу; (в) перехожі, яких відсунуло від маршруту (обхід, розмова, ухиляння), не стоять у чаші ===== */
+  step('fountain_walk', () => { const PA = p => Math.abs(p.reduce((s, q, i) => { const n = p[(i + 1) % p.length]; return s + q[0] * n[1] - n[0] * q[1]; }, 0)) / 2;
+    const RVS_ = window.__RVS || (window.__RV ? [window.__RV] : []), B = [];
+    for (const a of D.areas) { if (a.t !== 'water' || a.cov || /Сух/.test(a.n || '') || RVS_.some(r => r.a && a.p === r.a.p)) continue; const p = a.p, A = PA(p); if (A >= 2500 || A < 4) continue;
+      let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const [x, z] of p) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); } B.push({ p, n: a.n || '', A, x0, z0, x1, z1 }); }
+    const edgeD = (x, z, p) => { let m = 1e9; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length], dx = b[0] - a[0], dz = b[1] - a[1], L = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / L)); m = Math.min(m, Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z)); } return m; };
+    const inB = (x, z, m) => B.find(b => x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && pip(x, z, b.p) && edgeD(x, z, b.p) > m);
+    let open = 0, tot = 0, rin = 0, pin = 0;
+    for (const b of B) { let n = 0, o = 0, ox = 0, oz = 0; for (let x = b.x0 + .25; x < b.x1; x += .8) for (let z = b.z0 + .25; z < b.z1; z += .8) { if (!pip(x, z, b.p) || edgeD(x, z, b.p) < .4) continue; n++; if (!blocked(x, z, .3)) { if (!o) { ox = x; oz = z; } o++; } }
+      tot += n; open += o; if (o) add('fountain_walk', { why: `герой заходить у чашу «${b.n || 'фонтан'}» (${Math.round(b.A)} м²): вільно ${o} з ${n} точок`, x: r1(ox), z: r1(oz) }); }
+    const cells = new Map(); (__PATHG.list || []).forEach(w => { for (let i = 1; i < w.p.length; i++) { const a = w.p[i - 1], c = w.p[i], L = Math.hypot(c[0] - a[0], c[1] - a[1]), n = Math.max(1, Math.ceil(L / 1)); for (let k = 0; k <= n; k++) { const x = a[0] + (c[0] - a[0]) * k / n, z = a[1] + (c[1] - a[1]) * k / n, b = inB(x, z, .1); if (!b) continue; rin++; const key = b.n + Math.round(b.x0); if (!cells.has(key)) cells.set(key, { b, x, z }); } } });
+    for (const c of cells.values()) add('fountain_walk', { why: `маршрут перехожих іде через чашу «${c.b.n || 'фонтан'}»`, x: r1(c.x), z: r1(c.z) });
+    /* перехожі біля чаш: ставимо по 3 на доріжки за 2–6 м від краю кожної з 8 найбільших чаш і женемо 40 с з бічними зсувами */
+    const PEDS = G.PEDS || [], big = B; let near = 0;
+    for (const b of big) { const W = []; const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2; (__PATHG.list || []).forEach((w, wi) => { if (w.t === 'link') return; for (let i = 0; i + 1 < w.p.length; i++) { const a = w.p[i], c = w.p[i + 1], L = Math.hypot(c[0] - a[0], c[1] - a[1]); if (L < .5) continue; for (let s = 0; s < L; s += 1) { const x = a[0] + (c[0] - a[0]) * s / L, z = a[1] + (c[1] - a[1]) * s / L; if (x < b.x0 - 6 || x > b.x1 + 6 || z < b.z0 - 6 || z > b.z1 + 6) continue; const d = pip(x, z, b.p) ? 0 : edgeD(x, z, b.p); if (d > .3 && d < 6) { const nx = -(c[1] - a[1]) / L, nz = (c[0] - a[0]) / L, side = (cx - x) * nx + (cz - z) * nz > 0 ? 1 : -1; W.push([wi, i, s, side]); } } } }); if (!W.length) continue;
+      /* перехожих ставимо на ці доріжки з бічним зсувом у бік чаші — саме так у саду Шевченка прохожий опинився в чаші */
+      const V = PEDS.filter(p => !p.down && !p.chase && !(p.inb > 0)).slice(near % 30, near % 30 + 3); V.forEach((p, k) => { const [wi, i, s, side] = W[Math.floor(k * W.length / 3)]; p.w = wi; p.i = i; p.d = 1; p.s = s; p.goal = null; p.off = p.off0 = side * 2.7; p.ex = p.ez = 0; if (typeof pedPlace === 'function') pedPlace(p); near++; });
+      for (let f = 0; f < 120; f++) V.forEach(p => { pedTick(p, .1); const q = p.g.position; if (inB(q.x, q.z, .15)) { pin++; if (pin <= 4) add('fountain_walk', { why: `перехожий стоїть у чаші «${b.n || 'фонтан'}»`, x: r1(q.x), z: r1(q.z) }); } }); }
+    /* (г) усі люди міста зараз (перехожі, юрби, сидячі): ніхто не стоїть у чаші */
+    let allIn = 0; for (const p of PEDS) { const q = p.g.position; if (inB(q.x, q.z, .15)) { allIn++; pin++; if (allIn <= 3) add('fountain_walk', { why: `людина стоїть у чаші «${(inB(q.x, q.z, .15).n) || 'фонтан'}»`, x: r1(q.x), z: r1(q.z) }); } }
+    info.fountain_walk = { bowls: B.length, inner_points: tot, open_points: open, route_points_inside: rin, peds_tested: near, peds_inside: pin }; });
+  /* ===== Місця для сидіння: таз сидячого — на сидінні, обличчям від спинки (owl 29.12: «Сидят максимально криво» — бабусі на лавці біля під'їзду, пасажир у вагоні метро).
+     Причина: кліп sit ставить таз 3D-тіла ~0,27 м позаду точки опори людини, а людей садили в точку сидіння (ще й −12 см до спинки, крайніх бабусь — під кутом 20°).
+     (а) усі лавки дворів (дані міста): точки опори бабусь — на середині сидіння й обличчям від спинки; (б) 3D-тіла на лавках дворів, у вагонах поїздки метро (усі три типи),
+     на табуретці продавця: таз над сидінням, між краєм і спинкою, на висоті сидіння ===== */
+  step('sit_seats', () => { const DV = window.__dv, P3_ = window.__P3, cam = G.cam, sv = [cam.position.x, cam.position.y, cam.position.z], V = new THREE.Vector3(); const res = { benches: 0, data_bad: 0, body3d: 0, body_bad: 0, kinds: {} };
+    if (!DV || !P3_ || !P3_.on) { add('test_broken', { step: 'sit_seats', error: 'нема дворів (__dv) чи 3D-людей (__P3)' }); return; } if (!DV.init) dvInit();
+    /* (а) дані: копія кожної лавки, без кешу груп */
+    for (const q of DV.B) { res.benches++; const G2 = dvBenchGroup(Object.assign({}, q, { G: null })), fx = Math.sin(q.a), fz = Math.cos(q.a);
+      for (const g of G2) { const dx = g.position.x - q.x, dz = g.position.z - q.z, f = dx * fx + dz * fz, s = Math.abs(dx * fz - dz * fx), da = Math.abs(Math.atan2(Math.sin(g.rotation.y - q.a), Math.cos(g.rotation.y - q.a)));
+        if (Math.abs(f) > .04 || s > .8 || da > .03) { res.data_bad++; if (res.data_bad <= 4) add('sit_seats', { why: `бабуся сідає не на середину лавки двору: ${f < 0 ? 'до спинки' : 'до краю'} ${Math.abs(f).toFixed(2)} м, убік ${s.toFixed(2)} м, поворот ${(da * 57.3).toFixed(0)}°`, x: r1(q.x), z: r1(q.z) }); } } }
+    /* (б) 3D-тіла: камера біля людини, гра дає їй 3D-тіло (ближче 70 м), кліп іде кілька кадрів */
+    const body = (kind, g, seat) => { const wp = g.getWorldPosition(V.clone()); cam.position.set(wp.x + 1.5, wp.y + 1.6, wp.z + 1.5); P3_.t = 0; for (let f = 0; f < 30; f++) { if (f) P3_.t = 1; p3Tick(.05); }
+      const r = g.userData.r3; if (!r) { (res.kinds[kind] = res.kinds[kind] || { n: 0, no3d: 0 }).no3d++; return; } r.m.updateMatrixWorld(true); r.bones[P3_.FI.pelvis].getWorldPosition(V); const k = res.kinds[kind] = res.kinds[kind] || { n: 0, no3d: 0, worst: 0 }; k.n++; res.body3d++;
+      const dx = V.x - seat.x, dz = V.z - seat.z, f = dx * seat.fx + dz * seat.fz, s = Math.abs(dx * seat.fz - dz * seat.fx), dy = V.y - seat.y; const bad = [];
+      if (f < -seat.back + .06) bad.push(`таз у спинці (${(-f).toFixed(2)} м позаду середини сидіння, спинка за ${seat.back.toFixed(2)})`); else if (f > seat.front - .04) bad.push(`таз за краєм сидіння (${f.toFixed(2)} м уперед)`);
+      if (s > seat.side) bad.push(`таз убік ${s.toFixed(2)} м`); if (dy < .02 || dy > .26) bad.push(`таз ${dy < .02 ? 'у сидінні' : 'над сидінням'} (${dy.toFixed(2)} м від верху)`);
+      k.worst = Math.max(k.worst, Math.abs(f + .06)); if (bad.length) { res.body_bad++; if (res.body_bad <= 6) add('sit_seats', { why: kind + ': ' + bad.join(', '), x: r1(V.x), z: r1(V.z) }); } };
+    /* лавки дворів: 4 найближчі до героя */
+    const LB = DV.B.slice().sort((a, b) => Math.hypot(a.x - P.position.x, a.z - P.position.z) - Math.hypot(b.x - P.position.x, b.z - P.position.z)).slice(0, 4), ON = [];
+    for (const q of LB) { const G2 = dvBenchGroup(q); dvShow(G2, true); ON.push(G2); for (const g of G2) body('лавка двору', g, { x: g.position.x, z: g.position.z, y: q.y + .46, fx: Math.sin(q.a), fz: Math.cos(q.a), back: .27, front: .2, side: .2 }); }
+    ON.forEach(G2 => dvShow(G2, false));
+    /* табуретка продавця (точка опори — середина табуретки 0,34×0,3) */
+    { const T = DV.T.filter(q => q.sit).sort((a, b) => Math.hypot(a.x - P.position.x, a.z - P.position.z) - Math.hypot(b.x - P.position.x, b.z - P.position.z))[0]; if (T) { const G2 = dvSeller(T); dvShow(G2, true); const g = G2[0]; body('табуретка продавця', g, { x: T.bx, z: T.bz, y: dvY(T.bx, T.bz) + .44, fx: Math.sin(T.a), fz: Math.cos(T.a), back: .3, front: .2, side: .2 }); dvShow(G2, false); } }
+    /* вагони поїздки метро: сидіння між дверима, подушка |z| 0,82…1,28 від осі (спинка біля борту), верх 0,51 */
+    const MET_ = window.__TRV && __TRV.met(); if (MET_ && typeof metCar === 'function') for (const v of 'E87') { let C; try { C = metCar(v); } catch (e) { add('code_errors', { where: 'metCar(' + v + ')', error: String(e && e.message || e) }); continue; }
+      const vis = C.visible; C.visible = true; C.updateMatrixWorld(true); const RP = (C.userData.RP || []).filter(g => g.userData.sit).slice(0, 3);
+      for (const g of RP) { const s = Math.sign(g.position.z) || 1, w = C.localToWorld(new THREE.Vector3(g.position.x, .51, s * 1.05)), f2 = C.localToWorld(new THREE.Vector3(g.position.x, .51, 0)).sub(w).normalize(); body('вагон метро ' + v, g, { x: w.x, z: w.z, y: w.y, fx: f2.x, fz: f2.z, back: .23, front: .23, side: .25 }); }
+      C.visible = vis; }
+    /* (в) трамваї й тролейбуси, що вже є на карті: пасажир сідає в середину свого сидіння */
+    for (const c of ((window.__TRV && __TRV.list) || [])) { const T = c.tr; if (!T || !T.pax) continue; for (const a of T.pax) { if (a.st !== 'seat' || !a.seat || !a.seat.s) continue; const [x, , z] = a.seat.s, d = Math.hypot(a.g.position.x - x, a.g.position.z - z); res.tr = (res.tr || 0) + 1; if (d > .03) { res.data_bad++; add('sit_seats', { why: `пасажир ${c.kind === 'tram' ? 'трамвая' : 'тролейбуса'} сідає не на середину сидіння (${d.toFixed(2)} м)`, x: r1(c.g.position.x), z: r1(c.g.position.z) }); break; } } }
+    cam.position.set(sv[0], sv[1], sv[2]); P3_.t = 0; info.sit_seats = res;
+    if (!res.body3d) add('test_broken', { step: 'sit_seats', error: 'жодне сидяче 3D-тіло не перевірено' }); });
   step('dvory', () => {
     const V = window.__dv; if (!V || !V.on) return;
     if (!V.init) { add('test_broken', { step: 'dvory', error: 'двори не розставлені після старту гри' }); return; }

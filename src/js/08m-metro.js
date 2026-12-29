@@ -465,7 +465,7 @@ function mpStep(dt,clk,pre,rec){const L=MPX.L,r=MPX.r,S=MPX.stat;if(!L)return;ME
    continue}
   /* не встиг до дверей — двері зачиняються: чекає наступного */if(a.then==='inT'&&!a.ride&&(t>=27.2||t<10.6)){const l=a.wp[a.wp.length-1];if(!(a.wp.length===1&&Math.hypot(l[0]-a.x,l[1]-a.z)<.7&&t<29)){a.wp=[[a.x,a.sd*Math.min(8.6,Math.abs(a.z))]];a.then='wait';S.miss=(S.miss||0)+1}}
   /* іде за маршрутом */const w=a.wp[0];if(!w&&a.then==='wait'){/* місце зайняте — стає поруч */const o=L.find(b=>b!==a&&b!==a.pair&&b.st!=='pool'&&!b.inT&&b.st!=='arr'&&Math.hypot(b.x-a.x,b.z-a.z)<.55);if(o){const s2=a.x>=o.x?1:-1;a.wp=[[o.x+s2*.7,a.z+(r()-.5)*.3]];continue}}
-  if(!w){if(a.then==='wait'){a.st='wait';a.t=10+r()*14;a.tk=r()*2}else if(a.then==='seat'&&a.seat){const q=a.seat;a.st='seat';a.x=q.x;a.z=q.z-a.sd*.04;mpPut(a);g.rotation.y=q.ry;u.sit=1;u.sit3=r()<.3?'sitTalk':'sit';if(typeof dvSitPose==='function')dvSitPose(g)}
+  if(!w){if(a.then==='wait'){a.st='wait';a.t=10+r()*14;a.tk=r()*2}else if(a.then==='seat'&&a.seat){const q=a.seat;a.st='seat';a.x=q.x;a.z=q.z-a.sd*.04;mpPut(a);g.rotation.y=q.ry;u.sit=1;u.seatY=.48;/* лава на платформі */u.sit3=r()<.3?'sitTalk':'sit';if(typeof dvSitPose==='function')dvSitPose(g)}
     else if(a.then==='inT'){a.st='inT';g.rotation.y=a.sd>0?0:Math.PI}else mpPool(a);continue}
   if(a.ride){/* на ескалаторі: стоїть праворуч, стрічка везе 0,75 м/с */const dir=a.ride;a.x+=dir*.75*dt;a.z+=(w[1]-a.z)*Math.min(1,dt*4);mpPut(a);animWalk(g,0,dt);let da=(dir>0?Math.PI/2:-Math.PI/2)-g.rotation.y;da=Math.atan2(Math.sin(da),Math.cos(da));g.rotation.y+=da*Math.min(1,dt*6);
    if((dir>0&&a.x>=.35)||(dir<0&&a.x<=-16.45)){a.ride=0;a.wp.shift();S.esc++}continue}
