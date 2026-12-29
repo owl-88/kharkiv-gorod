@@ -24,6 +24,9 @@ const ctx={window:win,document,addEventListener,performance:{now:()=>now},reques
  fotoSet:on=>{ctx.FOTO.on=on},FOTO:{on:false},joyEnd(){},blocked:()=>false,TH:()=>0,freeSpot:(x,z)=>[x,z],
  person:()=>({position:{x:0,y:0,z:0,set(x,y,z){this.x=x;this.y=y;this.z=z}},rotation:{y:0},userData:{o:{}}}),scene:{add(){},remove(){}},
  gameWeekday:()=>0,ohOpen:()=>true,invAdd:n=>{S.inv[n]=(S.inv[n]||0)+1},MET:{on:false},APT:{on:false}};
+{const M3=function(){this.position={x:0,y:0,z:0,set(x,y,z){this.x=x;this.y=y;this.z=z}};this.rotation={y:0};this.userData={};this.add=()=>{}};
+ ctx.THREE={Group:M3,Mesh:M3,CylinderGeometry:function(){},PlaneGeometry:function(){},MeshLambertMaterial:function(){},DoubleSide:2};ctx.canvasTex=()=>({});ctx.randPerson=()=>ctx.person();ctx.roadDist=()=>5;
+ ctx.D={lm:[{n:'Дзеркальний струмінь',x:390,z:533},{n:'ХНАТОБ',x:240,z:468}]};ctx.ALERT={on:false}}
 ctx.window=win;vm.createContext(ctx);vm.runInContext(src+';window.__sjL={SJ_LAD,sjRepNow,sjNext,sjGoal};',ctx);const A=win.__sj,X=win.__sjL;
 const frames=(n,dt)=>{for(let i=0;i<n;i++){now+=dt*1000;const q=rafQ;rafQ=[];for(const f of q)f(now)}};
 /* 1. репутація і сходинки */
@@ -72,6 +75,19 @@ A.albumMenu();ok(menu&&/2 из 10 страниц/.test(menu.h),'меню аль�
 for(const k of['shev','univ','pokr'])S.eggs[k]=1;dispatch('kh:egg',{k:'pokr',n:'Покровский собор',c:5,of:10});ok(A.CUT.on,'5-та знахідка без сцени альбому');A.end();ok(S.ach.alb5,'сцена альбому без досягнення');
 dispatch('kh:egg',{k:'osn',n:'Памятник',c:6,of:10});ok(!A.CUT.on,'сцена альбому на 6-й знахідці');
 {const txt=Object.values(A.SJ_ALB).join(' ');for(const w of['Церетели','2004','Харко'])ok(!txt.includes(w),'у альбомі неперевірений факт: '+w)}
+/* 4в. перша історія: Тарас — гітара, 3 афіші, колонка машиною, концерт увечері */
+{ Z.push({name:'вулиця Майстра, 3',door:1,x:390,z:833},{name:'вулиця Колонки, 9',door:1,x:690,z:533});
+ const sj=S.sj;ok(sj.tr===0,'після старту історія Тараса не почалась: tr='+sj.tr);S.t=sj.trT+1;P.position.x=0;P.position.z=0;A.tick();ok(sj.trMsg&&subs.some(t=>/Тарас, музыкант/.test(t)),'немає повідомлення хазяйки про Тараса');
+ ok(A.SJ.tar&&Z.some(q=>q.name==='Тарас'),'Тарас не стоїть біля фонтану');const q=A.tarSpot();ok(Math.hypot(q.x-390,q.z-533)>=8,'Тарас стоїть у фонтані');
+ A.tarTalk();ok(menu&&/гитара у друга-мастера/.test(menu.h),'Тарас не просить забрати гітару');menu.it[0][1]();ok(sj.tr===1&&wp&&/Мастер/.test(wp.n),'немає мітки до майстра');
+ P.position.x=sj.trG.x;P.position.z=sj.trG.z;A.tick();ok(sj.tr===2&&S.inv['Гитара Тараса'],'гітару не забрано');
+ A.tarTalk();menu.it[0][1]();ok(sj.tr===3&&!S.inv['Гитара Тараса']&&sj.trA.length===3,'гітару не віддано або немає 3 афіш');
+ for(const p of sj.trA){ok(Math.hypot(p.x-240,p.z-468)<60,'афіша далеко від ХНАТОБу');P.position.x=p.x;P.position.z=p.z;A.tick()}ok(sj.tr===4&&sj.trK,'3 афіші не зараховано: tr='+sj.tr);
+ P.position.x=sj.trK.x;P.position.z=sj.trK.z;A.tick();ok(!sj.trKk&&subs.some(t=>/[Нн]ужна машина/.test(t)),'колонку взято пішки');
+ ctx.inCar={g:{position:P.position}};A.tick();ok(sj.trKk===1,'колонку не взято машиною');P.position.x=q.x+3;P.position.z=q.z;A.tick();ok(sj.tr===5,'колонку не довезено');ctx.inCar=null;
+ S.t=15*60;A.tick();ok(!A.CUT.on,'концерт почався вдень');S.t=19*60+5;ctx.ALERT.on=true;A.tick();ok(!A.CUT.on&&subs.some(t=>/Тревога/.test(t)),'концерт під час тривоги');ctx.ALERT.on=false;
+ const m1=S.money,r1=S.rep;A.tick();ok(A.CUT.on,'увечері немає сцени концерту');A.end();ok(sj.tr===6&&S.money===m1+500&&Math.abs(S.rep-r1-.3)<1e-9&&S.ach.sj_tar,'концерт не дав +500 ₴ і +0,3★');
+ ok(A.SJ.tar===null&&!Z.some(q=>q.name==='Тарас'),'після концерту Тарас лишився (сцена має прибрати через 45 с)')}
 /* 5. підключення в інших модулях (текст) */
 const ui=fs.readFileSync(path.join(R,'08-ui-hero.js'),'utf8'),lp=fs.readFileSync(path.join(R,'09-loop.js'),'utf8'),so=fs.readFileSync(path.join(R,'08f-sohr.js'),'utf8');
 ok(/delivered:0,wanted:0,rep:0,/.test(lp),'нова гра починається не з 0★');ok(/begin\(null,'story'\)/.test(lp)&&/История: приезд в Харьков/.test(lp),'у «Где начать?» немає історії');
@@ -82,4 +98,4 @@ ok(/sj:sv\.sj\|\|null/.test(lp),'begin не відновлює S.sj зі збе�
 const pv=fs.readFileSync(path.join(R,'07-people-vehicles.js'),'utf8'),sm=fs.readFileSync(path.join(R,'08c-sumka.js'),'utf8');
 ok(!/add\('stek'/.test(pv)&&/add\('pokr','Покровский собор'/.test(pv)&&/add\('osn',/.test(pv)&&/'opera','book'\]/.test(pv),'знахідки: «Стекляшку» і книжковий ринок не замінено на собор і пам\'ятник засновникам');
 ok(/kh:egg/.test(pv)&&/EGG\.list\.filter\(q=>S\.eggs\[q\.k\]\)\.length/.test(pv),'знахідки рахують старі ключі або не кличуть альбом');ok(/'Альбом города',sjAlbumMenu/.test(sm),'«Альбома города» немає в сумці');
-if(bad.length){console.log('syuzhet: ПОМИЛКИ ('+bad.length+')\n- '+bad.join('\n- '));process.exit(1)}console.log('syuzhet: OK (репутація, кат-сцена, 4 доручення, оренда, альбом, підключення)');
+if(bad.length){console.log('syuzhet: ПОМИЛКИ ('+bad.length+')\n- '+bad.join('\n- '));process.exit(1)}console.log('syuzhet: OK (репутація, кат-сцена, 4 доручення, оренда, альбом, Тарас, підключення)');
