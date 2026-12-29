@@ -102,15 +102,24 @@ const mtArc=(cz,cy,R)=>z=>{const d=Math.abs(z-cz);return d>=R?-99:cy+Math.sqrt(R
 
 /* ---------- потяг: 5 вагонів по 19,4 м, двері з боку платформи розсуваються, салон зі світлом і сидіннями ---------- */
 function mtTrain(G,sd,nw,r){const T=new THREE.Group();T.position.set(500,0,sd*MTZ);T.userData.sd=sd;G.add(T);const K=mtKit(),KL=mtKit(),KR=mtKit(),ps=-1/* бік платформи в координатах потяга (потяг лівої колії розвернутий на 180°) */;
- const LV=nw?['#244f7e','#2f6aa3','#e9eef2','#1b3756','#8a96a0']:['#86b5d8','#9fcf6a','#f1f3ef','#5a7d96','#9aa0a4'];
- const MAT={tb:{tex:mtTex(512,128,(g,w,h)=>{/* лівреа по висоті борту (−0,45…2,05 м) */const Y=y=>h-(y+.45)/2.5*h;if(nw){g.fillStyle=LV[0];g.fillRect(0,0,w,h);g.fillStyle=LV[3];g.fillRect(0,Y(.05),w,h-Y(.05));g.fillStyle=LV[2];g.fillRect(0,Y(.95),w,Y(.82)-Y(.95));g.fillStyle=LV[1];g.fillRect(0,Y(.82),w,Y(.72)-Y(.82))}
-   else{g.fillStyle=LV[0];g.fillRect(0,0,w,h);g.fillStyle=LV[1];g.fillRect(0,0,w,Y(1.05));g.fillStyle=LV[2];g.fillRect(0,Y(1.05),w,Y(.9)-Y(1.05));g.strokeStyle='rgba(50,70,90,.35)';for(let y=-.3;y<.85;y+=.22){g.beginPath();g.moveTo(0,Y(y));g.lineTo(w,Y(y));g.stroke()}}
-   mtSpk(g,w,h,r,500,.04,2)},true)},
-  troof:{c:0x9aa0a4},tund:{c:0x23262a},twh:{c:0x3a3b3d},tfr:{tex:mtTex(256,256,(g,w,h)=>{g.fillStyle=nw?'#1d3550':'#5a6066';g.fillRect(0,0,w,h);const Y=y=>h-(y+.45)/2.9*h,Z=z=>(z+1.35)/2.7*w;
-   g.fillStyle=nw?'#0e1822':'#1c262e';if(nw)g.fillRect(Z(-1.15),Y(2.2),Z(1.15)-Z(-1.15),Y(1.0)-Y(2.2));else{g.fillRect(Z(-1.2),Y(2.1),Z(-.1)-Z(-1.2),Y(1.15)-Y(2.1));g.fillRect(Z(.1),Y(2.1),Z(1.2)-Z(.1),Y(1.15)-Y(2.1))}
-   g.fillStyle=nw?'#d0201a':'#2a2a2a';g.fillRect(Z(-.6),Y(2.38),Z(.6)-Z(-.6),Y(2.2)-Y(2.38));if(!nw){g.fillStyle=LV[2];g.fillRect(0,Y(.95),w,Y(.82)-Y(.95))}g.fillStyle='#202020';g.fillRect(Z(-.35),Y(.6),Z(.35)-Z(-.35),Y(-.3)-Y(.6))},true)},
-  twin:{c:0x9fb4c4,op:.42,dw:false},tdo:{tex:mtTex(64,128,(g,w,h)=>{g.fillStyle=nw?'#8fa6ba':'#d9dde0';g.fillRect(0,0,w,h);g.fillStyle='#24303a';g.fillRect(8,10,w-16,h*.42);g.fillStyle='rgba(0,0,0,.4)';g.fillRect(0,0,2,h);g.fillRect(w-2,0,2,h)},true)},
-  tiw:{c:0xe9e6dc},tifl:{tex:mtTex(64,64,(g,w,h)=>{g.fillStyle=nw?'#4a4f57':'#6d5a4a';g.fillRect(0,0,w,h);mtSpk(g,w,h,r,200,.08,2)},true)},tice:{c:0xf3f3ee},tlit:{c:0xfffcf0,emit:1},tse:{c:nw?0x3a4f7a:0x8a3a2a},tpo:{c:0xc9cfd4},tlh:{c:0xfff2d8,emit:1},tlr:{c:0xff3020,emit:1}};
+ /* три види, як у Харкові (фото owl 28.12, лише образець): 'E' — модернізований Еж3 (білий із синіми смугами, герб міста на масці; салон білий, сидіння, поручні й підлога сині),
+    '8' — 81-718/719 (синій, чорна маска з великим склом, сіра смуга під вікнами), '7' — 81-717/714 (синій двотонний з ребрами, дві шибки в масці) */
+ const v=nw===true?'E':nw===false?'7':nw;nw=v==='E';T.userData.lv=v;
+ const BODY={E:{base:'#eef1f4',sk:'#c3c8ce'},'8':{base:'#173a80',sk:'#10244a'},'7':{base:'#1a3f88',sk:'#112650'}}[v];
+ const MAT={tb:{tex:mtTex(512,128,(g,w,h)=>{/* лівреа по висоті борту (−0,45…2,05 м) */const Y=y=>h-(y+.45)/2.5*h,band=(y0,y1,c)=>{g.fillStyle=c;g.fillRect(0,Y(y1),w,Y(y0)-Y(y1))};
+   g.fillStyle=BODY.base;g.fillRect(0,0,w,h);band(-.45,-.12,BODY.sk);
+   if(v==='E'){band(-.06,.4,'#0e2068');band(.48,.56,'#0e2068');band(.86,.92,'#132c84');band(1.92,2.05,'#d5d9de')}
+   else if(v==='8'){band(.82,.97,'#d3dae3');band(.97,1.0,'#9aa6b4');band(1.9,2.05,'#24497f')}
+   else{band(.86,.95,'#e9eef2');g.strokeStyle='rgba(120,160,215,.55)';g.lineWidth=2;for(let y=-.05;y<.82;y+=.17){g.beginPath();g.moveTo(0,Y(y));g.lineTo(w,Y(y));g.stroke()}band(1.88,2.05,'#5b84c0')}
+   mtSpk(g,w,h,r,500,.035,2)},true)},
+  troof:{c:v==='E'?0xc9cdd2:0x8e959c},tund:{c:0x23262a},twh:{c:0x3a3b3d},tfr:{tex:mtTex(256,256,(g,w,h)=>{const Y=y=>h-(y+.45)/2.9*h,Z=z=>(z+1.35)/2.7*w,R=(z0,y0,z1,y1,c)=>{g.fillStyle=c;g.fillRect(Z(z0),Y(y1),Z(z1)-Z(z0),Y(y0)-Y(y1))};
+   if(v==='E'){g.fillStyle='#eef1f4';g.fillRect(0,0,w,h);R(-1.35,-.45,1.35,-.12,'#c3c8ce');R(-1.35,-.06,1.35,.4,'#1f3c96');R(-1.1,1.0,1.1,2.15,'#0d141c');R(-.5,2.24,.5,2.4,'#c41a14');
+    /* герб Харкова (спрощено: зелений щит із жовтими ріжком і кадуцеєм) */R(-.16,.48,.16,.84,'#2f8a3a');g.fillStyle='#f2c418';g.fillRect(Z(-.1),Y(.78),Z(-.02)-Z(-.1),Y(.54)-Y(.78));g.fillRect(Z(.03),Y(.76),Z(.09)-Z(.03),Y(.56)-Y(.76));R(-1.35,.86,1.35,.92,'#2a50b8')}
+   else if(v==='8'){g.fillStyle='#173a80';g.fillRect(0,0,w,h);R(-1.2,.2,1.2,2.25,'#0b0e12');R(-1.05,1.05,1.05,2.12,'#1c2a38');R(-.9,1.12,.9,2.05,'#101820');R(-1.35,-.45,1.35,-.12,'#1d3866')}
+   else{g.fillStyle='#1a3f88';g.fillRect(0,0,w,h);R(-1.2,1.15,-.1,2.1,'#141c26');R(.1,1.15,1.2,2.1,'#141c26');R(-1.35,.86,1.35,.95,'#e9eef2');R(-.6,2.2,.6,2.38,'#2a2a2a');R(-.35,-.3,.35,.6,'#202020')}},true)},
+  twin:{c:0x9fb4c4,op:.42,dw:false},tdo:{tex:mtTex(64,128,(g,w,h)=>{g.fillStyle=v==='E'?'#eef1f4':v==='8'?'#173a80':'#1a3f88';g.fillRect(0,0,w,h);if(v==='E'){g.fillStyle='#1f3c96';g.fillRect(0,h*.78,w,h*.2)}g.fillStyle='#24303a';g.fillRect(8,10,w-16,h*.42);g.fillStyle='rgba(0,0,0,.4)';g.fillRect(0,0,2,h);g.fillRect(w-2,0,2,h)},true)},
+  tiw:{c:v==='E'?0xf2f3f5:v==='8'?0xe2e0d8:0xe8e0c8},tifl:{tex:mtTex(64,64,(g,w,h)=>{g.fillStyle=v==='E'?'#1d367e':v==='8'?'#5a5f66':'#6d5a4a';g.fillRect(0,0,w,h);mtSpk(g,w,h,r,200,.08,2)},true)},tice:{c:0xf3f3ee},tlit:{c:0xfffcf0,emit:1},
+  tse:{c:v==='E'?0x1a3aa6:v==='8'?0x3a5590:0x7a3a2a},tpo:{c:v==='E'?0x2347b4:0xc9cfd4},tlh:{c:0xfff2d8,emit:1},tlr:{c:0xff3020,emit:1}};
  const H0=-.45,HF=0,HW1=.95,HW2=1.85,HT=2.05,W=1.35,uv=(x,y)=>[x/19.2,(y-H0)/2.5];
  const side=(KK,k,s,x0,x1,y0,y1)=>{const z=s*W,n=[0,0,s],a=[x0,y0,z],b=[x1,y0,z],c=[x1,y1,z],d=[x0,y1,z];const xa=x0-Math.floor(x0/MCAR)*MCAR,xb=xa+(x1-x0);KK.quad(k,a,b,c,d,n,uv(xa,y0),uv(xb,y0),uv(xb,y1),uv(xa,y1))};
  for(let c=0;c<5;c++){const X=c*MCAR,L=19.2;for(const s of[-1,1]){const plat=s===ps;side(K,'tb',s,X,X+L,H0,HF);
@@ -124,7 +133,7 @@ function mtTrain(G,sd,nw,r){const T=new THREE.Group();T.position.set(500,0,sd*MT
   for(const s of[-1,1]){K.box('tiw',X+L/2,(HF+HW1)/2,s*(W-.03),L-.1,HW1-HF,0,{only:s>0?'nz':'pz',seg:4});K.box('tiw',X+L/2,(HW2+HT)/2,s*(W-.03),L-.1,HT-HW2,0,{only:s>0?'nz':'pz',seg:4});
    for(let i=0;i+1<MDR.length;i++){const a=X+MDR[i]+.75,b=X+MDR[i+1]-.75;K.box('tse',(a+b)/2,.46,s*(W-.3),b-a,.1,.46);K.box('tse',(a+b)/2,.78,s*(W-.07),b-a,.5,.08)}
    for(const d of MDR)for(const e of[-.66,.66])K.cyl('tpo',X+d+e,1,s*(W-.12),.022,2,6)}
-  for(let i=0;i+1<MDR.length;i++)K.cyl('tpo',X+(MDR[i]+MDR[i+1])/2,1,0,.022,2,6)}
+  for(let i=0;i+1<MDR.length;i++)K.cyl('tpo',X+(MDR[i]+MDR[i+1])/2,1,0,.022,2,6);for(const s2 of[-1,1])K.box('tpo',X+9.6,1.9,s2*.68,18.4,.035,.035)/* поздовжні поручні під стелею */}
  /* кабіни: маска з лобовим склом, фари, табло; з обох кінців */for(const[fx,dir]of[[0,-1],[5*MCAR-.2,1]]){const x=fx+dir*.01;K.quad('tfr',[x,H0,-W],[x,H0,W],[x,HT+.35,W],[x,HT+.35,-W],[dir,0,0],[0,0],[1,0],[1,1],[0,1]);
   for(const z of[-.95,.95])K.box(dir<0?'tlh':'tlr',x+dir*.02,nw?-.15:-.05,z,.04,.2,.32);if(!nw)for(const z of[-1.05,1.05])K.box('tlr',x+dir*.02,2.25,z,.04,.18,.18)}
  const lt=(px,py,pz,nx,ny,nz,o)=>{const v=ny>.5?.78:ny<-.5?(py>1.5?.95:.32):.92+.06*nx;o[0]=o[1]=o[2]=v};
@@ -257,13 +266,14 @@ function mtBuildSt(st,mr){MET.y=TH(MET.AX,MET.AZ)+420;
  MET.BELT=[];for(const[zc,dir]of[[-1.75,1],[0,0],[1.75,-1]]){const KB=mtKit();for(let i=0;i<=42;i++){const x=-16.6+i*.4,yt=fE(x);KB.box('stp',x,yt-.03,zc,.41,.06,.98,{skip:'ny',T:.5});if(x>-16.2&&x<.2)KB.box('stp',x+.2,yt-.115,zc,0,.17,.98,{only:'px',T:.5})}
   const g=new THREE.Group();G.add(g);mtFinish(KB,g,MAT,mtLight(L,[.2,.19,.18],null));MET.BELT.push({g,dir})}
  /* потяги; Салтівська лінія (Історичний музей, Університет) — 81-7036 (фото railtrain.pro), решта — 81-718/719 (фото wiki) */
- MET.TR=[];for(const s of[-1,1]){const T=mtTrain(G,s,SY==='U'||SY==='I',r);if(s<0)T.rotation.y=Math.PI;MET.TR.push(T)}
+ MET.TR=[];for(const s of[-1,1]){const T=mtTrain(G,s,mtLv(SY),r);/* Холодногірсько-Заводська — Еж3 модерн., Салтівська — 81-718/719, Олексіївська — 81-717/714 */if(s<0)T.rotation.y=Math.PI;MET.TR.push(T)}
  /* люди на станції (metPaxInit нижче) */Math.random=mr;for(let i=MRB[st]||0;i>0;i--)Math.random();metPaxInit(G,st);G.traverse(o=>{o.receiveShadow=false;o.castShadow=false});
  /* світло для людей і потяга (Lambert): тепла лампа над залою і холодна над вестибюлем, як до 28.12 */const l1=new THREE.PointLight(0xfff0dc,.95,50);l1.position.set(40,4.6,0);G.add(l1);const l2=new THREE.PointLight(0xf2f6ff,.8,30);l2.position.set(-25,10.4,0);G.add(l2);
  MET.SY=SY;return G}
 
 /* ---------- рух потягів за годинником станції MET.clk: цикл 70 с — прибуття 8 с (гальмування), стоянка 22 с, відправлення 8 с; другий бік — зі зсувом 35 с.
    Правий потяг (z>0) приходить з боку +x і йде в −x, лівий — навпаки (як на двоколійній лінії). Двері: відчиняються 9,6–10,6 с, зачиняються 26,8–27,8 с ---------- */
+function mtLv(SY){return SY==='K'?'E':SY==='U'||SY==='I'?'8':'7'}/* вид вагонів за лінією: K — Холодногірсько-Заводська, U/I — Салтівська, D/B — Олексіївська */
 function metPhase(sd,c){const t=(c!=null?c:MET.clk)+(sd>0?0:35);return((t%70)+70)%70}
 const mtDoor=t=>t<9.6?0:t<10.6?t-9.6:t<26.8?1:t<27.8?27.8-t:0;
 function mtTrainX(t){if(t<8){const u=t/8;return 120*(1-u)*(1-u)}if(t<30)return 0;if(t<38){const u=(t-30)/8;return-120*u*u}return 9999}
@@ -355,7 +365,7 @@ function mpStep(dt,clk,pre,rec){const L=MPX.L,r=MPX.r,S=MPX.stat;if(!L)return;ME
 function metPaxTick(dt){if(!MPX.L||!MPX.G||!MPX.G.visible)return;mpStep(dt,MET.clk,0)}
 
 /* ---------- кадр метро: годинник, потяги, люди, ескалатор, табло ---------- */
-function metTick(){const now=performance.now(),dt=Math.min(.1,(now-(MET.lt||now))/1000);MET.lt=now;if(!MET.st||MET.st==='pod')return;MET.clk+=dt;metTrains(MET.clk);try{metPaxTick(dt)}catch(e){console.warn(e)}
+function metTick(){const now=performance.now(),dt=Math.min(.1,(now-(MET.lt||now))/1000);MET.lt=now;if(!MET.st||MET.st==='pod')return;MET.clk+=dt;metTrains(MET.clk);try{metPaxTick(dt)}catch(e){console.warn(e)}try{mtSndTick()}catch(e){console.warn('mtsnd',e)}
  /* сходинки ескалатора їдуть */if(MET.BELT){const s=(MET.clk*.75)%.4;for(const b of MET.BELT){const m=b.dir*s;b.g.position.set(m,-m*7/16,0)}}
  /* герой на ескалаторі: ліва стрічка (z<0) — униз, права — угору, 0,75 м/с; середня стоїть (резервна) */if(!inCar){const lx=P.position.x-MET.AX,lz=P.position.z-MET.AZ;if(lx>-16&&lx<0&&Math.abs(lz)<2.6){const v=lz<-.62?.75:lz>.62?-.75:0,nx=P.position.x+v*dt;if(v&&!blocked(nx,P.position.z,.3))P.position.x=nx}}
  /* сигнал на виході з платформи і годинник інтервалу (хв:с від відправлення попереднього потяга) */if(MET.SIG)for(const[m,s]of MET.SIG){const t=metPhase(s);m.material.color.setHex(t>=27&&t<38?0x2bd14a:0xff3020)}

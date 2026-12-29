@@ -789,6 +789,47 @@
       for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const o of cell.get((cx + i) + ',' + (cz + j)) || []) { if (o === q || PQ.indexOf(o) < PQ.indexOf(q)) continue; const d = sat(A, rect(o)); if (d > .05 && np++ < 20) add('car_kinds', { why: `припарковані ${q[4]} і ${o[4]} одна в одній на ${r1(d)} м`, x: r1(q[0]), z: r1(q[1]) }); } }
     info.car_kinds = { kinds: res, parked: PQ.length, parked_overlaps: np };
   });
+  /* ===== transport (owl 28.12: «в ужасном мультяшном виде остались вагоны метро, трамваи и троллейбусы»; «нпс там тоже ехать должны»; «озвучку прибытия добавим?»;
+     «троллейбусов и трамваем по карте не сильно много»; «у нас подгрузка квадратами еще есть»). 4 хв руху лише транспорту (решта стоїть):
+     кількість (ПК ≤5 тролейбусів, телефон ≤3, трамваї є), тролейбуси на своїх маршрутах, стоянки на зупинках з відчиненими дверима й нульовою швидкістю,
+     пасажири в салоні (не NaN, не під підлогою, не за бортом), вхід/вихід, оголошення по-українськи; далеко — детальна модель звільнена; метро — три види вагонів за лініями ===== */
+  step('transport', () => {
+    const TRV = window.__TRV, CARS = G.CARS, cam = G.cam, inCar = TRV && TRV.car(), MET = TRV && TRV.met(); if (!TRV || !TRV.on) { add('transport', { why: 'нового транспорту немає (TRV)' }); return; }
+    const why = [], L = TRV.list.filter(c => CARS.includes(c)), tro = L.filter(c => c.kind === 'troll'), trm = L.filter(c => c.kind === 'tram'), mob = !!window.__MOB;
+    if (tro.length > (mob ? 3 : 5)) why.push(`тролейбусів ${tro.length}, межа ${mob ? 3 : 5}`); if (!tro.length) why.push('жодного тролейбуса'); if (!trm.length) why.push('жодного трамвая');
+    for (const c of tro) if (!c.route || !c.route.w) why.push('тролейбус без маршруту');
+    const ds = new Map(), onR = new Map(), tot = new Map(); let nan = 0, movD = 0, paxBad = [], said0 = (TRV.said || []).length, inv = 0;
+    const cp = cam.position, sv = [cp.x, cp.y, cp.z]; TRV.annAll = trm[0] || tro[0];
+    for (let k = 0; k < 2400; k++) { const dt = .1;
+      for (const c of tro) if (c.ai && c !== inCar) aiCar(c, dt); for (const c of trm) tramTick(c, dt);
+      /* камера по черзі біля кожної машини — щоб будувались салони й пасажири */ if (k % 120 === 0) { const c = L[(k / 120) % L.length]; cam.position.set(c.g.position.x + 6, c.g.position.y + 3, c.g.position.z + 6); for (const o of L) o.g.visible = true; TRV.t = 0; }
+      trTick(dt);
+      for (const c of L) { const T = c.tr, p = c.g.position; if (!isFinite(p.x) || !isFinite(p.z)) nan++;
+        if (T.ph === 1) { (ds.get(c) || ds.set(c, new Set()).get(c)).add(T.dwId); if (Math.abs(c.sp || 0) > .05) movD++; }
+        if (c.kind === 'troll' && c.route && c.route._wi) { tot.set(c, (tot.get(c) || 0) + 1); if (c.route._wi.includes(c.w)) onR.set(c, (onR.get(c) || 0) + 1); }
+        if (k % 50 === 0 && T.pax && T.G) for (const a of T.pax) { if (a.st !== 'seat' && a.st !== 'stand') continue; const q = a.g.position; if (!isFinite(q.x + q.y + q.z)) { paxBad.push('NaN'); continue; }
+          if (a.g.parent !== T.G) { paxBad.push('пасажир «' + a.st + '» не в салоні'); continue; } const W = (c.W || 2.5) / 2, Lh = c.kind === 'tram' ? 7 : 6;
+          if (Math.abs(q.x) > W - .05 || Math.abs(q.z) > Lh || q.y < .2 || q.y > 1.6) paxBad.push(`${c.kind} пасажир «${a.st}» поза салоном (${q.x.toFixed(2)}, ${q.y.toFixed(2)}, ${q.z.toFixed(2)})`); } } }
+    cam.position.set(sv[0], sv[1], sv[2]); TRV.annAll = null;
+    if (nan) why.push('NaN у позиціях транспорту: ' + nan);
+    for (const c of trm) if (!(ds.get(c) || new Set()).size) why.push('трамвай за 4 хв жодного разу не зупинився на зупинці');
+    if (!tro.some(c => (ds.get(c) || new Set()).size)) why.push('жоден тролейбус за 4 хв не зупинився на зупинці');
+    if (movD) why.push('на зупинці транспорт рухається (кадрів: ' + movD + ')');
+    for (const c of tro) { const t = tot.get(c) || 0, o = onR.get(c) || 0; if (t > 100 && o / t < .9) why.push(`тролейбус ${c.route.ref || ''} поза своїм маршрутом ${Math.round((1 - o / t) * 100)} % часу`); }
+    if (paxBad.length) why.push(paxBad.slice(0, 4).join('; ') + (paxBad.length > 4 ? ' … ще ' + (paxBad.length - 4) : ''));
+    const said = (TRV.said || []).slice(said0); if (!said.some(s => /^Зупинка «.+»/.test(s))) why.push('немає оголошення «Зупинка …» (герой у салоні)');
+    if (!said.some(s => /Обережно, двері зачиняються/.test(s))) why.push('немає оголошення «Обережно, двері зачиняються»');
+    /* далеко: детальна модель звільнена, проста видна */
+    cam.position.set(sv[0] + 3000, sv[1], sv[2] + 3000); TRV.t = 0; trTick(.1); for (const c of L) { const T = c.tr; if (T.G) why.push(`${c.kind} за 3 км тримає детальну модель`); if (!c.proc.some(m => m.visible)) why.push(`${c.kind} за 3 км без простої моделі`); }
+    cam.position.set(sv[0], sv[1], sv[2]); TRV.t = 0; trTick(.1);
+    /* метро: вигляд вагонів за лініями і оголошення на платформі (лише станції, вже збудовані кроком метро) */
+    const LV = { 'Майдан Конституції': 'E', 'Університет': '8', 'Історичний музей': '8', 'Держпром': '7', 'Архітектора Бекетова': '7' }, mv = {};
+    if (typeof MET !== 'undefined' && MET.G) for (const st in MET.G) { const vs = []; MET.G[st].traverse(o => { if (o.userData && o.userData.lv) vs.push(o.userData.lv) }); mv[st] = vs.join(''); if (LV[st] && (!vs.length || vs.some(v => v !== LV[st]))) why.push(`метро «${st}»: вагони «${vs.join(',')}», мають бути «${LV[st]}»`); }
+    const SYm = { 'Майдан Конституції': 'K', 'Університет': 'U', 'Історичний музей': 'I', 'Держпром': 'D', 'Архітектора Бекетова': 'B' }; if (typeof mtLv !== 'function') why.push('немає mtLv'); else for (const st in LV) if (mtLv(SYm[st]) !== LV[st]) why.push(`метро «${st}»: вид вагонів ${mtLv(SYm[st])}, має бути ${LV[st]}`);
+    if (typeof mtNext === 'function') for (const st in LV) if (!mtNext(st, 1) || !mtNext(st, -1)) why.push('немає наступної станції для «' + st + '»');
+    if (why.length) add('transport', { why: why.join(' | ') });
+    info.transport = { troll: tro.length, tram: trm.length, stops: [...ds.values()].reduce((a, s) => a + s.size, 0), said: said.length, metro: mv, freed: TRV.stat.freed || 0 };
+  });
   /* ===== 7б. Пошкодження при аварії (користувач 21.12: «машина должна быть повреждена при аварии»): удар мне кузов біля місця удару пропорційно силі,
      сильний б'є скло й фари, слабкий нічого не робить, інші машини тієї ж моделі не змінюються, подія kh:crash іде звуку. ===== */
   step('car_damage', () => {

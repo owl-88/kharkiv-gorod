@@ -236,9 +236,9 @@ function p3Hide(g){const u=g.userData,r=u.r3;u.lift3=0;if(!r)return;g.remove(r.m
 /* кому дати 3D-тіло: гравцю завжди, далі найближчим до камери в межах P3.far */
 function p3Tick(dt){if(!P3.ready)return;if(P.visible&&P.parent===scene&&!P.userData.r3&&!P3.pf){P3.t=0;P3.pf=1}else if(P.userData.r3)P3.pf=0;/* гравець щойно вийшов з авто — 3D-тіло одразу */P3.t-=dt;if(P3.t<=0){P3.t=.35;const cx=cam.position.x,cz=cam.position.z,L=[];
   P3.all=P3.all.filter(g=>g.parent||g===P);for(const g of P3.all){if(g.userData.st)continue;let vis=g.visible&&g.parent,o=g;while(vis&&o.parent){o=o.parent;if(!o.visible)vis=false}if(!vis||o!==scene){if(g.userData.r3)p3Hide(g);continue}
-   const wp=g.parent===scene?g.position:g.getWorldPosition(P3.wv||(P3.wv=new THREE.Vector3()));/* люди в метро — діти групи станції, тож беремо світові координати */const d=g===P?-1:Math.hypot(wp.x-cx,wp.z-cz,(wp.y-cam.position.y)*.5);if(d<P3.far)L.push([d,g]);else if(g.userData.r3)p3Hide(g)}
+   const wp=g.parent===scene?g.position:g.getWorldPosition(P3.wv||(P3.wv=new THREE.Vector3()));/* люди в метро — діти групи станції, тож беремо світові координати */const d=g===P?-1:Math.hypot(wp.x-cx,wp.z-cz,(wp.y-cam.position.y)*.5);if(d<(g.userData.lo?(MOB?16:26):P3.far))L.push([d,g]);else if(g.userData.r3)p3Hide(g)}/* пасажири салонів далі 26 м (телефон 16) — проста фігурка */
   L.sort((a,b)=>a[0]-b[0]);const keep=new Set();for(let i=0;i<L.length&&i<P3.cap;i++)keep.add(L[i][1]);
-  for(const[d,g]of L){if(!keep.has(g)){if(g.userData.r3)p3Hide(g);continue}const o=g.userData.o||{},sex=(o.sex?o.sex==='f':!!o.f)?'f':'m',lod=d<P3.near?0:1,r=g.userData.r3;
+  for(const[d,g]of L){if(!keep.has(g)){if(g.userData.r3)p3Hide(g);continue}const o=g.userData.o||{},sex=(o.sex?o.sex==='f':!!o.f)?'f':'m',lod=d<P3.near&&!g.userData.lo?0:1,r=g.userData.r3;/* lo — пасажири в салонах трамваїв і тролейбусів (07h): легкий риг без тіні, «Тормоза» */
    if(!r||r.lod!==lod||r.sex!==sex){if(r)p3Hide(g);const n=p3Rig(sex,lod);p3Dress(n,o);p3Show(g,n)}}
   P3.act=L.filter(([d,g])=>g.userData.r3).map(x=>x[1])}
  for(const g of P3.act)if(g.userData.r3)p3Anim(g,g.userData.r3,dt);p3Ghosts(dt)}
