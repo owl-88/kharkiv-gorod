@@ -46,7 +46,7 @@ function winRing(p,y0,low,top,base,style,all,dyA,wg){if(style==='stalinP')style=
  const ped=(ax,az,ux,uz,nx,nz,sc,ya,yb,d,cf,ct)=>{const X=(s,o)=>ax+ux*s+nx*o,Z=(s,o)=>az+uz*s+nz*o;const pt=(s,o,y)=>[X(s,o),y,Z(s,o)];
   const l0=pt(sc-1.25,d,ya),r0=pt(sc+1.25,d,ya),t0=pt(sc,d,yb),l1=pt(sc-1.25,0,ya),r1=pt(sc+1.25,0,ya),t1=pt(sc,0,yb);
   for(const v of[l0,r0,t0]){P.push(v[0],v[1],v[2]);K.push(cf.r,cf.g,cf.b)}q4(l1,l0,t0,t1,ct);q4(t1,t0,r0,r1,ct);q4(l1,r1,r0,l0,U)};
- const H=top-low,sum=wg===WG.sum,kar=wg===WG.kar;if(H<wg.rows[0][1])return;
+ const H=top-low,sum=wg===WG.sum,kar=wg===WG.kar;if(H<wg.rows[0][1]&&!(dyA&&dyA.some(d=>d<0)))return;/* ребро, опущене до нижчої вулиці (dyA<0), має на поверх більше вікон, ніж H — перевірка рядів окремо для кожного ребра (Hv нижче; дім на склоні 811,1041: Hw 4,1 м < ряду 4,12 м — підвіконь не було зовсім, flat_upper 29.12) */
  /* s — місце на ребрі, де текстура має u (з урахуванням напряму u) */
  const RW=wgRuns(p,wg);/* вікна — за тим самим розкладом ділянок стіни, що й текстура (wgRuns, 03w-okna.js): s — місце на ребрі i для u текстури (c + ціле число плиток), k — крок */
  const sAt=(c,i,L,cb)=>{const r=RW[i];if(!r||r.none)return;for(let u=c+Math.ceil((r.g0-c)/wg.pu)*wg.pu;u<=r.g0+r.D+1e-6;u+=wg.pu){const t=(u-r.g0)/r.k,s=(sgU>0?t:r.Lr-t)-r.tA;if(s>-wg.pu&&s<L+wg.pu)cb(s,u,r.k)}};
@@ -54,7 +54,7 @@ function winRing(p,y0,low,top,base,style,all,dyA,wg){if(style==='stalinP')style=
   const mx=(A[0]+B[0])/2,mz=(A[1]+B[1])/2;if(!all&&!openFront(mx+nx*4,mz+nz*4))continue;/* на телефоні — лише фасади до вулиці чи площі */
  
   const e=dyA?dyA[i]:0;/* перший поверх ребра піднятий (edgeGF) — текстура й вікна вище на стільки ж */
-  const es=edgeSc(wg,H,e),Hv=H-es.n*wg.pv;/* UV верху ребра (edgeShift): цілі поверхи, sc — розтяг текстури */const fl=[];for(let k=0;k*wg.pv<Hv;k++)for(const[a,b]of(sum?wg.glass:wg.rows))if(k*wg.pv+b<=Hv+.01)fl.push([y0+low+e+(k*wg.pv+a)/es.sc,y0+low+e+(k*wg.pv+b)/es.sc]);if(!fl.length)continue;
+  const es=edgeSc(wg,H,e),Hv=H-es.n*wg.pv;if(Hv<wg.rows[0][1])continue;/* на ребрі немає повного ряду вікон *//* UV верху ребра (edgeShift): цілі поверхи, sc — розтяг текстури */const fl=[];for(let k=0;k*wg.pv<Hv;k++)for(const[a,b]of(sum?wg.glass:wg.rows))if(k*wg.pv+b<=Hv+.01)fl.push([y0+low+e+(k*wg.pv+a)/es.sc,y0+low+e+(k*wg.pv+b)/es.sc]);if(!fl.length)continue;
   if(sum){/* пара вікон модерну: спільне підвіконня й карниз над лиштвою, як на фото */sAt(.36,i,L,(s0,u,k)=>{const s1=s0+sgU*3.7/k,lo=Math.max(.15,Math.min(s0,s1)),hi=Math.min(L-.15,Math.max(s0,s1));if(hi-lo<1.4)return;/* пара біля кута стіни — частина підвіконня й карниза, скільки видно вікна */
     for(const[ya]of fl){bar(A[0],A[1],ux,uz,nx,nz,lo+.33,hi-.33,ya-.13,ya,.15,T,S);bar(A[0],A[1],ux,uz,nx,nz,lo,hi,ya+3.15/es.sc,ya+3.4/es.sc,.2,T,S)}});continue}
   for(const[c,hw0]of wg.cols)sAt(c,i,L,(s,ut,k)=>{const hw=hw0/k,l=Math.max(.1,s-hw-.12),r=Math.min(L-.1,s+hw+.12);if(r-l<.8)return;const full=s-hw-.25>=0&&s+hw+.25<=L;/* вікно біля кута, обрізане ребром у текстурі, — лише підвіконня видимої частини */for(const[ya,yb]of fl){
