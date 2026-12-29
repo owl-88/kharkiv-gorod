@@ -1878,6 +1878,92 @@
     info.cut_windows = { walls, cut };
     if (walls < 500) add('test_broken', { step: 'cut_windows', error: 'стін із сіткою вікон знайдено лише ' + walls + ' (матеріали без userData.wg?)' });
     window.__WGW = W; });
+  /* ---- edge_windows / boarded_windows (owl 29.12, Жон Мироносиць: «А то что окна разные? Обрезки какие-то из окон», «проверить же это по всей карте»).
+     edge_windows — край стіни (кут будинку) посеред намальованого вікна: u на кінці стіни (UV у метрах) лежить усередині вікна сітки userData.wg. Кожна ділянка стіни
+     має починатися й закінчуватися в простінку (wgRuns, 03w-okna.js). boarded_windows — на вікнах фасадів намальовані дошки (OSB): удень жовті, упереміш зі склом. ---- */
+  /* Рельєф (owl 29.12, Жон Мироносиць: «Так там уклона и нету»; «Это поможет избежать нам горбов и всего в этом роде по всей карте?»;
+     «Нужно же что бы не порезало реальные спуски»). Супутникова модель Copernicus дає під вузькими вулицями горби, ями й уступи, яких на вулицях нема;
+     tools/relief_fix.py вирівнює їх по всіх вулицях і доріжках, не чіпаючи справжніх спусків. relief_humps: на жодній вулиці чи доріжці (крім спусків
+     і 30 м довкола них) нема горба чи ями > 1 м відносно середнього ±30 м уздовж дороги. spusk_drop: 29 справжніх спусків (узвози, в'їзди й вулиці
+     до долини Лопані й Харкова) не втратили перепаду більш ніж на 1,5 м, а їхній низ не зрушив більш ніж на 1,5 м — щоб наступне згладжування не зрізало спуск. */
+  const SPUSK = {"Благовіщенський майдан": 11.7, "провулок Короленка": 12.9, "Чорноглазівська вулиця": 46.4, "Соборний узвіз": 19.2, "Бурсацький узвіз": 19.8, "Куликівський узвіз": 32.9, "Куликівська вулиця": 34.0, "Громадянська вулиця": 24.7, "майдан Конституції": 15.9, "Німецький в’їзд": 6.0, "Клочківський узвіз": 26.2, "Різдвяна вулиця": 10.7, "провулок Кравцова": 23.9, "вулиця Воробйова": 22.5, "Театральний провулок": 24.9, "Музичний в'їзд": 8.4, "Класичний провулок": 23.2, "Миколаївська вулиця": 19.7, "вулиця Антона Дербілова": 9.5, "Криничний провулок": 8.9, "Скрипниківський узвіз": 21.3, "Римарська вулиця": 18.6, "вулиця Леся Курбаса": 32.7, "Університетська вулиця": 9.4, "вулиця Героїв Рятувальників": 37.6, "вулиця Григорія Сковороди": 42.7, "Зоологічний провулок": 11.6, "вулиця Квітки-Основ’яненка": 16.0, "вулиця Петра Григоренка": 27.2};
+  /* низ кожного спуску (м) — на дні долини він не рухається ніколи; верх може піднятись разом із вулицею, від якої спуск починається (Римарська від Сумської) */
+  const SPUSK_LOW = {"Благовіщенський майдан": -29.3, "провулок Короленка": -21.0, "Чорноглазівська вулиця": -25.2, "Соборний узвіз": -29.3, "Бурсацький узвіз": -27.7, "Куликівський узвіз": -12.2, "Куликівська вулиця": -20.6, "Громадянська вулиця": -25.4, "майдан Конституції": -17.8, "Німецький в’їзд": 30.8, "Клочківський узвіз": -12.5, "Різдвяна вулиця": -28.2, "провулок Кравцова": -23.0, "вулиця Воробйова": -20.1, "Театральний провулок": -18.7, "Музичний в'їзд": -25.2, "Класичний провулок": -22.8, "Миколаївська вулиця": -27.8, "вулиця Антона Дербілова": -19.9, "Криничний провулок": -22.9, "Скрипниківський узвіз": -20.4, "Римарська вулиця": -8.8, "вулиця Леся Курбаса": -16.3, "Університетська вулиця": -17.9, "вулиця Героїв Рятувальників": -18.0, "вулиця Григорія Сковороди": -8.9, "Зоологічний провулок": -17.3, "вулиця Квітки-Основ’яненка": -17.3, "вулиця Петра Григоренка": -21.1};
+  let HGT = null; const hgOk = () => { const s = D.hgt; if (!HGT && s && s.d) HGT = { x0: s.x0, z0: s.z0, st: s.st, nx: s.nx, nz: s.nz, a: Float32Array.from(s.d, v => v / 10) }; return HGT; };
+  const hgtAt = (x, z) => { const h = HGT; const fx = (x - h.x0) / h.st, fz = (z - h.z0) / h.st; const i = Math.min(Math.max(Math.floor(fx), 0), h.nx - 2), j = Math.min(Math.max(Math.floor(fz), 0), h.nz - 2), u = fx - i, v = fz - j, a = h.a, n = h.nx;
+    return a[j * n + i] * (1 - u) * (1 - v) + a[j * n + i + 1] * u * (1 - v) + a[(j + 1) * n + i] * (1 - u) * v + a[(j + 1) * n + i + 1] * u * v; };
+  const roadSmp = p => { const S = []; let acc = 0; for (let i = 1; i < p.length; i++) { const A = p[i - 1], B = p[i], L = Math.hypot(B[0] - A[0], B[1] - A[1]), k = Math.max(1, Math.floor(L / 5)); for (let t = 0; t < k; t++) S.push([A[0] + (B[0] - A[0]) * t / k, A[1] + (B[1] - A[1]) * t / k, acc + L * t / k]); acc += L; } S.push([p[p.length - 1][0], p[p.length - 1][1], acc]); return S; };
+  const isSpusk = n => !!n && (n.includes('узвіз') || SPUSK[n] != null);
+  step('relief_humps', () => {
+    if (!hgOk()) { add('test_broken', { step: 'relief_humps', why: 'немає рельєфу D.hgt.d' }); return; }
+    const h = HGT, lock = new Uint8Array(h.nx * h.nz);
+    for (const r of D.roads) if (isSpusk(r.n) && r.p && r.p.length > 1) for (const [x, z] of roadSmp(r.p)) { const i = Math.round((z - h.z0) / h.st), j = Math.round((x - h.x0) / h.st); for (let a = Math.max(0, i - 6); a <= Math.min(h.nz - 1, i + 6); a++) for (let b = Math.max(0, j - 6); b <= Math.min(h.nx - 1, j + 6); b++) lock[a * h.nx + b] = 1; }
+    const ip = (d, hs, t) => { let lo = 0, hi = d.length - 1; if (t <= d[0]) return hs[0]; if (t >= d[hi]) return hs[hi]; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (d[m] <= t) lo = m; else hi = m; } return d[hi] === d[lo] ? hs[lo] : hs[lo] + (hs[hi] - hs[lo]) * (t - d[lo]) / (d[hi] - d[lo]); };
+    let lines = 0, pts = 0, nS = 0, nP = 0, worst = 0;
+    for (const [src, kind] of [[D.roads, 'вулиця'], [D.paths || [], 'доріжка']]) for (const r of src) {
+      if (!r.p || r.p.length < 2 || isSpusk(r.n)) continue; const S = roadSmp(r.p), acc = S[S.length - 1][2]; if (acc < 70) continue;
+      const d = S.map(s => s[2]), hs = S.map(s => hgtAt(s[0], s[1])); let mn = 1e9, mx = -1e9; for (const v of hs) { mn = Math.min(mn, v); mx = Math.max(mx, v); } if (mn <= -8 && mx - mn >= 8) continue; lines++;
+      let last = -1e9;
+      for (let i = 0; i < S.length; i++) { if (d[i] < 30 || d[i] > acc - 30) continue; const a = Math.round((S[i][1] - h.z0) / h.st), b = Math.round((S[i][0] - h.x0) / h.st); if (lock[Math.min(Math.max(a, 0), h.nz - 1) * h.nx + Math.min(Math.max(b, 0), h.nx - 1)]) continue; pts++;
+        const dev = hs[i] - (ip(d, hs, d[i] - 30) + ip(d, hs, d[i] + 30)) / 2; if (Math.abs(dev) > Math.abs(worst)) worst = dev;
+        if (Math.abs(dev) > 1.0001 && d[i] - last > 60) { last = d[i]; if (kind === 'вулиця') nS++; else nP++; add('relief_humps', { why: (dev > 0 ? 'горб ' : 'яма ') + Math.abs(dev).toFixed(1) + ' м на ' + kind + (r.n ? ' «' + r.n + '»' : ''), x: Math.round(S[i][0]), z: Math.round(S[i][1]) }); } } }
+    info.relief_humps = { lines, points: pts, streets: nS, paths: nP, worst_m: +worst.toFixed(2) };
+    if (lines < 500) add('test_broken', { step: 'relief_humps', why: 'замало вулиць і доріжок: ' + lines });
+  });
+  step('street_sag', () => {
+    /* просадка вулиці (owl 29.12, ріг Жон Мироносиць і Сумської: «Ну там не такой сильный перепад»): точка вулиці (не спуску) нижча за пряму між
+       найвищими точками тієї ж вулиці зліва й справа в межах ±250 м більш ніж на 2,5 м (relief_fix.py вирівнює від 2 м, тож є запас) — яма із супутникової моделі, якої на вулиці нема (tools/relief_fix.py).
+       Сусіди на прямій можуть бути й у захищеній смузі спуску — міряємо лише саму точку поза нею */
+    if (!hgOk()) { add('test_broken', { step: 'street_sag', why: 'немає рельєфу D.hgt.d' }); return; }
+    const by = new Map(); for (const r of D.roads) { if (!r.n || !r.p || r.p.length < 2 || isSpusk(r.n)) continue; if (!by.has(r.n)) by.set(r.n, []); by.get(r.n).push(r.p.map(q => [q[0], q[1]])); }
+    /* як у relief_humps: 30 м довкола спусків (там вулиця сходить разом зі спуском) і вулиці на дні долини річки чи ті, що сходять у неї, не міряємо */
+    const h = HGT, lock = new Uint8Array(h.nx * h.nz);
+    for (const r of D.roads) if (isSpusk(r.n) && r.p && r.p.length > 1) for (const [x, z] of roadSmp(r.p)) { const i = Math.round((z - h.z0) / h.st), j = Math.round((x - h.x0) / h.st); for (let a = Math.max(0, i - 6); a <= Math.min(h.nz - 1, i + 6); a++) for (let b = Math.max(0, j - 6); b <= Math.min(h.nx - 1, j + 6); b++) lock[a * h.nx + b] = 1; }
+    const eq = (a, b) => a[0] === b[0] && a[1] === b[1]; let chains = 0, pts = 0, worst = 0; const hit = new Set();
+    for (const [n, segs0] of by) { const segs = segs0.slice();
+      while (segs.length) { let c = segs.pop(), ch = true;
+        while (ch) { ch = false; for (let k = 0; k < segs.length; k++) { const s = segs[k];
+          if (eq(s[0], c[c.length - 1])) c = c.concat(s.slice(1)); else if (eq(s[s.length - 1], c[0])) c = s.slice(0, -1).concat(c); else if (eq(s[s.length - 1], c[c.length - 1])) c = c.concat(s.slice().reverse().slice(1)); else if (eq(s[0], c[0])) c = s.slice().reverse().slice(0, -1).concat(c); else continue;
+          segs.splice(k, 1); ch = true; break; } }
+        const S = roadSmp(c), d = S.map(s => s[2]); if (d[d.length - 1] < 150) continue; const hs = S.map(s => hgtAt(s[0], s[1])); let mn = 1e9, mx = -1e9; for (const v of hs) { mn = Math.min(mn, v); mx = Math.max(mx, v); } if (mx <= -8 || (mn <= -8 && mx - mn >= 8)) continue; chains++;
+        for (let i = 0; i < S.length; i++) { let li = -1, ri = -1; for (let k = 0; k < S.length; k++) { if (d[k] >= d[i] - 250 && d[k] < d[i] - 20 && (li < 0 || hs[k] > hs[li])) li = k; if (d[k] <= d[i] + 250 && d[k] > d[i] + 20 && (ri < 0 || hs[k] > hs[ri])) ri = k; }
+          if (li < 0 || ri < 0) continue; { const a = Math.round((S[i][1] - h.z0) / h.st), b = Math.round((S[i][0] - h.x0) / h.st); if (lock[Math.min(Math.max(a, 0), h.nz - 1) * h.nx + Math.min(Math.max(b, 0), h.nx - 1)]) continue; } pts++; const dep = hs[li] + (hs[ri] - hs[li]) * (d[i] - d[li]) / (d[ri] - d[li]) - hs[i]; if (dep > worst) worst = dep;
+          if (dep > 2.5001) { const key = n + Math.round(S[i][0] / 100) + ',' + Math.round(S[i][1] / 100); if (hit.has(key)) continue; hit.add(key); add('street_sag', { why: '«' + n + '» просідає на ' + dep.toFixed(1) + ' м нижче за сусідні ділянки', x: Math.round(S[i][0]), z: Math.round(S[i][1]) }); } } } }
+    info.street_sag = { chains, points: pts, worst_m: +worst.toFixed(2) };
+    if (chains < 30) add('test_broken', { step: 'street_sag', why: 'замало вулиць: ' + chains });
+  });
+  step('spusk_drop', () => {
+    if (!hgOk()) { add('test_broken', { step: 'spusk_drop', why: 'немає рельєфу D.hgt.d' }); return; }
+    const by = new Map(); for (const r of D.roads) if (r.n && SPUSK[r.n] != null) { if (!by.has(r.n)) by.set(r.n, []); by.get(r.n).push(...r.p); }
+    const got = {};
+    for (const n in SPUSK) { const ps = by.get(n); if (!ps) { add('spusk_drop', { why: 'спуску «' + n + '» нема на карті' }); continue; } let mn = 1e9, mx = -1e9; for (const [x, z] of ps) { const v = hgtAt(x, z); mn = Math.min(mn, v); mx = Math.max(mx, v); } got[n] = +(mx - mn).toFixed(1);
+      if (got[n] < SPUSK[n] - 1.5) add('spusk_drop', { why: '«' + n + '»: перепад ' + got[n] + ' м замість ' + SPUSK[n] + ' м (спуск зрізано)' });
+      if (got[n] > SPUSK[n] + 8) add('spusk_drop', { why: '«' + n + '»: перепад ' + got[n] + ' м замість ' + SPUSK[n] + ' м (верх піднято більше ніж на 8 м)' });
+      if (Math.abs(mn - SPUSK_LOW[n]) > 1.5) add('spusk_drop', { why: '«' + n + '»: низ спуску на ' + mn.toFixed(1) + ' м замість ' + SPUSK_LOW[n] + ' м' }); }
+    info.spusk_drop = { spuski: Object.keys(got).length, drops: got };
+  });
+  step('edge_windows', () => {
+    /* кінець стіни = кут будинку: вершина, де стіна не йде далі по прямій (проміжні точки контуру на одній прямій — не кут, там вікно може бути будь-де) */
+    scene.updateMatrixWorld(true); const v3 = new THREE.Vector3(); let walls = 0, cut = 0, kmin = 9, kmax = 0; const seen = new Set(); const SEG = [], AT = new Map();
+    const kk = q => Math.round(q.x * 4) + ',' + Math.round(q.z * 4);
+    scene.traverse(o => { if (!o.isMesh || !o.geometry || !o.geometry.attributes.uv || o.isInstancedMesh) return; const ms = Array.isArray(o.material) ? o.material : [o.material]; if (!ms.some(m => m && m.userData && m.userData.wg)) return;
+      const g = o.geometry, P = g.attributes.position, U = g.attributes.uv, idx = g.index; const groups = g.groups && g.groups.length ? g.groups : [{ start: 0, count: idx ? idx.count : P.count, materialIndex: 0 }];
+      for (const gr of groups) { const m = ms[gr.materialIndex] || ms[0]; const wg = m && m.userData && m.userData.wg; if (!wg) continue;
+        for (let t = gr.start; t + 2 < gr.start + gr.count; t += 3) { const vi = [0, 1, 2].map(k => idx ? idx.getX(t + k) : t + k); const pw = vi.map(i => v3.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld).clone());
+          const ys = pw.map(q => q.y); if (Math.max(...ys) - Math.min(...ys) < .5) continue;
+          let lo = 0, hi = 0; const us = vi.map(i => U.getX(i)); for (let k = 1; k < 3; k++) { if (us[k] < us[lo]) lo = k; if (us[k] > us[hi]) hi = k; }
+          const wd = Math.hypot(pw[hi].x - pw[lo].x, pw[hi].z - pw[lo].z); if (wd < .05) continue; const k = (us[hi] - us[lo]) / wd; kmin = Math.min(kmin, k); kmax = Math.max(kmax, k);
+          const s = { gt: o.geometry.type + '|' + (o.name || '') + '|' + Object.keys(o.userData).join('.') + '|' + (o.parent && o.parent.name || '') + '|' + ms.length + '|' + gr.materialIndex, wg, dx: (pw[hi].x - pw[lo].x) / wd, dz: (pw[hi].z - pw[lo].z) / wd, e: [[pw[lo], us[lo]], [pw[hi], us[hi]]] }; SEG.push(s);
+          for (const [q] of s.e) { const key = kk(q); let l = AT.get(key); if (!l) AT.set(key, l = []); l.push(s); } } } });
+    for (const s of SEG) for (const [q, u] of s.e) { const key = kk(q); const far = s.e[0][0] === q ? s.e[1][0] : s.e[0][0]; if (AT.get(key).some(o => { if (o === s || Math.abs(o.dx * s.dx + o.dz * s.dz) < .99) return false; const p2 = kk(o.e[0][0]) === key ? o.e[1][0] : o.e[0][0]; return (p2.x - q.x) * (far.x - q.x) + (p2.z - q.z) * (far.z - q.z) < 0; })) continue; /* стіна йде далі по прямій */
+      const ek = key + '|' + s.dx.toFixed(2) + ',' + s.dz.toFixed(2); if (seen.has(ek)) continue; seen.add(ek); walls++; const wg = s.wg;
+      const f = ((u % wg.pu) + wg.pu) % wg.pu; const inW = wg.cols.some(([c, h]) => { for (const cc of [c - wg.pu, c, c + wg.pu]) if (f > cc - h + .08 && f < cc + h - .08) return true; return false; });
+      if (inW && (window.__EWD = window.__EWD || []).length < 6) { const near = SEG.filter(o => o.e.some(([p]) => Math.hypot(p.x - q.x, p.z - q.z) < 1.5)).map(o => [r1(o.dx * 100) / 100, r1(o.dz * 100) / 100, o.e.map(([p, uu]) => [r1(p.x), r1(p.y), r1(p.z), r1(uu)]), o.wg.pu]); window.__EWD.push({ gt: s.gt, q: [r1(q.x), r1(q.y), r1(q.z)], u: r1(u), d: [s.dx, s.dz].map(v => r1(v * 100) / 100), near }); }
+      if (inW) { cut++; const ck = 'e' + Math.round(q.x / 4) + ',' + Math.round(q.z / 4); if (!seen.has(ck)) { seen.add(ck); add('edge_windows', { why: 'край стіни посеред вікна (u ' + r1(f) + ' м у плитці ' + wg.pu + ' м)', x: r1(q.x), z: r1(q.z) }); } } }
+    info.ewd = window.__EWD; info.edge_windows = { wall_ends: walls, cut, k_min: r1(kmin), k_max: r1(kmax) };
+    if (walls < 500) add('test_broken', { step: 'edge_windows', error: 'кінців стін із сіткою вікон знайдено лише ' + walls });
+    const nb = window.__BOARDED || 0; info.boarded_windows = { boards: nb }; if (nb) add('boarded_windows', { why: 'на вікнах фасадів намальовано ' + nb + ' дощок (OSB)' });
+  });
   step('flat_upper', () => {
     const W = window.__WGW || []; delete window.__WGW; if (!W.length) { add('test_broken', { step: 'flat_upper', error: 'немає стін від cut_windows: cut_windows і flat_upper мають іти в одній частині (PD_ONLY — обидва)' }); return; }
     /* вершини рельєфу (ROOFMAT: карнизи, підвіконня, лиштви, дахи) — у сітку 2 × 2 м */
@@ -2192,6 +2278,22 @@ if (!cover(x, z, y)) flag(x, z, 'герой стоїть над руслом б�
       for (let q = 0; q < LI.length && !hit; q++) { const i = LI[q], j = LI[(q + 1) % LI.length]; if (i === j) continue; let d = Math.abs(E[i].a - E[j].a) % (2 * Math.PI); if (d > Math.PI) d = 2 * Math.PI - d; if (d >= .35) continue;
         let g = 0; for (let t = (i + 1) % N; t !== j; t = (t + 1) % N) g += E[t].L; if (g > 3) continue; const fr = p._gfFr; if (fr && (fr[i] || fr[j])) continue; /* ребро без тротуару (двір) — його рівень не вирівнюємо: підняти дворову стіну — без підвіконь і карниза (flat_upper, 29.12) */ const st = Math.abs(gf.dy[j] - gf.dy[i]); if (st > .05 && st < 1.5 && (gf.dy[i] < -1) === (gf.dy[j] < -1)) hit = [i, st, j]; /* опущене до нижчої вулиці ребро (slope_band) поруч із піднятим — не сходинка */ }
       if (hit) { const A = p[hit[0]]; add('gf_steps', { where: b.ad || b.n || 'без адреси', why: 'перший поверх фасаду сходинкою ' + r1(hit[1]) + ' м', x: r1(A[0]), z: r1(A[1]), edges: [hit[0], hit[2]], dy: [r1(gf.dy[hit[0]]), r1(gf.dy[hit[2]])], G: r1(gf.G), n: N, part: !!b.part, fr: !!p._gfFr }); } }
+    // sumska_decor: Сумська за образцями owl (29.12) — розтяжки над дорогою між будинками і маркізи над кафе. Розтяжка: обидва кінці на стіні будинку (≤ 0,6 м),
+    //   трос не проходить крізь будинок, найнижча річ (панно, прапор, ліхтар) не нижче 7 м над дорогою — над контактною мережею тролейбуса. Маркіза: край не над проїжджою частиною, під краєм ≥ 2,1 м.
+    { const SD = window.__sumDecor, SA = window.__sumAwn;
+      if (!SD || !SA) add('test_broken', { step: 'sumska_decor', error: 'немає window.__sumDecor / __sumAwn (06s-sumska.js не відпрацював)' });
+      else { if (SD.spans < 8) add('sumska_decor', { where: 'Сумська', why: 'розтяжок над дорогою лише ' + SD.spans + ' (має бути від 8)' });
+        if (SA.n < 8) add('sumska_decor', { where: 'Сумська', why: 'маркіз над кафе лише ' + SA.n + ' (має бути від 8)' });
+        const near = (x, z) => { let bd = 1e9; for (const b of D.b) { if (b.part || b.hid || b.drop) continue; const p = b.p; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const q of p) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); } if (x < x0 - 3 || x > x1 + 3 || z < z0 - 3 || z > z1 + 3) continue;
+          for (let i = 0; i < p.length; i++) { const A = p[i], B = p[(i + 1) % p.length], dx = B[0] - A[0], dz = B[1] - A[1], t = Math.max(0, Math.min(1, ((x - A[0]) * dx + (z - A[1]) * dz) / (dx * dx + dz * dz || 1))); bd = Math.min(bd, Math.hypot(x - A[0] - dx * t, z - A[1] - dz * t)); } } return bd; };
+        for (const q of SD.list) { const w = { where: 'Сумська, розтяжка', x: q.x, z: q.z };
+          const da = near(q.ax, q.az), db = near(q.bx, q.bz); if (da > .6 || db > .6) add('sumska_decor', Object.assign(w, { why: 'кінець троса не на стіні: ' + r1(Math.max(da, db)) + ' м від будинку' }));
+          if (!(q.lo >= 7)) add('sumska_decor', Object.assign({}, w, { why: 'розтяжка низько: ' + q.lo + ' м над дорогою (має бути ≥ 7)' }));
+          for (let t = .08; t < .93; t += .06) { const x = q.ax + (q.bx - q.ax) * t, z = q.az + (q.bz - q.az) * t, y = q.ya + (q.yb - q.ya) * t - .45 * Math.sin(Math.PI * t);
+            const b = D.b.find(b => !b.hid && !b.drop && pip(x, z, b.p) && (b.p._bh != null ? b.p._bh : baseH(b.p)) + b.h > y); if (b) { add('sumska_decor', Object.assign({}, w, { why: 'трос проходить крізь будинок ' + (b.ad || b.n || '') })); break; } } }
+        for (const q of SA.list) { const w = { where: 'Сумська, маркіза «' + q.n + '»', x: q.x, z: q.z };
+          if (!(q.yf >= 2.1)) add('sumska_decor', Object.assign({}, w, { why: 'під краєм маркізи лише ' + q.yf + ' м' }));
+          for (const [fx, fz] of q.f) if (carEdge(fx, fz) < .3) { add('sumska_decor', Object.assign({}, w, { why: 'край маркізи над проїжджою частиною' })); break; } } } }
     // founders_monument: на початку проспекту Науки — бронзовий вершник на постаменті, верх ≥ 12 м над землею (було лише плитка)
     { const A = D.areas.find(a => a.t === 'monument' && /засновникам/.test(a.n || ''));
       if (!A) add('test_broken', { step: 'obhod_22_12', error: 'майданчик памʼятника засновникам не знайдено' });
