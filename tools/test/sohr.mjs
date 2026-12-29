@@ -21,7 +21,8 @@ try {
   const pg = g.page; const sleep = ms => pg.waitForTimeout(ms);
   const menuBtns = () => pg.evaluate(() => [...document.querySelectorAll('#box button')].map(b => b.textContent.trim()));
   const click = t => pg.evaluate(t => { const b = [...document.querySelectorAll('#box button')].find(b => b.textContent.trim().startsWith(t)); if (!b) return false; b.click(); return true }, t);
-  const reload = async () => { await pg.reload({ timeout: 600000 }); await pg.waitForFunction("window.__game&&document.querySelector('#box button')", null, { timeout: 600000, polling: 1000 }); };
+  /* игра сама может перезагрузить страницу (goLite в 00-core.js: сбой WebGL в тестовом Chrome → упрощённая графика и reload) — тогда page.reload падает с ERR_ABORTED; это не баг сохранения, ждём загрузку дальше (ship.sh 28.12) */
+  const reload = async () => { try { await pg.reload({ timeout: 600000 }); } catch (e) { if (!/ERR_ABORTED|detached|interrupted/i.test(String(e && e.message))) throw e; console.log('  (страница перезагрузилась сама — ждём загрузку)'); await pg.waitForLoadState('load', { timeout: 600000 }).catch(() => {}); } await pg.waitForFunction("window.__game&&document.querySelector('#box button')", null, { timeout: 600000, polling: 1000 }); };
   try {
     // A. чистый браузер: «Продолжить» нет, новая игра без лишнего вопроса
     let b = await menuBtns(); if (b.some(t => t.startsWith('Продолжить'))) bad('в чистом браузере есть «Продолжить»: ' + b.join(' | '));
