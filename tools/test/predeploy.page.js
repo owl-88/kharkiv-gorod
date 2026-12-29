@@ -2154,6 +2154,22 @@ if (!cover(x, z, y)) flag(x, z, 'герой стоїть над руслом б�
       for (let q = 0; q < LI.length && !hit; q++) { const i = LI[q], j = LI[(q + 1) % LI.length]; if (i === j) continue; let d = Math.abs(E[i].a - E[j].a) % (2 * Math.PI); if (d > Math.PI) d = 2 * Math.PI - d; if (d >= .35) continue;
         let g = 0; for (let t = (i + 1) % N; t !== j; t = (t + 1) % N) g += E[t].L; if (g > 3) continue; const fr = p._gfFr; if (fr && (fr[i] || fr[j])) continue; /* ребро без тротуару (двір) — його рівень не вирівнюємо: підняти дворову стіну — без підвіконь і карниза (flat_upper, 29.12) */ const st = Math.abs(gf.dy[j] - gf.dy[i]); if (st > .05 && st < 1.5 && (gf.dy[i] < -1) === (gf.dy[j] < -1)) hit = [i, st, j]; /* опущене до нижчої вулиці ребро (slope_band) поруч із піднятим — не сходинка */ }
       if (hit) { const A = p[hit[0]]; add('gf_steps', { where: b.ad || b.n || 'без адреси', why: 'перший поверх фасаду сходинкою ' + r1(hit[1]) + ' м', x: r1(A[0]), z: r1(A[1]), edges: [hit[0], hit[2]], dy: [r1(gf.dy[hit[0]]), r1(gf.dy[hit[2]])], G: r1(gf.G), n: N, part: !!b.part, fr: !!p._gfFr }); } }
+    // sumska_decor: Сумська за образцями owl (29.12) — розтяжки над дорогою між будинками і маркізи над кафе. Розтяжка: обидва кінці на стіні будинку (≤ 0,6 м),
+    //   трос не проходить крізь будинок, найнижча річ (панно, прапор, ліхтар) не нижче 7 м над дорогою — над контактною мережею тролейбуса. Маркіза: край не над проїжджою частиною, під краєм ≥ 2,1 м.
+    { const SD = window.__sumDecor, SA = window.__sumAwn;
+      if (!SD || !SA) add('test_broken', { step: 'sumska_decor', error: 'немає window.__sumDecor / __sumAwn (06s-sumska.js не відпрацював)' });
+      else { if (SD.spans < 8) add('sumska_decor', { where: 'Сумська', why: 'розтяжок над дорогою лише ' + SD.spans + ' (має бути від 8)' });
+        if (SA.n < 8) add('sumska_decor', { where: 'Сумська', why: 'маркіз над кафе лише ' + SA.n + ' (має бути від 8)' });
+        const near = (x, z) => { let bd = 1e9; for (const b of D.b) { if (b.part || b.hid || b.drop) continue; const p = b.p; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const q of p) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); } if (x < x0 - 3 || x > x1 + 3 || z < z0 - 3 || z > z1 + 3) continue;
+          for (let i = 0; i < p.length; i++) { const A = p[i], B = p[(i + 1) % p.length], dx = B[0] - A[0], dz = B[1] - A[1], t = Math.max(0, Math.min(1, ((x - A[0]) * dx + (z - A[1]) * dz) / (dx * dx + dz * dz || 1))); bd = Math.min(bd, Math.hypot(x - A[0] - dx * t, z - A[1] - dz * t)); } } return bd; };
+        for (const q of SD.list) { const w = { where: 'Сумська, розтяжка', x: q.x, z: q.z };
+          const da = near(q.ax, q.az), db = near(q.bx, q.bz); if (da > .6 || db > .6) add('sumska_decor', Object.assign(w, { why: 'кінець троса не на стіні: ' + r1(Math.max(da, db)) + ' м від будинку' }));
+          if (!(q.lo >= 7)) add('sumska_decor', Object.assign({}, w, { why: 'розтяжка низько: ' + q.lo + ' м над дорогою (має бути ≥ 7)' }));
+          for (let t = .08; t < .93; t += .06) { const x = q.ax + (q.bx - q.ax) * t, z = q.az + (q.bz - q.az) * t, y = q.ya + (q.yb - q.ya) * t - .45 * Math.sin(Math.PI * t);
+            const b = D.b.find(b => !b.hid && !b.drop && pip(x, z, b.p) && (b.p._bh != null ? b.p._bh : baseH(b.p)) + b.h > y); if (b) { add('sumska_decor', Object.assign({}, w, { why: 'трос проходить крізь будинок ' + (b.ad || b.n || '') })); break; } } }
+        for (const q of SA.list) { const w = { where: 'Сумська, маркіза «' + q.n + '»', x: q.x, z: q.z };
+          if (!(q.yf >= 2.1)) add('sumska_decor', Object.assign({}, w, { why: 'під краєм маркізи лише ' + q.yf + ' м' }));
+          for (const [fx, fz] of q.f) if (carEdge(fx, fz) < .3) { add('sumska_decor', Object.assign({}, w, { why: 'край маркізи над проїжджою частиною' })); break; } } } }
     // founders_monument: на початку проспекту Науки — бронзовий вершник на постаменті, верх ≥ 12 м над землею (було лише плитка)
     { const A = D.areas.find(a => a.t === 'monument' && /засновникам/.test(a.n || ''));
       if (!A) add('test_broken', { step: 'obhod_22_12', error: 'майданчик памʼятника засновникам не знайдено' });
