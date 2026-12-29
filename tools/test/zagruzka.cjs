@@ -78,4 +78,15 @@ t(/n\.id==='boot'/.test(loop)&&/closest\('#boot'\)/.test(loop)&&/function langAp
  c=mk('uk',true);t(els.bootT.textContent==='ХАРКІВ. МІСТО'&&els.bootSt.textContent==='Мапа'&&/Чи знаєте ви\?/.test(els.bootF.innerHTML)&&/джойстик/.test(els.bootF.innerHTML)&&/«Джерела й автори»/.test(els.bootF.innerHTML),'українською або на телефоні не ті тексти');
  c=mk('kh',true);c.BOOT.lang('uk');t(els.bootT.textContent==='ХАРКІВ. МІСТО','BOOT.lang не перемикає мову');
  const TX=code.match(/facts:\[[^\]]*\]/g)||[];t(TX.length===2&&TX[0].split("','").length===TX[1].split("','").length,'фактів російською й українською різна кількість');}
+// 8) стартові меню українською (29.12): кожен рядок стартового меню, «Новая игра?», персонажа, адреси й «Где начать?» перекладено.
+//    Ловить рядок, що лишився російським: літери ы/э/ъ/ё або російські слова після перекладу tr() (той самий словник, що в грі)
+{const vm=require('vm');const Ls=loop.split('\n'),a=Ls.findIndex(l=>l.startsWith('const TRD=')),b=Ls.findIndex(l=>l.startsWith('const TRC='));
+ const sk=fs.readFileSync(path.join(R,'src/js/08c-sumka.js'),'utf8');const blk=(src,at)=>{let d=0,j=src.indexOf('{',at);for(let k=j;k<src.length;k++){if(src[k]==='{')d++;else if(src[k]==='}'){d--;if(!d)return src.slice(j,k+1)}}return'{}'};
+ const ctx={localStorage:{getItem:()=>'uk'}};vm.createContext(ctx);let okTr=true;
+ try{vm.runInContext('var BAG_TR='+blk(sk,sk.indexOf('BAG_TR='))+';\n'+Ls.slice(a,b+1).join('\n').replace(/function trNode[\s\S]*$/,'')+';this.tr=tr',ctx)}catch(e){okTr=false}
+ t(okTr&&ctx.tr('Новая игра')==='Нова гра','словник перекладу не читається тестом');
+ const js=f=>fs.readFileSync(path.join(R,'src/js',f),'utf8');const fn=(src,name)=>{const i=src.indexOf('function '+name+'(');return i<0?'':src.slice(i,i+blk(src,i).length+src.slice(i).indexOf('{'))};
+ const om=loop.indexOf("openMenu('ХАРЬКОВ'");const segs=[['стартове меню',loop.slice(om,loop.indexOf('requestAnimationFrame(loop)',om))],['Новая игра?',fn(js('08f-sohr.js'),'sohrNewAsk')],['персонаж',fn(js('08-ui-hero.js'),'heroMenu')],['адреса',fn(loop,'homeMenu')],['Где начать?',fn(loop,'startMenu')]];
+ const RU=/[ыэъЫЭЪёЁ]|(^|[^А-Яа-яІіЇїЄєҐґ'’])(где|что|это|как|или|если|чтобы|начать|выбрать|выберите|живёт|новая|игра|сохранённ\S*|удалит|продолжить|сейчас|есть|нет|да)(?![А-Яа-яІіЇїЄєҐґ])/i;
+ for(const [n,src] of segs){t(src.length>100,'тест не знайшов меню «'+n+'»');for(let l of src.match(/'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`/g)||[]){l=l.slice(1,-1).replace(/\$\{[^}]*\}/g,' ').replace(/<[^>]*>/g,' ');if(!/[А-Яа-яЁё]/.test(l)||/^[\s\S]{0,2}$/.test(l.trim()))continue;const u=ctx.tr(l);t(!RU.test(u),'меню «'+n+'» українською лишилось російським: '+u.trim().slice(0,70))}}}
 console.log(fail?`zagruzka: ok ${ok}, fail ${fail}`:`zagruzka: OK (${ok} перевірок: без кнопок і HUD до старту, екран завантаження з етапами, автори фото лише в «Источники и авторы»)`);process.exit(fail?1:0);
