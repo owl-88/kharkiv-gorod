@@ -64,6 +64,14 @@ menu.it[0][1]();ok(S.sj.st===7&&Math.abs(S.rep-.2)<1e-9&&S.ach.sj_start,'ста�
 /* 4. оренда: раз на 7 днів +1 500 ₴ боргу, без виселення; оплата */
 S.day+=6;A.tick();ok(!S.sj.due,'борг за кімнату раніше 7 днів');S.day+=1;A.tick();ok(S.sj.due===1500,'через 7 днів немає боргу 1 500 ₴');S.day+=7;A.tick();ok(S.sj.due===3000&&S.home.rent,'борг не накопичується або виселили');
 S.money=100;A.SJ.npcZ=null;ctx.S.sj.due=3000;
+/* 4б. «Альбом города»: сторінка на кожну знахідку, лише перевірені тексти, сцена кожні 5 знахідок */
+ctx.EGG={list:['gos','shev','univ','pokr','osn','dzerk','burs','zoo','ukr','opera'].map(k=>({k,n:'Місце '+k}))};ctx.camYaw=0;S.eggs={};
+ok(A.album().length===0,'порожній альбом не порожній');S.eggs.gos=1;S.eggs.burs=1;const al=A.album();
+ok(al.length===2&&/1925–1928/.test(al[0].t)&&/Серафимов/.test(al[0].t),'сторінка Госпрому без перевіреного тексту');ok(al[1].t==='','неперевірене місце отримало вигаданий текст: '+al[1].t);
+A.albumMenu();ok(menu&&/2 из 10 страниц/.test(menu.h),'меню альбому: '+(menu&&menu.h));menu.it[1][1]();ok(/выцвела/.test(menu.h),'неперевірена сторінка без «подпись выцвела»');ctx.closeMenu();
+for(const k of['shev','univ','pokr'])S.eggs[k]=1;dispatch('kh:egg',{k:'pokr',n:'Покровский собор',c:5,of:10});ok(A.CUT.on,'5-та знахідка без сцени альбому');A.end();ok(S.ach.alb5,'сцена альбому без досягнення');
+dispatch('kh:egg',{k:'osn',n:'Памятник',c:6,of:10});ok(!A.CUT.on,'сцена альбому на 6-й знахідці');
+{const txt=Object.values(A.SJ_ALB).join(' ');for(const w of['Церетели','2004','Харко'])ok(!txt.includes(w),'у альбомі неперевірений факт: '+w)}
 /* 5. підключення в інших модулях (текст) */
 const ui=fs.readFileSync(path.join(R,'08-ui-hero.js'),'utf8'),lp=fs.readFileSync(path.join(R,'09-loop.js'),'utf8'),so=fs.readFileSync(path.join(R,'08f-sohr.js'),'utf8');
 ok(/delivered:0,wanted:0,rep:0,/.test(lp),'нова гра починається не з 0★');ok(/begin\(null,'story'\)/.test(lp)&&/История: приезд в Харьков/.test(lp),'у «Где начать?» немає історії');
@@ -71,4 +79,7 @@ ok(/if\(spot==='story'&&!sv\)\{sjBegin\(\);return\}/.test(lp),'begin не зап
 ok(/sjQuestLock\(\)\)return/.test(lp),'kwQuestMenu без замка 1★');ok(/kh:buy/.test(ui)&&/kh:deliver/.test(ui)&&/kh:ride/.test(ui),'08-ui-hero не надсилає kh:buy/kh:deliver/kh:ride');
 ok(/kwQuestMenu,typeof sjNote==='function'\?sjNote\(\)/.test(ui)&&/sjGoal\(\)\?'<b>Сейчас:<\/b> '/.test(ui),'пауза не показує сходинку й поточне доручення');ok(/if\(z\.npc\)/.test(ui),'interact не говорить з персонажами сюжету');ok(/'sj'\]\)/.test(so)&&/sj:S\.sj\|\|null/.test(so),'S.sj не зберігається (08f-sohr.js)');
 ok(/sj:sv\.sj\|\|null/.test(lp),'begin не відновлює S.sj зі збереження');ok(/for\(const r of\[1,2,3\]\)/.test(lp)&&/S\.home\.rent=false/.test(lp),'своєї квартири з кімнати не купити');
-if(bad.length){console.log('syuzhet: ПОМИЛКИ ('+bad.length+')\n- '+bad.join('\n- '));process.exit(1)}console.log('syuzhet: OK (репутація, кат-сцена, 4 доручення, оренда, підключення)');
+const pv=fs.readFileSync(path.join(R,'07-people-vehicles.js'),'utf8'),sm=fs.readFileSync(path.join(R,'08c-sumka.js'),'utf8');
+ok(!/add\('stek'/.test(pv)&&/add\('pokr','Покровский собор'/.test(pv)&&/add\('osn',/.test(pv)&&/'opera','book'\]/.test(pv),'знахідки: «Стекляшку» і книжковий ринок не замінено на собор і пам\'ятник засновникам');
+ok(/kh:egg/.test(pv)&&/EGG\.list\.filter\(q=>S\.eggs\[q\.k\]\)\.length/.test(pv),'знахідки рахують старі ключі або не кличуть альбом');ok(/'Альбом города',sjAlbumMenu/.test(sm),'«Альбома города» немає в сумці');
+if(bad.length){console.log('syuzhet: ПОМИЛКИ ('+bad.length+')\n- '+bad.join('\n- '));process.exit(1)}console.log('syuzhet: OK (репутація, кат-сцена, 4 доручення, оренда, альбом, підключення)');

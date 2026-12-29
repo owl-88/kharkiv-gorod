@@ -117,4 +117,20 @@ function sjHomeZ(){if(typeof homeZ==='function')try{homeZ()}catch(e){}}
 function sjResume(){if(!S.sj)return;if(S.sj.st>0&&S.sj.st<7){sjWp();sub(sjGoal(),6)}}
 /* своя квартира куплена — аренда кончилась */
 function sjOwn(){if(!S.sj)return;S.sj.due=0;S.sj.own=1;gain('sj_flat','Своя квартира в Харькове');sub(SJ_NAME+': «Своя квартира! Поздравляю. Заходи на чай».',6)}
-window.__sj={SJ,CUT,play:(s,d)=>cutPlay(s,d),end:()=>cutEnd(true),rep:(v,w)=>sjRep(v,w),next:()=>sjNext(),begin:()=>sjBegin(),talk:()=>sjTalk(),shop:()=>sjShop(),parcel:()=>sjParcel(),lock:()=>sjQuestLock(),note:()=>sjNote(),tick:dt=>{SJ.t=1;sjTick(dt||.3)},S:()=>S};
+/* ---------- «Альбом города» (шаг 3): каждая находка — страница альбома в сумке; каждые 5 находок — короткая сцена.
+ Текст страницы — только проверенные факты (документ «Сюжет и задания», раздел «Альбом»: источники проверены 29.12).
+ Где факт ещё не проверен — «подпись выцвела», текст не выдумываем (owl: «Ничего не выдумывай»). ---------- */
+const SJ_ALB={gos:'Госпром — Дом государственной промышленности. Построен в 1925–1928 годах, архитекторы Сергей Серафимов, Самуил Кравец и Марк Фельгер. В 1919–1934 годах Харьков был столицей Советской Украины.',
+ shev:'Памятник Тарасу Шевченко у входа в сад Шевченко открыт в 1935 году. Скульптор — Матвей Манизер, архитектор — Иосиф Лангбард.',
+ univ:'Харьковский университет открыт в 1805 году; его основатель — Василий Каразин. Сегодня университет носит его имя.',
+ pokr:'Покровский собор построен в 1689 году. Это самое старое из сохранившихся каменных зданий Харькова.',
+ osn:'Памятник основателям Харькова. Город основан в 1654 году.'};
+function sjAlbum(){const L=(typeof EGG!=='undefined'&&EGG.list)||[];return L.filter(e=>S.eggs&&S.eggs[e.k]).map(e=>({k:e.k,n:e.n,t:SJ_ALB[e.k]||''}))}
+function sjAlbumMenu(){const A=sjAlbum(),N=(typeof EGG!=='undefined'&&EGG.list.length)||15;
+ openMenu('АЛЬБОМ ГОРОДА',A.length+' из '+N+' страниц. Новые страницы — у золотых жетонов возле известных мест.',A.map(p=>[p.n,()=>openMenu(esc(p.n.toUpperCase()),p.t?esc(p.t):'<i>Подпись на этой странице выцвела — текст ещё уточняется.</i>',[['К альбому',sjAlbumMenu],['Закрыть',null]]),false,p.t?'':'подпись выцвела']).concat([['Закрыть',null]]))}
+/* сцена «Альбом»: камера медленно обходит героя по кругу */
+function sjAlbumShots(c,of){const h=P.position,y=TH(h.x,h.z),hd=[h.x,y+1.4,h.z];const a0=cutAngle(h.x,h.z,6,camYaw+Math.PI),at=(a,r,dy)=>[h.x+Math.sin(a)*r,y+dy,h.z+Math.cos(a)*r];
+ return[{p0:at(a0,7,3),p1:at(a0+.9,6,2.4),l0:hd,d:4,s:'Альбом города: '+c+' из '+of+' страниц.'},{p0:at(a0+.9,6,2.4),p1:at(a0+1.7,5,2),l0:hd,d:3.5,s:c>=of?'Альбом собран целиком.':'Город понемногу становится своим.'}]}
+addEventListener('kh:egg',e=>{const d=e.detail||{};const t=SJ_ALB[d.k];setTimeout(()=>sub('Новая страница «Альбома города»: '+d.n+'. Альбом — в сумке.',6),1800);
+ if(d.c&&d.c%5===0&&!inCar&&!CUT.on&&!(typeof APT!=='undefined'&&APT.on)&&!(typeof MET!=='undefined'&&MET.on))setTimeout(()=>{if(!CUT.on&&!$('menu').classList.contains('on'))cutPlay(sjAlbumShots(d.c,d.of||15),()=>{gain('alb'+d.c,'Альбом города: '+d.c+' страниц')})},2600)});
+window.__sj={SJ,CUT,SJ_ALB,play:(s,d)=>cutPlay(s,d),end:()=>cutEnd(true),rep:(v,w)=>sjRep(v,w),next:()=>sjNext(),begin:()=>sjBegin(),talk:()=>sjTalk(),shop:()=>sjShop(),parcel:()=>sjParcel(),lock:()=>sjQuestLock(),note:()=>sjNote(),album:()=>sjAlbum(),albumMenu:()=>sjAlbumMenu(),tick:dt=>{SJ.t=1;sjTick(dt||.3)},S:()=>S};
