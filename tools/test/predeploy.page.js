@@ -986,11 +986,15 @@
     if (!ev || !ev.ev) add('car_sound', { why: 'у Теслі звучить бензиновий мотор' });
     if (!dz || dz.kind !== 'diesel') add('car_sound', { why: `Sprinter не дизель: ${dz && dz.kind}` });
     const en = T.enter({ kind: 'corolla' }); res.enter = en; if (en.starts !== 1 || en.doors < 1) add('car_sound', { why: `сів у припарковану: стартер ${en.starts}, двері ${en.doors}` });
-    /* слухач потоку — герой; коли поруч із ним (130 м) нема жодної видимої машини (буває, якщо за 20 с гри трафік ще не під'їхав: прогін на завантаженій машині, 29.12 near: 0),
-       слухаємо за 25 м від найближчої машини міста — перевірка та сама (окремий голос близької машини), але не залежить від того, де опинився трафік */
-    const hp = G.P.position, near0 = G.CARS.filter(c => c.g.visible && Math.hypot(c.g.position.x - hp.x, c.g.position.z - hp.z) < 130).length;
-    let tp; if (!near0) { const c0 = G.CARS.filter(c => c.g.visible && c.ai && !c.cop && c !== window.inCar).sort((a, b) => Math.hypot(a.g.position.x - hp.x, a.g.position.z - hp.z) - Math.hypot(b.g.position.x - hp.x, b.g.position.z - hp.z))[0];
-      if (c0) { tp = new THREE.Vector3(c0.g.position.x + 25, hp.y, c0.g.position.z); res.listener = { moved: true, x: r1(tp.x), z: r1(tp.z) }; } }
+    /* слухач потоку — герой; коли поруч із ним (130 м) нема жодної машини, що звучить завжди (бензин, дизель, автобус: мотор на холостих; Тесла на місці мовчить,
+       трамвай і тролейбус — не голоси потоку), — буває, якщо за 20 с гри трафік ще не під'їхав (прогін на завантаженій машині, 29.12 near: 0),
+       слухаємо за 25 м від найближчої такої машини міста — перевірка та сама (окремий голос близької машини), але не залежить від того, де опинився трафік.
+       30.12: слухач біля трамваю чи Тесли, що стоїть, — голосів 0 законно (так у грі), тож беремо лише машини, що звучать завжди */
+    const loud = c => { const k = typeof avzKind === 'function' ? avzKind(c) : 'petrol'; return k && k !== 'ev'; };
+    const hp = G.P.position, d2 = c => Math.hypot(c.g.position.x - hp.x, c.g.position.z - hp.z);
+    const near0 = G.CARS.filter(c => c.g.visible && c.ai && !c.cop && loud(c) && d2(c) < 130).length;
+    let tp; if (!near0) { const c0 = G.CARS.filter(c => c.g.visible && c.ai && !c.cop && c !== window.inCar && loud(c)).sort((a, b) => d2(a) - d2(b))[0];
+      if (c0) { tp = new THREE.Vector3(c0.g.position.x + 25, hp.y, c0.g.position.z); res.listener = { moved: true, x: r1(tp.x), z: r1(tp.z), kind: c0.kind }; } }
     const tr = T.traffic(300, tp); res.traffic = { made: tr.made, max: tr.max, N: tr.N, sum: +tr.sum.toFixed(4), voiced: tr.voiced, flagged: tr.flagged, voices: tr.voices };
     if (tr.N !== (mob ? 2 : 4)) add('car_sound', { why: `голосів потоку ${tr.N}, а треба ${mob ? 2 : 4}` });
     if (tr.max > tr.N) add('car_sound', { why: `одночасно звучить ${tr.max} машин > ${tr.N}` });
@@ -1659,7 +1663,7 @@
       for (const q of L) for (let a = -hl; a <= hl + 1e-6; a += hl / 3) for (const b of [-hw, 0, hw]) { const px = x + fx * a + fz * b - q.x, pz = z + fz * a - fx * b - q.z; if (Math.abs(px * q.ux + pz * q.uz) <= q.hl - .3 && Math.abs(px * q.uz - pz * q.ux) <= 1.5) return q; } return null; };
     const ST = new Map(), bad = {}, put = (k, c, o) => { const m = bad[k] || (bad[k] = new Map()); if (!m.has(c)) m.set(c, o); };
     const run = (m, c, ok, lim, o) => { const t = ok ? 0 : (m.get(c) || 0) + .05; m.set(c, t); return t > lim; };
-    const zJam = new Set(), zT = new Map(), wT = new Map(), sT = new Map(), prevAl = new Map();
+    const zJam = new Set(), zT = new Map(), wT = new Map(), sT = new Map(), prevAl = new Map(), redP = new Map();
     let T = 2000; const sgOld = SGN.map(s => s.st);
     try {
       for (let k = 0; k < 150 * 20; k++) {
@@ -1674,7 +1678,10 @@
             const lim = (SPDc[w.t] || 8) * 1.25; if (run(sT, c, !(v > lim), 1, null)) put('перевищує швидкість вулиці', c, { x: r1(x), z: r1(z), v: r1(v), limit: r1(lim / 1.25), road: w.t }); }
           for (const sg of SGN) { if (sg.dx == null || Math.abs(sg.x - x) > 30 || Math.abs(sg.z - z) > 30 || sg.dx * fx + sg.dz * fz < .8) continue; const ax = sg.x - x, az = sg.z - z, al = ax * fx + az * fz - (c.L || 4.4) / 2; if (Math.abs(ax * sg.rx + az * sg.rz) > sg.w / 2 + 1.5) continue;
             const pk = c.uid || (c.uid = Math.random()), key = pk + ':' + sg.j + ':' + sg.x; const pa = prevAl.get(key); prevAl.set(key, al);
-            if (pa != null && pa > 0 && al <= 0 && sg.st === 'R' && sigState(sg, T - 1.5) === 'R') put('на червоний', c, { x: r1(x), z: r1(z), v: r1(v), signal: [r1(sg.x), r1(sg.z)] }); }
+            /* перетнув стоп-лінію на червоний — рахуємо, коли проїхав за неї ще 1 м, поки червоний: 30.12 машина стояла носом рівно на лінії (швидкість 0),
+               і від поправки курсу ніс зсувався на міліметри за лінію — «на червоний» без руху; справжній проїзд (і повзання 0,5 м/с, 26.12) іде далі за 1 м */
+            if (pa != null && pa > 0 && al <= 0 && sg.st === 'R' && sigState(sg, T - 1.5) === 'R') redP.set(key, { pa, v });
+            const p = redP.get(key); if (p) { if (sg.st !== 'R' || al > 0) redP.delete(key); else if (al < -1) { redP.delete(key); put('на червоний', c, { x: r1(x), z: r1(z), v: r1(p.v), v1: r1(v), signal: [r1(sg.x), r1(sg.z)], kind: c.kind, al0: r1(p.pa), al: r1(al), sd: c.sd != null ? r1(c.sd) : null, stopD: c.stopD != null ? r1(c.stopD) : null, ign: c.ign > 0 ? r1(c.ign) : 0, w: c.w, i: c.i, d: c.d, st: sg.st, dot: r1(sg.dx * fx + sg.dz * fz) }); } } }
         }
       }
       /* людина на кожній «зебрі» посеред проїжджої частини — машини мають ставати перед «зеброю» */
