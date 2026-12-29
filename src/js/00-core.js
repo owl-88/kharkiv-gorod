@@ -62,26 +62,38 @@ let POST=null;try{if(!LITE&&!MOB&&R.capabilities.isWebGL2&&!/[?&]noao/.test(loca
    for(int i=0;i<12;i++){float fi=float(i);float r=sr*(fi+.5)/12.;float a=ang+fi*2.399;vec2 u=vU+vec2(cos(a),sin(a))*r;if(u.x<0.||u.y<0.||u.x>1.||u.y>1.)continue;vec3 v=vp(u)-p;float L=length(v);ao+=max(0.,dot(n,v/L)-.12)*(1.-smoothstep(rad*.4,rad*1.6,L));}
    ao=1.-ao/12.*2.4;ao=mix(ao,1.,smoothstep(fogF*.35,fogF*.8,-p.z));gl_FragColor=vec4(vec3(clamp(ao,0.,1.)),1.);}`});
  /* свічення (23.12): яскраве (сонце, фари, ліхтарі, вікна вночі, відблиски) м'яко розпливається — яскраві місця в 1/4 розміру кадру, розмиття в два проходи */
- const BP=new THREE.ShaderMaterial({uniforms:{tC:{value:null},px:{value:new THREE.Vector2()},th:{value:.8}},vertexShader:VS,depthTest:false,depthWrite:false,toneMapped:false,
-  fragmentShader:`uniform sampler2D tC;uniform vec2 px;uniform float th;varying vec2 vU;void main(){vec3 c=(texture2D(tC,vU+px*vec2(-1.,-1.)).rgb+texture2D(tC,vU+px*vec2(1.,-1.)).rgb+texture2D(tC,vU+px*vec2(-1.,1.)).rgb+texture2D(tC,vU+px*vec2(1.,1.)).rgb)*.25;
-   float l=max(c.r,max(c.g,c.b));float k=smoothstep(th,th+.18,l);gl_FragColor=vec4(c*c*k,1.);}`});
+ const BP=new THREE.ShaderMaterial({uniforms:{tC:{value:null},px:{value:new THREE.Vector2()},th:{value:.8},tD:{value:null},sp:{value:new THREE.Vector3(.5,.5,0)}},vertexShader:VS,depthTest:false,depthWrite:false,toneMapped:false,
+  fragmentShader:`uniform sampler2D tC;uniform vec2 px;uniform float th;uniform sampler2D tD;uniform vec3 sp;varying vec2 vU;void main(){vec3 c=(texture2D(tC,vU+px*vec2(-1.,-1.)).rgb+texture2D(tC,vU+px*vec2(1.,-1.)).rgb+texture2D(tC,vU+px*vec2(-1.,1.)).rgb+texture2D(tC,vU+px*vec2(1.,1.)).rgb)*.25;
+   float l=max(c.r,max(c.g,c.b));/* небо світиться лише самим сонцем: світлі хмари біля сонця давали широку білу пелену й з'їдали форму хмар (28.12) */vec2 e=(vU-sp.xy)*vec2(sp.z,1.);float sk=step(.99999,texture2D(tD,vU).x)*smoothstep(.0016,.006,dot(e,e));float k=smoothstep(th,th+.18,l)*(1.-sk);gl_FragColor=vec4(c*c*k,1.);}`});
  const BL=new THREE.ShaderMaterial({uniforms:{tB:{value:null},d:{value:new THREE.Vector2()}},vertexShader:VS,depthTest:false,depthWrite:false,toneMapped:false,
   fragmentShader:`uniform sampler2D tB;uniform vec2 d;varying vec2 vU;void main(){vec3 c=texture2D(tB,vU).rgb*.227;
    c+=(texture2D(tB,vU+d*1.385).rgb+texture2D(tB,vU-d*1.385).rgb)*.316;c+=(texture2D(tB,vU+d*3.231).rgb+texture2D(tB,vU-d*3.231).rgb)*.07;gl_FragColor=vec4(c,1.);}`});
- const FIN=new THREE.ShaderMaterial({uniforms:{tC:{value:null},tA:{value:null},tB:{value:null},bI:{value:.3},res:{value:new THREE.Vector2()}},vertexShader:VS,depthTest:false,depthWrite:false,toneMapped:false,
-  fragmentShader:`uniform sampler2D tC;uniform sampler2D tA;uniform sampler2D tB;uniform float bI;uniform vec2 res;varying vec2 vU;float lu(vec3 c){return dot(c,vec3(.299,.587,.114));}
+ /* промені сонця (28.12, owl «обьемный свет»): сонце й світле небо за будинками, деревами й хмарами — промені крізь просвіти, як у кіно.
+    Маска: лише небо (глибина = 1), лише яскраве й лише біля сонця (інакше весь світлий небосхил дає рівну пелену без променів); від кожної точки кадру 36 кроків у бік сонця, у 1/4 розміру кадру. Лише ПК; на телефоні — сяйво в серпанку (вище, KSC) */
+ const GR=new THREE.ShaderMaterial({uniforms:{tC:{value:null},tD:{value:null},sp:{value:new THREE.Vector2(.5,.5)},asp:{value:1}},vertexShader:VS,depthTest:false,depthWrite:false,toneMapped:false,
+  fragmentShader:`uniform sampler2D tC;uniform sampler2D tD;uniform vec2 sp;uniform float asp;varying vec2 vU;
+  void main(){vec2 dl=(sp-vU)*(.72/36.);float j=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);vec2 u=vU+dl*j;float il=1.,acc=0.;
+   for(int i=0;i<36;i++){u+=dl;vec2 q=clamp(u,0.,1.);float sky=step(.99999,texture2D(tD,q).x);float l=dot(texture2D(tC,q).rgb,vec3(.3,.5,.2));vec2 e=(q-sp)*vec2(asp,1.);float w=max(0.,1.-dot(e,e)*9.);acc+=sky*smoothstep(.55,1.,l)*w*w*il;il*=.955;}
+   float L=length((vU-sp)*vec2(asp,1.));gl_FragColor=vec4(vec3(acc/36.*2.2*(1.-smoothstep(.05,1.1,L))),1.);}`});
+ const FIN=new THREE.ShaderMaterial({uniforms:{tC:{value:null},tA:{value:null},tB:{value:null},bI:{value:.3},res:{value:new THREE.Vector2()},tG:{value:null},gC:{value:new THREE.Vector3()}},vertexShader:VS,depthTest:false,depthWrite:false,toneMapped:false,
+  fragmentShader:`uniform sampler2D tC;uniform sampler2D tA;uniform sampler2D tB;uniform float bI;uniform vec2 res;uniform sampler2D tG;uniform vec3 gC;varying vec2 vU;float lu(vec3 c){return dot(c,vec3(.299,.587,.114));}
   void main(){vec2 p=1./res;vec3 cM=texture2D(tC,vU).rgb,cN=texture2D(tC,vU+vec2(0.,p.y)).rgb,cS=texture2D(tC,vU-vec2(0.,p.y)).rgb,cE=texture2D(tC,vU+vec2(p.x,0.)).rgb,cW=texture2D(tC,vU-vec2(p.x,0.)).rgb;
    float lM=lu(cM),lN=lu(cN),lS=lu(cS),lE=lu(cE),lW=lu(cW);float mn=min(lM,min(min(lN,lS),min(lE,lW))),mx=max(lM,max(max(lN,lS),max(lE,lW)));vec3 c=cM;
    if(mx-mn>max(.04,mx*.12)){vec2 dir=vec2(-((lN)-(lS)),(lE)-(lW));float dr=max(abs(dir.x)+abs(dir.y),1e-4);dir=clamp(dir/dr,-1.,1.)*p;c=(texture2D(tC,vU+dir*.5).rgb+texture2D(tC,vU-dir*.5).rgb+cM)/3.;}
    vec2 q=p*2.;float a=(texture2D(tA,vU).r*2.+texture2D(tA,vU+vec2(q.x,0.)).r+texture2D(tA,vU-vec2(q.x,0.)).r+texture2D(tA,vU+vec2(0.,q.y)).r+texture2D(tA,vU-vec2(0.,q.y)).r)/6.;
-   vec3 b=texture2D(tB,vU).rgb;gl_FragColor=vec4(c*a+b*bI*(1.-c*a*.5),1.);}`});
- POST={rt:null,ao:null,w:0,h:0,size(){const pr=R.getPixelRatio(),w=Math.floor(innerWidth*pr),h=Math.floor(innerHeight*pr);if(w===this.w&&h===this.h)return;this.w=w;this.h=h;if(this.rt){this.rt.dispose();this.rt.depthTexture.dispose();this.ao.dispose()}this.rt=mkRT(w,h,true);this.rt.texture.encoding=THREE.sRGBEncoding;this.ao=mkRT(w>>1,h>>1,false);if(this.b1){this.b1.dispose();this.b2.dispose()}this.b1=mkRT(w>>2,h>>2,false);this.b2=mkRT(w>>2,h>>2,false)},
+   vec3 b=texture2D(tB,vU).rgb;vec3 g=texture2D(tG,vU).r*gC;gl_FragColor=vec4(c*a+b*bI*(1.-c*a*.5)+g*pow(1.-clamp(lu(c*a),0.,1.),1.6),1.);}/* промені видно в повітрі перед деревами й будинками, а не як біла пляма на й так світлому небі */`});
+ POST={rt:null,ao:null,w:0,h:0,size(){const pr=R.getPixelRatio(),w=Math.floor(innerWidth*pr),h=Math.floor(innerHeight*pr);if(w===this.w&&h===this.h)return;this.w=w;this.h=h;if(this.rt){this.rt.dispose();this.rt.depthTexture.dispose();this.ao.dispose()}this.rt=mkRT(w,h,true);this.rt.texture.encoding=THREE.sRGBEncoding;this.ao=mkRT(w>>1,h>>1,false);if(this.b1){this.b1.dispose();this.b2.dispose();this.g1.dispose()}this.b1=mkRT(w>>2,h>>2,false);this.b2=mkRT(w>>2,h>>2,false);this.g1=mkRT(w>>2,h>>2,false)},
   render(){this.size();R.setRenderTarget(this.rt);R.render(scene,cam);AO.uniforms.tD.value=this.rt.depthTexture;AO.uniforms.pInv.value.copy(cam.projectionMatrixInverse);AO.uniforms.P.value.copy(cam.projectionMatrix);AO.uniforms.res.value.set(this.w>>1,this.h>>1);AO.uniforms.fogF.value=scene.fog?scene.fog.far:400;quad.material=AO;R.setRenderTarget(this.ao);R.render(qs,qc);
-   {const bw=this.w>>2,bh=this.h>>2,on=typeof LC!=='undefined'?(LC.on||0):0;BP.uniforms.tC.value=this.rt.texture;BP.uniforms.px.value.set(1/this.w,1/this.h);BP.uniforms.th.value=(WINTER?.9:.84)-.22*on;quad.material=BP;R.setRenderTarget(this.b1);R.render(qs,qc);
+   {const sv=this._sv||(this._sv=new THREE.Vector3());sv.copy(SUNDIR).normalize().multiplyScalar(400).add(cam.position).project(cam);this._sp=[sv.x*.5+.5,sv.y*.5+.5,sv.z<1?1:0];BP.uniforms.sp.value.set(sv.z<1?this._sp[0]:-9,this._sp[1],this.w/this.h)}
+   {const bw=this.w>>2,bh=this.h>>2,on=typeof LC!=='undefined'?(LC.on||0):0;BP.uniforms.tC.value=this.rt.texture;BP.uniforms.tD.value=this.rt.depthTexture;BP.uniforms.px.value.set(1/this.w,1/this.h);BP.uniforms.th.value=(WINTER?.9:.84)-.22*on;quad.material=BP;R.setRenderTarget(this.b1);R.render(qs,qc);
     quad.material=BL;for(let i=0;i<2;i++){BL.uniforms.tB.value=this.b1.texture;BL.uniforms.d.value.set((1+i)/bw,0);R.setRenderTarget(this.b2);R.render(qs,qc);BL.uniforms.tB.value=this.b2.texture;BL.uniforms.d.value.set(0,(1+i)/bh);R.setRenderTarget(this.b1);R.render(qs,qc)}
     FIN.uniforms.tB.value=this.b1.texture;FIN.uniforms.bI.value=window.__nobloom?0:.55+.9*on}
+   {/* промені: сонце перед камерою (або трохи за краєм кадру) і над обрієм */const fw=this._fw||(this._fw=new THREE.Vector3());cam.getWorldDirection(fw);const sd=SUNDIR,fa=fw.dot(sd)/sd.length();
+    const k=window.__norays?0:Math.max(0,Math.min(1,(fa+.1)/.45))*Math.hypot(KSC.c.x,KSC.c.y,KSC.c.z)/1.2;FIN.uniforms.tG.value=this.g1.texture;
+    if(k>.01){GR.uniforms.sp.value.set(this._sp[0],this._sp[1]);GR.uniforms.asp.value=this.w/this.h;GR.uniforms.tC.value=this.rt.texture;GR.uniforms.tD.value=this.rt.depthTexture;quad.material=GR;R.setRenderTarget(this.g1);R.render(qs,qc);if(window.__grDbg){window.__grSp=[GR.uniforms.sp.value.x,GR.uniforms.sp.value.y,k];R.setRenderTarget(null);R.render(qs,qc);return}
+     FIN.uniforms.gC.value.set(KSC.c.x,KSC.c.y,KSC.c.z).multiplyScalar(k*(WINTER?4.4:5)*(window.__rayK||1))}else FIN.uniforms.gC.value.set(0,0,0)}
    FIN.uniforms.tC.value=this.rt.texture;FIN.uniforms.tA.value=this.ao.texture;FIN.uniforms.res.value.set(this.w,this.h);quad.material=FIN;R.setRenderTarget(null);R.render(qs,qc)}}}}catch(e){console.warn('POST',e);POST=null}
-function draw(){if(POST&&!window.__noPost&&!(window.__apt&&window.__apt.on)){try{POST.render();return}catch(e){console.warn(e);POST=null;R.setRenderTarget(null)}}R.render(scene,cam)}addEventListener('resize',resize);resize();
+function draw(){try{kscTick()}catch(e){}if(POST&&!window.__noPost&&!(window.__apt&&window.__apt.on)){try{POST.render();return}catch(e){console.warn(e);POST=null;R.setRenderTarget(null)}}R.render(scene,cam)}addEventListener('resize',resize);resize();
 
 // ---------- утилиты ----------
 const LIN=m=>{if(m&&!m.userData.lin){if(m.color)m.color.convertSRGBToLinear();if(m.specular)m.specular.convertSRGBToLinear();m.userData.lin=1}return m};const LINO=o=>{o.traverse(c=>{if(c.material)(Array.isArray(c.material)?c.material:[c.material]).forEach(LIN)});return o};const lv=v=>Math.pow(v,2.2);
@@ -108,13 +120,13 @@ const SEASON_PICK=(()=>{const q=(location.search.match(/[?&]season=(summer|winte
 const SEASON=SEASON_PICK==='summer'||SEASON_PICK==='winter'?SEASON_PICK:SEASON_DATE;const WINTER=SEASON==='winter';
 /* місяць у грі: якщо вибрано не той сезон, що зараз, — липень (літо) або січень (зима): від нього висота сонця, дата на екрані, ялинка */
 const GMONTH=SEASON===SEASON_DATE?MONTH:SEASON==='summer'?7:1;
-/* кольорокорекція «як у кіно» — у самому тонмапінгу кожного матеріалу (ПК і телефон, без зайвого проходу): трохи соковитіші кольори, тепліші світла, холодніші тіні, м'яка S-крива; ?nograde — вимкнути для порівняння */
+/* кольорокорекція «як у кіно» — у самому тонмапінгу кожного матеріалу (ПК і телефон, без зайвого проходу): трохи соковитіші кольори, тепліші світла, холодніші тіні, м'яка S-крива (з 28.12 вона не чіпає темні тони: темний асфальт після неї ставав майже чорно-синім); ?nograde — вимкнути для порівняння */
 const GRADE=!/[?&]nograde/.test(location.search);
 if(GRADE&&THREE.ShaderChunk&&THREE.ShaderChunk.tonemapping_pars_fragment){/* 23.12 (ТЗ owl): холодніші тіні й небо, тепліші світла (вікна, ліхтарі, фари), зелень не жовта, а глибока синьо-зелена, як на образцах */const G=WINTER?{sat:1.07,wa:'1.06,1.0,0.92',co:'0.88,0.97,1.13',ct:1.14,gr:.18}:{sat:1.13,wa:'1.06,1.0,0.92',co:'0.90,0.98,1.10',ct:1.15,gr:.26};
  THREE.ShaderChunk.tonemapping_pars_fragment=THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 ACESFilmicToneMapping( vec3 color ) {','vec3 ACESFilmicToneMapping0( vec3 color ) {')+`
 vec3 ACESFilmicToneMapping( vec3 color ) {vec3 c=ACESFilmicToneMapping0(color);float gm=clamp((c.g-max(c.r,c.b))/(c.g+.02)*2.5,0.,1.);c*=mix(vec3(1.),vec3(1.-${G.gr},1.,1.+${G.gr}*.45),gm);float l=dot(c,vec3(.2126,.7152,.0722));
  c=max(mix(vec3(l),c,${G.sat.toFixed(3)}),0.);c*=mix(vec3(${G.co}),vec3(${G.wa}),smoothstep(.02,.45,l));
- vec3 g=pow(clamp(c,0.,1.),vec3(1./2.2));g=mix(g,g*g*(3.-2.*g),${(G.ct-1).toFixed(3)}*2.);return pow(g,vec3(2.2));}`}
+ vec3 g=pow(clamp(c,0.,1.),vec3(1./2.2));g=mix(g,g*g*(3.-2.*g),${(G.ct-1).toFixed(3)}*2.*smoothstep(.08,.4,g));return pow(g,vec3(2.2));}`}
 /* «не пластик» (образцы owl 21.12): поверхні не однотонні — плями бруду й нерівного фарбування (метри), на стінах — вертикальні потьоки від дощу й снігу.
    Шум від світових координат прямо в шейдері Lambert/Phong: без текстур і без додаткових проходів, однаково на ПК і телефоні. ?noweather — вимкнути (порівняння) */
 const WEATHER=!LITE&&!/[?&]noweather/.test(location.search);
@@ -128,8 +140,43 @@ if(WEATHER&&THREE.ShaderChunk&&THREE.ShaderChunk.project_vertex){const SC=THREE.
  const khTex=()=>{if(KHG.t.value||typeof HG==='undefined'||!HG)return;const n=HG.nx,m=HG.nz,a=HG.a;if(n>4096||m>4096)return;const u8=new Uint8Array(n*m*4);for(let k=0;k<n*m;k++){const v=Math.max(0,Math.min(65535,Math.round((a[k]+100)*100)));u8[k*4]=v>>8;u8[k*4+1]=v&255;u8[k*4+3]=255}
   const t=new THREE.DataTexture(u8,n,m,THREE.RGBAFormat);t.magFilter=t.minFilter=THREE.NearestFilter;t.generateMipmaps=false;t.needsUpdate=true;KHG.t.value=t;KHG.p.value.set(HG.x0,HG.z0,HG.st,0);KHG.s.value.set(n,m)};
  if(R&&R.capabilities&&R.capabilities.maxVertexTextures>0&&!/[?&]noao2/.test(location.search))THREE.Material.prototype.onBeforeCompile=function(sh){if(!/^#define (LAMBERT|PHONG)/.test(sh.vertexShader))return;khTex();sh.uniforms.khHG=KHG.t;sh.uniforms.khHGp=KHG.p;sh.uniforms.khHGs=KHG.s;sh.vertexShader='#define KH_AO\n'+sh.vertexShader}}
+/* «Запечене затінення» (owl 28.12, картинка як у реальному Харкові): один раз при завантаженні з обрисів будинків D.b печемо карту зверху (1,5 м/піксель, телефон 2 м):
+   R — земля впритул до стін (темніше біля цоколя, як у реальних кутах), G — «колодязі»: вузькі вулиці й двори між високими будинками закривають небо (стіни внизу і земля темніші).
+   Нуль трикутників і однаково на ПК і телефоні; вимкнути для порівняння — ?noao3.
+   Для матових (Lambert) стін тут же — темніший низ біля землі, як уже було на Phong-фасадах. Тінь трохи холодніша (синювата), як у справжньому снігу в тіні.
+   Увага: у фрагментному шейдері Lambert (r128) немає #define LAMBERT, тому код нижче — під власним KH_AO (його ставить onBeforeCompile в обидва шейдери), а не під IF — інакше земля й матові стіни (Lambert) затінення не отримують */
+const KAO={t:{value:null},p:{value:new THREE.Vector4(0,0,0,0)},ms:0,off:/[?&]noao3/.test(location.search)};window.__kao=KAO;
+{const d=new THREE.DataTexture(new Uint8Array([0,0,0,255]),1,1,THREE.RGBAFormat);d.needsUpdate=true;KAO.t.value=d}
+function kaoBake(){if(KAO.done||KAO.off)return;let Db;try{Db=D}catch(e){return}if(!Db||!Db.b||!Db.b.length)return;KAO.done=1;const t0=performance.now(),px=MOB?2:1.5;
+ let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const b of Db.b){if(!b.p||(b.m||0)>2)continue;for(const q of b.p){if(q[0]<x0)x0=q[0];if(q[0]>x1)x1=q[0];if(q[1]<z0)z0=q[1];if(q[1]>z1)z1=q[1]}}
+ if(!(x1>x0))return;x0-=40;z0-=40;x1+=40;z1+=40;const W=Math.min(2048,Math.ceil((x1-x0)/px)),H=Math.min(2048,Math.ceil((z1-z0)/px)),sx=W/(x1-x0),sz=H/(z1-z0);
+ const cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');if(!g)return;g.fillStyle='#000';g.fillRect(0,0,W,H);
+ /* R — зайнятість (білим), G — висота до 30 м (сірим, «найвищий» при накладанні частин) */
+ for(const b of Db.b){if(!b.p||b.p.length<3||(b.m||0)>2)continue;const hh=Math.max(0,Math.min(1,(b.h||8)/30));g.fillStyle='rgb(255,'+Math.round(hh*255)+',0)';g.beginPath();b.p.forEach((q,i)=>{const X=(q[0]-x0)*sx,Y=(q[1]-z0)*sz;i?g.lineTo(X,Y):g.moveTo(X,Y)});g.closePath();g.globalCompositeOperation='lighten';g.fill()}
+ const im=g.getImageData(0,0,W,H).data,n=W*H,A=new Float32Array(n),B=new Float32Array(n),T=new Float32Array(Math.max(W,H));for(let k=0;k<n;k++){A[k]=im[k*4]/255;B[k]=im[k*4+1]/255}
+ const box=(F,r,it)=>{const nr=2*r+1;for(let s=0;s<it;s++){for(let y=0;y<H;y++){const o=y*W;let a=0;for(let x=-r;x<=r;x++)a+=F[o+Math.min(W-1,Math.max(0,x))];for(let x=0;x<W;x++){T[x]=a/nr;a+=F[o+Math.min(W-1,x+r+1)]-F[o+Math.max(0,x-r)]}for(let x=0;x<W;x++)F[o+x]=T[x]}
+  for(let x=0;x<W;x++){let a=0;for(let y=-r;y<=r;y++)a+=F[Math.min(H-1,Math.max(0,y))*W+x];for(let y=0;y<H;y++){T[y]=a/nr;a+=F[Math.min(H-1,y+r+1)*W+x]-F[Math.max(0,y-r)*W+x]}for(let y=0;y<H;y++)F[y*W+x]=T[y]}}};
+ box(A,Math.max(1,Math.round(1.5/px)),3);box(B,Math.max(1,Math.round(4.5/px)),2);
+ const u8=new Uint8Array(n*4);for(let k=0;k<n;k++){u8[k*4]=Math.round(Math.min(1,A[k])*255);u8[k*4+1]=Math.round(Math.min(1,B[k]*1.6)*255);u8[k*4+3]=255}
+ const t=new THREE.DataTexture(u8,W,H,THREE.RGBAFormat);t.magFilter=t.minFilter=THREE.LinearFilter;t.generateMipmaps=false;t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;t.needsUpdate=true;KAO.t.value=t;KAO.p.value.set(x0,z0,1/(x1-x0),1/(z1-z0));KAO.ms=Math.round(performance.now()-t0);KAO.w=W;KAO.h=H}
+if(WEATHER&&THREE.ShaderChunk&&THREE.ShaderChunk.map_fragment&&!KAO.off&&R&&R.capabilities&&R.capabilities.maxVertexTextures>0&&!/[?&]noao2/.test(location.search)){const SC=THREE.ShaderChunk,IF='#if defined( LAMBERT ) || defined( PHONG )\n';
+ SC.common+='\n#ifdef KH_AO\nuniform sampler2D khAO;uniform vec4 khAOp;\n#if !defined( LAMBERT ) && !defined( PHONG )\nvarying vec3 vKhW;varying vec3 vKhN;varying float vKhG;\n#endif\n#endif\n';
+ SC.map_fragment+='\n#ifdef KH_AO\n{float uy=vKhN.y;float hz=smoothstep(.75,.95,uy)*(1.-smoothstep(.5,2.4,vKhG))*step(-.8,vKhG);float vt=1.-smoothstep(.35,.75,abs(uy));float f=1.;\nif(hz>0.){vec4 a=texture2D(khAO,(vKhW.xz-khAOp.xy)*khAOp.zw);f=mix(1.,(1.-.56*smoothstep(.03,.5,a.r))*(1.-.3*a.g),hz);}\nif(vt>0.&&vKhG>-.6){vec2 o=vKhN.xz;o/=max(length(o),1e-3);vec4 a=texture2D(khAO,(vKhW.xz+o*8.-khAOp.xy)*khAOp.zw);f*=1.-vt*.42*a.g*(1.-smoothstep(1.5,22.,vKhG));}\n\n#ifndef PHONG\nif(vt>0.&&vKhG>-.6)f*=mix(1.,mix(.6,1.,smoothstep(.04,1.8,vKhG)),vt);\n#endif\ndiffuseColor.rgb*=f*mix(vec3(1.),vec3(.92,.97,1.05),1.-f);}\n#endif\n';
+ const pb=THREE.Material.prototype.onBeforeCompile;THREE.Material.prototype.onBeforeCompile=function(sh,r){pb.call(this,sh,r);if(!/#define KH_AO/.test(sh.vertexShader))return;kaoBake();if(!/#define KH_AO/.test(sh.fragmentShader))sh.fragmentShader='#define KH_AO\n'+sh.fragmentShader;sh.uniforms.khAO=KAO.t;sh.uniforms.khAOp=KAO.p}}
 /* повітряна перспектива: серпанок наростає плавніше (не «стіна» на межі туману) */
 if(THREE.ShaderChunk&&THREE.ShaderChunk.fog_fragment)THREE.ShaderChunk.fog_fragment=THREE.ShaderChunk.fog_fragment.replace('float fogFactor = smoothstep( fogNear, fogFar, fogDepth );','float fogFactor = clamp( ( fogDepth - fogNear ) / ( fogFar - fogNear ), 0., 1. ); fogFactor = 1. - pow( 1. - fogFactor, 1.7 );');
+/* об'ємне світло в серпанку (28.12, owl «обьемный свет»): повітря світиться в бік сонця — далекі будинки й дорога проти сонця тонуть у теплій сяючій димці,
+   а з тіньового боку серпанок звичайний. Усе в тумані кожного матеріалу (ПК і телефон, 0 трикутників, без проходу); на ПК поверх цього ще промені (POST, нижче).
+   Спільні значення — прості об'єкти {x,y,z}: three копіює uniforms кожного матеріалу, а такі об'єкти передає за посиланням, тож один запис щокадру діє на всі. ?novol — вимкнути */
+const KSC={v:{x:0,y:1,z:0},c:{x:0,y:0,z:0},off:LITE||/[?&]novol/.test(location.search),_d:new THREE.Vector3()};window.__ksc=KSC;
+if(!KSC.off&&THREE.ShaderChunk.fog_fragment&&/gl_FragColor\.rgb = mix\( gl_FragColor\.rgb, fogColor, fogFactor \);/.test(THREE.ShaderChunk.fog_fragment)){const SC=THREE.ShaderChunk;
+ for(const k of['basic','lambert','phong','standard','physical','toon','matcap','points','sprite','dashed'])if(THREE.ShaderLib[k]){const u=THREE.ShaderLib[k].uniforms;u.khSunV={value:KSC.v};u.khSunC={value:KSC.c}}
+ SC.fog_pars_vertex+='\n#ifdef USE_FOG\nvarying vec3 vKhV;\n#endif';SC.fog_vertex+='\n#ifdef USE_FOG\nvKhV=mvPosition.xyz;\n#endif';
+ SC.fog_pars_fragment+='\n#ifdef USE_FOG\nvarying vec3 vKhV;uniform vec3 khSunV;uniform vec3 khSunC;\n#endif';
+ /* mu — наскільки погляд іде в бік сонця; широке сяйво (mu^8) і вужче яскраве ядро (mu^24) + туман у бік сонця трохи густіший (світло розсіюється вперед) */
+ SC.fog_fragment=SC.fog_fragment.replace('gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );','float khMu=max(dot(normalize(vKhV),khSunV),0.);float khM4=khMu*khMu;khM4*=khM4;float khM8=khM4*khM4;\n\tgl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor+khSunC*(khM8*.32+khM8*khM8*khM8*.45), min(1.,fogFactor*(1.+.3*khM4)) );')}
+function kscTick(){if(KSC.off)return;const d=KSC._d.copy(SUNDIR).normalize();const up=Math.max(0,Math.min(1,(d.y+.02)/.12));d.transformDirection(cam.matrixWorldInverse);KSC.v.x=d.x;KSC.v.y=d.y;KSC.v.z=d.z;
+ /* сила: лише вдень, менше в суцільних хмарах і снігопаді (WX.ov з 08d — 0..1 похмурість), колір — сонця */const k=up*Math.min(1.2,sun.intensity)*(1-.55*(typeof WX!=='undefined'&&WX.inited?WX.ov:0))*(WINTER?.85:1);KSC.c.x=sun.color.r*k;KSC.c.y=sun.color.g*k;KSC.c.z=sun.color.b*k}
 const MONTHS=['січня','лютого','березня','квітня','травня','червня','липня','серпня','вересня','жовтня','листопада','грудня'];const DAYNUM=+new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Kyiv',day:'numeric'}).format(new Date());
 const SIGNS=[];
 const SIGNC=new Map();/* однакові вивіски ділять текстуру й матеріал */

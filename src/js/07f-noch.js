@@ -6,7 +6,7 @@ const NOCH={U0:{y0:{value:0}},PN:MOB?110:170,off:/[?&]nonoch/.test(location.sear
 /* живі джерела світла біля камери: лише ПК (на телефоні кожне джерело — дорогий шейдер для всієї сцени). Додаються одразу при завантаженні,
    щоб матеріали компілювались один раз уже з ними (а не перекомпільовувались на початку гри) */
 const NLT=[];if(!NOCH.off&&!LITE&&!MOB){for(let i=0;i<4;i++){const l=new THREE.PointLight(0xffd6a8,0,24,2);l.position.set(0,-500,0);scene.add(l);NLT.push(l)}}
-window.__nochInit=()=>{if(!NOCH.init&&!NOCH.off)nochInit()};window.__noch=()=>({gp:NOCH.gp||0,on:NOCH.on,late:NOCH.late,lamps:LAMPS.length,vl:VLAMPS.length,vlN:NOCH.vl?NOCH.vl.pole.count:0,lights:NLT.map(l=>+l.intensity.toFixed(2)),cars:NOCH.cars?NOCH.cars.n:0,pool:NOCH.pools?NOCH.pools.count:0,pv:NOCH.pools?NOCH.pools.visible:0,win:NOCH.U.win.value,flood:NOCH.U.flood.value,patched:FMATS.filter(m=>m.userData.khWin).length,fm:FMATS.length});
+window.__nochInit=()=>{if(!NOCH.init&&!NOCH.off)nochInit()};window.__noch=()=>({cones:NOCH.cones?[NOCH.cones.count,+NOCH.cm.uniforms.op.value.toFixed(3)]:0,gp:NOCH.gp||0,on:NOCH.on,late:NOCH.late,lamps:LAMPS.length,vl:VLAMPS.length,vlN:NOCH.vl?NOCH.vl.pole.count:0,lights:NLT.map(l=>+l.intensity.toFixed(2)),cars:NOCH.cars?NOCH.cars.n:0,pool:NOCH.pools?NOCH.pools.count:0,pv:NOCH.pools?NOCH.pools.visible:0,win:NOCH.U.win.value,flood:NOCH.U.flood.value,patched:FMATS.filter(m=>m.userData.khWin).length,fm:FMATS.length});
 /* ліхтарі вздовж вулиць, де їх немає в даних карти (OSM знає лише ~400 ліхтарів, на проспекті Науки — жодного): опора, консоль і світильник над краєм
    проїжджої частини, через ~34 м, по черзі з двох боків; не на дорозі, не в будинку, не ближче 18 м до іншого ліхтаря. Позиції сталі (з карти),
    а намальовано лише найближчі до камери (ПК 120, телефон 70) — кілька тисяч трикутників */
@@ -46,6 +46,13 @@ function nochInit(){NOCH.init=true;try{nochVL()}catch(e){console.warn('noch VL',
  {const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d'),im=g.createImageData(128,128);for(let y=0;y<128;y++)for(let x=0;x<128;x++){const r=Math.hypot(x-63.5,y-63.5)/64;const a=Math.max(0,Math.min(1,(1/(1+r*r*12)-.077)*(1-r*r*.5)*1.1));const i=(y*128+x)*4;im.data[i]=255;im.data[i+1]=214;im.data[i+2]=160;im.data[i+3]=a*255}g.putImageData(im,0,0);
   const t=new THREE.CanvasTexture(c);NOCH.pm=new THREE.MeshBasicMaterial({map:t,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-20});
   const pg=new THREE.PlaneGeometry(1,1);pg.rotateX(-Math.PI/2);NOCH.pools=new THREE.InstancedMesh(pg,NOCH.pm,NOCH.PN);NOCH.pools.count=0;NOCH.pools.frustumCulled=false;NOCH.pools.renderOrder=3;NOCH.pools.visible=false;NOCH.pools.userData.dr=1;scene.add(NOCH.pools)}
+ /* світлові конуси під ліхтарями (28.12, owl «обьемный свет»): у вечірньому повітрі видно світло від лампи до землі — ясніше біля світильника, у снігопад, дощ і туман сильніше.
+    Прозорий конус, яскравіший там, де погляд іде крізь його середину; поруч із камерою зникає (щоб не «молоко» в обличчя). ПК — 60 найближчих ліхтарів, телефон — 24, тонші. ?novol — вимкнути */
+ if(!/[?&]novol/.test(location.search)){NOCH.CN=MOB?24:60;const cg=new THREE.CylinderGeometry(.1,1,1,MOB?10:16,1,true);cg.translate(0,-.5,0);
+  NOCH.cm=new THREE.ShaderMaterial({uniforms:{op:{value:0},col:{value:new THREE.Color(0xffcf96)}},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,
+   vertexShader:`varying float vY;varying float vF;varying float vD;void main(){vY=-position.y;mat4 mm=modelMatrix*instanceMatrix;vec4 mv=viewMatrix*mm*vec4(position,1.);vec3 n=normalize((viewMatrix*mm*vec4(normal.x,0.,normal.z,0.)).xyz);vF=abs(dot(n,normalize(-mv.xyz)));vD=-mv.z;gl_Position=projectionMatrix*mv;}`,
+   fragmentShader:`uniform float op;uniform vec3 col;varying float vY;varying float vF;varying float vD;void main(){float a=op*pow(vF,1.8)*(1.-vY*.8)*smoothstep(1.5,6.,vD)*(1.-smoothstep(70.,150.,vD));gl_FragColor=vec4(col*a,1.);}`});
+  NOCH.cones=new THREE.InstancedMesh(cg,NOCH.cm,NOCH.CN);NOCH.cones.count=0;NOCH.cones.frustumCulled=false;NOCH.cones.renderOrder=4;NOCH.cones.visible=false;NOCH.cones.userData.dr=1;scene.add(NOCH.cones)}
  NOCH.gt=nochGlowTex(true);nochHeads();
  /* фари й задні ліхтарі машин, трамваїв, тролейбусів і автобусів: ореоли в точках, що щокадру ставляться біля найближчих машин */
  {const N=MOB?160:320;const mkC=(size,tex)=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(N*3),3));g.setAttribute('color',new THREE.BufferAttribute(new Float32Array(N*3),3));g.setDrawRange(0,0);
@@ -72,7 +79,7 @@ ${gos?'/* прожектори знизу: яскравіше біля земл�
  m.customProgramCacheKey=()=>'khwin'+sc+(ft?'f':'')+(gos?'g':'');m.needsUpdate=true}
 function nochTick(dt){if(NOCH.off)return;if(!NOCH.init)nochInit();for(let i=NOCH.pn||0;i<FMATS.length;i++)nochPatch(FMATS[i]);NOCH.pn=FMATS.length;
  nochVLTick(dt);const on=LC.on||0;NOCH.on=on;const h=S.t/60;/* пізно: з 23:30 до 5:00 — частина вікон гасне (найбільше о 2–4) */const late=h>=23.5?Math.min(1,(h-23.5)/2):h<5?(h<3.5?1:1-(h-3.5)/1.5):0;NOCH.late=late;
- NOCH.U.win.value=on>.02?1:0;NOCH.U.late.value=late;NOCH.U.flood.value=.36*on;if(!NOCH.U0.set){NOCH.U0.set=1;NOCH.U0.y0.value=TH(-128,-374)}
+ NOCH.U.win.value=on>.02?1:0;if(typeof SHOPU!=='undefined')SHOPU.on.value=on>.02?on*(1-.55*late)*(MOB?.42:.36):0;NOCH.U.late.value=late;NOCH.U.flood.value=.36*on;if(!NOCH.U0.set){NOCH.U0.set=1;NOCH.U0.y0.value=TH(-128,-374)}
  /* ніч: світло міста знизу на хмарах, трохи більше розсіяного теплого світла від вулиць (інакше дорога між ліхтарями — суцільна чорнота) */
  if(skyU.cN)skyU.cN.value=on;if(on>0){hemi.intensity+=(MOB?.2:.18)*on;hemi.groundColor.lerp(C_(0x54402c),.5*on);hemi.color.lerp(C_(0x5c6c8c),.35*on)}
  POOLM.visible=false;/* старі плями з квадратів міста замінено своїми (нижче) */
@@ -81,7 +88,9 @@ function nochTick(dt){if(NOCH.off)return;if(!NOCH.init)nochInit();for(let i=NOCH
  const tp=inCar?inCar.g.position:P.position;NOCH.t-=dt;NOCH.pt=(NOCH.pt||0)-dt;
  {const pl=NOCH.pools;pl.visible=on>.03;NOCH.pm.opacity=(WINTER?.55:.75)*Math.min(1,on*1.1);
   if(pl.visible&&NOCH.pt<=0){NOCH.pt=.5;const cx=cam.position.x,cz=cam.position.z,R=MOB?120:170,L=[];for(const q of NOCH.AL){const dx=q.x-cx,dz=q.z-cz;if(Math.abs(dx)<R&&Math.abs(dz)<R)L.push([dx*dx+dz*dz,q])}
-   L.sort((a,b)=>a[0]-b[0]);const n=Math.min(L.length,NOCH.PN),M=NOCH.M4||(NOCH.M4=new THREE.Matrix4());for(let i=0;i<n;i++){const q=L[i][1],r=(q.r||11)*1.5;M.makeScale(r,1,r);M.setPosition(q.x,TH(q.x,q.z)+.27,q.z);pl.setMatrixAt(i,M)}pl.count=n;pl.instanceMatrix.needsUpdate=true}}
+   L.sort((a,b)=>a[0]-b[0]);const n=Math.min(L.length,NOCH.PN),M=NOCH.M4||(NOCH.M4=new THREE.Matrix4());for(let i=0;i<n;i++){const q=L[i][1],r=(q.r||11)*1.5;M.makeScale(r,1,r);M.setPosition(q.x,TH(q.x,q.z)+.27,q.z);pl.setMatrixAt(i,M)}pl.count=n;pl.instanceMatrix.needsUpdate=true;
+   const cn=NOCH.cones;if(cn){const m=Math.min(n,NOCH.CN);for(let i=0;i<m;i++){const q=L[i][1],h=Math.max(2,q.h-.2),r=(q.r||11)*(q.k===1?.34:.42);M.makeScale(r,h,r);M.setPosition(q.x,TH(q.x,q.z)+q.h-.2,q.z);cn.setMatrixAt(i,M)}cn.count=m;cn.instanceMatrix.needsUpdate=true}}
+  if(NOCH.cones){const W=typeof WX!=='undefined'&&WX.inited?Math.max(WX.fog,WX.snow,WX.rain*.8):0;NOCH.cones.visible=pl.visible;NOCH.cm.uniforms.op.value=(window.__coneK||1)*(MOB?.34:.3)*Math.min(1,on*1.1)*(.7+.8*W)*(WINTER?1.1:1)}}
  /* живі джерела: 4 найближчі до камери ліхтарі (ПК) — освітлюють стіни, людей і машини поряд */
  if(NLT.length&&NOCH.t<=0){NOCH.t=.35;if(on<.03){for(const l of NLT)l.intensity=0}else{const cx=cam.position.x,cz=cam.position.z,_v=cam.getWorldDirection(NOCH.v||(NOCH.v=new THREE.Vector3())),fx=_v.x,fz=_v.z;const best=[];
    for(const q of NOCH.AL){const dx=q.x-cx,dz=q.z-cz;if(Math.abs(dx)>70||Math.abs(dz)>70)continue;const d=dx*dx+dz*dz,ahead=(dx*fx+dz*fz)>-8;const sc=d*(ahead?1:3);if(best.length<4||sc<best[3][0]){best.push([sc,q]);best.sort((a,b)=>a[0]-b[0]);if(best.length>4)best.pop()}}

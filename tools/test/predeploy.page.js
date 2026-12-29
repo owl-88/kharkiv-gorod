@@ -2138,6 +2138,12 @@ if (!cover(x, z, y)) flag(x, z, 'герой стоїть над руслом б�
       if (/ТРЦ «Нікольський»/.test(b.n || '') || (typeof HOUSEKIT !== 'undefined' && HOUSEKIT[b.ad])) continue;
       const bh = b.p._bh != null ? b.p._bh : baseH(b.p), up = THmax(b.p), vis = bh + b.h - up; if (up - bh < 2.5 || vis >= 3.3) continue;
       const [x, z] = cen(b.p); add('slope_buried', { where: b.ad || b.n || 'без адреси', why: 'з верхнього боку видно ' + r1(vis) + ' м стіни (висота ' + b.h + ' м, перепад ' + r1(up - bh) + ' м)', x: r1(x), z: r1(z) }); }
+    // gf_steps: перший поверх одного фасаду не йде сходинками — сусідні довгі ребра майже в одну лінію (кут < 20°, між ними уступ ≤ 3 м) мають один рівень (04-build edgeGF); сходинка ≥ 1,5 м — справжня секція дому на крутій вулиці. Було: Григорія Сковороди, 3 — шість сходинок по 0,4–0,9 м разом з поверхами (owl 28.12)
+    for (const b of D.b) { const gf = b.p._gf; if (!gf || !gf.dy) continue; const p = b.p, N = p.length, E = p.map((A, i) => { const B = p[(i + 1) % N]; return { L: Math.hypot(B[0] - A[0], B[1] - A[1]), a: Math.atan2(B[1] - A[1], B[0] - A[0]) }; });
+      const LI = []; for (let i = 0; i < N; i++) if (E[i].L >= 3) LI.push(i); let hit = null;
+      for (let q = 0; q < LI.length && !hit; q++) { const i = LI[q], j = LI[(q + 1) % LI.length]; if (i === j) continue; let d = Math.abs(E[i].a - E[j].a) % (2 * Math.PI); if (d > Math.PI) d = 2 * Math.PI - d; if (d >= .35) continue;
+        let g = 0; for (let t = (i + 1) % N; t !== j; t = (t + 1) % N) g += E[t].L; if (g > 3) continue; const st = Math.abs(gf.dy[j] - gf.dy[i]); if (st > .05 && st < 1.5 && (gf.dy[i] < -1) === (gf.dy[j] < -1)) hit = [i, st]; /* опущене до нижчої вулиці ребро (slope_band) поруч із піднятим — не сходинка */ }
+      if (hit) { const A = p[hit[0]]; add('gf_steps', { where: b.ad || b.n || 'без адреси', why: 'перший поверх фасаду сходинкою ' + r1(hit[1]) + ' м', x: r1(A[0]), z: r1(A[1]) }); } }
     // founders_monument: на початку проспекту Науки — бронзовий вершник на постаменті, верх ≥ 12 м над землею (було лише плитка)
     { const A = D.areas.find(a => a.t === 'monument' && /засновникам/.test(a.n || ''));
       if (!A) add('test_broken', { step: 'obhod_22_12', error: 'майданчик памʼятника засновникам не знайдено' });
