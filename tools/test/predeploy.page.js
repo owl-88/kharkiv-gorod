@@ -969,6 +969,32 @@
       info.crash_sound = { ac_state: A.state, runs: res, oscillators: nOsc };
     } finally { A.createOscillator = oc; }
   });
+  /* ===== 7г. Звук звичайних машин (owl 29.12: «Давай звук машин пересмотрим»; 07i-motor.js). Без браузера — node tools/test/car-sound.cjs.
+     Тут: голоси збудувались (ПК 4, телефон 2); свій бензиновий мотор — швидкість відтворення = оберти / 1000, на газі й обертах гучніший; Тесла — без бензинового мотора;
+     сів у припарковану — двері й стартер; потік біля героя: голосів не більше N, сума не більша за межу, позначки _mv лише на тих, що звучать, і жодного нового вузла звуку за 300 кадрів (без витоку). ===== */
+  step('car_sound', () => {
+    const T = window.__avzT; if (!T || !T.init()) { add('test_broken', { step: 'car_sound', error: 'немає __avzT або звук не збудувався' }); return; }
+    const A = window.__avz, mob = !!window.__MOB, res = {};
+    const idle = T.drive({ kind: 'cruze', rpm: 800, pin: 0, vx: 0 }), hi = T.drive({ kind: 'cruze', rpm: 3600, pin: 1, vx: 12, gear: 2 }), ev = T.drive({ kind: 'tesla', rpm: 800, pin: 1, vx: 10 }), dz = T.drive({ kind: 'sprinter', rpm: 1500, pin: .5, vx: 6, gear: 2 });
+    res.own = { idle, hi, ev, dz };
+    if (!idle || Math.abs(idle.rate - .8) > .03) add('car_sound', { why: `холості 800 об/хв: швидкість відтворення ${idle && idle.rate} ≠ 0,8` });
+    if (!hi || Math.abs(hi.rate - 3.6) > .03) add('car_sound', { why: `3600 об/хв: швидкість відтворення ${hi && hi.rate} ≠ 3,6` });
+    if (idle && hi && !(hi.eng > idle.eng * 1.5)) add('car_sound', { why: `на газі й 3600 об/хв мотор (${hi.eng}) не гучніший за холості (${idle.eng})` });
+    if (!idle || !(idle.eng > 0)) add('car_sound', { why: 'на холостих мотор мовчить' });
+    const sh = T.drive({ kind: 'cruze', rpm: 3000, pin: 1, vx: 12, gear: 3, shift: true }); res.own.shift = sh; if (hi && sh && !(sh.eng < hi.eng * .8)) add('car_sound', { why: `перемикання передачі без провалу газу (${sh.eng} проти ${hi.eng})` });
+    if (!ev || !ev.ev) add('car_sound', { why: 'у Теслі звучить бензиновий мотор' });
+    if (!dz || dz.kind !== 'diesel') add('car_sound', { why: `Sprinter не дизель: ${dz && dz.kind}` });
+    const en = T.enter({ kind: 'corolla' }); res.enter = en; if (en.starts !== 1 || en.doors < 1) add('car_sound', { why: `сів у припарковану: стартер ${en.starts}, двері ${en.doors}` });
+    const tr = T.traffic(300); res.traffic = { made: tr.made, max: tr.max, N: tr.N, sum: +tr.sum.toFixed(4), voiced: tr.voiced, flagged: tr.flagged, voices: tr.voices };
+    if (tr.N !== (mob ? 2 : 4)) add('car_sound', { why: `голосів потоку ${tr.N}, а треба ${mob ? 2 : 4}` });
+    if (tr.max > tr.N) add('car_sound', { why: `одночасно звучить ${tr.max} машин > ${tr.N}` });
+    if (tr.sum > .1105) add('car_sound', { why: `сума потоку ${tr.sum.toFixed(3)} > 0,11 (каша)` });
+    if (tr.flagged !== tr.voiced) add('car_sound', { why: `позначок _mv ${tr.flagged}, а голосів ${tr.voiced} — гул вулиці рахує не ті машини` });
+    if (tr.made > 0) add('car_sound', { why: `за 300 кадрів потоку створено ${tr.made} вузлів звуку — витік` });
+    if (!(tr.voiced > 0)) add('car_sound', { why: 'біля героя жодна машина не звучить окремо', near: G.CARS.filter(c => c.g.visible && Math.hypot(c.g.position.x - G.P.position.x, c.g.position.z - G.P.position.z) < 130).length });
+    for (const v of A.vo) { if (v.car) v.car._mv = 0; v.car = null; }
+    info.car_sound = res;
+  });
   /* ===== 6а. Маршрути перехожих не йдуть проїжджою частиною: бруківка дороги (OSM area:highway, surface=sett), смуги доріг і (для тротуарів, які гра будує сама) парковки.
      Переходи (точки OSM crossing) не рахуємо. Користувач 20.12: «нпс идут прямо по дороге, это дорога и парковочные места вдоль дороги» ===== */
   step('ped_on_road', () => { const PG = __PATHG, cells = new Map(); let len = 0;
