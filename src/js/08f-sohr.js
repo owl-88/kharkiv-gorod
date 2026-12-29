@@ -8,7 +8,7 @@
    Когда пишем: каждые 10 с (09-loop), после покупок и заданий (save() по коду), при паузе, при уходе со страницы
    (вкладка скрыта, телефон заблокирован, переход на другое приложение, закрытие, обновление). Проверка — tools/test/sohr.mjs (блокирующая sohr в predeploy). */
 const SOHR_V=4;const SOHR={extra:{},warned:false,n:0,fail:0,last:null};
-const SOHR_KNOWN=new Set(['v','at','build','money','fo','en','t','day','ach','alerts','delivered','rep','kwq','story','inv','taxi','home','eggs','myCar','bag','hero','x','z','ry','yaw','pitch','mission','wp','fq']);
+const SOHR_KNOWN=new Set(['v','at','build','money','fo','en','t','day','ach','alerts','delivered','rep','kwq','story','inv','taxi','home','eggs','myCar','bag','hero','x','z','ry','yaw','pitch','mission','wp','fq','sj']);
 function sohrNum(v,d,lo,hi){if(v==null||v==='')return d;v=+v;if(!isFinite(v))return d;if(lo!=null&&v<lo)v=lo;if(hi!=null&&v>hi)v=hi;return v}
 /* где стоит герой: в квартире и в метро — улица у входа; за рулём или в такси — машина (раньше писалась точка, где сели в машину) */
 function sohrWhere(){if(typeof MET!=='undefined'&&MET.on&&MET.ret)return{x:MET.ret[0],z:MET.ret[1]};const ap=typeof APT!=='undefined'&&APT.on;
@@ -17,7 +17,7 @@ function sohrWhere(){if(typeof MET!=='undefined'&&MET.on&&MET.ret)return{x:MET.r
  if(inCar&&inCar.g){const g=inCar.g.position,r=inCar.g.rotation.y;/* выходим справа от машины, как toggleCar */return{x:g.x+Math.cos(r)*2.4,z:g.z-Math.sin(r)*2.4,ry:r}}
  return{x:P.position.x,z:P.position.z,ry:P.rotation.y}}
 function sohrData(){const w=sohrWhere();const m=S.mission;
- return Object.assign({},SOHR.extra,{v:SOHR_V,at:Date.now(),build:window.__BUILD||'',money:S.money,fo:S.fo,en:S.en,t:S.t,day:S.day,ach:S.ach,alerts:S.alerts,delivered:S.delivered,rep:S.rep,kwq:S.kwq,story:S.story,inv:S.inv||{},taxi:S.taxi||null,home:S.home||null,eggs:S.eggs||{},myCar:S.myCar||null,bag:S.bag||null,hero:HERO,
+ return Object.assign({},SOHR.extra,{v:SOHR_V,at:Date.now(),build:window.__BUILD||'',money:S.money,fo:S.fo,en:S.en,t:S.t,day:S.day,ach:S.ach,alerts:S.alerts,delivered:S.delivered,rep:S.rep,kwq:S.kwq,story:S.story,inv:S.inv||{},taxi:S.taxi||null,home:S.home||null,eggs:S.eggs||{},myCar:S.myCar||null,bag:S.bag||null,sj:S.sj||null,hero:HERO,
   x:w.x,z:w.z,ry:w.ry!=null?+w.ry.toFixed(3):null,yaw:+camYaw.toFixed(3),pitch:+camPitch.toFixed(3),
   /* доставка с оставшимся временем, метка GPS (кроме ворот заезда на время — их ставит сам заезд), встреча с другом */
   mission:m?{n:m.n,x:m.x,z:m.z,pay:m.pay,t:Math.max(1,Math.round(m.t))}:null,wp:S.wp&&!S.wp.tt?{n:S.wp.n,x:S.wp.x,z:S.wp.z}:null,fq:S.fq||null})}
@@ -38,10 +38,12 @@ function sohrSave(){if(!running||SOHR.off)return false;/* SOHR.off — толь�
 /* старые форматы → текущий. v3 (до 28.12) без поля v: те же поля, без направления взгляда, доставки и метки */
 function sohrMigrate(o){if(!o.v)o.v=3;if(o.v<4){o.v=4}return o}
 /* чтение: битое или чужое значение → запасное, чтобы игра не падала и не показывала NaN ₴ */
+function okP0(p){return p&&typeof p==='object'&&isFinite(p.x)&&isFinite(p.z)}
 function sohrClean(o){o.money=sohrNum(o.money,2000);o.fo=sohrNum(o.fo,70,0,100);o.en=sohrNum(o.en,90,0,100);o.t=sohrNum(o.t,540,0,1439.99);o.day=Math.max(1,Math.floor(sohrNum(o.day,1)));
  o.rep=o.rep==null?5:sohrNum(o.rep,5,0,5);o.delivered=Math.max(0,Math.floor(sohrNum(o.delivered,0)));
  for(const k of['ach','inv','eggs'])if(!o[k]||typeof o[k]!=='object'||Array.isArray(o[k]))o[k]={};
- for(const k of['story','taxi','home','bag','kwq','fq','hero'])if(o[k]!=null&&typeof o[k]!=='object')o[k]=null;
+ for(const k of['story','taxi','home','bag','kwq','fq','hero','sj'])if(o[k]!=null&&typeof o[k]!=='object')o[k]=null;
+ /* сюжет (08s-syuzhet.js): крок — ціле 0..9, борг за кімнату ≥ 0 */if(o.sj){const j=o.sj;j.st=Math.max(0,Math.min(9,Math.floor(sohrNum(j.st,0))));j.due=Math.max(0,Math.floor(sohrNum(j.due,0)));if(j.par&&!okP0(j.par))j.par=null}
  if(!(o.x!=null&&o.z!=null&&isFinite(o.x)&&isFinite(o.z))){delete o.x;delete o.z}/* begin() без координат ставит героя у дома */
  const okP=p=>p&&typeof p==='object'&&isFinite(p.x)&&isFinite(p.z);if(o.mission&&!(okP(o.mission)&&isFinite(o.mission.t)&&o.mission.t>0))o.mission=null;if(o.wp&&!okP(o.wp))o.wp=null;if(o.fq&&!okP(o.fq))o.fq=null;
  return o}
