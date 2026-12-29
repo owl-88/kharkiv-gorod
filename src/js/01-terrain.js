@@ -109,7 +109,7 @@ const MCLIP=window.__MCLIP={n:0};function drapeGeo(g,maxL){if(!HG)return[g];cons
  const res=[];for(const ts of cells.values()){const nv=ts.length*3;const pos=new Float32Array(nv*3),uv=new Float32Array(nv*2);let v=0;for(const t of ts)for(let k=0;k<3;k++,v++){const b=t*15+k*5;const x=out[b],z=out[b+2];pos[v*3]=x;pos[v*3+1]=out[b+1]+TH(x,z);pos[v*3+2]=z;uv[v*2]=out[b+3];uv[v*2+1]=out[b+4]}
   const ng=new THREE.BufferGeometry();ng.setAttribute('position',new THREE.BufferAttribute(pos,3));ng.setAttribute('uv',new THREE.BufferAttribute(uv,2));ng.computeVertexNormals();const nr=ng.attributes.normal.array;for(let i=1;i<nr.length;i+=3)if(nr[i]<0){nr[i-1]*=-1;nr[i]*=-1;nr[i+1]*=-1}ng.computeBoundingSphere();res.push(ng)}
  return res}
-function extrude0(pts,y0,y1,mats){const s=new THREE.Shape(pts.map(([x,z])=>new THREE.Vector2(x,-z)));const g=new THREE.ExtrudeGeometry(s,{depth:y1-y0,bevelEnabled:false,UVGenerator:UVG});g.rotateX(-Math.PI/2);g.translate(0,y0,0);
+function extrude0(pts,y0,y1,mats){const s=new THREE.Shape(pts.map(([x,z])=>new THREE.Vector2(x,-z)));const wg=Array.isArray(mats)&&mats[1]&&mats[1].userData&&mats[1].userData.wg;UVW=wg?uvwFor(pts,wg):null;let g;try{g=new THREE.ExtrudeGeometry(s,{depth:y1-y0,bevelEnabled:false,UVGenerator:UVG})}finally{UVW=null}g.rotateX(-Math.PI/2);g.translate(0,y0,0);
  const m=new THREE.Mesh(g,mats);m.castShadow=m.receiveShadow=true;scene.add(m);return m}
 
 // ---------- коллизии ----------
