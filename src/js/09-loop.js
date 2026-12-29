@@ -237,7 +237,7 @@ function metRide(go){const v=typeof mtLv==='function'?mtLv(MET.SY||'D'):'7',C=me
 function metRideTick(dt){const C=MET.rideC;if(!MET.ride||!C)return;const t=(MET.rideT+=dt),u=C.userData,sp=t<1.6?0:t<6.6?16*(t-1.6)/5:t<MRIDE-4.5?16:t<MRIDE-.9?16*(MRIDE-.9-t)/3.6:0;if(u.TL){u.TL.position.x=((u.TL.position.x-sp*dt)%18+18)%18-18}
  if(u.T)u.T.position.y=sp>1?Math.sin(t*9.1)*.006+Math.sin(t*2.3)*.004:0;for(const g of u.RP||[])animWalk(g,0,dt)}
 /* самоперевірка вагона поїздки (автотест metro_ride): хто сидить — на сидінні, хто стоїть — у проході, не в сидіннях і не один в одному; поїздка не коротша 15 с */
-function metRideLook(){const bad=[];if(MRIDE<15)bad.push('поїздка '+MRIDE+' с');for(const v of['E','8','7']){const G=metCar(v),L=G.userData.RP||[];if(!G.userData.T)bad.push(v+': нема потяга');if(L.length<6)bad.push(v+': пасажирів '+L.length);
+function metRideLook(){const bad=[];if(MRIDE<15)bad.push('поїздка '+MRIDE+' с');for(const v of['E','8','7']){const G=metCar(v),L=G.userData.RP||[];if(!G.userData.T)bad.push(v+': нема потяга');else{const c=mtTrainCheck(G.userData.T);for(const w of c.bad)bad.push(v+': вагон — '+w)}if(L.length<6)bad.push(v+': пасажирів '+L.length);
  L.forEach((g,i)=>{const q=g.position,sit=!!g.userData.sit;if(Math.abs(q.y)>.05)bad.push(v+': не на підлозі '+q.y.toFixed(2));if(Math.abs(q.z)>1.2)bad.push(v+': за бортом z '+q.z.toFixed(2));
   if(sit&&(!mtSeatHit(q.x,q.z,0)||Math.abs(Math.abs(q.z)-1.01)>.1))bad.push(v+': сидить не на сидінні x '+q.x.toFixed(1)+' z '+q.z.toFixed(2));if(!sit&&mtSeatHit(q.x,q.z,.22))bad.push(v+': стоїть у сидінні x '+q.x.toFixed(1)+' z '+q.z.toFixed(2));
   for(let j=i+1;j<L.length;j++){const o=L[j].position;if(Math.hypot(o.x-q.x,o.z-q.z)<.45)bad.push(v+': один в одному x '+q.x.toFixed(1))}})}return bad}

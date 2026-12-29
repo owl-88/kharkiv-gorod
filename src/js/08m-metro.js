@@ -101,44 +101,116 @@ function mtWallX(K,k,x,zs,b,top,op){op=op||{};const n=op.n||1;for(let i=0;i+1<zs
 const mtArc=(cz,cy,R)=>z=>{const d=Math.abs(z-cz);return d>=R?-99:cy+Math.sqrt(R*R-d*d)};
 
 /* ---------- потяг: 5 вагонів по 19,4 м, двері з боку платформи розсуваються, салон зі світлом і сидіннями ---------- */
-function mtTrain(G,sd,nw,r){const T=new THREE.Group();T.position.set(500,0,sd*MTZ);T.userData.sd=sd;G.add(T);const K=mtKit(),KL=mtKit(),KR=mtKit(),ps=-1/* бік платформи в координатах потяга (потяг лівої колії розвернутий на 180°) */;
+function mtTrain(G,sd,nw,r){const T=new THREE.Group();T.position.set(500,0,sd*MTZ);T.userData.sd=sd;G.add(T);const K=mtKit(),KI=mtKit(),KL=mtKit(),KR=mtKit(),ps=-1/* бік платформи в координатах потяга (потяг лівої колії розвернутий на 180°) */;
  /* три види, як у Харкові (фото owl 28.12, лише образець): 'E' — модернізований Еж3 (білий із синіми смугами, герб міста на масці; салон білий, сидіння, поручні й підлога сині),
-    '8' — 81-718/719 (синій, чорна маска з великим склом, сіра смуга під вікнами), '7' — 81-717/714 (синій двотонний з ребрами, дві шибки в масці) */
+    '8' — 81-718/719 (синій, чорна маска з великим склом, жовта смуга під вікнами), '7' — 81-717/714 (синій двотонний з ребрами, дві шибки в масці).
+    Об'ємний кузов (owl 29.12: «картонні коробки, а не нормальні вагони»): заокруглені верхні кромки й дах, завалений низ, опукла маска кабіни, утоплені вікна з гумовими рамками,
+    рельєф дверей, круглі фари, буфер і зчіпка, візки з рамами й пружинами, обладнання під підлогою; світло у вершинах — з відблиском на кромках (див. lt) */
  const v=nw===true?'E':nw===false?'7':nw;nw=v==='E';T.userData.lv=v;
- const BODY={E:{base:'#eef1f4',sk:'#c3c8ce'},'8':{base:'#173a80',sk:'#10244a'},'7':{base:'#1a3f88',sk:'#112650'}}[v];
- const MAT={tb:{tex:mtTex(512,128,(g,w,h)=>{/* лівреа по висоті борту (−0,45…2,05 м) */const Y=y=>h-(y+.45)/2.5*h,band=(y0,y1,c)=>{g.fillStyle=c;g.fillRect(0,Y(y1),w,Y(y0)-Y(y1))};
+ const BODY={E:{base:'#eef1f4',sk:'#c3c8ce',top:0xd5d9de,door:'#1e3494'},'8':{base:'#174082',sk:'#0f2a55',top:0x1a3f78,door:'#174082'},'7':{base:'#153a7c',sk:'#12305e',top:0x5b84c0,door:'#153a7c'}}[v];
+ const H0=-.45,HF=0,HW1=.95,HW2=1.85,HT=2.05,W=1.35,uv=(x,y)=>[x/19.2,(y-H0)/2.5];
+ /* поперечний переріз даху: кромки радіусом R до кута A0, далі пологе склепіння — дотичне до кромок (верх ≈ 2,54 м над підлогою, як у справжнього вагона ~3,65 м над рейкою) */
+ const R=.3,A0=70*Math.PI/180,EZ=W-R+R*Math.cos(A0),EY=HT+R*Math.sin(A0),RC=EZ/Math.cos(A0),YC=EY-RC*Math.sin(A0),RTOP=YC+RC;
+ const prof=th=>th<=A0?[W-R+R*Math.cos(th),HT+R*Math.sin(th)]:th>=Math.PI-A0?[-(W-R)+R*Math.cos(th),HT+R*Math.sin(th)]:[RC*Math.cos(th),YC+RC*Math.sin(th)];
+ const topY=z=>{const a=Math.abs(z);if(a>=W)return HT;if(a>EZ){const c=a-(W-R);return HT+Math.sqrt(Math.max(0,R*R-c*c))}return YC+Math.sqrt(RC*RC-z*z)};
+ const skZ=y=>y>=-.15?W:W-.1*((-.15-y)/.3)**2;/* завалений низ борту */
+ const MAT={tb:{tex:mtTex(1024,256,(g,w,h)=>{/* лівреа по висоті борту (−0,45…2,05 м) */const Y=y=>h-(y+.45)/2.5*h,X=x=>x/19.2*w,band=(y0,y1,c)=>{g.fillStyle=c;g.fillRect(0,Y(y1),w,Y(y0)-Y(y1))};
    g.fillStyle=BODY.base;g.fillRect(0,0,w,h);band(-.45,-.12,BODY.sk);
-   if(v==='E'){band(-.06,.4,'#0e2068');band(.48,.56,'#0e2068');band(.86,.92,'#132c84');band(1.92,2.05,'#d5d9de')}
-   else if(v==='8'){band(.82,.97,'#d3dae3');band(.97,1.0,'#9aa6b4');band(1.9,2.05,'#24497f')}
-   else{band(.86,.95,'#e9eef2');g.strokeStyle='rgba(120,160,215,.55)';g.lineWidth=2;for(let y=-.05;y<.82;y+=.17){g.beginPath();g.moveTo(0,Y(y));g.lineTo(w,Y(y));g.stroke()}band(1.88,2.05,'#5b84c0')}
-   mtSpk(g,w,h,r,500,.035,2)},true)},
-  troof:{c:v==='E'?0xc9cdd2:0x8e959c},tund:{c:0x23262a},twh:{c:0x3a3b3d},tfr:{tex:mtTex(256,256,(g,w,h)=>{const Y=y=>h-(y+.45)/2.9*h,Z=z=>(z+1.35)/2.7*w,R=(z0,y0,z1,y1,c)=>{g.fillStyle=c;g.fillRect(Z(z0),Y(y1),Z(z1)-Z(z0),Y(y0)-Y(y1))};
-   if(v==='E'){g.fillStyle='#eef1f4';g.fillRect(0,0,w,h);R(-1.35,-.45,1.35,-.12,'#c3c8ce');R(-1.35,-.06,1.35,.4,'#1f3c96');R(-1.1,1.0,1.1,2.15,'#0d141c');R(-.5,2.24,.5,2.4,'#c41a14');
-    /* герб Харкова (спрощено: зелений щит із жовтими ріжком і кадуцеєм) */R(-.16,.48,.16,.84,'#2f8a3a');g.fillStyle='#f2c418';g.fillRect(Z(-.1),Y(.78),Z(-.02)-Z(-.1),Y(.54)-Y(.78));g.fillRect(Z(.03),Y(.76),Z(.09)-Z(.03),Y(.56)-Y(.76));R(-1.35,.86,1.35,.92,'#2a50b8')}
-   else if(v==='8'){g.fillStyle='#173a80';g.fillRect(0,0,w,h);R(-1.2,.2,1.2,2.25,'#0b0e12');R(-1.05,1.05,1.05,2.12,'#1c2a38');R(-.9,1.12,.9,2.05,'#101820');R(-1.35,-.45,1.35,-.12,'#1d3866')}
-   else{g.fillStyle='#1a3f88';g.fillRect(0,0,w,h);R(-1.2,1.15,-.1,2.1,'#141c26');R(.1,1.15,1.2,2.1,'#141c26');R(-1.35,.86,1.35,.95,'#e9eef2');R(-.6,2.2,.6,2.38,'#2a2a2a');R(-.35,-.3,.35,.6,'#202020')}},true)},
-  twin:{c:0x9fb4c4,op:.42,dw:false},tdo:{tex:mtTex(64,128,(g,w,h)=>{g.fillStyle=v==='E'?'#eef1f4':v==='8'?'#173a80':'#1a3f88';g.fillRect(0,0,w,h);if(v==='E'){g.fillStyle='#1f3c96';g.fillRect(0,h*.78,w,h*.2)}g.fillStyle='#24303a';g.fillRect(8,10,w-16,h*.42);g.fillStyle='rgba(0,0,0,.4)';g.fillRect(0,0,2,h);g.fillRect(w-2,0,2,h)},true)},
+   if(v==='E'){band(-.06,.4,'#16297e');band(.48,.56,'#16297e');band(.86,.92,'#1f3c9c');band(1.92,2.05,'#d5d9de')}
+   else if(v==='8'){band(.84,.95,'#d9b43c');band(.95,.975,'#a78522');band(1.9,2.05,'#2a5596')}
+   else{band(.86,.95,'#e9eef2');g.strokeStyle='rgba(150,185,230,.6)';g.lineWidth=3;for(let y=-.05;y<.82;y+=.17){g.beginPath();g.moveTo(0,Y(y));g.lineTo(w,Y(y));g.stroke()}band(1.88,2.05,'#5b84c0')}
+   /* шви листів обшивки: біля дверей, між вікнами і на торцях — тонкі темні лінії */g.fillStyle='rgba(0,0,0,.28)';for(const d of MDR)for(const e of[-.69,.69])g.fillRect(X(d+e)-1,0,2,h);for(const x of[.06,4.8,9.6,14.4,19.14])g.fillRect(X(x)-1,0,2,Y(HW1));
+   g.fillStyle='rgba(255,255,255,.16)';for(const d of MDR)for(const e of[-.72,.72])g.fillRect(X(d+e),0,1,h);
+   /* легкий бруд донизу */const gr=g.createLinearGradient(0,Y(.3),0,h);gr.addColorStop(0,'rgba(40,40,40,0)');gr.addColorStop(1,'rgba(40,40,40,.35)');g.fillStyle=gr;g.fillRect(0,Y(.3),w,h-Y(.3));
+   mtSpk(g,w,h,r,900,.03,2)},true)},
+  tbe:{c:BODY.top},troof:{c:v==='E'?0xbfc4ca:0x8a9197},tund:{c:0x23262a},twh:{c:0x4a4b4e},tbg:{c:0x2c2e31},tch:{c:0xc9ced4},tgk:{c:0x1b1d20},
+  tfr:{tex:mtTex(512,512,(g,w,h)=>{const Y=y=>h-(y+.45)/3.0*h,Z=z=>(z+1.35)/2.7*w,R=(z0,y0,z1,y1,c)=>{g.fillStyle=c;g.fillRect(Z(z0),Y(y1),Z(z1)-Z(z0),Y(y0)-Y(y1))};
+    const RR=(z0,y0,z1,y1,rd,c)=>{const x0=Z(z0),x1=Z(z1),ya=Y(y1),yb=Y(y0),q=rd/2.7*w;g.fillStyle=c;g.beginPath();g.moveTo(x0+q,ya);g.arcTo(x1,ya,x1,yb,q);g.arcTo(x1,yb,x0,yb,q);g.arcTo(x0,yb,x0,ya,q);g.arcTo(x0,ya,x1,ya,q);g.closePath();g.fill()};
+    const glass=(z0,y0,z1,y1,rd)=>{RR(z0-.04,y0-.04,z1+.04,y1+.04,rd+.03,'#0b0c0e');const gr=g.createLinearGradient(0,Y(y1),0,Y(y0));gr.addColorStop(0,'#46586a');gr.addColorStop(.45,'#1f2b36');gr.addColorStop(1,'#11171d');RR(z0,y0,z1,y1,rd,gr);
+     g.save();g.globalAlpha=.18;g.fillStyle='#e8f2ff';g.beginPath();g.moveTo(Z(z0+.15),Y(y1));g.lineTo(Z(z0+.45),Y(y1));g.lineTo(Z(z0+.05),Y(y0));g.lineTo(Z(z0-.25),Y(y0));g.closePath();g.fill();g.restore()};
+    const arms=(z,y)=>{R(z-.13,y-.17,z+.13,y+.17,'#e9e2c4');R(z-.1,y-.14,z+.1,y+.14,'#2f8a3a');g.fillStyle='#f2c418';g.fillRect(Z(z-.06),Y(y+.1),Z(z-.01)-Z(z-.06),Y(y-.1)-Y(y+.1));g.fillRect(Z(z+.02),Y(y+.09),Z(z+.06)-Z(z+.02),Y(y-.09)-Y(y+.09))};
+    const logo=(y,c)=>{g.fillStyle=c;g.beginPath();g.moveTo(Z(-.3),Y(y+.06));g.lineTo(Z(0),Y(y-.05));g.lineTo(Z(.3),Y(y+.06));g.lineTo(Z(.22),Y(y-.04));g.lineTo(Z(0),Y(y-.12));g.lineTo(Z(-.22),Y(y-.04));g.closePath();g.fill()};
+    if(v==='E'){g.fillStyle='#eef1f4';g.fillRect(0,0,w,h);R(-1.35,-.45,1.35,-.12,'#c3c8ce');R(-1.35,2.28,1.35,2.6,'#25282c');RR(-1.17,.38,1.17,2.3,.32,'#111418');glass(-1.0,1.12,1.0,2.12,.18);
+     /* синя смуга з борту огинає маску знизу */R(-1.35,-.04,1.35,.28,'#16297e');R(-1.35,.3,1.35,.34,'#1f3c9c');arms(0,.7);R(-.45,2.16,.45,2.24,'#c41a14')}
+    else if(v==='8'){g.fillStyle=BODY.base;g.fillRect(0,0,w,h);R(-1.35,-.45,1.35,-.12,BODY.sk);RR(-1.22,.06,1.22,2.32,.24,'#0c0e11');glass(-1.07,1.0,-.62,1.97,.06);glass(-.5,1.0,.76,2.05,.06);glass(.88,1.05,1.08,1.95,.05);
+     logo(2.2,'#c9ced4');arms(-.95,.55);arms(.95,.55);R(-1.35,2.32,1.35,2.6,'#8a9197')}
+    else{g.fillStyle=BODY.base;g.fillRect(0,0,w,h);R(-1.35,-.45,1.35,-.12,BODY.sk);R(-1.35,.86,1.35,.95,'#e9eef2');RR(-1.2,1.08,1.2,2.2,.12,'#0d1014');glass(-1.12,1.15,-.1,2.1,.08);glass(.1,1.15,1.12,2.1,.08);
+     logo(.72,'#c9ced4');R(-.35,-.32,.35,.4,'#1a3a70');R(-1.35,2.3,1.35,2.6,'#8a9197')}
+    mtSpk(g,w,h,r,500,.03,2)},true)},
+  twin:{tex:mtTex(64,128,(g,w,h)=>{/* скло: відбиття ламп угорі, темніше донизу, косий відблиск */const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#e6eef6');gr.addColorStop(.35,'#9fb4c4');gr.addColorStop(1,'#6f8494');g.fillStyle=gr;g.fillRect(0,0,w,h);
+    g.globalAlpha=.35;g.fillStyle='#ffffff';g.beginPath();g.moveTo(w*.1,0);g.lineTo(w*.35,0);g.lineTo(w*.05,h);g.lineTo(-w*.2,h);g.closePath();g.fill();g.globalAlpha=1},true),op:.46,dw:false},
+  tfg:{tex:mtTex(128,64,(g,w,h)=>{g.clearRect(0,0,w,h);g.globalAlpha=.5;g.fillStyle='#ffffff';for(const x of[.12,.55]){g.beginPath();g.moveTo(w*x,0);g.lineTo(w*(x+.12),0);g.lineTo(w*(x-.06),h);g.lineTo(w*(x-.18),h);g.closePath();g.fill()}},true),op:.38,dw:false},
+  tdo:{tex:mtTex(128,256,(g,w,h)=>{/* стулка: колір, вікно з гумою, ущільнювач на краю */g.fillStyle=BODY.door;g.fillRect(0,0,w,h);if(v==='E'){g.fillStyle='#16297e';g.fillRect(0,h*.8,w,h*.2)}else if(v==='8'){g.fillStyle='#d9b43c';g.fillRect(0,h*.505,w,h*.055)}
+    const wy0=h*(1-1.85/1.95),wy1=h*(1-1.0/1.95);g.fillStyle='#0b0c0e';g.fillRect(12,wy0-4,w-24,wy1-wy0+8);const gr=g.createLinearGradient(0,wy0,0,wy1);gr.addColorStop(0,'#4f6376');gr.addColorStop(1,'#1b242d');g.fillStyle=gr;g.fillRect(16,wy0,w-32,wy1-wy0);
+    g.fillStyle='rgba(0,0,0,.45)';g.fillRect(0,0,3,h);g.fillRect(w-3,0,3,h);g.fillStyle='rgba(255,255,255,.18)';g.fillRect(3,0,1,h);mtSpk(g,w,h,r,120,.04,2)},true)},
   tiw:{c:v==='E'?0xf2f3f5:v==='8'?0xe2e0d8:0xe8e0c8},tifl:{tex:mtTex(64,64,(g,w,h)=>{g.fillStyle=v==='E'?'#1d367e':v==='8'?'#5a5f66':'#6d5a4a';g.fillRect(0,0,w,h);mtSpk(g,w,h,r,200,.08,2)},true)},tice:{c:0xf3f3ee},tlit:{c:0xfffcf0,emit:1},
   tse:{c:v==='E'?0x1a3aa6:v==='8'?0x3a5590:0x7a3a2a},tpo:{c:v==='E'?0x2347b4:0xc9cfd4},tlh:{c:0xfff2d8,emit:1},tlr:{c:0xff3020,emit:1}};
- const H0=-.45,HF=0,HW1=.95,HW2=1.85,HT=2.05,W=1.35,uv=(x,y)=>[x/19.2,(y-H0)/2.5];
- const side=(KK,k,s,x0,x1,y0,y1)=>{const z=s*W,n=[0,0,s],a=[x0,y0,z],b=[x1,y0,z],c=[x1,y1,z],d=[x0,y1,z];const xa=x0-Math.floor(x0/MCAR)*MCAR,xb=xa+(x1-x0);KK.quad(k,a,b,c,d,n,uv(xa,y0),uv(xb,y0),uv(xb,y1),uv(xa,y1))};
- for(let c=0;c<5;c++){const X=c*MCAR,L=19.2;for(const s of[-1,1]){const plat=s===ps;side(K,'tb',s,X,X+L,H0,HF);
-   const dr=MDR.map(d=>X+d);let prev=X;for(const xc of dr.concat([X+L+.65])){const a=prev,b=Math.min(X+L,xc-.65);if(b-a>.2){side(K,'tb',s,a,b,HF,HW1);side(K,'tb',s,a,b,HW2,HT);if(b-a>1){side(K,'tb',s,a,a+.32,HW1,HW2);side(K,'tb',s,b-.32,b,HW1,HW2);side(K,'twin',s,a+.32,b-.32,HW1,HW2)}else side(K,'tb',s,a,b,HW1,HW2)}
-    if(xc<X+L){side(K,'tb',s,xc-.65,xc+.65,1.95,HT);const leaf=(KK,x0,x1)=>{const z=s*(W+.012),n=[0,0,s];KK.quad('tdo',[x0,HF,z],[x1,HF,z],[x1,1.95,z],[x0,1.95,z],n,[0,0],[1,0],[1,1],[0,1])};
-     if(plat){leaf(KL,xc-.65,xc);leaf(KR,xc,xc+.65)}else{leaf(K,xc-.65,xc);leaf(K,xc,xc+.65)}}prev=xc+.65}}
-  /* дах, низ, візки, переходи між вагонами */K.surf('troof',(u,v)=>{const z=-W+2*W*v;return[X+L*u,HT+.42*Math.sin(Math.PI*v),z]},8,8,{toward:[X+L/2,0,0],flip:1});
-  K.box('tund',X+L/2,-.66,0,L-.6,.36,2.3,{seg:4});for(const bx of[X+3,X+L-3]){K.box('tund',bx,-.8,0,2.6,.22,2.0);for(const dx of[-1.05,1.05])for(const s of[-1,1])K.cyl('twh',bx+dx,-.71,s*.78,.39,.1,12,{rx:Math.PI/2})}
-  if(c<4)K.box('tund',X+L+.1,.9,0,.22,1.9,1.4);
-  /* салон: підлога, стеля зі смугою світла, стіни під і над вікнами, сидіння вздовж бортів, поручні */K.box('tifl',X+L/2,.03,0,L-.1,0,2*W-.06,{only:'py',seg:4,T:1});K.box('tice',X+L/2,HT-.02,0,L-.1,0,2*W-.06,{only:'ny',seg:4});K.box('tlit',X+L/2,HT-.04,0,L-.4,0,.32,{only:'ny',seg:20});
+ const side=(KK,k,s,x0,x1,y0,y1,z0)=>{const z=s*(z0||W),n=[0,0,s],a=[x0,y0,z],b=[x1,y0,z],c=[x1,y1,z],d=[x0,y1,z];const xa=x0-Math.floor(x0/MCAR)*MCAR,xb=xa+(x1-x0);KK.quad(k,a,b,c,d,n,uv(xa,y0),uv(xb,y0),uv(xb,y1),uv(xa,y1))};
+ /* утоплене вікно: скло на 5 см усередині, відкоси й гумова рамка (рамка тонша за зазор стулок 1,2 см — відчинені стулки не врізаються) */
+ const win=(s,x0,x1,y0,y1)=>{const zo=s*W,zi=s*(W-.05);side(K,'twin',s,x0,x1,y0,y1,W-.05);
+  K.quad('tgk',[x0,y0,zo],[x1,y0,zo],[x1,y0,zi],[x0,y0,zi],[0,1,0],[0,0],[1,0],[1,1],[0,1]);K.quad('tgk',[x0,y1,zo],[x1,y1,zo],[x1,y1,zi],[x0,y1,zi],[0,-1,0],[0,0],[1,0],[1,1],[0,1]);
+  for(const[x,nx]of[[x0,1],[x1,-1]])K.quad('tgk',[x,y0,zo],[x,y1,zo],[x,y1,zi],[x,y0,zi],[nx,0,0],[0,0],[1,0],[1,1],[0,1]);
+  const zr=s*(W+.004),t=.035;K.box('tgk',(x0+x1)/2,y0+t/2,zr,x1-x0+2*t,t,.008,{only:s>0?'pz':'nz'});K.box('tgk',(x0+x1)/2,y1-t/2,zr,x1-x0+2*t,t,.008,{only:s>0?'pz':'nz'});
+  for(const x of[x0+t/2,x1-t/2])K.box('tgk',x,(y0+y1)/2,zr,t,y1-y0,.008,{only:s>0?'pz':'nz'})};
+ /* маска кабіни: опукла в плані (до 25 см уперед посередині, по краях — дотична до борту), завалена донизу й заокруглена до даху */
+ const fB=(z,y)=>{const zt=Math.min(1,Math.abs(z)/W),bz=.25*Math.pow(Math.max(0,1-zt*zt),.6),yt=topY(z);let by=1;if(y<-.1)by-=.55*((-.1-y)/.35)**2;const t=(y-(yt-.6))/.6;if(t>0)by*=1-t*t;return bz*Math.max(0,by)};
+ for(let c=0;c<5;c++){const X=c*MCAR,L=19.2;for(const s of[-1,1]){const plat=s===ps;
+   /* низ борту: вертикально до −0,15, нижче — завал усередину на 10 см */side(K,'tb',s,X,X+L,-.15,HF);K.surf('tb',(u,w)=>{const y=H0+(-.15-H0)*w;return[X+L*u,y,s*skZ(y)]},4,4,{uv:(u,w)=>uv(L*u,H0+(-.15-H0)*w),toward:[X+L/2,0,0],flip:1});
+   const dr=MDR.map(d=>X+d);let prev=X;for(const xc of dr.concat([X+L+.65])){const a=prev,b=Math.min(X+L,xc-.65);if(b-a>.2){side(K,'tb',s,a,b,HF,HW1);side(K,'tb',s,a,b,HW2,HT);if(b-a>1){side(K,'tb',s,a,a+.32,HW1,HW2);side(K,'tb',s,b-.32,b,HW1,HW2);win(s,a+.32,b-.32,HW1,HW2)}else side(K,'tb',s,a,b,HW1,HW2)}
+    if(xc<X+L){side(K,'tb',s,xc-.65,xc+.65,1.95,HT);/* гумові ущільнювачі прорізу дверей (тонші за зазор стулок) */for(const e of[-.665,.665])K.box('tgk',xc+e,.98,s*(W+.003),.03,1.96,.006,{only:s>0?'pz':'nz'});K.box('tgk',xc,1.965,s*(W+.003),1.36,.03,.006,{only:s>0?'pz':'nz'});
+     const leaf=(KK,x0,x1,ed)=>{const z=s*(W+.012),n=[0,0,s];KK.quad('tdo',[x0,HF,z],[x1,HF,z],[x1,1.95,z],[x0,1.95,z],n,[0,0],[1,0],[1,1],[0,1]);
+      /* рельєф стулки: гумова рамка вікна й ущільнювач по краю, де стулки сходяться */const zr=s*(W+.017);for(const yy of[1.0,1.85])KK.box('tgk',(x0+x1)/2,yy,zr,x1-x0-.2,.03,.01,{only:s>0?'pz':'nz'});for(const xx of[x0+.11,x1-.11])KK.box('tgk',xx,1.425,zr,.03,.88,.01,{only:s>0?'pz':'nz'});KK.box('tgk',ed,.975,zr,.035,1.95,.012,{only:s>0?'pz':'nz'})};
+     if(plat){leaf(KL,xc-.65,xc,xc-.018);leaf(KR,xc,xc+.65,xc+.018)}else{leaf(K,xc-.65,xc,xc-.018);leaf(K,xc,xc+.65,xc+.018)}}prev=xc+.65}}
+  /* дах: заокруглені кромки в кольорі борту, склепіння — у кольорі даху */const th=p=>p<.2?A0*p/.2:p>.8?Math.PI-A0+A0*(p-.8)/.2:A0+(Math.PI-2*A0)*(p-.2)/.6;
+  for(const[p0,p1,k,n]of[[0,.2,'tbe',4],[.2,.8,'troof',10],[.8,1,'tbe',4]])K.surf(k,(u,w)=>{const q=prof(th(p0+(p1-p0)*w));return[X+L*u,q[1],q[0]]},6,n,{toward:[X+L/2,0,0],flip:1});
+  /* вентиляційні ковпаки на даху 81-717/718 */if(v!=='E')for(let x=X+1.4;x<X+L-1;x+=2.4)for(const zz of[-.5,.5])K.box('troof',x,topY(zz)+.03,zz,.7,.09,.34,{seg:1});
+  /* торці між вагонами: стінка в кольорі борту з дверима переходу, ззовні; гумова гармошка і зчіпка */
+  for(const[xe,de]of[[X,-1],[X+L,1]]){if((c===0&&de<0)||(c===4&&de>0))continue;const pts=[[W,H0+.1],[W,HT]];for(let i=1;i<=12;i++)pts.push(prof(th(i/12)).slice());pts.push([-W,HT],[-W,H0+.1]);
+   for(let i=1;i+1<pts.length;i++)K.tri('tbe',[xe,pts[0][1],pts[0][0]],[xe,pts[i][1],pts[i][0]],[xe,pts[i+1][1],pts[i+1][0]],[de,0,0],[0,0],[0,1],[1,1]);
+   K.box('tgk',xe+de*.006,1.05,0,.01,1.9,.8,{only:de>0?'px':'nx'});K.box('tund',xe+de*.007,1.45,0,.012,.6,.5,{only:de>0?'px':'nx'});
+   KI.box('tiw',xe-de*.03,(HF+HT)/2,0,0,HT-HF,2*W-.08,{only:de>0?'nx':'px'})}
+  if(c<4){K.box('tgk',X+L+.1,1.0,0,.24,2.0,1.2,{seg:1});K.box('tund',X+L+.1,-.55,0,.4,.16,.22)}
+  /* під підлогою: рама, обладнання різного розміру (не один ящик), візки з бічними рамами, буксами, пружинами, колесами і струмоприймачами третьої рейки */
+  K.box('tund',X+L/2,-.5,0,L-.6,.1,2.3,{seg:4});const eq=[[5.2,1.4,.42,.9,.55],[7.3,1.9,.36,1.0,-.45],[9.6,1.2,.45,.8,.6],[11.4,2.2,.4,1.1,-.35],[13.7,1.5,.38,.9,.5]];
+  for(const[ex,lx,hy,wz,zz]of eq)K.box('tund',X+ex,-.55-hy/2,zz,lx,hy,wz,{seg:2});
+  for(const bx of[X+2.9,X+L-2.9]){K.box('tbg',bx,-.66,0,1.0,.18,1.8);for(const s of[-1,1]){K.box('tbg',bx,-.76,s*.99,2.7,.2,.09);K.box('tbg',bx,-.62,s*.99,1.2,.12,.12);for(const dx of[-.5,.5])K.cyl('tch',bx+dx,-.58,s*.99,.075,.2,8);
+    for(const dx of[-1.05,1.05]){K.cyl('twh',bx+dx,-.71,s*.76,.39,.1,16,{rx:Math.PI/2});K.cyl('tbg',bx+dx,-.71,s*.76,.12,.14,8,{rx:Math.PI/2});K.box('tbg',bx+dx,-.71,s*1.05,.26,.24,.16)}K.box('tbg',bx+1.45,-.98,s*1.16,.32,.06,.22)}}
+  /* салон: підлога, стеля зі смугою світла, стіни під і над вікнами, сидіння вздовж бортів, поручні */KI.box('tifl',X+L/2,.03,0,L-.1,0,2*W-.06,{only:'py',seg:4,T:1});KI.box('tice',X+L/2,HT-.02,0,L-.1,0,2*W-.06,{only:'ny',seg:4});KI.box('tlit',X+L/2,HT-.04,0,L-.4,0,.32,{only:'ny',seg:20});
   for(const s of[-1,1]){/* обшивка салону — лише між дверима: суцільна панель (двобічний матеріал) закривала проріз дверей знизу, і з платформи пасажир у дверях був видний «по пояс» (owl 29.12) */
-   const iw=(x0,x1,y0,y1)=>{if(x1-x0>.05)K.box('tiw',(x0+x1)/2,(y0+y1)/2,s*(W-.03),x1-x0,y1-y0,0,{only:s>0?'nz':'pz',seg:Math.max(1,Math.round((x1-x0)/4))})};let pv=X+.05;for(const d of MDR){iw(pv,X+d-.65,HF,HW1);iw(pv,X+d-.65,HW2,HT);iw(X+d-.65,X+d+.65,1.95,HT);pv=X+d+.65}iw(pv,X+L-.05,HF,HW1);iw(pv,X+L-.05,HW2,HT);
-   for(let i=0;i+1<MDR.length;i++){const a=X+MDR[i]+.75,b=X+MDR[i+1]-.75;K.box('tse',(a+b)/2,.46,s*(W-.3),b-a,.1,.46);K.box('tse',(a+b)/2,.78,s*(W-.07),b-a,.5,.08)}
-   for(const d of MDR)for(const e of[-.66,.66])K.cyl('tpo',X+d+e,1,s*(W-.12),.022,2,6)}
-  for(let i=0;i+1<MDR.length;i++)K.cyl('tpo',X+(MDR[i]+MDR[i+1])/2,1,0,.022,2,6);for(const s2 of[-1,1])K.box('tpo',X+9.6,1.9,s2*.68,18.4,.035,.035)/* поздовжні поручні під стелею */}
- /* кабіни: маска з лобовим склом, фари, табло; з обох кінців */for(const[fx,dir]of[[0,-1],[5*MCAR-.2,1]]){const x=fx+dir*.01;K.quad('tfr',[x,H0,-W],[x,H0,W],[x,HT+.35,W],[x,HT+.35,-W],[dir,0,0],[0,0],[1,0],[1,1],[0,1]);
-  for(const z of[-.95,.95])K.box(dir<0?'tlh':'tlr',x+dir*.02,nw?-.15:-.05,z,.04,.2,.32);if(!nw)for(const z of[-1.05,1.05])K.box('tlr',x+dir*.02,2.25,z,.04,.18,.18)}
- const lt=(px,py,pz,nx,ny,nz,o)=>{const v=ny>.5?.78:ny<-.5?(py>1.5?.95:.32):.92+.06*nx;o[0]=o[1]=o[2]=v};
- mtFinish(K,T,MAT,lt);const DL=new THREE.Group(),DR=new THREE.Group();T.add(DL);T.add(DR);mtFinish(KL,DL,MAT,lt);mtFinish(KR,DR,MAT,lt);T.userData.DL=DL;T.userData.DR=DR;return T}
+   const iw=(x0,x1,y0,y1)=>{if(x1-x0>.05)KI.box('tiw',(x0+x1)/2,(y0+y1)/2,s*(W-.03),x1-x0,y1-y0,0,{only:s>0?'nz':'pz',seg:Math.max(1,Math.round((x1-x0)/4))})};let pv=X+.05;for(const d of MDR){iw(pv,X+d-.65,HF,HW1);iw(pv,X+d-.65,HW2,HT);iw(X+d-.65,X+d+.65,1.95,HT);pv=X+d+.65}iw(pv,X+L-.05,HF,HW1);iw(pv,X+L-.05,HW2,HT);
+   for(let i=0;i+1<MDR.length;i++){const a=X+MDR[i]+.75,b=X+MDR[i+1]-.75;KI.box('tse',(a+b)/2,.46,s*(W-.3),b-a,.1,.46);KI.box('tse',(a+b)/2,.78,s*(W-.07),b-a,.5,.08)}
+   for(const d of MDR)for(const e of[-.66,.66])KI.cyl('tpo',X+d+e,1,s*(W-.12),.022,2,6)}
+  for(let i=0;i+1<MDR.length;i++)KI.cyl('tpo',X+(MDR[i]+MDR[i+1])/2,1,0,.022,2,6);for(const s2 of[-1,1])KI.box('tpo',X+9.6,1.9,s2*.68,18.4,.035,.035)/* поздовжні поручні під стелею */}
+ /* кабіни з обох кінців: опукла маска (поверхня), відблиск на склі, круглі фари з хромованими обідками, червоні габарити, срібний буфер, зчіпка; перегородка кабіни в салоні */
+ for(const[fx,dir]of[[0,-1],[5*MCAR-.2,1]]){const FX=(z,y)=>fx+dir*(.004+fB(z,y));
+  const FP=(u,w)=>{let z=-W+2*W*u;const y=H0+(topY(z)-H0)*w;z*=skZ(y)/W;return[z,y]};/* знизу маска звужується разом із заваленим бортом */
+  K.surf('tfr',(u,w)=>{const[z,y]=FP(u,w);return[FX(z,y),y,z]},16,18,{uv:(u,w)=>{const[z,y]=FP(u,w);return[(z+1.35)/2.7,Math.min(.999,(y+.45)/3.0)]},toward:[fx-dir*6,1,0],flip:1});
+  const gl=v==='E'?[[-1,1,1.12,2.12]]:v==='8'?[[-1.07,-.62,1,1.97],[-.5,.76,1,2.05],[.88,1.08,1.05,1.95]]:[[-1.12,-.1,1.15,2.1],[.1,1.12,1.15,2.1]];
+  for(const[z0,z1,y0,y1]of gl)K.surf('tfg',(u,w)=>{const z=z0+(z1-z0)*u,y=y0+(y1-y0)*w;return[FX(z,y)+dir*.006,y,z]},4,3,{uv:(u,w)=>[u,w],toward:[fx-dir*6,1,0],flip:1});
+  const lamp=(z,y,rr,k)=>{const x=FX(z,y);K.cyl('tch',x+dir*.015,y,z,rr+.025,.03,14,{rz:Math.PI/2});K.cyl(k,x+dir*.035,y,z,rr,.02,14,{rz:Math.PI/2})};
+  const HL=v==='E'?[[-.95,.62],[-.76,.62],[.76,.62],[.95,.62]]:v==='8'?[[-.42,.5],[-.27,.5],[-.12,.5],[.12,.5],[.27,.5],[.42,.5]]:[[-.85,.55],[-.68,.55],[.68,.55],[.85,.55]];
+  for(const[z,y]of HL)lamp(z,y,v==='8'?.055:.075,dir<0?'tlh':'tlr');for(const z of[-1.0,1.0])lamp(z,v==='E'?2.2:2.17,.06,'tlr');
+  /* срібний буфер (смуга вздовж маски) і зчіпка */const yb=v==='8'?.0:v==='E'?.3:-.1;for(const[y0,y1,o0,o1]of[[yb-.035,yb+.035,.035,.035],[yb+.035,yb+.035,0,.035],[yb-.035,yb-.035,0,.035]])K.surf('tch',(u,w)=>{const z=-1.22+2.44*u,y=y0+(y1-y0)*w;return[FX(z,y)+dir*(o0+(o1-o0)*w),y,z]},16,1,{toward:[fx-dir*6,yb,0],flip:1})
+  K.box('tund',fx+dir*.35,-.62,0,.7,.22,.3);K.box('tbg',fx+dir*.72,-.62,0,.16,.32,.36);
+  KI.box('tiw',fx-dir*1.05,(HF+HT)/2,0,0,HT-HF,2*W-.08,{only:dir>0?'nx':'px'})}
+ /* світло у вершинах: салон — рівне (як було); кузов — «ключове» згори-збоку, затінення донизу і відблиск на заокруглених кромках, що робить об'єм видимим */
+ const ltI=(px,py,pz,nx,ny,nz,o)=>{const q=ny>.5?.78:ny<-.5?(py>1.5?.95:.32):.92+.06*nx;o[0]=o[1]=o[2]=q};
+ const lt=(px,py,pz,nx,ny,nz,o)=>{if(ny<-.5){o[0]=o[1]=o[2]=.3;return}const d=.85*ny+.5*Math.abs(nz)+.25*Math.abs(nx);let q=.66+.36*Math.max(0,d);if(Math.abs(nx)>.5)q+=.06;
+  if(ny<.5){q*=py<0?.7+.3*Math.max(0,(py+.45)/.45):.86+.16*Math.min(1,py/2);if(py>1.88&&py<2.06&&Math.abs(nz)>.5)q+=.07/* відбиток ламп станції під кромкою */}const s=Math.max(0,.78*ny+.62*Math.abs(nz));q+=Math.pow(s,24)*.42;q=Math.min(1.15,q);o[0]=o[1]=o[2]=q};
+ mtFinish(K,T,MAT,lt);mtFinish(KI,T,MAT,ltI);const DL=new THREE.Group(),DR=new THREE.Group();T.add(DL);T.add(DR);mtFinish(KL,DL,MAT,lt);mtFinish(KR,DR,MAT,lt);T.userData.DL=DL;T.userData.DR=DR;return T}
+
+/* самоперевірка вагона (автотест metro_train_detail, owl 29.12: «картонні коробки, а не нормальні вагони»): у потязі на станції — детальний кузов, а не плоский ящик:
+   опукла маска кабіни (≥15 см уперед), заокруглений дах вище кромок, утоплене скло вікон, гумові рамки, круглі фари, візки з рамами, буфер; і не надто важкий (трикутників на потяг ≤ 60 тис.) */
+function mtTrainCheck(T){const bad=[],M={};let tri=0;T.traverse(o=>{if(o.isMesh&&/^met_/.test(o.name)){const k=o.name.slice(4),P=o.geometry.attributes.position;tri+=P.count/3;const q=M[k]||(M[k]={n:0,x0:1e9,x1:-1e9,y0:1e9,y1:-1e9,z0:1e9,z1:-1e9});q.n+=P.count/3;
+  for(let i=0;i<P.count;i++){const x=P.getX(i)+o.position.x,y=P.getY(i),z=P.getZ(i);if(x<q.x0)q.x0=x;if(x>q.x1)q.x1=x;if(y<q.y0)q.y0=y;if(y>q.y1)q.y1=y;if(z<q.z0)q.z0=z;if(z>q.z1)q.z1=z}}});
+ const need=(k,n,why)=>{if(!M[k]||M[k].n<n)bad.push(why+' ('+k+' '+(M[k]?M[k].n:0)+')')};
+ need('tfr',200,'маска кабіни плоска');if(M.tfr){const d=Math.max(-M.tfr.x0,M.tfr.x1-(5*MCAR-.2));if(d<.15)bad.push('маска не опукла: '+d.toFixed(2)+' м')}
+ need('troof',300,'дах без склепіння');if(M.troof&&M.troof.y1<2.4)bad.push('дах низький/плоский: '+M.troof.y1.toFixed(2));need('tbe',150,'кромки даху не заокруглені');
+ need('twin',20,'нема скла вікон');if(M.twin&&Math.max(Math.abs(M.twin.z0),Math.abs(M.twin.z1))>1.35-.03)bad.push('скло не утоплене');
+ need('tgk',300,'нема гумових рамок вікон/дверей');need('tch',200,'нема буфера/обідків фар');need('tbg',150,'візки без рам');need('tlh',60,'нема круглих фар');need('tfg',8,'нема відблиску на лобовому склі');
+ if(tri>60000)bad.push('потяг важкий: '+tri+' трикутників');return{tri,bad}}
+function metTrainLook(st){metEnter(st);const out=[];for(const T of MET.TR){const c=mtTrainCheck(T);out.push({lv:T.userData.lv,tri:c.tri,bad:c.bad})}return out}
+window.metTrainLook=metTrainLook;window.mtTrainCheck=mtTrainCheck;
 
 /* ---------- станція ---------- */
 /* побудова станції не чіпає Math.random (three.js бере його на кожен новий об'єкт — тут їх тисячі): на час побудови — свій генератор,

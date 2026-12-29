@@ -19,6 +19,8 @@ try{
   const mm=await g.page.evaluate(st=>__zb.run(`(st)=>{drawMini({x:0,z:0});const m=__msch.metMiniPos();if(!m)return 'нет места на схеме';const d=document.getElementById('mini').getContext('2d').getImageData(Math.round(m.x),Math.round(m.y),1,1).data;return d[0]>180&&d[1]<80&&d[2]<80?'':'в точке станции не метка: '+[...d].slice(0,3)}`,st),st);
   if(mm){console.log('FAIL мини-карта',st,mm);bad++}
   const q=await g.page.evaluate(st=>__zb.run('(st)=>{const q=metSim(st,150);return{inSeat:q.inSeat,outCar:q.outCar,exT:q.exT,board:q.board,alight:q.alight}}',st),st);
+  const tl=await g.page.evaluate(st=>__zb.run('(st)=>metTrainLook(st)',st),st);const tb=tl.flatMap(x=>x.bad.map(w=>x.lv+': '+w));
+  console.log(`${tb.length?'FAIL':'ok  '} ${st}: вагоны ${tl.map(x=>x.lv+' '+x.tri+' тр.').join(', ')}${tb.length?' — '+tb.slice(0,5).join('; '):' — объёмные (маска, дах, скло, рамки, фары, тележки)'}`);if(tb.length)bad++;
   const ok=!s.gaps.length&&!s.back.length&&!s.doors.length&&!q.inSeat&&!q.outCar;if(!ok)bad++;
   console.log(`${ok?'ok  ':'FAIL'} ${st}: щелей в эскалаторе ${s.gaps.length}, надписей задом наперёд ${s.back.length}, дверей с закрытым проёмом ${s.doors.length}, в вагоне в сидениях ${q.inSeat} / за бортом ${q.outCar} (сели ${q.board}, вышли ${q.alight}; ${((Date.now()-t0)/1000).toFixed(0)} с)`);
   for(const d of s.doors.slice(0,4))console.log('   двери',JSON.stringify(d));for(const e of(q.exT||[]).slice(0,4))console.log('   в вагоне',e);
