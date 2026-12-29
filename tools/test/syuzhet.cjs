@@ -51,7 +51,7 @@ ok(!A.CUT.on&&ends.length===1&&ends[0]===true&&win.__fc===null,'Esc не про�
 ends=[];A.play([{p0:[0,1,0],l0:[0,0,0],d:30}],sk=>ends.push(sk));A.CUT.el._ck.onclick({stopPropagation(){}});ok(!A.CUT.on&&ends[0]===true,'кнопка «Пропустить» не працює');
 ends=[];A.play([{p0:[0,1,0],l0:[0,0,0],d:1}],sk=>ends.push(sk));ctx.openMenu('x','',[]);frames(20,.1);ok(A.CUT.on,'сцена йде далі під відкритим меню');ctx.closeMenu();frames(15,.1);ok(!A.CUT.on,'сцена не продовжилась після меню');
 /* 3. старт історії: прибуття → дзвінок → 4 доручення */
-S.rep=0;ctx.KWst.reputation=0;Z.push({name:'Продукти',a:'shop:convenience',x:60,z:10},{name:'вулиця Сусідня, 7',door:1,x:200,z:10},{name:'Ваш дом',home:1,x:10,z:10});
+S.rep=0;ctx.KWst.reputation=0;Z.push({name:'Продукти',a:'shop:convenience',x:60,z:10,sg:1,wx:60,wz:8.3,nx:0,nz:1,sy:3.5},{name:'вулиця Сусідня, 7',door:1,x:200,z:10},{name:'Ваш дом',home:1,x:10,z:10});
 A.begin();ok(S.sj&&S.sj.st===0&&S.home.rent===true,'нова історія: немає S.sj або кімнати в найм');ok(A.CUT.on,'немає кат-сцени прибуття');
 A.end();ok(menu&&/ЗВОНИТ/.test(menu.t)&&/вулиця Тестова, 1/.test(menu.h),'після прибуття немає дзвінка хазяйки з адресою');menu.it[0][1]();
 ok(S.sj.st===1&&wp&&wp.x===10,'після дзвінка немає мітки GPS до дому');

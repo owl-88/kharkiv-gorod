@@ -84,7 +84,7 @@ function sjWaitWp(){const q=sjPost();if(q)setWp({n:'Подработка: '+q.na
 function sjGoal(){const sj=S.sj;if(!sj)return'';if(sj.st===3){const q=sjShop();if(q)return'Купите батон и кефир в «'+q.name+'»'+(q.ad?', '+q.ad:'')+' — вход под вывеской, метка у двери.'}if(sj.st>0&&sj.st<7)return SJ_GOAL[sj.st];if(sj.st>=7&&sj.tr===0&&!sj.trMsg)return SJ_WAIT;if(sj.tr!=null&&sj.tr<6&&(sj.tr>0||sj.trMsg))return TAR_GOAL[Math.floor(sj.tr)]||'';return''}
 function sjSet(st,say){S.sj.st=st;const s=sjGoal();if(say!==false&&s)sub(s,6);sjWp();try{save()}catch(e){}}
 function sjWp(){const st=S.sj&&S.sj.st,h=S.home;if(!h)return;if(st===1||st===4||st===6)setWp({n:st===1?'Дом: '+h.ad:SJ_NAME,x:h.x,z:h.z});else if(st===2)setWp({n:'Ваш подъезд',x:h.x,z:h.z});
- else if(st===3){const s=sjShop();if(s){setWp({n:s.name,x:s.x,z:s.z});shopDoorMesh(s)}}else if(st===5&&S.sj.par)setWp({n:'Соседка: '+S.sj.par.n,x:S.sj.par.x,z:S.sj.par.z})}
+ else if(st===3){const s=sjShop();if(s){setWp({n:s.name,x:s.x,z:s.z});/* двері — лише окраса: збій не має ламати доручення */try{shopDoorMesh(s)}catch(e){console.warn('shopDoor',e)}}}else if(st===5&&S.sj.par)setWp({n:'Соседка: '+S.sj.par.n,x:S.sj.par.x,z:S.sj.par.z})}
 /* ближайший открытый продуктовый (Продукты, супермаркет, пекарня) */
 /* двері магазину доручення під вивіскою: скляні в алюмінієвій рамі, ручка-труба; стоять, поки доручення не виконано */
 let SHOPDOOR=null;function shopDoorMesh(q){if(SHOPDOOR){scene.remove(SHOPDOOR);SHOPDOOR.traverse(o=>{if(o.geometry)o.geometry.dispose()});SHOPDOOR=null}if(!q||q.wx==null)return;

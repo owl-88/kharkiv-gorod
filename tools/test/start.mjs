@@ -27,6 +27,7 @@ try {
   console.log('start.mjs (' + (mob ? 'телефон' : 'ПК') + ')');
   // 1. «Где начать?»: без перечня мест, дом по умолчанию
   const m = await pg.evaluate(() => { document.querySelectorAll('[data-lp]').forEach(e => e.remove()); __game.S.home = null; __start.step(); const h = __game.S.home; return { title: document.querySelector('#box h2').textContent, b: [...document.querySelectorAll('#box button')].map(b => b.childNodes[0].textContent.trim()), ad: h && h.ad, def: __start.HOME_DEF, dr: (__hl().find(q => q.ad === (h && h.ad)) || {}).dr } });
+  if (shots) await pg.screenshot({ path: path.join(shots, 'menu' + (mob ? '-mob' : '') + '.png') });
   chk(/ГДЕ НАЧАТЬ/.test(m.title), 'после персонажа сразу «Где начать?» (без ввода адреса)', m.title);
   chk(m.b.length === 4 && /История/.test(m.b[0]) && /Свободная игра/.test(m.b[1]), 'в «Где начать?» только история, свободная игра, сменить адрес, назад', m.b.join(' | '));
   chk(!m.b.some(t => /Госпром|ХНАТОБ|Никольский|Бурсацкий|Каскад/.test(t)), 'перечня мест старта нет', m.b.join(' | '));
@@ -59,7 +60,7 @@ try {
   chk(d3.dDraw < 1, 'вход дома совпадает с дверью на фасаде здания', d3.dDraw && d3.dDraw.toFixed(2) + ' м');
   chk(d3.zd < 1.5 && !d3.zbl, 'к зоне «Ваш дом» можно подойти (не в стене)', JSON.stringify(d3));
   chk(d3.other === 0, 'у своего входа нет второй зоны «Подъезд»');
-  if (shots) { await pg.evaluate(() => { const h = __game.S.home; __game.view(h.dx + h.nx * 5, h.dz + h.nz * 5, Math.atan2(h.nx, h.nz), .15) }); await W(2500); await pg.screenshot({ path: path.join(shots, 'podezd' + (mob ? '-mob' : '') + '.png') }); }
+  if (shots) { await pg.evaluate(() => { if (__sj.CUT.on) __sj.end(); closeMenu(); const h = __game.S.home; __game.view(h.dx + h.nx * 5, h.dz + h.nz * 5, Math.atan2(h.nx, h.nz), .15) }); await W(2500); await pg.screenshot({ path: path.join(shots, 'podezd' + (mob ? '-mob' : '') + '.png') }); }
   const d4 = await pg.evaluate(() => { const S = __game.S, h = S.home; __game.view(h.x, h.z); S.wp = { n: 'Тест', x: h.dx + 100, z: h.dz }; podEnter('in'); const inside = __start.met().on; return { inside, txt: document.getElementById('where').textContent } }).catch(e => ({ err: String(e) }));
   await W(1200);
   const d5 = await pg.evaluate(() => ({ on: __start.met().on, txt: document.getElementById('where').textContent, d: Math.round(__wpDist(__game.S.wp)) }));
@@ -74,7 +75,7 @@ try {
   chk(e3.door && e3.parts >= 8 && e3.dd < .2, 'у магазина поручения двери под вывеской', JSON.stringify({ door: e3.door, parts: e3.parts, dd: e3.dd }));
   chk(e3.q && e3.goal.includes(e3.q.n) && (!e3.q.ad || e3.goal.includes(e3.q.ad)), 'в цели — название магазина и улица', e3.goal);
   chk(e3.pick >= 3, 'по карте хватает продуктовых с вывеской и входом (' + e3.pick + ' из ' + e3.all + ')');
-  if (shots && e3.q) { await pg.evaluate(() => { const q = __sj.shop(); __game.view(q.wx + q.nx * 7, q.wz + q.nz * 7, Math.atan2(q.nx, q.nz), .1) }); await W(2500); await pg.screenshot({ path: path.join(shots, 'magazin' + (mob ? '-mob' : '') + '.png') }); }
+  if (shots && e3.q) { await pg.evaluate(() => { if (__sj.CUT.on) __sj.end(); closeMenu(); const q = __sj.shop(); __game.view(q.wx + q.nx * 7, q.wz + q.nz * 7, Math.atan2(q.nx, q.nz), .1) }); await W(2500); await pg.screenshot({ path: path.join(shots, 'magazin' + (mob ? '-mob' : '') + '.png') }); }
   // 4. хозяйка и Тарас не пропадают
   await pg.evaluate(() => { const S = __game.S; S.sj.st = 4; });
   await until(() => { if (__sj.CUT.on) __sj.end(); if (document.getElementById('menu').classList.contains('on')) closeMenu(); return !!__sj.SJ.npc });

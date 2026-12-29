@@ -14,6 +14,8 @@ BL=""; [ -f tools/test/known.json ] && BL="--baseline tools/test/known.json"
 PLAYWRIGHT_CORE=${PLAYWRIGHT_CORE:-/tmp/pw/node_modules/playwright-core} THREE_JS=${THREE_JS:-/tmp/pw/node_modules/three/build/three.min.js} node tools/test/predeploy.mjs $BL --out /tmp/predeploy || { echo "Викладку зупинено автотестами: звіт /tmp/predeploy/report.md"; grep -o '"browser_error":"[^"]*"' /tmp/predeploy/report.json 2>/dev/null | head -1; exit 1; }
 # збереження гри (28.12): вийти й повернутися — гра з того ж місця; кілька перезавантажень сторінки, ≈5 хв (tools/test/sohr.mjs)
 PLAYWRIGHT_CORE=${PLAYWRIGHT_CORE:-/tmp/pw/node_modules/playwright-core} THREE_JS=${THREE_JS:-/tmp/pw/node_modules/three/build/three.min.js} node tools/test/sohr.mjs || { echo "Викладку зупинено тестом збереження tools/test/sohr.mjs"; exit 1; }
+# начало истории и дом (29.12): камера после звонка за героем, старт у «Держпрома», «Где начать» без списка мест, подъезд дома по умолчанию, люди истории не пропадают, цель после поручений, жетоны не в фонтане, магазин поручения с вывеской; ПК и телефон, ≈4 хв кожен (tools/test/start.mjs)
+for M in "" --mob; do PLAYWRIGHT_CORE=${PLAYWRIGHT_CORE:-/tmp/pw/node_modules/playwright-core} THREE_JS=${THREE_JS:-/tmp/pw/node_modules/three/build/three.min.js} node tools/test/start.mjs $M || { echo "Викладку зупинено тестом начала истории tools/test/start.mjs $M"; exit 1; }; done
 # частини прогону: кожна — свій Chrome («перевірки 1», «перевірки 2», потік, телефон; «затор, повтор» — лише коли затор знайшовся); «Target crashed» — новий Chrome і повтор цієї частини один раз (tools/test/predeploy.mjs, part); пам'ять кожної — у звіті
 grep -A7 "Частини прогону" /tmp/predeploy/report.md 2>/dev/null
 git add -A
