@@ -396,7 +396,8 @@
     for (const o of hidden) o.visible = false;
     const bg = scene.background, fog = scene.fog, fn = fog && fog.near, ff = fog && fog.far, fd = fog && fog.density;
     scene.background = new THREE.Color(0xff00ff); if (fog) { if (fog.isFogExp2) fog.density = 0; else { fog.near = 1e8; fog.far = 1e9; } }
-    const PX = 0.5, TS = 512, tw = TS * PX; const rt = new THREE.WebGLRenderTarget(TS, TS); const buf = new Uint8Array(TS * TS * 4);
+    /* знімок 2048×2048 (1 км) замість 512: ті самі пікселі з кроком 0,5 м, але в 16 разів менше малювань усієї сцени — 4 хв замість 12 (29.12) */
+    const PX = 0.5, TS = 2048, tw = TS * PX; const rt = new THREE.WebGLRenderTarget(TS, TS); const buf = new Uint8Array(TS * TS * 4);
     const cam = new THREE.OrthographicCamera(-tw / 2, tw / 2, tw / 2, -tw / 2, 1, 3000); cam.up.set(0, 0, -1);
     const shoot = (tx, tz) => { cam.position.set(tx + tw / 2, 1500, tz + tw / 2); cam.lookAt(tx + tw / 2, 0, tz + tw / 2); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
       R.setRenderTarget(rt); R.render(scene, cam); R.readRenderTargetPixels(rt, 0, 0, TS, TS, buf); R.setRenderTarget(null); };
@@ -985,13 +986,18 @@
     if (!ev || !ev.ev) add('car_sound', { why: 'у Теслі звучить бензиновий мотор' });
     if (!dz || dz.kind !== 'diesel') add('car_sound', { why: `Sprinter не дизель: ${dz && dz.kind}` });
     const en = T.enter({ kind: 'corolla' }); res.enter = en; if (en.starts !== 1 || en.doors < 1) add('car_sound', { why: `сів у припарковану: стартер ${en.starts}, двері ${en.doors}` });
-    const tr = T.traffic(300); res.traffic = { made: tr.made, max: tr.max, N: tr.N, sum: +tr.sum.toFixed(4), voiced: tr.voiced, flagged: tr.flagged, voices: tr.voices };
+    /* слухач потоку — герой; коли поруч із ним (130 м) нема жодної видимої машини (буває, якщо за 20 с гри трафік ще не під'їхав: прогін на завантаженій машині, 29.12 near: 0),
+       слухаємо за 25 м від найближчої машини міста — перевірка та сама (окремий голос близької машини), але не залежить від того, де опинився трафік */
+    const hp = G.P.position, near0 = G.CARS.filter(c => c.g.visible && Math.hypot(c.g.position.x - hp.x, c.g.position.z - hp.z) < 130).length;
+    let tp; if (!near0) { const c0 = G.CARS.filter(c => c.g.visible && c.ai && !c.cop && c !== window.inCar).sort((a, b) => Math.hypot(a.g.position.x - hp.x, a.g.position.z - hp.z) - Math.hypot(b.g.position.x - hp.x, b.g.position.z - hp.z))[0];
+      if (c0) { tp = new THREE.Vector3(c0.g.position.x + 25, hp.y, c0.g.position.z); res.listener = { moved: true, x: r1(tp.x), z: r1(tp.z) }; } }
+    const tr = T.traffic(300, tp); res.traffic = { made: tr.made, max: tr.max, N: tr.N, sum: +tr.sum.toFixed(4), voiced: tr.voiced, flagged: tr.flagged, voices: tr.voices };
     if (tr.N !== (mob ? 2 : 4)) add('car_sound', { why: `голосів потоку ${tr.N}, а треба ${mob ? 2 : 4}` });
     if (tr.max > tr.N) add('car_sound', { why: `одночасно звучить ${tr.max} машин > ${tr.N}` });
     if (tr.sum > .1105) add('car_sound', { why: `сума потоку ${tr.sum.toFixed(3)} > 0,11 (каша)` });
     if (tr.flagged !== tr.voiced) add('car_sound', { why: `позначок _mv ${tr.flagged}, а голосів ${tr.voiced} — гул вулиці рахує не ті машини` });
     if (tr.made > 0) add('car_sound', { why: `за 300 кадрів потоку створено ${tr.made} вузлів звуку — витік` });
-    if (!(tr.voiced > 0)) add('car_sound', { why: 'біля героя жодна машина не звучить окремо', near: G.CARS.filter(c => c.g.visible && Math.hypot(c.g.position.x - G.P.position.x, c.g.position.z - G.P.position.z) < 130).length });
+    if (!(tr.voiced > 0)) add('car_sound', { why: tp ? 'біля машини міста (слухач за 25 м) жодна машина не звучить окремо' : 'біля героя жодна машина не звучить окремо', near: near0 });
     for (const v of A.vo) { if (v.car) v.car._mv = 0; v.car = null; }
     info.car_sound = res;
   });
