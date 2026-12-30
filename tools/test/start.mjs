@@ -36,12 +36,17 @@ try {
   // 2. новая игра с включённой свободной камерой админки
   await pg.evaluate(() => { __pm.hero().name = 'Бог'; begin(null, 'derzh'); __adm.free = true; __adm.pp = [780, 540]; Object.assign(__adm.fp, { x: 150, y: 200, z: -300 }); });
   await W(1500);
-  await pg.evaluate(() => { __game.S.home = null; __start.step(); begin(null, 'story'); });
+  /* story_home (owl 30.12 «адрес же вроде другой должен быть, а не на Рымарской»): у старому збереженні дім з Римарської — історія все одно в хазяйки, проспект Незалежності, 7 */
+  const sh0 = await pg.evaluate(() => { const r = __hl().find(q => /Римарська/.test(q.ad) && q.dr); if (r) setHome(r); __start.step(); return { old: __game.S.home && __game.S.home.ad, menu: [...document.querySelectorAll('#box button')].map(b => b.textContent).join(' | ') }; });
+  chk(/Римарська/.test(sh0.old || ''), 'тест: збереження з домом на Римарській', sh0.old);
+  chk(sh0.menu.includes('у хозяйки на ' + m.def), 'в «Где начать?» история — комната у хозяйки на ' + m.def, sh0.menu);
+  await pg.evaluate(() => { begin(null, 'story'); });
   await W(800);
   const s0 = await pg.evaluate(() => { const P = __game.P, m = __game.Z.find(q => q.metro && /Держпром/.test(q.metro)); return { free: __adm.free, d: Math.hypot(P.position.x - m.x, P.position.z - m.z), cut: __sj.CUT.on } });
   chk(!s0.free, 'новая игра выключает свободную камеру админки');
   chk(s0.d < 12, 'история начинается у выхода метро «Держпром»', s0.d.toFixed(1) + ' м');
   chk(s0.cut, 'кат-сцена «Прибытие» идёт');
+  { const ad = await pg.evaluate(() => __game.S.home && __game.S.home.ad); chk(ad === m.def, 'в истории дом героя — комната у хозяйки, ' + m.def + ' (а не дом из старого сохранения)', ad); }
   /* у безголовому браузері сцена йде повільно — підганяємо час, доки не задзвонить хозяйка */
   for (let i = 0; i < 80 && !(await pg.evaluate(() => !__sj.CUT.on && [...document.querySelectorAll('#box button')].some(b => /Иду/.test(b.textContent)))); i++) { await pg.evaluate(() => { if (__sj.CUT.on) __sj.CUT.t += 3 }); await W(700); }
   const call = await pg.evaluate(() => { const b = [...document.querySelectorAll('#box button')].find(b => /Иду/.test(b.textContent)); if (b) b.click(); return !!b });
@@ -69,6 +74,12 @@ try {
   await W(1200);
   const d5 = await pg.evaluate(() => ({ on: __start.met().on, txt: document.getElementById('where').textContent, d: Math.round(__wpDist(__game.S.wp)) }));
   chk(d5.on, 'E у подъезда — герой в подъезде', JSON.stringify(d4));
+  /* pod_facing (owl 30.12 «Заходишь в подъезд, лицом в сторону квартиры, а не в сторону выхода»): з вулиці — обличчям до дверей квартири, з квартири — до виходу (камера в приміщенні дивиться на −sin, −cos) */
+  const fc = await pg.evaluate(() => { const Z = __game.Z, P = __game.P.position; const ap = Z.find(q => q.met && /^Квартира/.test(q.name)), ex = Z.find(q => q.met && /Выход на улицу/.test(q.name)); const dot = q => { const dx = q.x - P.x, dz = q.z - P.z, l = Math.hypot(dx, dz) || 1; return (-Math.sin(__start.yaw()) * dx - Math.cos(__start.yaw()) * dz) / l; };
+    const a = { toApt: ap ? dot(ap) : null, toExit: ex ? dot(ex) : null }; podEnter('top'); const ap2 = Z.find(q => q.met && /^Квартира/.test(q.name)), ex2 = Z.find(q => q.met && /Выход на улицу/.test(q.name)); const P2 = __game.P.position;
+    const d2 = q => { const dx = q.x - P2.x, dz = q.z - P2.z, l = Math.hypot(dx, dz) || 1; return (-Math.sin(__start.yaw()) * dx - Math.cos(__start.yaw()) * dz) / l; }; a.topApt = ap2 ? d2(ap2) : null; a.topExit = ex2 ? d2(ex2) : null; return a; });
+  chk(fc.toApt > .7, 'с улицы в подъезд — герой лицом к лестнице и квартире, не к выходу', JSON.stringify(fc));
+  chk(fc.topApt < -.3, 'из квартиры в подъезд — герой спиной к двери квартиры, лицом к лестнице вниз', JSON.stringify(fc));
   chk(d5.d > 90 && d5.d < 110, 'в подъезде расстояние до метки — от входа на улице', d5.d + ' м; ' + d5.txt);
   await pg.evaluate(() => { const M = __start.met(); if (M.on) metExit(M.ret); __game.S.wp = null });
   // 3б. магазин поручения: вывеска, двери, улица в цели (owl 29.12 «Оптимаркет? А как догадаться?»)

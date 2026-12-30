@@ -104,7 +104,8 @@ const BOX=new THREE.BoxGeometry(1,1,1),CYL=new THREE.CylinderGeometry(1,1,1,12),
 function mesh(g,m,x,y,z,sx,sy,sz,par,noSh){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);if(!noSh){o.castShadow=true;o.receiveShadow=true}(par||scene).add(o);return o}
 function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 const rr=mulberry(1654);const rp=a=>a[Math.floor(rr()*a.length)];
-function canvasTex(w,h,draw,srgb){const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');draw(g,w,h);const t=new THREE.CanvasTexture(c);if(srgb!==false)t.encoding=THREE.sRGBEncoding;t.anisotropy=8;t.wrapS=t.wrapT=THREE.RepeatWrapping;return t}
+let CTONLY=false;/* перемальовування текстури фасаду (lazyTex): лише полотно, без нової текстури */
+function canvasTex(w,h,draw,srgb){const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');draw(g,w,h);if(CTONLY)return{image:c};const t=new THREE.CanvasTexture(c);if(srgb!==false)t.encoding=THREE.sRGBEncoding;t.anisotropy=8;t.wrapS=t.wrapT=THREE.RepeatWrapping;return t}
 /* рельєф із самої текстури: висота = яскравість, нормалі — Собель; лише повна графіка (на телефоні в LITE — як було) */
 const NRMC=new Map();function nrmOf(t,k){if(LITE||MOB||!t||!t.image||!t.image.getContext)return null;const im=t.image;let nc=NRMC.get(im);if(!nc){const w=im.width,h=im.height,src=im.getContext('2d').getImageData(0,0,w,h).data,H=new Float32Array(w*h);for(let i=0;i<w*h;i++)H[i]=(src[i*4]*.3+src[i*4+1]*.59+src[i*4+2]*.11)/255;
  nc=document.createElement('canvas');nc.width=w;nc.height=h;const g=nc.getContext('2d'),o=g.createImageData(w,h),d=o.data,at=(x,y)=>H[((y+h)%h)*w+((x+w)%w)];
@@ -215,6 +216,10 @@ function signX(text,x,y,z,ry,bg,fg,w,glow,off){w=w||8;const h0=signHash(text+'|'
 
 // ---------- текстуры фасадов (одна плитка = 16 м × 1 этаж) ----------
 const FMATS=[];const FC={};
+/* текстури фасадів, які можна прибрати з відеокарти й намалювати знову (30.12, тест mem_tp): кожен новий колір будинку — дві текстури фасаду, і після туру по карті
+   на відеокарті лишались усі (70 → 167 МБ на телефоні; з розширенням карти — ще більше). texSweep (05-stream) прибирає ті, що не потрібні жодному видимому обʼєкту;
+   коли такий фасад знову потрібен, полотно малюється заново (той самий seed — той самий вигляд) в момент вивантаження */
+const FTEX=[];function lazyTex(t,paint){let img=t.image;t.__paint=paint;Object.defineProperty(t,'image',{configurable:true,enumerable:true,get(){if(t.__lazy){t.__lazy=false;img=paint()}return img},set(v){img=v}});FTEX.push(t);return t}
 function hexA(h){return h}
 /* фактура штукатурки й бетону (сіра; кладеться множенням на колір стіни): великі плями, патьоки, зерно, раковини, волосяні тріщини.
    Скарга власника 21.12 («Что за пластиковые фасады?», «Фасады 11 были лучше»): 11.12 стіни мали фактуру бетону/штукатурки і глибину, потім стали однотонними.
@@ -302,7 +307,7 @@ const KULM={};function kulFascia(red){const k=red?'r':'g';if(KULM[k])return KULM
 function kulWall(){if(KULM.w)return KULM.w;const t=canvasTex(256,128,(g,w,h)=>{g.fillStyle='#8c959d';g.fillRect(0,0,w,h);for(let b=0;b<2;b++){const x=b*128+10;const gl=g.createLinearGradient(0,0,0,h);gl.addColorStop(0,'#6f8496');gl.addColorStop(.5,'#2f3d49');gl.addColorStop(1,'#1d262e');g.fillStyle=gl;g.fillRect(x,10,108,h-14);g.fillStyle='rgba(255,220,160,.18)';g.fillRect(x,60,108,h-64);g.fillStyle='#c9d0d6';g.fillRect(x+52,10,4,h-14);g.fillRect(x,58,108,3)}});t.repeat.set(1/6.4,1/4.2);
  const e=canvasTex(256,128,(g,w,h)=>{g.fillStyle='#000';g.fillRect(0,0,w,h);g.fillStyle='#ffd9a0';for(let b=0;b<2;b++)g.fillRect(b*128+10,10,108,h-14)});e.repeat.set(1/6.4,1/4.2);
  const m=new THREE.MeshLambertMaterial({map:t,emissive:0xffffff,emissiveMap:e,emissiveIntensity:0});FMATS.push(m);return KULM.w=m}
-function facadeMat(style,base,ground,osb){if(style==='church')return churchMat(base,ground,base==='#9a4430');if(style==='gosprom'&&!ground)return gospromMat();if(style==='stalinP'){if(!ground)return photoMat('kar',KAR_IMG,256,226,10.8,8,KAR_WINS,base);style='stalin'}if(style==='classic'&&!ground&&!osb)return photoMat('sum',SUM_IMG,256,280,4.6,4.2,SUM_WINS,base,.3);/* фото-фасади як 11.12 (еталон owl 22.12) */const k=style+base+(ground||'u')+(osb?'o':'');if(FC[k])return FC[k];const t=floorTex(style,base,ground,false,osb),e=floorTex(style,base,ground,true,osb);const sy=ground?4.2:3.3;t.repeat.set(1/16,1/sy);e.repeat.set(1/16,1/sy);
+function facadeMat(style,base,ground,osb){if(style==='church')return churchMat(base,ground,base==='#9a4430');if(style==='gosprom'&&!ground)return gospromMat();if(style==='stalinP'){if(!ground)return photoMat('kar',KAR_IMG,256,226,10.8,8,KAR_WINS,base);style='stalin'}if(style==='classic'&&!ground&&!osb)return photoMat('sum',SUM_IMG,256,280,4.6,4.2,SUM_WINS,base,.3);/* фото-фасади як 11.12 (еталон owl 22.12) */const k=style+base+(ground||'u')+(osb?'o':'');if(FC[k])return FC[k];const t=floorTex(style,base,ground,false,osb),e=floorTex(style,base,ground,true,osb);{const rp=lit=>()=>{CTONLY=true;try{return floorTex(style,base,ground,lit,osb).image}finally{CTONLY=false}};lazyTex(t,rp(false));lazyTex(e,rp(true))}const sy=ground?4.2:3.3;t.repeat.set(1/16,1/sy);e.repeat.set(1/16,1/sy);
  const m=RMat({map:t,emissive:0xffffff,emissiveMap:e,emissiveIntensity:0},3.2,5,0x0c0c0c);FMATS.push(m);return FC[k]=m}/* фасади з рельєфом: вікна втоплені, карнизи й лиштви виступають */
 const roofM=mat(WINTER?0xedf1f5:0x6f757b);
 let UVW=null;/* стіна з сіткою вікон, що зараз будується (extrude0 → uvwSide у 03w-okna.js: цілі вікна на кожній ділянці стіни) */

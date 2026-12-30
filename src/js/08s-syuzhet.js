@@ -118,7 +118,9 @@ addEventListener('kh:buy',e=>{const sj=S.sj,d=e.detail||{};if(!sj||sj.st!==3)ret
 function sjInv(n){try{invAdd(n)}catch(e){S.inv=S.inv||{};S.inv[n]=(S.inv[n]||0)+1}}
 function sjInvDel(n){if(S.inv&&S.inv[n]){if(--S.inv[n]<=0)delete S.inv[n]}}
 /* ---------- начало истории: begin(null,'story') ставит героя у метро «Держпром» и зовёт сюда ---------- */
-function sjBegin(){S.sj={v:1,st:0,due:0};S.home.rent=true;S.home.rooms=1;S.wp=null;setWp(null);sjHomeZ();
+/* кімната хазяйки — завжди її дім (проспект Незалежності, 7), а не дім, вибраний колись у вільній грі: owl 30.12 «адрес же вроде другой должен быть, а не на Рымарской» —
+   у старому збереженні на телефоні лишився S.home з Римарської, і історія брала його. Автотест start.mjs story_home */
+function sjBegin(){const hd=homeDefault();if(hd&&(!S.home||S.home.ad!==hd.ad))setHome(hd);S.sj={v:1,st:0,due:0};S.home.rent=true;S.home.rooms=1;S.wp=null;setWp(null);sjHomeZ();
  cutPlay(sjArriveShots(),()=>{if(!S.sj||S.sj.st)return;openMenu('📞 ЗВОНИТ '+SJ_NAME.toUpperCase(),'<b>'+SJ_NAME+':</b> «Алло! Ты уже в Харькове? Я на месте, жду у подъезда: '+esc(S.home.ad)+'. Иди по метке, не заблудишься».',[['Иду!',()=>{closeMenu();sjSet(1,false);sub(SJ_GOAL[1]+' '+(TOUCHDEV?'Иди: веди пальцем слева. Карта — мини-карта.':'Иди: WASD, бег — Shift. Карта — M.'),8)}]])})}
 /* ---------- каждый шаг игры (09-loop step) ---------- */
 function sjTick(dt){const sj=S.sj;if(!sj||CUT.on)return;SJ.t+=dt;if(SJ.t<.25)return;const k=SJ.t;SJ.t=0;/* людину історії хтось прибрав зі сцени — зону теж прибираємо, далі вона з'явиться знову (а не «ГОВОРИТЬ» з порожнім місцем) */if(SJ.npc&&!SJ.npc.parent)sjNpcGone();if(SJ.tar&&!SJ.tar.parent)tarGone();
