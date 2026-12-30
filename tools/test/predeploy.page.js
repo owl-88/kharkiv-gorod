@@ -860,22 +860,38 @@
     for (const c of tro) if (!c.route || !c.route.w) why.push('тролейбус без маршруту');
     const ds = new Map(), onR = new Map(), tot = new Map(); let nan = 0, movD = 0, paxBad = [], said0 = (TRV.said || []).length, inv = 0;
     const cp = cam.position, sv = [cp.x, cp.y, cp.z]; TRV.annAll = trm[0] || tro[0];
-    for (let k = 0; k < 2400; k++) { const dt = .1;
+    /* 30.12: раніше їхали лише тролейбуси й трамваї, а решта міста (машини, автобуси, світлофори) стояла — тролейбус за застиглою Model Y чи автобусом,
+       або на червоному, стояв усі 4 хв (2 з 5 прогонів падали й на версії з сайту, ті самі місця). Тепер, як у car_jam, крутяться світлофори й увесь потік; після кроку все на місці */
+    const OTH = CARS.filter(c => c.ai && !c.cop && c !== inCar && c.kind !== 'troll' && c.kind !== 'tram'), svO = OTH.map(c => ({ c, w: c.w, i: c.i, d: c.d, s: c.s, segL: c.segL, p: c.g.position.clone(), r: c.g.rotation.y, sp: c.sp, nx: c.nx, nxk: c.nxk }));
+    let TT = 3000;
+    for (let k = 0; k < 2400; k++) { const dt = .1; sigTick(TT += dt); for (const c of OTH) aiCar(c, dt);
       for (const c of tro) if (c.ai && c !== inCar) { const p = c.g.position, x0 = p.x, z0 = p.z; aiCar(c, dt); c.__trd = (c.__trd || 0) + Math.hypot(p.x - x0, p.z - z0); } for (const c of trm) tramTick(c, dt);
       /* камера по черзі біля кожної машини — щоб будувались салони й пасажири */ if (k % 120 === 0) { const c = L[(k / 120) % L.length]; cam.position.set(c.g.position.x + 6, c.g.position.y + 3, c.g.position.z + 6); for (const o of L) o.g.visible = true; TRV.t = 0; }
       trTick(dt);
       for (const c of L) { const T = c.tr, p = c.g.position; if (!isFinite(p.x) || !isFinite(p.z)) nan++;
         if (T.ph === 1) { (ds.get(c) || ds.set(c, new Set()).get(c)).add(T.dwId); if (Math.abs(c.sp || 0) > .05) movD++; }
-        if (c.kind === 'troll' && c.route && c.route._wi) { tot.set(c, (tot.get(c) || 0) + 1); if (c.route._wi.includes(c.w)) onR.set(c, (onR.get(c) || 0) + 1); }
+        if (c.kind === 'troll' && c.route && c.route._wi) { tot.set(c, (tot.get(c) || 0) + 1); if (c.route._wi.includes(c.w)) onR.set(c, (onR.get(c) || 0) + 1); else if (!c.__off && c.__pw != null && c.route._wi.includes(c.__pw)) { const RG = window.__roadg && window.__roadg(); c.__off = { from: c.__pw, to: c.w, x: Math.round(c.g.position.x), z: Math.round(c.g.position.z) }; } c.__pw = c.w; }
         if (k % 50 === 0 && T.pax && T.G) for (const a of T.pax) { if (a.st !== 'seat' && a.st !== 'stand') continue; const q = a.g.position; if (!isFinite(q.x + q.y + q.z)) { paxBad.push('NaN'); continue; }
           if (a.g.parent !== T.G) { paxBad.push('пасажир «' + a.st + '» не в салоні'); continue; } const W = (c.W || 2.5) / 2, Lh = c.kind === 'tram' ? 7 : 6;
           if (Math.abs(q.x) > W - .05 || Math.abs(q.z) > Lh || q.y < .2 || q.y > 1.6) paxBad.push(`${c.kind} пасажир «${a.st}» поза салоном (${q.x.toFixed(2)}, ${q.y.toFixed(2)}, ${q.z.toFixed(2)})`); } } }
     cam.position.set(sv[0], sv[1], sv[2]); TRV.annAll = null;
+    for (const k of svO) { Object.assign(k.c, { w: k.w, i: k.i, d: k.d, s: k.s, segL: k.segL, sp: k.sp, nx: k.nx, nxk: k.nxk, kv: null, kw: 0, stun: 0, ign: 0, jt: 0 }); k.c.g.position.copy(k.p); k.c.g.rotation.y = k.r; }
+    /* кінці маршрутів (30.12): маршрут тролейбуса чи автобуса в межах карти обірваний (OSM), і на 13 вузлах далі по маршруту дороги не було — carOpts звертав
+       на будь-яку вулицю, і тролейбус їхав без контактної мережі (58-й: 19–50 % часу поза маршрутом). Тепер там розворот на своїй дорозі. По всіх маршрутах міста */
+    if (window.__carOpts && window.__ROADG) { const RG = __ROADG(), rs = new Set(); let ends = 0, bad = [];
+      for (const c of CARS) { const R = c.route; if (!R || !R.w || rs.has(R)) continue; rs.add(R); const ids = new Set(R.w);
+        for (let wi = 0; wi < RG.list.length; wi++) { const w = RG.list[wi]; if (!ids.has(w.id) || w.p.length < 2) continue;
+          for (const d of (w.o ? [1] : [1, -1])) { const ni = d > 0 ? w.p.length - 1 : 0, opts = [];
+            for (const [wj, i] of RG.node.get(w.r[ni]) || []) { const ww = RG.list[wj]; if (i < ww.p.length - 1) opts.push([wj, i, 1]); if (i > 0 && !ww.o) opts.push([wj, i, -1]); }
+            if (opts.some(([wj, i, dd]) => !(wj === wi && dd === -d && i === ni) && ids.has(RG.list[wj].id))) continue; if (w.o) continue; ends++;
+            const fake = { w: wi, i: d > 0 ? ni - 1 : 1, d, route: R, kind: c.kind, g: { rotation: { y: c.g.rotation.y }, position: c.g.position } };
+            const pick = __carOpts(fake, opts, ni); if (pick.some(([wj]) => !ids.has(RG.list[wj].id))) bad.push(`${c.kind} ${R.ref || ''} біля ${Math.round(w.p[ni][0])}, ${Math.round(w.p[ni][1])}`); } } }
+      info.route_ends = ends; if (bad.length) why.push('на кінці маршруту звертає з маршруту: ' + bad.slice(0, 4).join('; ')); }
     if (nan) why.push('NaN у позиціях транспорту: ' + nan);
     for (const c of trm) if (!(ds.get(c) || new Set()).size) why.push('трамвай за 4 хв жодного разу не зупинився на зупинці');
-    if (!tro.some(c => (ds.get(c) || new Set()).size)) why.push('жоден тролейбус за 4 хв не зупинився на зупинці (' + tro.map(c => { const p = c.g.position; return Math.round(p.x) + ',' + Math.round(p.z) + ' шв ' + (c.sp || 0).toFixed(1) + ' ph ' + (c.tr && c.tr.ph) + ' пройшов ' + Math.round(c.__trd || 0) + ' м' + (c.__why ? ' ' + c.__why : '') }).join('; ') + ')');
+    if (!tro.some(c => (ds.get(c) || new Set()).size)) why.push('жоден тролейбус за 4 хв не зупинився на зупинці (' + tro.map(c => { const p = c.g.position; return Math.round(p.x) + ',' + Math.round(p.z) + ' шв ' + (c.sp || 0).toFixed(1) + ' ph ' + (c.tr && c.tr.ph) + ' пройшов ' + Math.round(c.__trd || 0) + ' м' + (c.lb ? ' тримає ' + (typeof c.lb === 'string' ? c.lb : (c.lb.kind || (c.lb === G.P ? 'герой' : c.lb.g ? 'машина' : 'пішохід')) + (c.lb.g ? ' ' + Math.round(c.lb.g.position.x) + ',' + Math.round(c.lb.g.position.z) + (c.lb.ai ? '' : ' (не AI)') : '')) : '') }).join('; ') + ')');
     if (movD) why.push('на зупинці транспорт рухається (кадрів: ' + movD + ')');
-    for (const c of tro) { const t = tot.get(c) || 0, o = onR.get(c) || 0; if (t > 100 && o / t < .9) why.push(`тролейбус ${c.route.ref || ''} поза своїм маршрутом ${Math.round((1 - o / t) * 100)} % часу`); }
+    for (const c of tro) { const t = tot.get(c) || 0, o = onR.get(c) || 0; if (t > 100 && o / t < .9) why.push(`тролейбус ${c.route.ref || ''} поза своїм маршрутом ${Math.round((1 - o / t) * 100)} % часу` + (c.__off ? ` (зійшов біля ${c.__off.x}, ${c.__off.z}: дорога ${c.__off.from} → ${c.__off.to})` : '')); }
     if (paxBad.length) why.push(paxBad.slice(0, 4).join('; ') + (paxBad.length > 4 ? ' … ще ' + (paxBad.length - 4) : ''));
     const said = (TRV.said || []).slice(said0); if (!said.some(s => /^Зупинка «.+»/.test(s))) why.push('немає оголошення «Зупинка …» (герой у салоні)');
     if (!said.some(s => /Обережно, двері зачиняються/.test(s))) why.push('немає оголошення «Обережно, двері зачиняються»');

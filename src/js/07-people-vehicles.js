@@ -264,7 +264,7 @@ function placeOn(c,soft){const w=ROADG.list[c.w],a=w.p[c.i],b=w.p[c.i+c.d];if(!a
 /* куди можна з вузла: без розвороту тією ж дорогою; розворот на перехресті (кут > 135°: на зустрічну половину проспекту, на дублікат дороги) — лише коли іншого шляху нема.
    Власник 21.12 (відео): Тесла розверталась посеред перехрестя й їхала боком через смуги. Автотест tools/test/car-uturn.cjs */
 function carTurn(c,pk){const G=ROADG,w=G.list[c.w],ni=c.i+c.d,a=w.p[c.i],b=w.p[ni],q=G.list[pk[0]].p[pk[1]+pk[2]];if(!a||!b||!q)return 0;const ux=b[0]-a[0],uz=b[1]-a[1],vx=q[0]-b[0],vz=q[1]-b[1];return Math.atan2(ux*vz-uz*vx,ux*vx+uz*vz)}
-function carOpts(c,opts,ni){const G=ROADG;let fw=opts.filter(([wi,i,d])=>!(wi===c.w&&d===-c.d&&i===ni));if(c.route){const fr=fw.filter(([wi])=>c.route.w.includes(G.list[wi].id));if(fr.length)fw=fr}
+function carOpts(c,opts,ni){const G=ROADG;let fw=opts.filter(([wi,i,d])=>!(wi===c.w&&d===-c.d&&i===ni));if(c.route){const fr=fw.filter(([wi])=>c.route.w.includes(G.list[wi].id));if(fr.length)fw=fr;else{/* кінець маршруту в межах карти (30.12): далі по маршруту дороги немає — тролейбус розвертається на своїй дорозі (як на кінцевій), а не звертає на вулицю без контактної мережі. Автотест transport «поза своїм маршрутом» і troll_route_ends */const bk=opts.filter(([wi,i,d])=>wi===c.w&&d===-c.d&&i===ni);if(bk.length)return bk}}
  const ok=fw.filter(pk=>Math.abs(carTurn(c,pk))<2.36);return ok.length?ok:fw}
 /* план наступного відрізка й бік повороту: -1 ліво, 1 право, 0 прямо */
 function planNext(c){const G=ROADG,w=G.list[c.w];const ni=c.i+c.d;const id=w.r[ni];const opts=[];for(const[wi,i]of G.node.get(id)||[]){const ww=G.list[wi];if(i<ww.p.length-1)opts.push([wi,i,1]);if(i>0&&!ww.o)opts.push([wi,i,-1])}
