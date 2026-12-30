@@ -56,7 +56,7 @@ canvas#c{display:block;width:100vw;height:100vh;touch-action:none}
 #joy.dn{opacity:1}
 /* плаваючий джойстик: у спокої ледь видно, де він; при дотику — під пальцем; до краю — біг (жовте кільце) */@media (pointer:coarse){#joy{opacity:.4;pointer-events:auto}#joy.dn{opacity:.9}#joy.run{border-color:#f2b705;box-shadow:0 0 0 2px #f2b70566}#joy.run i{background:#f2b705aa}}
 :root{--tu:calc(62px * var(--tbs,1))}
-.ico{display:block;width:1.15em;height:1.15em;margin:0 auto}.tb .ico{filter:drop-shadow(0 1px 1px #000a)}
+.ico{display:block;width:1.15em;height:1.15em;margin:0 auto}
 .tb{position:fixed;right:16px;display:none;width:54px;height:54px;padding:0;border-radius:50%;transform:scale(var(--tbs,1));transform-origin:bottom right;background:rgba(0,0,0,.3);border:1.5px solid rgba(255,255,255,.5);color:#fff;font:900 15px system-ui;text-shadow:0 1px 2px #000;z-index:3;opacity:.72;transition:opacity .12s}
 .tb.dn,.tb.on{opacity:1;background:rgba(0,0,0,.55)}
 /* кнопка дії (одна замість E/F): значок і слово, з'являється, лише коли поруч є що робити */#tbE{width:62px;height:62px;background:rgba(0,0,0,.42);border-color:rgba(242,183,5,.85);opacity:.9}
