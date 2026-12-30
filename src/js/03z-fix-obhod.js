@@ -86,4 +86,5 @@ function obhSlope(rp){if(!HG||!D||!D.b||!rp)return;const rp0=RP;RP=rp;try{
   const k=Math.ceil((4.5-vis)/3.3);b.h0=b.h;b.h=+(b.h+k*3.3).toFixed(1);b.obhS=k;for(const o of POLYS)if(o.p===b.p)o.h=b.h;const c=obhC(b.p);OBH.slope.push([+c[0].toFixed(1),+c[1].toFixed(1),b.ad||b.n||'',b.h0,b.h])}}finally{RP=rp0}}
 {const br0=buildRoadPts;buildRoadPts=function(){const r=br0.apply(this,arguments);try{obhSlope(r)}catch(e){console.warn('obhSlope',e)}return r}}
 {const lc0=loadCity;loadCity=async function(){return fixObhod(await lc0.apply(this,arguments))};
- const b0=build;build=function(){const r=b0.apply(this,arguments);try{obhExtras()}catch(e){console.warn('obhExtras',e)}try{obhZasn()}catch(e){console.warn('obhZasn',e)}return r}}
+ /* build асинхронний (етапи екрана завантаження): доробки — після того, як місто справді добудоване */
+ const b0=build;build=async function(){const r=await b0.apply(this,arguments);try{obhExtras()}catch(e){console.warn('obhExtras',e)}try{obhZasn()}catch(e){console.warn('obhZasn',e)}return r}}
