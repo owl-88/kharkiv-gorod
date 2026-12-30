@@ -189,8 +189,8 @@ function buildSignals(){const L=(D.sig||[]).filter(s=>s.k==='s');if(!L.length)re
 let SG_T=-1;function sigTick(t){if(Math.floor(t*4)===SG_T)return;SG_T=Math.floor(t*4);const bl=Math.floor(t*2)%2;
  for(const s of SGN){const st=sigState(s,t);if(st===s.st)continue;s.st=st;for(const ls of s.L){ls[0].color.setHex(st==='R'?0xff2a1a:0x2a1010);ls[1].color.setHex(st==='Y'?0xffb000:0x2a2210);ls[2].color.setHex(st==='G'?0x20ff70:0x102a18)}}}
 // відстань до стоп-лінії свого світлофора, якщо треба стояти (червоний або жовтий, коли ще далеко); інакше -1
-let SGL=null;/* стан світлофора, до якого стоїмо (останній виклик sigStopDist) */
-function sigStopDist(x,z,fx,fz,L){let best=-1;SGL=null;for(const s of SGN){const ax=s.x-x,az=s.z-z;if(Math.abs(ax)>30||Math.abs(az)>30)continue;if(s.dx*fx+s.dz*fz<.8)continue;const along=ax*fx+az*fz-L/2,lat=Math.abs(ax*s.rx+az*s.rz);if(along<-.5||along>28||lat>s.w/2+1.5)continue;const st=s.st||sigState(s,performance.now()/1000);if(st==='G'||(st==='Y'&&along<7))continue;if(best<0||along<best){best=along;SGL=st}}return best}
+let SGL=null,SGO=null;/* стан світлофора, до якого стоїмо, і сам світлофор (останній виклик sigStopDist) */
+function sigStopDist(x,z,fx,fz,L){let best=-1;SGL=null;SGO=null;for(const s of SGN){const ax=s.x-x,az=s.z-z;if(Math.abs(ax)>30||Math.abs(az)>30)continue;if(s.dx*fx+s.dz*fz<.8)continue;const along=ax*fx+az*fz-L/2,lat=Math.abs(ax*s.rx+az*s.rz);if(along<-.5||along>28||lat>s.w/2+1.5)continue;const st=s.st||sigState(s,performance.now()/1000);if(st==='G'||(st==='Y'&&along<7))continue;if(best<0||along<best){best=along;SGL=st;SGO=s}}return best}
 // ===== ДОРОЖНІ ЗНАКИ за ДСТУ 4100 (OSM): 2.1 «Дати дорогу», 2.2 «STOP», 5.35.1 «Пішохідний перехід», 5.5 «Одностороння дорога», 3.21 «В'їзд заборонено» =====
 const SIGNT={};function signTex(k){if(SIGNT[k])return SIGNT[k];return SIGNT[k]=canvasTex(128,128,(g,w,h)=>{g.clearRect(0,0,w,h);
  if(k==='gw'){g.fillStyle='#fff';g.beginPath();g.moveTo(6,10);g.lineTo(122,10);g.lineTo(64,118);g.closePath();g.fill();g.strokeStyle='#d21f1f';g.lineWidth=12;g.lineJoin='round';g.beginPath();g.moveTo(12,14);g.lineTo(116,14);g.lineTo(64,112);g.closePath();g.stroke()}
