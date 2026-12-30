@@ -236,7 +236,16 @@ const EGG={list:[],done:false};function eggsInit(){if(EGG.done)return;EGG.done=t
  тож коли герой уперше підходить ближче 90 м (геометрія кварталу вже є), промінь згори вниз шукає місце, де над землею нічого немає; інакше — кільцями до 20 м від місця.
  Висота — від поверхні під жетоном (площа, сходи), а не від рельєфу. Автотест predeploy egg_clear */
 const EGGRC=new THREE.Raycaster();
-function eggTop(x,z,y0,skip){EGGRC.set(new THREE.Vector3(x,y0+14,z),new THREE.Vector3(0,-1,0));EGGRC.far=16;EGGRC.camera=cam;/* без камери Sprite.raycast падає (дим аварії, підписи) — спуск у метро 29.12 */for(const h of EGGRC.intersectObjects(scene.children,true)){let o=h.object,sk=false;while(o){if(skip.has(o)){sk=true;break}o=o.parent}if(sk||!h.object.isMesh||!h.object.visible)continue;if(h.object.material&&h.object.material.transparent&&h.object.material.opacity<.3)continue;return h.point.y}return y0}
+/* на телефоні копії вершин після вивантаження на відеокарту звільнені (freeStatic, freeTile): промінь Raycaster по такому мешу падав
+   («Cannot read properties of null», 30.12, тест mem_tp — телепорт по карті), і кадр обривався. Тепер: меш з вершинами — точним променем, звільнений — по верху
+   його коробки (над жетоном щось є — місце шукається далі). Автотест egg_clear (точно) і mem_tp (без помилок на звільненій геометрії) */
+const EGGB=new THREE.Box3();
+function eggTop(x,z,y0,skip){EGGRC.set(new THREE.Vector3(x,y0+14,z),new THREE.Vector3(0,-1,0));EGGRC.far=16;EGGRC.camera=cam;/* без камери Sprite.raycast падає (дим аварії, підписи) — спуск у метро 29.12 */let best=-1e9;
+ const walk=o=>{if(!o.visible||skip.has(o))return;if(o.isMesh&&!o.isInstancedMesh&&o.geometry&&o.geometry.attributes.position&&!(o.material&&o.material.transparent&&o.material.opacity<.3)){const g=o.geometry;if(!g.boundingBox)g.computeBoundingBox();EGGB.copy(g.boundingBox).applyMatrix4(o.matrixWorld);
+   if(x>=EGGB.min.x&&x<=EGGB.max.x&&z>=EGGB.min.z&&z<=EGGB.max.z&&EGGB.min.y<=y0+14&&EGGB.max.y>=y0-2){if(g.attributes.position.array&&(!g.index||g.index.array)){const h=EGGRC.intersectObject(o,false)[0];if(h&&h.point.y>best)best=h.point.y}else if(EGGB.max.y>best)best=Math.min(EGGB.max.y,y0+14)}}
+  else if(o.isInstancedMesh&&o.geometry&&o.geometry.attributes.position&&o.geometry.attributes.position.array){for(const h of EGGRC.intersectObject(o,false))if(h.point.y>best)best=h.point.y}
+  for(const c of o.children)walk(c)};
+ for(const c of scene.children)walk(c);return best>-1e9?best:y0}
 function eggFix(e){e.fx=1;const skip=new Set([P,sky,snow]);for(const p of PEDS)skip.add(p.g);for(const c of CARS)skip.add(c.g);for(const q of EGG.list)if(q.m)skip.add(q.m);
  for(let r=0;r<=20;r+=2)for(let a=0;a<(r?12:1);a++){const x=e.x+Math.sin(a/12*6.283)*r,z=e.z+Math.cos(a/12*6.283)*r,y0=TH(x,z);if(r&&(blocked(x,z,.8)||(typeof roadDist==='function'&&roadDist(x,z)<1.5)))continue;
   const t=eggTop(x,z,y0,skip);if(t>y0+.35)continue;/* і навкруг на 0,7 м нічого вище за 1,6 м (колони, стовпи) */let ok=true;for(let k=0;k<6&&ok;k++){const qx=x+Math.sin(k)*.7,qz=z+Math.cos(k)*.7;if(eggTop(qx,qz,TH(qx,qz),skip)>t+.6)ok=false}if(!ok)continue;
