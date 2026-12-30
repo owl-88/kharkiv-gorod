@@ -221,7 +221,8 @@ const P3FD={jumpS:.08,jumpL:.16,jumpE:.1,crouch:.3};function p3HeroFd(pc,c){retu
 function p3Anim(g,r,dt){const u=g.userData,sp=u.sp3||0,H=P3.H,lift=u.lift3||0,hero=g===P;r.m.rotation.x=0;u.lift3=0;r.sm=hero?1:0;if(hero&&!P3.phOk){P3.phOk=1;for(const k of['walk','jog','run'])p3PhL(r,k)}
  if(u.act3){const a=u.act3;if(r.c!==a.c||a.t===0)p3Play(r,a.c,a.rate||1,a.loop?0:1,hero?p3HeroFd(r.c,a.c):0);a.t+=dt;p3Step(r,dt);if(r.done||a.t>a.d){u.act3=null;r.done=0}return}
  if(g.rotation.x<-1){r.m.rotation.x=-g.rotation.x;r.m.position.y=0;p3Play(r,'die',1,1);p3Step(r,dt);p3Lift(g,r,lift);return}
- if(u.sit){p3Play(r,u.sit3||'sit',1);p3Step(r,dt);return}
+ if(u.sit){p3Play(r,u.sit3||'sit',1);p3Step(r,dt);if(!hero)p3SitAlign(g,r);return}
+ if(r.sx){r.m.position.x=r.m.position.y=r.m.position.z=0;r.sx=0}
  if(u.drv){p3Play(r,'drive',1);p3Step(r,dt);return}
  let c='idle',rt=1;if(hero){/* гістерезис: рушив >0,15, став <0,08; у біг >2,6, назад у крок <2,2 */const pc=r.c,moving=sp>(pc==='walk'||pc==='jog'||pc==='run'?.08:.15);if(moving){const jogNow=pc==='jog'||pc==='run';c=sp<(jogNow?2.2:2.6)?'walk':sp<(pc==='run'?7:7.5)?'jog':'run'}}
  else if(sp>.15){c=sp<2.4?'walk':sp<7.5?'jog':'run'}else if(u.talk3)c='talk';
@@ -230,8 +231,14 @@ function p3Anim(g,r,dt){const u=g.userData,sp=u.sp3||0,H=P3.H,lift=u.lift3||0,he
 /* лежачий (користувач 20.12: «куди NPC провалився?»): поза падіння клала спину, руку й ногу на 15–35 см під бруківку, а на схилі голова йшла ще нижче.
  Піднімаємо тіло так, щоб кожна кістка з товщиною тіла навколо неї була над поверхнею саме під нею (тротуар і рельєф) */
 const P3LB=[['pelvis',.14],['spine_01',.13],['spine_02',.13],['spine_03',.13],['neck_01',.07],['Head',.11],['upperarm_l',.06],['upperarm_r',.06],['lowerarm_l',.05],['lowerarm_r',.05],['hand_l',.04],['hand_r',.04],['thigh_l',.09],['thigh_r',.09],['calf_l',.06],['calf_r',.06],['foot_l',.05],['foot_r',.05],['ball_l',.03],['ball_r',.03]];P3.LB=P3LB;
+/* сидить: таз — над місцем сидіння (owl 29.12: «Сидят максимально криво» — бабусі на лавці біля під'їзду й пасажир у вагоні метро).
+   Кліп sit ставить таз на ~0,27 м позаду точки опори людини, тож усі, кого садили в точку сидіння, сідали в спинку чи стінку вагона.
+   Тепер точка опори людини = середина сидіння, а 3D-тіло зсуваємо так, щоб таз був на 6 см ближче до спинки від неї (як у героя, pnSitFix) */
+const P3SV=new THREE.Vector3();
+/* u.seatY — висота верху сидіння над точкою опори (м): таз ставимо на 13 см вище (як на лавці 48 см, де кліп і так сідає правильно); без неї висоту не чіпаємо */
+function p3SitAlign(g,r){const b=r.bones[P3.FI.pelvis];if(!b)return;b.getWorldPosition(P3SV);g.worldToLocal(P3SV);const k=.06/(g.scale.z||1),ex=P3SV.x,ez=P3SV.z+k,sy=g.userData.seatY,ey=sy!=null?P3SV.y-(sy+.13)/(g.scale.y||1):0;if(Math.abs(ex)+Math.abs(ez)+Math.abs(ey)<.002||Math.hypot(ex,ez,ey)>.9)return;r.m.position.x-=ex;r.m.position.z-=ez;r.m.position.y-=ey;r.sx=1}
 function p3Lift(g,r,cur){if(g.parent!==scene||!HG)return;r.m.updateMatrixWorld(true);const v=P3.lv||(P3.lv=new THREE.Vector3());let need=0;for(const[k,c]of P3LB){const i=P3.FI[k];if(i==null||!r.bones[i])continue;r.bones[i].getWorldPosition(v);const n=TH(v.x,v.z)+walkH(v.x,v.z)+c-(v.y-cur);if(n>need)need=n}g.userData.lift3=Math.min(.6,need)}
-function p3Show(g,r){const u=g.userData;if(u.r3===r)return;for(const c of g.children)if(!c.userData.blob)c.visible=false;g.add(r.m);u.r3=r;r.c=null;r.old=g.userData.o&&g.userData.o.age==='o'}
+function p3Show(g,r){const u=g.userData;if(u.r3===r)return;if(r.sx){r.m.position.x=r.m.position.y=r.m.position.z=0;r.sx=0}for(const c of g.children)if(!c.userData.blob)c.visible=false;g.add(r.m);u.r3=r;r.c=null;r.old=g.userData.o&&g.userData.o.age==='o'}
 function p3Hide(g){const u=g.userData,r=u.r3;u.lift3=0;if(!r)return;g.remove(r.m);r.m.visible=true;for(const c of g.children)c.visible=true;u.r3=null;P3.free[r.sex][r.lod].push(r)}
 /* кому дати 3D-тіло: гравцю завжди, далі найближчим до камери в межах P3.far */
 function p3Tick(dt){if(!P3.ready)return;if(P.visible&&P.parent===scene&&!P.userData.r3&&!P3.pf){P3.t=0;P3.pf=1}else if(P.userData.r3)P3.pf=0;/* гравець щойно вийшов з авто — 3D-тіло одразу */P3.t-=dt;if(P3.t<=0){P3.t=.35;const cx=cam.position.x,cz=cam.position.z,L=[];

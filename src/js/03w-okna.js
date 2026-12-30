@@ -18,7 +18,7 @@ function cutsTop(wg,H){const f=((H%wg.pv)+wg.pv)%wg.pv;for(const[a,b]of wg.rows)
 /* яку сітку брати для стіни висотою H: модерн-фото (4,2 м) на низькій стіні не вміщає цілого вікна — тоді поверхи 3,3 м; і так ні — глуха стіна */
 function wallPick(style,osb,H){let wg=facadeWG(style,osb);if(!wg)return{wg:null,osb,plain:false};if(cutsTop(wg,H)&&wg===WG.sum){wg=WG.flr;osb=true}return{wg,osb,plain:cutsTop(wg,H)}}
 /* підняті ребра (edgeShift 'bottom'): верх UV −dy зрізав би верхній ряд; беремо цілу кількість поверхів n і злегка розтягуємо — sc = UV / метри */
-function edgeSc(wg,H,d){if(!d||!wg)return{n:0,sc:1};let n=Math.round(d/wg.pv);if(H-n*wg.pv<wg.rows[0][1])n=0;/* перший поверх ребра піднято, і над ним лишилось менше за ряд вікон (дім 7,4 м: 1,3 м стіни) — там глуха стіна (простінок під першим рядом), а не ряд вікон, стиснутий утричі без підвіконь (flat_upper: 12 місць 23.12) *//* обхід 25.12: раніше тут брали смужку текстури під першим рядом (5 см у фото Сумської, 50 см у поверху) і тягнули на всю стіну ребра — вертикальні смуги «деревом» (Дівоча, університет; 875 місць). Тепер це ребро — гладка стіна тієї ж фактури (plain), без розтягу; автотест wall_stretch */if(n===0&&d>0&&H-d<wg.rows[0][1]-.05)return{n:H/wg.pv,sc:1,plain:1};return{n,sc:(H-n*wg.pv)/(H-d)}}
+function edgeSc(wg,H,d){if(!d||!wg)return{n:0,sc:1};let n=Math.round(d/wg.pv);if(H-n*wg.pv<wg.rows[0][1])n=0;/* перший поверх ребра піднято, і над ним лишилось менше за ряд вікон (дім 7,4 м: 1,3 м стіни) — там глуха стіна (простінок під першим рядом), а не ряд вікон, стиснутий утричі без підвіконь (flat_upper: 12 місць 23.12) *//* обхід 25.12: раніше тут брали смужку текстури під першим рядом (5 см у фото Сумської, 50 см у поверху) і тягнули на всю стіну ребра — вертикальні смуги «деревом» (Дівоча, університет; 875 місць). Тепер це ребро — гладка стіна тієї ж фактури (plain), без розтягу; автотест wall_stretch */if(d>0&&H-d<wg.rows[0][1]-.05)return{n:H/wg.pv,sc:1,plain:1};/* і при n>0: над піднятим поверхом не вміщається жоден цілий ряд вікон — округлення n до цілих поверхів тоді стискало чи розтягувало решту стіни (wall_stretch: 2 м стиснуто в 1,6 раза, 29.12) */return{n,sc:(H-n*wg.pv)/(H-d)}}
 /* глуха стіна аттика тією ж фактурою: для фото — смуга стіни між вікнами (kar) або середній колір штукатурки (sum), для намальованих поверхів — те саме тло без вікон */
 const PLAINM={};
 const PLAINT={};function plainTex(kar){const k=kar?'kar':'sum';if(PLAINT[k])return PLAINT[k];const src=kar?KAR_IMG:SUM_IMG,TW=256,TH=kar?226:280,mw=kar?10.8:4.6,mh=kar?8:4.2;
@@ -38,3 +38,36 @@ let SQP=null;function openFront(x,z){if(RP&&roadDist(x,z)<16)return true;if(!SQP
  for(const s of SQP){if(x<s.bb[0]||x>s.bb[2]||z<s.bb[1]||z>s.bb[3])continue;if(pip(x,z,s.p))return true;for(let i=0;i<s.p.length;i++){const a=s.p[i],b=s.p[(i+1)%s.p.length];if(segD(x,z,a[0],a[1],b[0],b[1])[0]<40)return true}}return false}
 /* матеріал фасаду знає свою сітку вікон — для автотесту cut_windows / flat_facades (tools/test/predeploy.page.js) */
 {const fm0=facadeMat;facadeMat=function(style,base,ground,osb){const m=fm0(style,base,ground,osb);if(!ground&&m&&!m.userData.wg){const w=facadeWG(style==='stalinP'?'stalinP':style,osb);if(w&&style!=='church'&&style!=='gosprom')m.userData.wg=w}return m}}
+/* цілі вікна на кожній стіні (owl 29.12, Жон Мироносиць: «А то что окна разные? Обрезки какие-то из окон», «проверить же это по всей карте»).
+   Причина: u стіни було проєкцією на напрям ребра у світових метрах (UVG), тож сітка вікон починалась будь-де, і кут будинку різав вікно (решта — на сусідній стіні).
+   Тепер кожна пряма ділянка контуру (сусідні ребра з поворотом до 8° — одна ділянка) починається й закінчується посеред простінка: u від простінка g0 з кроком ×k
+   (k = 0,7…1,4), щоб на ділянку лягло ціле число вікон; коротка ділянка без жодного вікна — уся в простінку. Той самий розклад бере рельєф вікон (winRing). Автотест edge_windows. */
+const WGAPS=new Map();function wgGaps(wg){let G=WGAPS.get(wg);if(G)return G;const W=wg.cols.map(([c,h])=>[c-h,c+h]).sort((a,b)=>a[0]-b[0]);G=[];
+ for(let i=0;i<W.length;i++){const a=W[i][1],b=i+1<W.length?W[i+1][0]:W[0][0]+wg.pu;if(b-a>=(wg===WG.sum?1:.3))G.push({c:((a+b)/2)%wg.pu,w:b-a})}/* у модерну Сумської пара вікон — одне ціле: простінок усередині пари не край */
+ WGAPS.set(wg,G);return G}
+const WGRUN=new WeakMap();
+function wgRuns(p,wg){const M=WGRUN.get(p),BK=p._wgBrk||null;if(M&&M.wg===wg&&M.bk===BK)return M.r;const n=p.length,G=wgGaps(wg),E=[];
+ for(let i=0;i<n;i++){const A=p[i],B=p[(i+1)%n],L=Math.hypot(B[0]-A[0],B[1]-A[1]);E.push({L,ux:L?(B[0]-A[0])/L:0,uz:L?(B[1]-A[1])/L:0})}
+ const st=[];for(let i=0;i<n;i++){const a=E[(i-1+n)%n],b=E[i];if(BK&&(BK.has(i)||BK.has((i-1+n)%n))||!(a.L>1e-6&&b.L>1e-6&&a.ux*b.ux+a.uz*b.uz>.99))st.push(i)}if(!st.length)st.push(0);/* BK — ребра, що стали глухою стіною (edgeShift): там вікон нема, тож ділянка з вікнами кінчається на них — і має кінчатися простінком */
+ const R=new Array(n);
+ for(let q=0;q<st.length;q++){const i0=st[q],i1=q+1<st.length?st[q+1]:st[0]+n;if(BK&&BK.has(i0))continue;let Lr=0;const ed=[];for(let i=i0;i<i1;i++){const k=i%n;ed.push([k,Lr]);Lr+=E[k].L}
+  let best=null;if(G.length&&Lr>.01)for(const gi of G)for(const gj of G){let d0=((gj.c-gi.c)%wg.pu+wg.pu)%wg.pu;if(d0<1e-6)d0=wg.pu;for(let D=d0;D<=Lr*1.4;D+=wg.pu){const k=D/Lr;if(k<.7)continue;const e=Math.abs(Math.log(k));if(!best||e<best.e-1e-9)best={e,g0:gi.c,k,D}}}
+  if(!best){const g=G.length?G.reduce((a,b)=>b.w>a.w?b:a):{c:0,w:1};const k=Math.min(1,.8*g.w/Math.max(Lr,1e-6));best={none:1,g0:g.c-Lr*k/2,k,D:Lr*k}}/* жодного цілого вікна — уся ділянка в простінку, стиснута, якщо задовга */
+  for(const[k,tA]of ed)R[k]={tA,Lr,g0:best.g0,k:best.k,D:best.D,none:!!best.none}}
+ WGRUN.set(p,{wg,r:R,bk:BK});return R}
+/* після edgeShift частина ребер стала глухою стіною (окрема група plainM). Ділянки з вікнами тепер кінчаються на цих ребрах: перекладаємо u стін із сіткою
+   так само, як uvwSide (від простінку до простінку), щоб біля глухого ребра не лишалось обрізаного вікна (тест edge_windows, 39 місць 29.12) */
+function wgRemap(m,p,wg,brk){const g=m.geometry,P=g.attributes.position,U=g.attributes.uv;if(!U)return;p._wgBrk=brk;const R=wgRuns(p,wg);
+ for(const gr of g.groups){const mt=m.material[gr.materialIndex];if(!mt||!mt.userData||mt.userData.wg!==wg)continue;
+  for(let t=gr.start;t+2<gr.start+gr.count;t+=3){const cx=(P.getX(t)+P.getX(t+1)+P.getX(t+2))/3,cz=(P.getZ(t)+P.getZ(t+1)+P.getZ(t+2))/3;let bi=-1,bd=1e9;for(let i=0;i<p.length;i++){const A=p[i],B=p[(i+1)%p.length],d=segD(cx,cz,A[0],A[1],B[0],B[1])[0];if(d<bd){bd=d;bi=i}}
+   const r=bi>=0&&bd<.05?R[bi]:null;if(!r)continue;const A=p[bi];const tt=[0,1,2].map(k=>Math.hypot(P.getX(t+k)-A[0],P.getZ(t+k)-A[1]));let lo=0,hi=0;for(let k=1;k<3;k++){if(tt[k]<tt[lo])lo=k;if(tt[k]>tt[hi])hi=k}
+   const same=tt[hi]-tt[lo]<.01?1:(U.getX(t+hi)>U.getX(t+lo)?1:0);for(let k=0;k<3;k++){const tv=r.tA+tt[k];U.setX(t+k,r.g0+(same?tv:r.Lr-tv)*r.k)}}}
+ U.needsUpdate=true}
+/* для UVG: розклад контуру, який зараз витягує extrude0, і пошук ребра за його кінцями */
+const WGIX=new WeakMap();const wgKey=(x,z)=>Math.round(x*64)+','+Math.round(z*64);
+function uvwFor(p,wg){let ix=WGIX.get(p);if(!ix){ix=new Map();p.forEach((q,i)=>ix.set(wgKey(q[0],q[1]),i));WGIX.set(p,ix)}return{p,R:wgRuns(p,wg),ix}}
+function uvwSide(v,a,b,c,d){const W=UVW,n=W.p.length,ia=W.ix.get(wgKey(v[a*3],-v[a*3+1])),ib=W.ix.get(wgKey(v[b*3],-v[b*3+1]));if(ia==null||ib==null)return null;
+ /* у контурі бувають повтори точки (A,B,B): ключ B веде на останній повтор — нульові ребра між ними пропускаємо */const nx=(i,j)=>{let k=(i+1)%n;const kj=wgKey(W.p[j][0],W.p[j][1]);while(k!==j&&wgKey(W.p[k][0],W.p[k][1])===kj)k=(k+1)%n;return k===j};
+ let A,same;if(nx(ia,ib)){A=ia;same=1}else if(nx(ib,ia)){A=ib;same=0}else return null;const r=W.R[A];if(!r)return null;const P=W.p[A];
+ const U=i=>{const t=r.tA+Math.hypot(v[i*3]-P[0],-v[i*3+1]-P[1]);return r.g0+(same?t:r.Lr-t)*r.k};
+ return[new THREE.Vector2(U(a),v[a*3+2]),new THREE.Vector2(U(b),v[b*3+2]),new THREE.Vector2(U(c),v[c*3+2]),new THREE.Vector2(U(d),v[d*3+2])]}
