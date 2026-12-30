@@ -259,7 +259,7 @@ const POOLM=new THREE.MeshBasicMaterial({map:(()=>{const c=document.createElemen
 async function loadCity(){const c=await loadCity0();const h=c&&c.hgt;if(h&&h.dd&&!h.d){const d=new Array(h.dd.length);let v=0;for(let i=0;i<d.length;i++)d[i]=v+=h.dd[i];h.d=d;delete h.dd}return c}
 async function loadCity0(){const emb=document.getElementById('cityData');if(emb)return JSON.parse(emb.textContent);
  const url=new URL(window.__CITY||'city.json',location.href).href;let last;for(let k=0;k<3;k++){try{const res=await fetch(url,{cache:window.__CITY?'default':'no-cache'});if(!res.ok)throw new Error('HTTP '+res.status);
-  if(res.body&&res.body.getReader){const total=window.__CITYN||+res.headers.get('content-length')||670000;const rd=res.body.getReader();let got=0;const chunks=[];for(;;){const{done,value}=await rd.read();if(done)break;chunks.push(value);got+=value.length;$('ldb').style.width=Math.min(100,got/total*100)+'%';$('ld').textContent=`Загружаем карту центра… ${Math.round(got/1024)} КБ`}
+  if(res.body&&res.body.getReader){const total=window.__CITYN||+res.headers.get('content-length')||670000;const rd=res.body.getReader();let got=0;const chunks=[];for(;;){const{done,value}=await rd.read();if(done)break;chunks.push(value);got+=value.length;BOOT.prog(got/total)}
    const all=new Uint8Array(got);let o=0;for(const c of chunks){all.set(c,o);o+=c.length}return JSON.parse(new TextDecoder().decode(all))}
   return await res.json()}catch(e){last=e;console.warn('city.json',e);await new Promise(r=>setTimeout(r,800))}}throw last}
 // ===== Каскадное озеро в саду Шевченко (реконструкция 2019–2020): три бассейна с порогами, гранитные ступени-трибуны, мост, вазоны =====
