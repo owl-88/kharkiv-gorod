@@ -23,7 +23,7 @@ const ctx={window:win,document,addEventListener,performance:{now:()=>now},reques
  openMenu:(t,h,it)=>{menu={t,h,it};doms.menu.classList.add('on')},closeMenu:()=>{menu=null;doms.menu.classList.remove('on')},setWp:w=>{wp=w},
  fotoSet:on=>{ctx.FOTO.on=on},FOTO:{on:false},joyEnd(){},blocked:()=>false,TH:()=>0,freeSpot:(x,z)=>[x,z],
  person:()=>({position:{x:0,y:0,z:0,set(x,y,z){this.x=x;this.y=y;this.z=z}},rotation:{y:0},userData:{o:{}}}),scene:{add(){},remove(){}},
- gameWeekday:()=>0,ohOpen:()=>true,invAdd:n=>{S.inv[n]=(S.inv[n]||0)+1},MET:{on:false},APT:{on:false}};
+ homeDefault:()=>ctx.S.home,setHome:h=>{ctx.S.home=h},gameWeekday:()=>0,ohOpen:()=>true,invAdd:n=>{S.inv[n]=(S.inv[n]||0)+1},MET:{on:false},APT:{on:false}};
 {const M3=function(){this.position={x:0,y:0,z:0,set(x,y,z){this.x=x;this.y=y;this.z=z}};this.rotation={y:0};this.userData={};this.add=()=>{}};
  ctx.THREE={Group:M3,Mesh:M3,CylinderGeometry:function(){},PlaneGeometry:function(){},MeshLambertMaterial:function(){},DoubleSide:2};ctx.canvasTex=()=>({});ctx.randPerson=()=>ctx.person();ctx.roadDist=()=>5;
  ctx.D={lm:[{n:'Дзеркальний струмінь',x:390,z:533},{n:'ХНАТОБ',x:240,z:468}]};ctx.ALERT={on:false}}
