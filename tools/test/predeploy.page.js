@@ -861,7 +861,7 @@
     const ds = new Map(), onR = new Map(), tot = new Map(); let nan = 0, movD = 0, paxBad = [], said0 = (TRV.said || []).length, inv = 0;
     const cp = cam.position, sv = [cp.x, cp.y, cp.z]; TRV.annAll = trm[0] || tro[0];
     for (let k = 0; k < 2400; k++) { const dt = .1;
-      for (const c of tro) if (c.ai && c !== inCar) aiCar(c, dt); for (const c of trm) tramTick(c, dt);
+      for (const c of tro) if (c.ai && c !== inCar) { const p = c.g.position, x0 = p.x, z0 = p.z; aiCar(c, dt); c.__trd = (c.__trd || 0) + Math.hypot(p.x - x0, p.z - z0); } for (const c of trm) tramTick(c, dt);
       /* камера по черзі біля кожної машини — щоб будувались салони й пасажири */ if (k % 120 === 0) { const c = L[(k / 120) % L.length]; cam.position.set(c.g.position.x + 6, c.g.position.y + 3, c.g.position.z + 6); for (const o of L) o.g.visible = true; TRV.t = 0; }
       trTick(dt);
       for (const c of L) { const T = c.tr, p = c.g.position; if (!isFinite(p.x) || !isFinite(p.z)) nan++;
@@ -873,7 +873,7 @@
     cam.position.set(sv[0], sv[1], sv[2]); TRV.annAll = null;
     if (nan) why.push('NaN у позиціях транспорту: ' + nan);
     for (const c of trm) if (!(ds.get(c) || new Set()).size) why.push('трамвай за 4 хв жодного разу не зупинився на зупинці');
-    if (!tro.some(c => (ds.get(c) || new Set()).size)) why.push('жоден тролейбус за 4 хв не зупинився на зупинці');
+    if (!tro.some(c => (ds.get(c) || new Set()).size)) why.push('жоден тролейбус за 4 хв не зупинився на зупинці (' + tro.map(c => { const p = c.g.position; return Math.round(p.x) + ',' + Math.round(p.z) + ' шв ' + (c.sp || 0).toFixed(1) + ' ph ' + (c.tr && c.tr.ph) + ' пройшов ' + Math.round(c.__trd || 0) + ' м' + (c.__why ? ' ' + c.__why : '') }).join('; ') + ')');
     if (movD) why.push('на зупинці транспорт рухається (кадрів: ' + movD + ')');
     for (const c of tro) { const t = tot.get(c) || 0, o = onR.get(c) || 0; if (t > 100 && o / t < .9) why.push(`тролейбус ${c.route.ref || ''} поза своїм маршрутом ${Math.round((1 - o / t) * 100)} % часу`); }
     if (paxBad.length) why.push(paxBad.slice(0, 4).join('; ') + (paxBad.length > 4 ? ' … ще ' + (paxBad.length - 4) : ''));
