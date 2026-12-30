@@ -167,7 +167,7 @@ function bagMusic(on){if(on&&!bagHas('Наушники')&&!(S.bag&&S.bag.hand===
  const nb=AC.createBuffer(1,AC.sampleRate*.2,AC.sampleRate),na=nb.getChannelData(0);for(let i=0;i<na.length;i++)na[i]=Math.random()*2-1;
  BAG.music={g,lp,nb,t:AC.currentTime+.1,step:0,song:Math.floor(Math.random()*3)};if(SND)SND.M.gain.setTargetAtTime((sndOn()?SET.vol:0)*.35,AC.currentTime,.4);sub('Наушники: своя музыка, город тише.');gain('music','Харьков под свою музыку')}
 const BAG_SONG=[[[57,60,64],[53,57,60],[48,52,55],[55,59,62]],[[50,53,57],[55,58,62],[48,52,55],[53,57,60]],[[52,55,59],[48,52,55],[55,59,62],[50,54,57]]];
-function bagMusicTick(){const m=BAG.music;if(!m||!AC)return;if(AC.state!=='running')return;const bt=60/84/2;/* восьмые, 84 удара в минуту */const hz=n=>440*Math.pow(2,(n-69)/12);
+function bagMusicTick(){const m=BAG.music;if(!m||!AC)return;/* контекст звуку створено заново (iPhone після згортання) — музика навушників перебудовується на новому */if(m.g.context!==AC){BAG.music=null;bagMusic(true);return}if(AC.state!=='running')return;const bt=60/84/2;/* восьмые, 84 удара в минуту */const hz=n=>440*Math.pow(2,(n-69)/12);
  while(m.t<AC.currentTime+.35){const s=m.step,t=m.t,bar=Math.floor(s/16)%4,ch=BAG_SONG[m.song][bar],pos=s%16;
   const tone=(f,dur,vol,type,dest)=>{const o=AC.createOscillator(),e=AC.createGain();o.type=type;o.frequency.value=f;e.gain.setValueAtTime(0,t);e.gain.linearRampToValueAtTime(vol,t+.02);e.gain.exponentialRampToValueAtTime(.0008,t+dur);o.connect(e);e.connect(dest||m.lp);o.start(t);o.stop(t+dur+.05)};
   if(pos===0)for(const n of ch){tone(hz(n),bt*15,.05,'triangle');tone(hz(n)*1.004,bt*15,.03,'sawtooth')}

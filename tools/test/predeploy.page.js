@@ -1040,6 +1040,14 @@
     if (tr.flagged !== tr.voiced) add('car_sound', { why: `позначок _mv ${tr.flagged}, а голосів ${tr.voiced} — гул вулиці рахує не ті машини` });
     if (tr.made > 0) add('car_sound', { why: `за 300 кадрів потоку створено ${tr.made} вузлів звуку — витік` });
     if (!(tr.voiced > 0)) add('car_sound', { why: tp ? 'біля машини міста (слухач за 25 м) жодна машина не звучить окремо' : 'біля героя жодна машина не звучить окремо', near: near0 });
+    /* iPhone (30.12, owl «Нету звука машины»): контекст звуку створюється заново (після згортання, першого дотику) — голоси машин мають перебудуватись на новому
+       контексті й звучати далі; раніше лишались на старому, закритому, і мовчали до перезавантаження */
+    if (typeof T.newctx !== 'function') add('test_broken', { step: 'car_sound', error: 'немає __avzT.newctx' }); else {
+      const nc = T.newctx(); res.newctx = nc;
+      if (nc.err || !nc.newAC) add('test_broken', { step: 'car_sound', error: 'новий контекст звуку не створено: ' + (nc.err || '') });
+      else if (!nc.ready || !nc.voCtx || !nc.ownCtx || !nc.busCtx) add('car_sound', { why: 'після нового контексту звуку (iPhone після згортання) голоси машин лишились на старому: потік ' + nc.voCtx + ', своя машина ' + nc.ownCtx + ', шина ' + nc.busCtx });
+      else { const t2 = T.traffic(120, tp || undefined); res.newctx.voiced = t2.voiced; if (!(t2.voiced > 0)) add('car_sound', { why: 'після нового контексту звуку жодна машина не звучить' });
+        const o2 = T.drive({ kind: 'cruze', rpm: 2000, pin: .5, vx: 8, gear: 2 }); if (!o2 || !(o2.eng > 0)) add('car_sound', { why: 'після нового контексту звуку мотор своєї машини мовчить' }); } }
     for (const v of A.vo) { if (v.car) v.car._mv = 0; v.car = null; }
     info.car_sound = res;
   });
