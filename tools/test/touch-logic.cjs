@@ -42,7 +42,7 @@ const a=s.indexOf('function ctxAct()'),b=s.indexOf('let tbMode=null;');const cod
 ok=0;bad=0;
 const btn2={style:{},innerHTML:''};
 const mk=over=>{const env=Object.assign({running:true,ADM:{free:false},inCar:null,TAXI:null,P:{userData:{},position:{x:0,z:0}},Z:[],CARS:[],PARKED:[],BENCHES:[],kwNearLm:null,TOUCHDEV:true,performance:{n:0,now(){return this.n+=200}},$:()=>btn2,
- interact:()=>'i',spZ:q=>q,toggleCar:()=>'c',nearBench:r=>env.BENCHES.find(q=>Math.hypot(q[0],q[1])<r),
+ interact:()=>'i',spZ:q=>q,ICO:new Proxy({},{get:(t,k)=>'<svg data-i="'+String(k)+'"></svg>'}),toggleCar:()=>'c',nearBench:r=>env.BENCHES.find(q=>Math.hypot(q[0],q[1])<r),
  nearest:(list,maxD,get)=>{let best=null,bd=maxD;for(const o of list){const p=get(o);const d=Math.hypot(p.x,p.z);if(d<bd){bd=d;best=o}}return best}},over);
  const f=new Function(...Object.keys(env),code+';return{ctxAct,ctxTick}');return f(...Object.values(env))};
 let g=mk({});chk(g.ctxAct()===null,'nothing near → no button');g.ctxTick();chk(btn2.style.display==='none','hidden');

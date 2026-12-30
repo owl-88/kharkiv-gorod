@@ -32,7 +32,7 @@ const frames=(n,dt)=>{for(let i=0;i<n;i++){now+=dt*1000;const q=rafQ;rafQ=[];for
 /* 1. репутація і сходинки */
 ok(X.sjRepNow()===0,'нова гра: репутація не 0★');
 ok(/С 1★ — задания харькова/.test(X.sjNext()),'«следующая ступенька» при 0★ не називає «Задания Харькова»: '+X.sjNext());
-ok(A.lock()===true&&menu&&/откроются с репутации 1★/.test(menu.h),'«Задания Харькова» відкриті при 0★');ok(/^откроются с 1★ · у вас 0,0★$/.test(A.note()),'підпис плитки паузи: '+A.note());ctx.closeMenu();
+ok(A.lock()===true&&menu&&/откроются с репутации 1★/.test(menu.h),'«Задания Харькова» відкриті при 0★');ok(/^откроются с 1★$/.test(A.note()),'підпис плитки паузи: '+A.note());ctx.closeMenu();
 A.rep(.95);bigs.length=0;A.rep(.1);ok(Math.abs(S.rep-1.05)<1e-9&&ctx.KWst.reputation===S.rep,'репутація не дійшла до 1,05★ у S і KWst');
 ok(bigs.some(b=>/НОВАЯ СТУПЕНЬКА: 1★/.test(b)),'перехід на 1★ без повідомлення про нову сходинку');ok(A.lock()===false,'при 1★ задання все ще закриті');
 ok(/С 2★ — курьер на машине \(скоро в игре\)/.test(X.sjNext()),'наступна сходинка при 1★ не «курьер на машине (скоро в игре)»');
@@ -93,7 +93,7 @@ const ui=fs.readFileSync(path.join(R,'08-ui-hero.js'),'utf8'),lp=fs.readFileSync
 ok(/delivered:0,wanted:0,rep:0,/.test(lp),'нова гра починається не з 0★');ok(/begin\(null,'story'\)/.test(lp)&&/История: приезд в Харьков/.test(lp),'у «Где начать?» немає історії');
 ok(/if\(spot==='story'&&!sv\)\{sjBegin\(\);return\}/.test(lp),'begin не запускає історію');ok(/sjTick\(dt\)/.test(lp),'sjTick не викликається в кроці гри');
 ok(/sjQuestLock\(\)\)return/.test(lp),'kwQuestMenu без замка 1★');ok(/kh:buy/.test(ui)&&/kh:deliver/.test(ui)&&/kh:ride/.test(ui),'08-ui-hero не надсилає kh:buy/kh:deliver/kh:ride');
-ok(/kwQuestMenu,typeof sjNote==='function'\?sjNote\(\)/.test(ui)&&/sjGoal\(\)\?'<b>Сейчас:<\/b> '/.test(ui),'пауза не показує сходинку й поточне доручення');ok(/if\(z\.npc\)/.test(ui),'interact не говорить з персонажами сюжету');ok(/'sj'\]\)/.test(so)&&/sj:S\.sj\|\|null/.test(so),'S.sj не зберігається (08f-sohr.js)');
+ok(/kwQuestMenu,typeof sjNote==='function'\?sjNote\(\)/.test(ui)&&/sjGoal\(\)\?'<p class="pz-sv"><b>Сейчас:<\/b> '/.test(ui),'пауза не показує сходинку й поточне доручення');ok(/if\(z\.npc\)/.test(ui),'interact не говорить з персонажами сюжету');ok(/'sj'\]\)/.test(so)&&/sj:S\.sj\|\|null/.test(so),'S.sj не зберігається (08f-sohr.js)');
 ok(/sj:sv\.sj\|\|null/.test(lp),'begin не відновлює S.sj зі збереження');ok(/for\(const r of\[1,2,3\]\)/.test(lp)&&/S\.home\.rent=false/.test(lp),'своєї квартири з кімнати не купити');
 const pv=fs.readFileSync(path.join(R,'07-people-vehicles.js'),'utf8'),sm=fs.readFileSync(path.join(R,'08c-sumka.js'),'utf8');
 ok(!/add\('stek'/.test(pv)&&/add\('pokr','Покровский собор'/.test(pv)&&/add\('osn',/.test(pv)&&/'opera','book'\]/.test(pv),'знахідки: «Стекляшку» і книжковий ринок не замінено на собор і пам\'ятник засновникам');

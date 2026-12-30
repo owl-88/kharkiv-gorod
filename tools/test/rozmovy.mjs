@@ -121,7 +121,7 @@ async function shot(page, file) {
     return false });
   if (!ok) { log('немає пари для знімка'); return }
   await page.waitForTimeout(2500); await page.evaluate(() => { const [a, b] = __shotPair; /* знімок у безголовому Chrome малюється довше, ніж живе хмарка, — для знімка тримаємо її */const st = window.setTimeout; window.setTimeout = (f, ms) => ms >= 2000 ? 0 : st(f, ms); for (const g of [a.g, b.g]) if (g.userData.bub) { g.remove(g.userData.bub); g.userData.bub = null } bubble(a.g, RZ.f.rzG(RZ.f.RZD[0][1], a.g.__fem, b.g.__fem)); window.setTimeout = st;
-    for (const e of document.querySelectorAll('div')) if (/^Подсказка|^Площадь Свободы, у метро/.test((e.textContent || '').trim()) && e.children.length < 4) e.style.display = 'none' });
+    { const t = document.getElementById('tut'); if (t) t.style.display = 'none'; } for (const e of document.querySelectorAll('div')) if (/^Подсказка|^Площадь Свободы, у метро/.test((e.textContent || '').trim()) && e.children.length < 4) e.style.display = 'none' });
   await page.waitForTimeout(700); await page.screenshot({ path: file, timeout: 240000 }); log('знімок ' + file);
   if (process.env.RZ_YAWTEST === '2') { await page.evaluate(() => { const [a, b] = __shotPair; const P = __game.P.position; const mx = (a.g.position.x + b.g.position.x) / 2, mz = (a.g.position.z + b.g.position.z) / 2; __game.view(P.x, P.z, Math.atan2(mx - P.x, mz - P.z) + Math.PI) }); await page.waitForTimeout(1500); await page.screenshot({ path: file.replace('.png', '-b.png'), timeout: 240000 }) }
 }

@@ -40,12 +40,12 @@ function bagPut(n){S.inv=S.inv||{};S.inv[n]=(S.inv[n]||0)+1}
 const bagInfo=n=>BI[n]||{k:'misc',h:'box'};
 /* что делает вещь в руке (R, кнопка на телефоне): [значок, НАДПИСЬ, функция] */
 function bagUse(){const b=bagS(),n=b.hand;if(!n)return null;const I=bagInfo(n);
- if(I.k==='trash'){if(bagUrn())return['🗑','В УРНУ',()=>bagTrash(true)];return null}
- if(I.k==='food'&&!I.homeOnly)return[I.ic||'🍽',(I.verb==='кусь'?'КУСЬ':'ГЛОТОК'),bagBite];
- if(I.g==='torch')return['🔦','СВЕТ',()=>{BAG.lit=!BAG.lit;sub(BAG.lit?'Фонарик включён.':'Фонарик выключен.')}];
- if(I.g==='umb')return['☂','ЗОНТ',()=>{BAG.umb=!BAG.umb;BAG.mk=''}];
- if(I.g==='cam')return['📷','СНИМОК',bagPhoto];
- const p=bagPed();if(p&&(I.gift||I.k==='gift'||I.k==='food'))return['🎁','ПОДАРИТЬ',()=>bagGift(p)];return null}
+ if(I.k==='trash'){if(bagUrn())return[ICO.trash,'В УРНУ',()=>bagTrash(true)];return null}
+ if(I.k==='food'&&!I.homeOnly)return[I.verb==='кусь'?ICO.food:ICO.cup,(I.verb==='кусь'?'КУСЬ':'ГЛОТОК'),bagBite];
+ if(I.g==='torch')return[ICO.torch,'СВЕТ',()=>{BAG.lit=!BAG.lit;sub(BAG.lit?'Фонарик включён.':'Фонарик выключен.')}];
+ if(I.g==='umb')return[ICO.umb,'ЗОНТ',()=>{BAG.umb=!BAG.umb;BAG.mk=''}];
+ if(I.g==='cam')return[ICO.cam,'СНИМОК',bagPhoto];
+ const p=bagPed();if(p&&(I.gift||I.k==='gift'||I.k==='food'))return[ICO.gift,'ПОДАРИТЬ',()=>bagGift(p)];return null}
 /* кнопка действия на телефоне: если рядом нет дверей/машин/лавок — действие вещи в руке */
 function bagCtx(){try{if(inCar||!P.visible)return null;return bagUse()}catch(e){return null}}
 function bagUrn(){if(APT.on||MET.on)return null;let best=null,bd=2.6;for(const p of D.pts){if(p.t!=='bin')continue;const dx=p.x-P.position.x,dz=p.z-P.position.z;if(Math.abs(dx)>bd||Math.abs(dz)>bd)continue;const d=Math.hypot(dx,dz);if(d<bd){bd=d;best=p}}return best}
@@ -89,10 +89,10 @@ function bagAug(z){if(z.__bag||z.apt||z.met||z.metro||z.door||!z.a)return;const 
    if(Object.keys(S.inv||{}).some(n=>bagInfo(n).k!=='food'&&bagInfo(n).k!=='trash'&&bagPrice(z,n)>0))L=L.concat([['Сдать покупку (½ цены)',0,{fn:()=>bagReturnMenu(z)}]]);return L},set(v){z.__acts=v}})}
 /* меню сумки: список вещей → у каждой свои действия */
 function bagMenu2(){const b=bagS(),e=Object.entries(S.inv||{});const ph=Math.round(b.ph);
- const txt=(b.hand?'В руке: <b>'+esc(b.hand)+'</b>. ':'')+'Телефон: '+ph+'%'+(bagHas('Павербанк')?', павербанк '+Math.round(b.pb)+'%':'')+'.<br>'+(e.length?'Что берём?':'Сумка пуста. Покупки из магазинов попадают сюда.')+(TOUCHDEV?'':'<br><small>Q — достать/убрать, R — пользоваться, B — сумка</small>');
- const items=e.map(([n,c])=>[n+(c>1?' ×'+c:''),()=>bagItemMenu(n),false,bagInfo(n).k==='wear'?'надеть':bagInfo(n).k==='food'?'еда':bagInfo(n).k==='trash'?'мусор':bagInfo(n).g?'безделушка':'']);
+ const txt=(b.hand?'В руке: <b>'+esc(b.hand)+'</b>. ':'')+'Телефон: '+ph+'%'+(bagHas('Павербанк')?', павербанк '+Math.round(b.pb)+'%':'')+'.<br>'+(e.length?'Что берём?':'Сумка пуста. Покупки из магазинов попадают сюда.')+(TOUCHDEV?'':'<br><small>Q — достать или убрать, R — пользоваться</small>');
+ const items=e.map(([n,c])=>[n+(c>1?' ×'+c:''),()=>bagItemMenu(n)]);
  if(b.hand)items.unshift(['Убрать в сумку: '+b.hand,()=>bagStow()]);
- if(BAG.album().length)items.push(['Альбом',bagAlbum,false,BAG.album().length+' снимков']);if(typeof sjAlbum==='function'&&sjAlbum().length)items.push(['Альбом города',sjAlbumMenu,false,sjAlbum().length+' из '+((typeof EGG!=='undefined'&&EGG.list.length)||15)+' страниц']);if(APT.on)items.push(['Полка',bagShelfMenu]);
+ if(BAG.album().length)items.push(['Альбом',bagAlbum]);if(typeof sjAlbum==='function'&&sjAlbum().length)items.push(['Альбом города',sjAlbumMenu,false,sjAlbum().length+' из '+((typeof EGG!=='undefined'&&EGG.list.length)||15)+' страниц']);if(APT.on)items.push(['Полка',bagShelfMenu]);
  items.push(['Закрыть',null]);openMenu('СУМКА',txt,items)}
 function bagItemMenu(n){const I=bagInfo(n),b=bagS(),L=[];if(!bagHas(n)){bagMenu2();return}
  if(I.h)L.push(['В руку',()=>bagHold(n)]);
@@ -158,7 +158,7 @@ function bagPhoto(){try{draw();const c=document.createElement('canvas'),W=R.domE
   const fl=document.createElement('div');fl.style.cssText='position:fixed;inset:0;background:#fff;opacity:.85;z-index:50;pointer-events:none;transition:opacity .35s';document.body.appendChild(fl);requestAnimationFrame(()=>{fl.style.opacity=0;setTimeout(()=>fl.remove(),400)});
   if(AC&&AC.state==='running'&&sndOn()){const o=AC.createBufferSource(),g=AC.createGain(),n=AC.createBuffer(1,AC.sampleRate*.08,AC.sampleRate),a=n.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=(Math.random()*2-1)*Math.pow(1-i/a.length,3);o.buffer=n;g.gain.value=.25*(SET.vol||1);o.connect(g);g.connect(AC.destination);o.start()}
   sub('Снимок в альбоме ('+A.length+'/20).'+hint);gain('photo','Первый снимок Харькова')}catch(e){sub('Снимок не получился.')}}
-function bagWhere(){try{return $('where').textContent||''}catch(e){return''}}
+function bagWhere(){try{return ($('where').textContent||'').split('\n').join(', ')}catch(e){return''}}
 function bagEggSeen(){if(!EGG||!EGG.list)return null;const f=BGV[2];cam.getWorldDirection(f);for(const e of EGG.list){if(S.eggs&&S.eggs[e.k])continue;const dx=e.x-cam.position.x,dz=e.z-cam.position.z,d=Math.hypot(dx,dz);if(d>70||d<2)continue;if((dx*f.x+dz*f.z)/d/Math.hypot(f.x,f.z)>.9&&camHit(cam.position.x,cam.position.y,cam.position.z,e.x,TH(e.x,e.z)+1.1,e.z)>.97)return e}return null}
 function bagAlbum(){const A=BAG.album();openMenu('АЛЬБОМ',A.length?'<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px;max-height:55vh;overflow:auto">'+A.map(a=>`<figure style="margin:0"><img src="${a.img}" style="width:100%;border-radius:6px;display:block"><figcaption style="font-size:11px;opacity:.75">${esc(a.d+' · '+String(Math.floor(a.t/60)).padStart(2,'0')+':'+String(a.t%60).padStart(2,'0')+(a.w?' · '+a.w:''))}</figcaption></figure>`).join('')+'</div>':'Пока нет снимков.',[['Удалить все снимки',()=>{try{localStorage.removeItem('kharkiv-album')}catch(e){}sub('Альбом очищен.')},!A.length],['Назад',bagMenu2]])}
 /* наушники: своя синтезированная музыка (аккорды, бас, тихие тарелки), шум города тише */

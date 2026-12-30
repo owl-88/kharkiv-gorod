@@ -21,7 +21,7 @@ function sjNext(){const r=sjRepNow();const nx=SJ_LAD.find(l=>l[0]>r);let s='Ре
  const h=S.home;if(h&&h.rent){const due=(S.sj&&S.sj.due)||0;s+=' Жильё: комната у хозяйки'+(due?', долг за комнату '+due.toLocaleString('ru-RU')+' ₴':'')+'. Своя квартира — 40 000 ₴.'}
  return s}
 /* коротко для плитки паузи «Задания Харькова» (меню паузи не прокручується — tools/test/pause-menu.lib.mjs) */
-function sjNote(){const r=sjRepNow(),nx=SJ_LAD.find(l=>l[0]>r);return r<1?'откроются с 1★ · у вас '+sjStars(r):'репутация '+sjStars(r)+(nx?' · дальше '+nx[0]+'★':'')}
+function sjNote(){const r=sjRepNow(),nx=SJ_LAD.find(l=>l[0]>r);/* своя репутація вже є на екрані — тут лише поріг, щоб підпис влазив (30.12, deslop-ui) */return r<1?'откроются с 1★':'репутация '+sjStars(r)+(nx?', дальше '+nx[0]+'★':'')}
 /* «Задания Харькова» открываются с 1★ (документ); активное задание из старого сохранения не трогаем */
 function sjQuestLock(){if(sjRepNow()>=1||(typeof KWst!=='undefined'&&KWst&&KWst.activeQuest))return false;
  openMenu('ЗАДАНИЯ ХАРЬКОВА','Задания откроются с репутации 1★.<br>'+esc(sjNext())+'<br><small>Доставка вовремя +0,1★, поездка в такси на 5★ +0,1★, на 4★ +0,05★.</small>',[['Понятно',null]]);return true}

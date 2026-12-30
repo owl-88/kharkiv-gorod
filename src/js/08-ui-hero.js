@@ -1,3 +1,15 @@
+/* значки кнопок (30.12, чистка екранів за deslop-ui): один набір лінійних SVG замість емодзі. Емодзі на iPhone — кольорові картинки, на ПК інші, і не схожі на значок режиму фото */
+const ICO=(()=>{const D={enter:'<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M4 12h10"/><path d="M10 8l4 4-4 4"/>',exit:'<path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4"/><path d="M9 12h11"/><path d="M16 8l4 4-4 4"/>',
+ car:'<path d="M3 16v-3l2.2-5h13.6L21 13v3z"/><path d="M3 13h18"/><circle cx="7.5" cy="16.5" r="1.8"/><circle cx="16.5" cy="16.5" r="1.8"/>',taxi:'<path d="M3 16v-3l2.2-5h13.6L21 13v3z"/><path d="M3 13h18"/><path d="M10 8V5h4v3"/><circle cx="7.5" cy="16.5" r="1.8"/><circle cx="16.5" cy="16.5" r="1.8"/>',
+ seat:'<path d="M5 11V7h14v4"/><path d="M3 11h18"/><path d="M6 11v7M18 11v7"/>',talk:'<path d="M4 5h16v11H10l-5 4v-4H4z"/>',bell:'<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>',
+ stand:'<circle cx="12" cy="4.5" r="2"/><path d="M12 8v7M8 11h8M12 15l-3 6M12 15l3 6"/>',skip:'<path d="M4 6l7 6-7 6zM12 6l7 6-7 6z"/>',metro:'<path d="M4 18L8 6l4 8 4-8 4 12"/>',
+ horn:'<path d="M4 10v4h3l8 4V6l-8 4z"/><path d="M18.5 9a4 4 0 0 1 0 6"/>',punch:'<path d="M7 12V8.5a1.5 1.5 0 0 1 3 0V11M10 11V7.5a1.5 1.5 0 0 1 3 0V11M13 11V8.5a1.5 1.5 0 0 1 3 0V13a6 6 0 0 1-6 6H9a4.5 4.5 0 0 1-4.5-4.5V13a1.5 1.5 0 0 1 3 0"/>',
+ jump:'<path d="M12 19V5M6 11l6-6 6 6"/>',crouch:'<path d="M12 5v14M6 13l6 6 6-6"/>',pause:'<path d="M9 5v14M15 5v14"/>',left:'<path d="M15 5l-7 7 7 7"/>',right:'<path d="M9 5l7 7-7 7"/>',
+ cup:'<path d="M6 8h10v6a5 5 0 0 1-10 0z"/><path d="M16 10h2a2 2 0 0 1 0 4h-2"/><path d="M9 3v2M13 3v2"/>',food:'<path d="M4 13a8 6 0 0 1 16 0z"/><path d="M4 16.5h16"/>',torch:'<path d="M8 3h8l-2 6v11h-4V9z"/><path d="M10 9h4"/>',
+ umb:'<path d="M3 12a9 8 0 0 1 18 0z"/><path d="M12 12v6a2 2 0 0 0 4 0"/>',cam:'<path d="M4 8h4l2-3h4l2 3h4v11H4z"/><circle cx="12" cy="13" r="3.5"/>',trash:'<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>',
+ gift:'<path d="M4 10h16v4H4zM6 14v6h12v-6M12 10v10"/><path d="M12 10C10 6 6 6 6 8.5S12 10 12 10s6 1 6-1.5S14 6 12 10"/>'};
+ const o={};for(const k in D)o[k]='<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+D[k]+'</svg>';return o})();
+document.querySelectorAll('[data-ico]').forEach(e=>{e.innerHTML=ICO[e.dataset.ico]||''});
 
 /* хто з «вільних» перехожих зникає за 45 с: лише випадкові (водій угнаного авто, пасажири таксі). Люди історії (хозяйка, Тарас — sj:1) стоять, поки потрібні:
  раніше їх теж прибирало, а зона «Ганна Петрівна — ГОВОРИТЬ» лишалась без людини (owl 29.12 «Хозяйка пропала», «Тараса так и не нашел»). Автотест start.cjs */
@@ -110,14 +122,14 @@ for(const[id,key]of[['tbG','PedG'],['tbB','PedB']]){const h=$(id);const on=v=>{K
 /* у машині — ручник замість таксі, без кулака */
 /* одна кнопка дії на телефоні (19.12, замість E і F): видно лише, коли поруч є що робити; на ній значок і слово */
 function ctxAct(){if(!running||ADM.free)return null;
- if(inCar)return inCar.taxi&&TAXI&&TAXI.phase==='ride'?['⏩','ДОЕХАТЬ',interact]:null;
- if(P.userData.sit)return['🧍','ВСТАТЬ',interact];
- const z=nearest(Z,3.2,spZ);if(z)return z.metro?['Ⓜ',z.sp?'ВОЙТИ':'МЕТРО',interact]:z.door?['🔔','ДОМОФОН',interact]:z.npc?['💬','ГОВОРИТЬ',interact]:['👋','ВОЙТИ',interact];
- const c=nearest(CARS,4,c=>c.g.position);if(c&&c.kind!=='police'&&c.kind!=='tram'&&!c.taxi)return['🚗',c.ai?'УГНАТЬ':'СЕСТЬ',toggleCar];
- if(nearest(PARKED,3.6,q=>({x:q[0],z:q[1]})))return['🚗','ВСКРЫТЬ',toggleCar];
- if(BENCHES.length&&nearBench(1.6))return['🪑','СЕСТЬ',interact];
- if(TAXI&&TAXI.phase==='wait'&&Math.hypot(TAXI.c.g.position.x-P.position.x,TAXI.c.g.position.z-P.position.z)<7)return['🚕','СЕСТЬ',interact];
- if(nearest(Z.filter(q=>q.metro),6.5,spZ))return['Ⓜ','МЕТРО',interact];
+ if(inCar)return inCar.taxi&&TAXI&&TAXI.phase==='ride'?[ICO.skip,'ДОЕХАТЬ',interact]:null;
+ if(P.userData.sit)return[ICO.stand,'ВСТАТЬ',interact];
+ const z=nearest(Z,3.2,spZ);if(z)return z.metro?[ICO.metro,z.sp?'ВОЙТИ':'МЕТРО',interact]:z.door?[ICO.bell,'ДОМОФОН',interact]:z.npc?[ICO.talk,'ГОВОРИТЬ',interact]:[ICO.enter,'ВОЙТИ',interact];
+ const c=nearest(CARS,4,c=>c.g.position);if(c&&c.kind!=='police'&&c.kind!=='tram'&&!c.taxi)return[ICO.car,c.ai?'УГНАТЬ':'СЕСТЬ',toggleCar];
+ if(nearest(PARKED,3.6,q=>({x:q[0],z:q[1]})))return[ICO.car,'ВСКРЫТЬ',toggleCar];
+ if(BENCHES.length&&nearBench(1.6))return[ICO.seat,'СЕСТЬ',interact];
+ if(TAXI&&TAXI.phase==='wait'&&Math.hypot(TAXI.c.g.position.x-P.position.x,TAXI.c.g.position.z-P.position.z)<7)return[ICO.taxi,'СЕСТЬ',interact];
+ if(nearest(Z.filter(q=>q.metro),6.5,spZ))return[ICO.metro,'МЕТРО',interact];
  if(kwNearLm)return['📍','ДЕЙСТВИЯ',interact];return typeof bagCtx==='function'?bagCtx():null}
 let ctxT=0,ctxK=null;function ctxTick(){if(!TOUCHDEV)return;const n=performance.now();if(n-ctxT<150)return;ctxT=n;let a=null;try{a=ctxAct()}catch(e){}const k=a?a[0]+a[1]:'';if(k===ctxK)return;ctxK=k;const b=$('tbE');b.style.display=a?'block':'none';if(a)b.innerHTML=`<b>${a[0]}</b><small>${a[1]}</small>`}
 let tbMode=null;function tbSync(){ctxTick();const m=(inCar?'car':'foot')+(ADM.free?'f':'');if(m===tbMode||!matchMedia('(pointer:coarse)').matches)return;tbMode=m;setApply();$('tbH').style.display=inCar?'block':'none';$('tbHorn').style.display=inCar?'block':'none';$('tbG').style.display=(inCar||ADM.free)?'block':'none';$('tbB').style.display=(inCar||ADM.free)?'block':'none';$('tbG').textContent=ADM.free?'ВВЕРХ':'ГАЗ';$('tbB').textContent=ADM.free?'ВНИЗ':'ТОРМОЗ';if(!inCar){K.PedG=K.PedB=0}$('tbP').style.display=(inCar||ADM.free)?'none':'block';$('tbJ').style.display=$('tbC').style.display=(inCar||ADM.free)?'none':'block';/* у машині — «ВИЙТИ» (замість F), пішки її нема: сісти — кнопкою дії */$('tbF').style.display=inCar?'block':'none';$('tbE').classList.toggle('up',!!inCar);if(!inCar){K.Space=0;$('tbH').classList.remove('on')}}
@@ -134,18 +146,18 @@ function closeMenu(){$('menu').classList.remove('on');for(const k in K)K[k]=0}
    Тепер: «Продолжить» — головна кнопка згори, поруч «Настройки»; плитки «В городе» (задания, дом, такси, журнал) і «Персонаж» (сумка, внешность);
    рідкісне й службове (источники и авторы, АДМИН) — дрібно внизу; «Начать заново» окремо внизу, з підтвердженням. Нічого не прибрано.
    Кожна кнопка має data-k — за ним її шукає тест tools/test/pause-menu.mjs (і перевірка pause_menu у predeploy) ===== */
-function pauseItems(){const it={go:['Продолжить',null],set:['Настройки',settingsMenu,'звук, управление, графика'],
+function pauseItems(){const it={go:['Продолжить',null],set:['Настройки',settingsMenu],
   quest:['Задания Харькова',kwQuestMenu,typeof sjNote==='function'?sjNote():'репутация, гривны, метки GPS'],
-  home:S.home?['Домой: '+S.home.ad,()=>{setWp({n:'Дом',x:S.home.x,z:S.home.z});sub('Метка GPS — ваш дом.')},'метка GPS на карте']:['Указать свой дом',()=>homeMenuIngame(),'адрес на карте центра'],
-  taxi:inCar&&!inCar.taxi?['Работа таксистом',shiftMenu,'клавиша E']:['Вызвать такси',callTaxi,'клавиша T'],
-  log:['Журнал событий',kwJournal,'что уже было в игре'],
-  bag:['Сумка',bagMenu,'покупки из магазинов'],look:['Внешность персонажа',()=>heroMenu(()=>{save();closeMenu()}),'одежда, причёска, борода'],
+  home:S.home?['Домой: '+S.home.ad,()=>{setWp({n:'Дом',x:S.home.x,z:S.home.z});sub('Метка GPS — ваш дом.')}]:['Указать свой дом',()=>homeMenuIngame()],
+  taxi:inCar&&!inCar.taxi?['Работа таксистом',shiftMenu]:['Вызвать такси',callTaxi],
+  log:['Журнал событий',kwJournal],
+  bag:['Сумка',bagMenu],look:['Внешность персонажа',()=>heroMenu(()=>{save();closeMenu()})],
   cred:['Источники и авторы',creditsMenu],reset:['Начать заново',restartAsk]};if(isAdmin())it.adm=['АДМИН',()=>admMenu()];return it}
 function pause(){try{save()}catch(e){}if(document.pointerLockElement)document.exitPointerLock();for(const k in K)K[k]=0;const it=pauseItems();
  const b=(k,c)=>it[k]?`<button data-k="${k}"${c?` class="${c}"`:''}>${esc(it[k][0])}${it[k][2]?`<small>${esc(it[k][2])}</small>`:''}</button>`:'';
- $('box').innerHTML=`<h2>ПАУЗА</h2><p class="pz-sv">${typeof sjGoal==='function'&&sjGoal()?'<b>Сейчас:</b> '+esc(sjGoal()):'Деньги, время и место сохраняются автоматически.'}</p><div class="pz">${b('go','pz-go')}${b('set','pz-set')}
-  <section class="pz-g pz-city"><h3>В городе</h3><div class="pz-t">${b('quest')}${b('home')}${b('taxi')}${b('log')}</div></section>
-  <section class="pz-g pz-hero"><h3>Персонаж</h3><div class="pz-t">${b('bag')}${b('look')}</div></section></div>
+ $('box').innerHTML=`<h2>ПАУЗА</h2>${typeof sjGoal==='function'&&sjGoal()?'<p class="pz-sv"><b>Сейчас:</b> '+esc(sjGoal())+'</p>':''}<div class="pz">${b('go','pz-go')}${b('set','pz-set')}
+  <section class="pz-g pz-city"><div class="pz-t">${b('quest')}${b('home')}${b('taxi')}${b('log')}</div></section>
+  <section class="pz-g pz-hero"><div class="pz-t">${b('bag')}${b('look')}</div></section></div>
   <div class="pz-foot">${b('cred')}${b('adm')}${b('reset','pz-rst')}</div>`;
  $('box').querySelectorAll('button[data-k]').forEach(e=>e.onclick=()=>{const f=it[e.dataset.k][1];closeMenu();if(f)f()});$('menu').classList.add('on');
  if(!matchMedia('(pointer:coarse)').matches){const g=$('box').querySelector('.pz-go');if(g)g.focus({preventScroll:true})}}
@@ -527,7 +539,7 @@ const BMc=$('bigmap');let bmT=null;const mapOpen=()=>$('mapov').style.display===
 /* у метро велика карта — схема Харківського метро з усіма станціями й героєм (owl 29.12: «должна появляться карта метро, а не карта города»); кнопка «Карта города» перемикає на карту центру. mode 'city' — завжди карта центру (паперова карта з сумки) */
 let BMM=false;const BMS={X0:20,Z0:0,WW:340,HH:320};const metOnSt=()=>typeof MET!=='undefined'&&MET.on&&MET.st&&MET.st!=='pod';
 function openMap(mode){if(document.pointerLockElement)document.exitPointerLock();for(const k in K)K[k]=0;$('mapov').style.display='flex';BMM=mode!=='city'&&metOnSt();
- $('mapTtl').textContent=BMM?'СХЕМА МЕТРО':'КАРТА ЦЕНТРА';$('mapHint').textContent=BMM?'тяни — двигать · два пальца или колесо — масштаб · M/Esc — закрыть':'Тап — метка GPS · тяни — двигать · два пальца или колесо — масштаб · M/Esc — закрыть';
+ $('mapTtl').textContent=BMM?'СХЕМА МЕТРО':'КАРТА ЦЕНТРА';/* підказка — лише те, чого не видно: як поставити мітку. Тягнути, масштаб і «Закрыть» очевидні (30.12, deslop-ui) */$('mapHint').textContent=BMM?'':TOUCHDEV?'Коснитесь карты, чтобы поставить метку GPS':'Нажмите на карту, чтобы поставить метку GPS';
  $('mapSw').style.display=metOnSt()?'':'none';$('mapSw').textContent=BMM?'Карта города':'Схема метро';$('wpClear').style.display=BMM?'none':'';$('wpClear').style.marginLeft=metOnSt()?'0':'auto';
  if(BMM){BV.z=1;BV.px=0;BV.pz=0}else{const tp=mapTP(inCar?inCar.g.position:P.position);BV.z=2.5;BV.px=tp.x-(BMP.X0+BMP.WW/2);BV.pz=tp.z-(BMP.Z0+BMP.HH/2)}drawBig()}
 /* велика схема метро: лінії, пересадки, усі 30 станцій з назвами, герой — червоне кільце на своїй станції (у поїзді — точка між станціями) */

@@ -36,7 +36,7 @@ const bootI=tpl.indexOf('<div id="boot"'),bootJ=tpl.indexOf('</script>',bootI);c
 t(bootI>tpl.indexOf('id="menu"'),'екран завантаження #boot не після меню (або його нема)');
 t(!AUTH.test(boot),'на екрані завантаження є автори фото');
 t(!/class="cr0"/.test(loop)&&!/\.cr0\{/.test(tpl),'рядок cr0 з авторами фото ще додається');
-const om=loop.indexOf("openMenu('ХАРЬКОВ'");t(om>0,'нема стартового меню');
+const om=loop.indexOf("openMenu('ХАРЬКОВ. ГОРОД'");t(om>0,'нема стартового меню');
 t(!AUTH.test(loop.slice(om,loop.indexOf('requestAnimationFrame(loop)',om))),'у стартовому меню є автори фото');
 const cred=ui.slice(ui.indexOf('const CREDITS'));
 t(/'Источники и авторы',creditsMenu/.test(ui)&&/OpenStreetMap/.test(cred)&&/Білоус/.test(cred)&&/Bobok/.test(cred),'у паузі нема «Источники и авторы» з OpenStreetMap і авторами фото');
@@ -86,7 +86,7 @@ t(/n\.id==='boot'/.test(loop)&&/closest\('#boot'\)/.test(loop)&&/function langAp
  try{vm.runInContext('var BAG_TR='+blk(sk,sk.indexOf('BAG_TR='))+';\n'+Ls.slice(a,b+1).join('\n').replace(/function trNode[\s\S]*$/,'')+';this.tr=tr',ctx)}catch(e){okTr=false}
  t(okTr&&ctx.tr('Новая игра')==='Нова гра','словник перекладу не читається тестом');
  const js=f=>fs.readFileSync(path.join(R,'src/js',f),'utf8');const fn=(src,name)=>{const i=src.indexOf('function '+name+'(');return i<0?'':src.slice(i,i+blk(src,i).length+src.slice(i).indexOf('{'))};
- const om=loop.indexOf("openMenu('ХАРЬКОВ'");const segs=[['стартове меню',loop.slice(om,loop.indexOf('requestAnimationFrame(loop)',om))],['Новая игра?',fn(js('08f-sohr.js'),'sohrNewAsk')],['персонаж',fn(js('08-ui-hero.js'),'heroMenu')],['адреса',fn(loop,'homeMenu')],['Где начать?',fn(loop,'startMenu')]];
+ const om=loop.indexOf("openMenu('ХАРЬКОВ. ГОРОД'");const segs=[['стартове меню',loop.slice(om,loop.indexOf('requestAnimationFrame(loop)',om))],['Новая игра?',fn(js('08f-sohr.js'),'sohrNewAsk')],['персонаж',fn(js('08-ui-hero.js'),'heroMenu')],['адреса',fn(loop,'homeMenu')],['Где начать?',fn(loop,'startMenu')]];
  const RU=/[ыэъЫЭЪёЁ]|(^|[^А-Яа-яІіЇїЄєҐґ'’])(где|что|это|как|или|если|чтобы|начать|выбрать|выберите|живёт|новая|игра|сохранённ\S*|удалит|продолжить|сейчас|есть|нет|да)(?![А-Яа-яІіЇїЄєҐґ])/i;
  for(const [n,src] of segs){t(src.length>100,'тест не знайшов меню «'+n+'»');for(let l of src.match(/'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`/g)||[]){l=l.slice(1,-1).replace(/\$\{[^}]*\}/g,' ').replace(/<[^>]*>/g,' ');if(!/[А-Яа-яЁё]/.test(l)||/^[\s\S]{0,2}$/.test(l.trim()))continue;const u=ctx.tr(l);t(!RU.test(u),'меню «'+n+'» українською лишилось російським: '+u.trim().slice(0,70))}}}
 console.log(fail?`zagruzka: ok ${ok}, fail ${fail}`:`zagruzka: OK (${ok} перевірок: без кнопок і HUD до старту, екран завантаження з етапами, автори фото лише в «Источники и авторы»)`);process.exit(fail?1:0);
