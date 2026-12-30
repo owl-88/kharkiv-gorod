@@ -60,7 +60,7 @@ const avzR=()=>AVZ.rng();
 function avzKind(c){const k=c.kind;if(k==='tram'||k==='troll')return null;if(typeof EVK==='function'&&EVK(k))return'ev';if(k==='bus'||k==='bus12')return'bus';if(k==='sprinter')return'diesel';return'petrol'}
 function avzNode(f){AVZ.made++;return f()}
 function avzBuf(x){const b=AC.createBuffer(1,x.length,AC.sampleRate);b.getChannelData(0).set(x);return b}
-function avzSrc(buf,off){const s=avzNode(()=>AC.createBufferSource());s.buffer=buf;s.loop=true;s.start(0,off||0);return s}
+function avzSrc(buf,off){const s=avzNode(()=>AC.createBufferSource());s.buffer=buf;s.loop=true;/* зсув усередині петлі: Safari не завжди загортає зсув, довший за буфер */s.start(0,(off||0)%Math.max(.01,buf.duration));return s}
 function avzF(type,f,q){const x=avzNode(()=>AC.createBiquadFilter());x.type=type;x.frequency.value=f;if(q!=null)x.Q.value=q;return x}
 function avzG(v){const g=avzNode(()=>AC.createGain());g.gain.value=v||0;return g}
 function avzPan(){try{if(AC.createStereoPanner)return avzNode(()=>AC.createStereoPanner())}catch(e){}return null}
@@ -77,7 +77,12 @@ function avzVoice(own){const B=AVZ.B,out=avzG(1),pan=own?null:avzPan();if(pan){o
   const hs=avzSrc(W,1.1),hsF=avzF('bandpass',3200,.8),hsG=avzG(0);hs.connect(hsF);hsF.connect(hsG);hsG.connect(out);
   const sc=avzSrc(W,1.5),scF=avzF('bandpass',950,1.1),scG=avzG(0);sc.connect(scF);scF.connect(scG);scG.connect(out);Object.assign(v,{itF,itG,wiF,wiG,hsF,hsG,scG,gear:0,shiftT:-9,lvx:0,brk:0})}
  return v}
-function avzInit(){if(AVZ.ready||!AC||!SND)return;const sr=AC.sampleRate;AVZ.B={petrol:avzBuf(avzEngBuf(sr,{cyl:4,seed:7})),diesel:avzBuf(avzEngBuf(sr,{cyl:4,diesel:1,seed:13})),bus:avzBuf(avzEngBuf(sr,{cyl:6,diesel:1,seed:17,cycles:6})),
+/* iPhone (30.12, owl «Нету звука машины»): після згортання чи першого дотику контекст звуку створюється заново (newAC, 06-landmarks), а звуки міста (SND) перебудовуються самі.
+   Голоси машин лишались прив'язаними до старого, закритого контексту — мотор, шини й сигнали мовчали до перезавантаження. Тепер голоси пам'ятають свій контекст і шину SND
+   і перебудовуються разом із ними (автотест car_sound: «новий контекст») */
+function avzReset(){try{if(AVZ.bus)AVZ.bus.disconnect()}catch(e){}for(const v of AVZ.vo.concat(AVZ.own?[AVZ.own]:[])){try{v.out.disconnect()}catch(e){}if(v.car)v.car._mv=0}
+ AVZ.vo=[];AVZ.own=null;AVZ.bus=null;AVZ.B=null;AVZ.ready=false;AVZ.ac=null;AVZ.snd=null;AVZ.resets=(AVZ.resets||0)+1}
+function avzInit(){if(AVZ.ready||!AC||!SND)return;const sr=AC.sampleRate;AVZ.ac=AC;AVZ.snd=SND;AVZ.B={petrol:avzBuf(avzEngBuf(sr,{cyl:4,seed:7})),diesel:avzBuf(avzEngBuf(sr,{cyl:4,diesel:1,seed:13})),bus:avzBuf(avzEngBuf(sr,{cyl:6,diesel:1,seed:17,cycles:6})),
   cob:avzBuf(avzCobBuf(sr,11)),start:avzBuf(avzStartBuf(sr,5)),dOpen:avzBuf(avzDoorBuf(sr,0,3)),dClose:avzBuf(avzDoorBuf(sr,1,4))};
  /* шина потоку з компресором — гучний сусід не «рве» звук, тихі не губляться */AVZ.bus=avzG(1);let cmp=null;try{cmp=avzNode(()=>AC.createDynamicsCompressor());cmp.threshold.value=-24;cmp.ratio.value=3;cmp.attack.value=.02;cmp.release.value=.25}catch(e){cmp=null}
  if(cmp){AVZ.bus.connect(cmp);cmp.connect(SND.M)}else AVZ.bus.connect(SND.M);
@@ -91,7 +96,7 @@ function avzListener(tp,dt){const L=AVZ.lis||(AVZ.lis={x:tp.x,z:tp.z,vx:0,vz:0})
 /* швидкість і прискорення машини потоку (згладжені): з переміщення за кадр, не з c.sp — так працює й на поворотах і після телепорту */
 function avzTrack(c,dt){const x=c.g.position.x,z=c.g.position.z;const T=c._mt||(c._mt={x,z,vx:0,vz:0,v:0,a:0,st:{g:1}});let jx=(x-T.x)/Math.max(dt,1e-3),jz=(z-T.z)/Math.max(dt,1e-3);if(jx*jx+jz*jz>40*40){jx=0;jz=0}
  const k=Math.min(1,dt*5);T.vx+=(jx-T.vx)*k;T.vz+=(jz-T.vz)*k;const v=Math.max(Math.abs(c.sp||0),0);const a=(v-T.v)/Math.max(dt,1e-3);T.a+=(Math.max(-8,Math.min(5,a))-T.a)*Math.min(1,dt*3);T.v=v;T.x=x;T.z=z;return T}
-function avzTick(dt,tp){if(!AC||!SND)return;if(!AVZ.ready)avzInit();if(!AVZ.ready)return;const t=AC.currentTime;AVZ.t+=dt;const inside=(typeof APT!=='undefined'&&APT.on)||(typeof MET!=='undefined'&&MET.on);
+function avzTick(dt,tp){if(!AC||!SND)return;if(AVZ.ready&&(AVZ.ac!==AC||AVZ.snd!==SND))avzReset();if(!AVZ.ready)avzInit();if(!AVZ.ready)return;const t=AC.currentTime;AVZ.t+=dt;const inside=(typeof APT!=='undefined'&&APT.on)||(typeof MET!=='undefined'&&MET.on);
  const L=avzListener(tp,dt);if(AVZ.hornCd>0)AVZ.hornCd-=dt;
  /* машина героя: сів — двері й стартер, вийшов — двері, мотор глухне */if(AVZ.prev!==inCar){const pv=AVZ.prev;if(pv&&!pv.taxi){pv._run=0;avzDoor(pv.g.position.x,pv.g.position.z,1,false)}
   if(inCar&&!inCar.taxi){avzDoor(0,0,1,true);const k=avzKind(inCar);if(k&&k!=='ev'&&inCar._run!==1)avzStart(inCar);else AVZ.own.on=t}AVZ.prev=inCar}
@@ -161,6 +166,9 @@ function avzParking(dt,L,inside){AVZ.pkT-=dt;if(AVZ.pkT>0)return;AVZ.pkT=25+avzR
 function avzChirp(x,z){const tp=inCar?inCar.g.position:P.position,d=Math.hypot(x-tp.x,z-tp.z),at=avzAtt(d);if(at<.03)return;const t=AC.currentTime;for(const s0 of[0,.16]){const h=avzHornNodes('petrol',t+s0),g=AC.createGain();g.gain.setValueAtTime(0,t+s0);g.gain.linearRampToValueAtTime(.035*at,t+s0+.008);g.gain.linearRampToValueAtTime(0,t+s0+.07);h.out.connect(g);g.connect(SND.M);for(const o of h.os)o.stop(t+s0+.09)}}
 /* для автотесту car_sound (predeploy): збудувати голоси, «посадити» в машину без фізики, прогнати потік */
 window.__avzT={init:()=>{try{if(window.__crashT)__crashT.init();avzInit()}catch(e){}return AVZ.ready},
+ /* новий контекст звуку, як на iPhone після згортання: голоси мають перебудуватись на новому контексті й звучати */
+ newctx:()=>{const a0=AC;newAC();if(typeof sndInit==='function')sndInit();let ok=0;try{avzTick(1/60,P.position);ok=1}catch(e){return{err:String(e)}}const v=AVZ.vo[0],o=AVZ.own;
+  return{newAC:AC!==a0,ready:AVZ.ready,resets:AVZ.resets||0,voCtx:!!(v&&v.out.context===AC),ownCtx:!!(o&&o.out.context===AC),busCtx:!!(AVZ.bus&&AVZ.bus.context===AC),ok}},
  drive:(o)=>{const old=inCar;const c=Object.assign({kind:'cruze',rpm:800,pin:0,vx:0,gear:1,L:4.6,g:{position:{x:P.position.x,z:P.position.z}}},o);inCar=c;if(AVZ.own&&!o.shift)AVZ.own.gear=c.gear;try{avzOwn(1/60,AC.currentTime,false)}finally{inCar=old}return AVZ.dbg.own},
  enter:(o)=>{const old=inCar,op=AVZ.prev;const c=Object.assign({kind:'cruze',rpm:800,pin:0,vx:0,gear:1,L:4.6,g:{position:{x:P.position.x,z:P.position.z}}},o);const s0=AVZ.dbg.starts,d0=AVZ.dbg.doors;AVZ.prev=null;inCar=c;try{avzTick(1/60,c.g.position)}finally{inCar=old;AVZ.prev=op;AVZ.own.starting=0}return{starts:AVZ.dbg.starts-s0,doors:AVZ.dbg.doors-d0}},
  traffic:(n,tp)=>{const m0=AVZ.made;let mx=0,sum=0;for(let k=0;k<n;k++){avzTick(1/30,tp||P.position);const on=AVZ.vo.filter(v=>v.car).length;mx=Math.max(mx,on);const s=AVZ.vo.reduce((a,v)=>a+(v.car&&v.lv?(v.lv.eng+v.lv.tire+v.lv.whine)*v.at:0),0)*(AVZ.mix||1);sum=Math.max(sum,s)}
