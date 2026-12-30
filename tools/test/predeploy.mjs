@@ -381,13 +381,15 @@ if (!checks.code_errors) {
     if (PART !== 'stream' && PART !== 'webgl1' && PART !== 'memtp') { L.push({ name: 'перевірки 1', mem: 6400, s: 1000, fn: c => checksPart(1, c) }); L.push({ name: 'перевірки 3 (метро, ноги героя)', mem: 6400, s: 900, fn: c => checksPart(3, c) }); L.push({ name: 'перевірки 2 (дірки в землі)', mem: 5400, s: 340, fn: c => checksPart(2, c) }); }
     if (PART !== 'checks' && PART !== 'webgl1' && PART !== 'memtp') { L.push({ name: 'потік + «Тормоза» ПК', mem: 5100, s: 880, fn: streamPart }); L.push({ name: '«Тормоза» телефон', mem: 3900, s: 500, fn: phonePart }); }
     if (PART === 'all' || PART === 'webgl1') L.push({ name: 'WebGL1 телефон', mem: 2300, s: 100, fn: webgl1Part });
-    if (PART === 'all' || PART === 'memtp') L.push({ name: 'пам\'ять при телепорті (телефон)', mem: 3500, s: 1500, fn: memTpPart });
+    /* пам'ять при телепорті — окремо, після всіх частин (нижче): 30.12 поруч із 2 іншими Chrome на 4 ядрах квадрати будувались у рази повільніше,
+       28 з 31 точок не довантажились за 60 с; добудова силоміць завищувала пік (1483 МБ). Сам Chrome — як на телефоні гравця */
     /* --job "назва@МБ=команда" або "назва@МБ@с=команда": МБ — пік пам'яті тесту (sohr.mjs з перезавантаженнями — до 7,2 ГБ), без @ — 2500; с — скільки йде (черговість), без — 890 */
     for (const [raw, cmd] of JOBLIST) { const m = raw.match(/^(.*?)@(\d+)(?:@(\d+))?$/), nm = m ? m[1] : raw; L.push({ name: nm, mem: m ? +m[2] : 2500, s: m && m[3] ? +m[3] : 890, fn: extJob(nm, cmd) }); }
     /* s — черговість: «перевірки 1» першою (найбільше видів перевірок — з --fail-fast найшвидше зупиняє на помилці, 7 хв), далі найдовші
        (метро 15 хв, sohr.mjs 14 хв, потік 15 хв), щоб наприкінці не лишалась одна довга частина: 29.12 sohr.mjs ішов останнім сам — прогін 57 хв */
     L.sort((a, b) => b.s - a.s);
     await pool(L);
+    if ((PART === 'all' || PART === 'memtp') && !stopAll) await part('пам\'ять при телепорті (телефон, окремо)', memTpPart);
     if (L.some(j => j.name.startsWith('перевірки')) && !ONLY && !stopAll) for (const k of stepsSeen) if (!stepsRan.has(k)) put('test_broken', { step: k, error: 'крок не виконався в жодній частині «перевірок»' });
     info.steps_part2 = CHECKS2; info.steps_part3 = CHECKS3;
     browserOk = !Object.values(info.parts).some(q => q.error); if (!browserOk) info.browser_error = Object.entries(info.parts).filter(([, q]) => q.error).map(([n, q]) => `Частина «${n}»: ${q.error}`).join('; ');
