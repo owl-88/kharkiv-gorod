@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru">
-<head><script>window.__BUILD="20261230082130";window.__CITY="city.json?v=b7a03347b1";window.__CITYN=3218289</script><link rel="preload" href="city.json?v=b7a03347b1" as="fetch" crossorigin="anonymous">
+<head><script>window.__BUILD="20261230144118";window.__CITY="city.json?v=b7a03347b1";window.__CITYN=3218289</script><link rel="preload" href="city.json?v=b7a03347b1" as="fetch" crossorigin="anonymous">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Харьков. Город</title>
@@ -1150,7 +1150,8 @@ const BOX=new THREE.BoxGeometry(1,1,1),CYL=new THREE.CylinderGeometry(1,1,1,12),
 function mesh(g,m,x,y,z,sx,sy,sz,par,noSh){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);if(!noSh){o.castShadow=true;o.receiveShadow=true}(par||scene).add(o);return o}
 function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 const rr=mulberry(1654);const rp=a=>a[Math.floor(rr()*a.length)];
-function canvasTex(w,h,draw,srgb){const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');draw(g,w,h);const t=new THREE.CanvasTexture(c);if(srgb!==false)t.encoding=THREE.sRGBEncoding;t.anisotropy=8;t.wrapS=t.wrapT=THREE.RepeatWrapping;return t}
+let CTONLY=false;/* перемальовування текстури фасаду (lazyTex): лише полотно, без нової текстури */
+function canvasTex(w,h,draw,srgb){const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');draw(g,w,h);if(CTONLY)return{image:c};const t=new THREE.CanvasTexture(c);if(srgb!==false)t.encoding=THREE.sRGBEncoding;t.anisotropy=8;t.wrapS=t.wrapT=THREE.RepeatWrapping;return t}
 /* рельєф із самої текстури: висота = яскравість, нормалі — Собель; лише повна графіка (на телефоні в LITE — як було) */
 const NRMC=new Map();function nrmOf(t,k){if(LITE||MOB||!t||!t.image||!t.image.getContext)return null;const im=t.image;let nc=NRMC.get(im);if(!nc){const w=im.width,h=im.height,src=im.getContext('2d').getImageData(0,0,w,h).data,H=new Float32Array(w*h);for(let i=0;i<w*h;i++)H[i]=(src[i*4]*.3+src[i*4+1]*.59+src[i*4+2]*.11)/255;
  nc=document.createElement('canvas');nc.width=w;nc.height=h;const g=nc.getContext('2d'),o=g.createImageData(w,h),d=o.data,at=(x,y)=>H[((y+h)%h)*w+((x+w)%w)];
@@ -1261,6 +1262,10 @@ function signX(text,x,y,z,ry,bg,fg,w,glow,off){w=w||8;const h0=signHash(text+'|'
 
 // ---------- текстуры фасадов (одна плитка = 16 м × 1 этаж) ----------
 const FMATS=[];const FC={};
+/* текстури фасадів, які можна прибрати з відеокарти й намалювати знову (30.12, тест mem_tp): кожен новий колір будинку — дві текстури фасаду, і після туру по карті
+   на відеокарті лишались усі (70 → 167 МБ на телефоні; з розширенням карти — ще більше). texSweep (05-stream) прибирає ті, що не потрібні жодному видимому обʼєкту;
+   коли такий фасад знову потрібен, полотно малюється заново (той самий seed — той самий вигляд) в момент вивантаження */
+const FTEX=[];function lazyTex(t,paint){let img=t.image;t.__paint=paint;Object.defineProperty(t,'image',{configurable:true,enumerable:true,get(){if(t.__lazy){t.__lazy=false;img=paint()}return img},set(v){img=v}});FTEX.push(t);return t}
 function hexA(h){return h}
 /* фактура штукатурки й бетону (сіра; кладеться множенням на колір стіни): великі плями, патьоки, зерно, раковини, волосяні тріщини.
    Скарга власника 21.12 («Что за пластиковые фасады?», «Фасады 11 были лучше»): 11.12 стіни мали фактуру бетону/штукатурки і глибину, потім стали однотонними.
@@ -1348,7 +1353,7 @@ const KULM={};function kulFascia(red){const k=red?'r':'g';if(KULM[k])return KULM
 function kulWall(){if(KULM.w)return KULM.w;const t=canvasTex(256,128,(g,w,h)=>{g.fillStyle='#8c959d';g.fillRect(0,0,w,h);for(let b=0;b<2;b++){const x=b*128+10;const gl=g.createLinearGradient(0,0,0,h);gl.addColorStop(0,'#6f8496');gl.addColorStop(.5,'#2f3d49');gl.addColorStop(1,'#1d262e');g.fillStyle=gl;g.fillRect(x,10,108,h-14);g.fillStyle='rgba(255,220,160,.18)';g.fillRect(x,60,108,h-64);g.fillStyle='#c9d0d6';g.fillRect(x+52,10,4,h-14);g.fillRect(x,58,108,3)}});t.repeat.set(1/6.4,1/4.2);
  const e=canvasTex(256,128,(g,w,h)=>{g.fillStyle='#000';g.fillRect(0,0,w,h);g.fillStyle='#ffd9a0';for(let b=0;b<2;b++)g.fillRect(b*128+10,10,108,h-14)});e.repeat.set(1/6.4,1/4.2);
  const m=new THREE.MeshLambertMaterial({map:t,emissive:0xffffff,emissiveMap:e,emissiveIntensity:0});FMATS.push(m);return KULM.w=m}
-function facadeMat(style,base,ground,osb){if(style==='church')return churchMat(base,ground,base==='#9a4430');if(style==='gosprom'&&!ground)return gospromMat();if(style==='stalinP'){if(!ground)return photoMat('kar',KAR_IMG,256,226,10.8,8,KAR_WINS,base);style='stalin'}if(style==='classic'&&!ground&&!osb)return photoMat('sum',SUM_IMG,256,280,4.6,4.2,SUM_WINS,base,.3);/* фото-фасади як 11.12 (еталон owl 22.12) */const k=style+base+(ground||'u')+(osb?'o':'');if(FC[k])return FC[k];const t=floorTex(style,base,ground,false,osb),e=floorTex(style,base,ground,true,osb);const sy=ground?4.2:3.3;t.repeat.set(1/16,1/sy);e.repeat.set(1/16,1/sy);
+function facadeMat(style,base,ground,osb){if(style==='church')return churchMat(base,ground,base==='#9a4430');if(style==='gosprom'&&!ground)return gospromMat();if(style==='stalinP'){if(!ground)return photoMat('kar',KAR_IMG,256,226,10.8,8,KAR_WINS,base);style='stalin'}if(style==='classic'&&!ground&&!osb)return photoMat('sum',SUM_IMG,256,280,4.6,4.2,SUM_WINS,base,.3);/* фото-фасади як 11.12 (еталон owl 22.12) */const k=style+base+(ground||'u')+(osb?'o':'');if(FC[k])return FC[k];const t=floorTex(style,base,ground,false,osb),e=floorTex(style,base,ground,true,osb);{const rp=lit=>()=>{CTONLY=true;try{return floorTex(style,base,ground,lit,osb).image}finally{CTONLY=false}};lazyTex(t,rp(false));lazyTex(e,rp(true))}const sy=ground?4.2:3.3;t.repeat.set(1/16,1/sy);e.repeat.set(1/16,1/sy);
  const m=RMat({map:t,emissive:0xffffff,emissiveMap:e,emissiveIntensity:0},3.2,5,0x0c0c0c);FMATS.push(m);return FC[k]=m}/* фасади з рельєфом: вікна втоплені, карнизи й лиштви виступають */
 const roofM=mat(WINTER?0xedf1f5:0x6f757b);
 let UVW=null;/* стіна з сіткою вікон, що зараз будується (extrude0 → uvwSide у 03w-okna.js: цілі вікна на кожній ділянці стіни) */
@@ -4806,13 +4811,23 @@ function supKeep(hidL,dyn,keepL){const H=new Set(hidL),hid=[],keep=[],B=new THRE
 function smallFix(){if(!window.SMALLC)return;const L=[],cell=new Map();for(const c of SMALLC.G.values())for(const o of c.o){L.push(o);cell.set(o,c)}const un=supKeep(L,SMALLC.dyn);
     for(const o of un){const c=cell.get(o),i=c.o.indexOf(o);if(i>=0)c.o.splice(i,1)}window.__smallKeep=un.size}
 /*@@MOD:05-stream@@*/
+/* стиснення вершин (30.12, owl «перезагрузилась игры, когда телепорт дал на бекетова», «почему все время возвращается»): нормалі й кольори статичних геометрій — байтами замість float
+   (позиція+нормаль+колір 36 → 20 Б на вершину, у JS і на відеокарті). Лише для геометрій, чиї масиви й так звільняються після вивантаження (їх уже ніхто не читає), і лише до першого вивантаження
+   (у вивантаженої — слухач dispose від рендера, інакше старий буфер лишився б на відеокарті). Чотири компоненти: Metal на iPhone вимагає крок вершини кратний 4 Б, інакше ANGLE робить ще одну копію. Автотест mem_tp */
+function geoPack(g){if(!g||g.userData.pk||g._listeners&&g._listeners.dispose&&g._listeners.dispose.length||g.morphAttributes&&Object.keys(g.morphAttributes).length)return 0;g.userData.pk=1;let sv=0;
+ const n=g.attributes.normal;if(n&&!n.isInterleavedBufferAttribute&&n.itemSize===3&&n.array instanceof Float32Array&&n.count){const a=n.array,c=n.count,b=new Int8Array(c*4);for(let i=0,j=0,k=0;i<c;i++,j+=3,k+=4){b[k]=Math.round(Math.max(-1,Math.min(1,a[j]))*127);b[k+1]=Math.round(Math.max(-1,Math.min(1,a[j+1]))*127);b[k+2]=Math.round(Math.max(-1,Math.min(1,a[j+2]))*127)}
+  g.setAttribute('normal',new THREE.BufferAttribute(b,4,true));sv+=a.byteLength-b.byteLength}
+ const cl=g.attributes.color;if(cl&&!cl.isInterleavedBufferAttribute&&cl.itemSize===3&&cl.array instanceof Float32Array&&cl.count){const a=cl.array;let ok=true;for(let i=0;i<a.length;i++){const v=a[i];if(!(v>=-.002&&v<=1.002)){ok=false;break}}/* яскравіші за 1 (підсвічені) — лишаються float */
+  if(ok){const c=cl.count,b=new Uint8Array(c*4);for(let i=0,j=0,k=0;i<c;i++,j+=3,k+=4){b[k]=Math.round(Math.max(0,Math.min(1,a[j]))*255);b[k+1]=Math.round(Math.max(0,Math.min(1,a[j+1]))*255);b[k+2]=Math.round(Math.max(0,Math.min(1,a[j+2]))*255);b[k+3]=255}g.setAttribute('color',new THREE.BufferAttribute(b,4,true));sv+=a.byteLength-b.byteLength}}
+ return sv}
+window.__pack={n:0,mb:0};
 /* force — автотест free_late (26.12): звільнити пам'ять і в тестовому прогоні ?nofree */
 function freeStatic(force){if(!force&&/[?&]nofree/.test(location.search))return;const dyn=new Set(),dg=new Set(),dt=new Set();const mark=o=>o&&o.traverse(q=>{dyn.add(q);if(q.geometry)dg.add(q.geometry);const ms=Array.isArray(q.material)?q.material:[q.material];for(const m of ms)if(m)for(const k of['map','normalMap','emissiveMap','alphaMap'])if(m[k])dt.add(m[k])});
  for(const c of CARS)mark(c.g);for(const p of PEDS)mark(p.g);mark(P);mark(sky);mark(snow);if(typeof KL!=='undefined'&&KL.flag)mark(KL.flag.fl);/* прапор флагштока хвилюється — вершини потрібні (06k) */for(const c of(window.COPS||[]))mark(c.g);
  scene.traverse(q=>{const ms=Array.isArray(q.material)?q.material:[q.material];if(q.geometry&&(!q.isMesh||ms.some(m=>m&&m.wireframe)))dg.add(q.geometry)});/* каркасні й лінійні об'єкти читають масиви під час рендеру */
  {/* біля входів у метро (до 14 м) масиви вершин лишаються: камера перевіряє по них точним променем (08-ui-hero camMeshHit), коли голова героя всередині коробки навісу чи павільйону */const mp=D.pts.filter(p=>p.t==='metro'),sp=new THREE.Sphere();scene.updateMatrixWorld(true);scene.traverse(q=>{if(!q.isMesh||q.isInstancedMesh||!q.geometry||!q.geometry.attributes.position)return;const g=q.geometry;if(!g.boundingSphere)g.computeBoundingSphere();sp.copy(g.boundingSphere).applyMatrix4(q.matrixWorld);if(sp.radius<=25&&mp.some(p=>Math.hypot(sp.center.x-p.x,sp.center.z-p.z)<sp.radius+14))dg.add(g)})}
  const drop=function(){this.array=null};const seenG=new Set(),seenT=new Set();let nG=0,nT=0;
- scene.traverse(o=>{if(!o.isMesh||dyn.has(o))return;const g=o.geometry;if(g&&!dg.has(g)&&!seenG.has(g)&&!o.isSkinnedMesh){seenG.add(g);if(!g.boundingSphere)g.computeBoundingSphere();if(!g.boundingBox)g.computeBoundingBox();for(const k in g.attributes){const at=g.attributes[k];if(at.isInterleavedBufferAttribute)continue;at.onUpload(drop)}if(g.index)g.index.onUpload(drop);nG++}
+ scene.traverse(o=>{if(!o.isMesh||dyn.has(o))return;const g=o.geometry;if(g&&!dg.has(g)&&!seenG.has(g)&&!o.isSkinnedMesh){seenG.add(g);if(!/[?&]nopack/.test(location.search)){const v=geoPack(g);if(v){__pack.n++;__pack.mb+=v/1048576}}if(!g.boundingSphere)g.computeBoundingSphere();if(!g.boundingBox)g.computeBoundingBox();for(const k in g.attributes){const at=g.attributes[k];if(at.isInterleavedBufferAttribute)continue;at.onUpload(drop)}if(g.index)g.index.onUpload(drop);nG++}
   const ms=Array.isArray(o.material)?o.material:[o.material];for(const m of ms)if(m)for(const k of['map','normalMap','emissiveMap','alphaMap']){const t=m[k];if(!t||dt.has(t)||seenT.has(t)||!t.isCanvasTexture)continue;seenT.add(t);t.onUpdate=function(){const im=this.image;if(im&&im.width)this.image={width:im.width,height:im.height}};nT++}});
  /* один кадр без відсікання — усе статичне вивантажується на GPU, і копії в JS звільняються одразу, а не під час гри */if(MOB||LITE){/* телефон: вивантаження на GPU порціями по 2000 об'єктів за кадр — без пікового стрибка пам'яті */const L2=[];scene.traverse(o=>{if(o.isMesh&&o.frustumCulled&&o.visible)L2.push(o)});window.__UPQ=L2}
  if(!MOB&&!LITE)try{const fc=[];scene.traverse(o=>{if(o.isMesh&&o.frustumCulled&&o.visible){fc.push(o);o.frustumCulled=false}});R.render(scene,cam);for(const o of fc)o.frustumCulled=true}catch(e){console.warn(e)}/* на телефоні без пікового кадру — копії звільняються поступово, коли об'єкти потрапляють у кадр */
@@ -4824,7 +4839,7 @@ const FREEK={on:false,dg:null,dt:null};
 function freeTile(objs,g0){if(!FREEK.on||!objs)return 0;const drop=function(){this.array=null},mp=D.pts.filter(p=>p.t==='metro'),sp=new THREE.Sphere();let n=0;
  for(const r of objs)r.traverse(o=>{if(!o.isMesh||o.isSkinnedMesh)return;const g=o.geometry,ms=Array.isArray(o.material)?o.material:[o.material];
   if(g&&g.id>g0&&g.attributes.position&&!FREEK.dg.has(g)&&!g.userData.frk&&!ms.some(m=>m&&m.wireframe)){if(!g.boundingSphere)g.computeBoundingSphere();if(!g.boundingBox)g.computeBoundingBox();o.updateMatrixWorld(true);sp.copy(g.boundingSphere).applyMatrix4(o.matrixWorld);
-   if(!(sp.radius<=25&&mp.some(p=>Math.hypot(sp.center.x-p.x,sp.center.z-p.z)<sp.radius+14))){g.userData.frk=1;for(const k in g.attributes){const at=g.attributes[k];if(!at.isInterleavedBufferAttribute)at.onUpload(drop)}if(g.index)g.index.onUpload(drop);n++}}
+   if(!(sp.radius<=25&&mp.some(p=>Math.hypot(sp.center.x-p.x,sp.center.z-p.z)<sp.radius+14))){g.userData.frk=1;if(!/[?&]nopack/.test(location.search)){const v=geoPack(g);if(v){__pack.n++;__pack.mb+=v/1048576}}for(const k in g.attributes){const at=g.attributes[k];if(!at.isInterleavedBufferAttribute)at.onUpload(drop)}if(g.index)g.index.onUpload(drop);n++}}
   for(const m of ms)if(m)for(const k of['map','normalMap','emissiveMap','alphaMap']){const t=m[k];if(!t||!t.isCanvasTexture||t.onUpdate||FREEK.dt.has(t))continue;t.onUpdate=function(){const im=this.image;if(im&&im.width)this.image={width:im.width,height:im.height}}}});
  return n}
 /* об'ємні деталі звичайних класичних будинків (замість пласких коробок): двоступінчастий карниз, міжповерховий поясок над першим поверхом, цоколь; одна спільна геометрія з вершинними кольорами */
@@ -4910,7 +4925,12 @@ const TL_BUD=+(new URLSearchParams(location.search).get("tlbud"))||(MOB||LITE?6:
 const TLS={n:0,ms:[],sl:[],one:[]};window.__tiles={TLQ,TLS,tick:f=>tileTick(f),bud:()=>TL_BUD,R:()=>TL_R,cur:()=>TLB};
 /* квадрат видно до TL_R (330/600 м), а дрібне SMALLS ховається вже за 200/280 м: якщо дах, навіс чи ярус квадрата стоїть на дрібних колонах — ці колони більше не ховаються (інакше навіс висить у повітрі). Автотест float_far, потоковий режим */
 function tileSup(t){if(typeof SMALLS==='undefined'||!SMALLS.length)return;const x0=t.cx-TILE*.5-20,x1=t.cx+TILE*.5+20,z0=t.cz-TILE*.5-20,z1=t.cz+TILE*.5+20;const L=SMALLS.filter(o=>{const c=o.userData.c;return c&&c.x>x0&&c.x<x1&&c.z>z0&&c.z<z1});if(!L.length)return;const un=supKeep(L,null,t.objs);if(!un.size)return;for(let i=SMALLS.length-1;i>=0;i--)if(un.has(SMALLS[i])){SMALLS[i].visible=true;delete SMALLS[i].userData.c;SMALLS.splice(i,1)}}
-function tileDrop(t){if(!t.objs)return;for(const o of t.objs){scene.remove(o);o.traverse(q=>{if(q.geometry&&q.geometry!==BOX)q.geometry.dispose()})}t.objs=null;t.fine=null;if(t.lm)t.lm.visible=true}
+/* прибрати з відеокарти текстури фасадів, не потрібні жодному видимому обʼєкту (телефон, після звільнення пам'яті; раз на секунду після прибраного квадрата) — FTEX/lazyTex у 00-core. Автотест mem_tp */
+let TSW=null;function texSweepSoon(){if(!(MOB||LITE)||!FREEK.on||TSW)return;TSW=setTimeout(()=>{TSW=null;texSweep()},1000)}
+function texSweep(){const used=new Set(),walk=o=>{if(!o.visible)return;const ms=o.material?Array.isArray(o.material)?o.material:[o.material]:null;if(ms)for(const m of ms)if(m){if(m.map)used.add(m.map);if(m.emissiveMap)used.add(m.emissiveMap)}for(const c of o.children)walk(c)};walk(scene);
+ let n=0;for(const t of FTEX){if(t.__lazy||used.has(t))continue;const pr=R.properties.get(t);if(!pr||!pr.__webglTexture)continue;const im=t.image;if(!im||im.getContext)continue;/* полотно ще є (не звільнене) — не чіпаємо */t.__lazy=true;t.dispose();n++}
+ window.__tsw=(window.__tsw||0)+n;return n}window.__texSweep=texSweep;
+function tileDrop(t){if(!t.objs)return;for(const o of t.objs){scene.remove(o);o.traverse(q=>{if(q.geometry&&q.geometry!==BOX)q.geometry.dispose()})}t.objs=null;t.fine=null;if(t.lm)t.lm.visible=true;texSweepSoon()}
 /* дальній план: прості обʼєми типових будинків квартала, поки квартал не завантажено детально — далекі будинки видно, памʼяті мало */
 const LODMAT=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
 function tileLod(x,z,p,y,m0,h,c){const k=Math.floor(x/TILE)+','+Math.floor(z/TILE);let t=TLQ.get(k);if(!t){t={k,cx:(Math.floor(x/TILE)+.5)*TILE,cz:(Math.floor(z/TILE)+.5)*TILE,fns:[],objs:null};TLQ.set(k,t)}(t.ld||(t.ld=[])).push([p,(y||0)+(m0||0),(y||0)+h,c])}
@@ -6945,7 +6965,16 @@ const EGG={list:[],done:false};function eggsInit(){if(EGG.done)return;EGG.done=t
  тож коли герой уперше підходить ближче 90 м (геометрія кварталу вже є), промінь згори вниз шукає місце, де над землею нічого немає; інакше — кільцями до 20 м від місця.
  Висота — від поверхні під жетоном (площа, сходи), а не від рельєфу. Автотест predeploy egg_clear */
 const EGGRC=new THREE.Raycaster();
-function eggTop(x,z,y0,skip){EGGRC.set(new THREE.Vector3(x,y0+14,z),new THREE.Vector3(0,-1,0));EGGRC.far=16;EGGRC.camera=cam;/* без камери Sprite.raycast падає (дим аварії, підписи) — спуск у метро 29.12 */for(const h of EGGRC.intersectObjects(scene.children,true)){let o=h.object,sk=false;while(o){if(skip.has(o)){sk=true;break}o=o.parent}if(sk||!h.object.isMesh||!h.object.visible)continue;if(h.object.material&&h.object.material.transparent&&h.object.material.opacity<.3)continue;return h.point.y}return y0}
+/* на телефоні копії вершин після вивантаження на відеокарту звільнені (freeStatic, freeTile): промінь Raycaster по такому мешу падав
+   («Cannot read properties of null», 30.12, тест mem_tp — телепорт по карті), і кадр обривався. Тепер: меш з вершинами — точним променем, звільнений — по верху
+   його коробки (над жетоном щось є — місце шукається далі). Автотест egg_clear (точно) і mem_tp (без помилок на звільненій геометрії) */
+const EGGB=new THREE.Box3();
+function eggTop(x,z,y0,skip){EGGRC.set(new THREE.Vector3(x,y0+14,z),new THREE.Vector3(0,-1,0));EGGRC.far=16;EGGRC.camera=cam;/* без камери Sprite.raycast падає (дим аварії, підписи) — спуск у метро 29.12 */let best=-1e9;
+ const walk=o=>{if(!o.visible||skip.has(o))return;if(o.isMesh&&!o.isInstancedMesh&&o.geometry&&o.geometry.attributes.position&&!(o.material&&o.material.transparent&&o.material.opacity<.3)){const g=o.geometry;if(!g.boundingBox)g.computeBoundingBox();EGGB.copy(g.boundingBox).applyMatrix4(o.matrixWorld);
+   if(x>=EGGB.min.x&&x<=EGGB.max.x&&z>=EGGB.min.z&&z<=EGGB.max.z&&EGGB.min.y<=y0+14&&EGGB.max.y>=y0-2){if(g.attributes.position.array&&(!g.index||g.index.array)){const h=EGGRC.intersectObject(o,false)[0];if(h&&h.point.y>best)best=h.point.y}else if(EGGB.max.y>best)best=Math.min(EGGB.max.y,y0+14)}}
+  else if(o.isInstancedMesh&&o.geometry&&o.geometry.attributes.position&&o.geometry.attributes.position.array){for(const h of EGGRC.intersectObject(o,false))if(h.point.y>best)best=h.point.y}
+  for(const c of o.children)walk(c)};
+ for(const c of scene.children)walk(c);return best>-1e9?best:y0}
 function eggFix(e){e.fx=1;const skip=new Set([P,sky,snow]);for(const p of PEDS)skip.add(p.g);for(const c of CARS)skip.add(c.g);for(const q of EGG.list)if(q.m)skip.add(q.m);
  for(let r=0;r<=20;r+=2)for(let a=0;a<(r?12:1);a++){const x=e.x+Math.sin(a/12*6.283)*r,z=e.z+Math.cos(a/12*6.283)*r,y0=TH(x,z);if(r&&(blocked(x,z,.8)||(typeof roadDist==='function'&&roadDist(x,z)<1.5)))continue;
   const t=eggTop(x,z,y0,skip);if(t>y0+.35)continue;/* і навкруг на 0,7 м нічого вище за 1,6 м (колони, стовпи) */let ok=true;for(let k=0;k<6&&ok;k++){const qx=x+Math.sin(k)*.7,qz=z+Math.cos(k)*.7;if(eggTop(qx,qz,TH(qx,qz),skip)>t+.6)ok=false}if(!ok)continue;
@@ -6964,7 +6993,7 @@ function placeOn(c,soft){const w=ROADG.list[c.w],a=w.p[c.i],b=w.p[c.i+c.d];if(!a
 /* куди можна з вузла: без розвороту тією ж дорогою; розворот на перехресті (кут > 135°: на зустрічну половину проспекту, на дублікат дороги) — лише коли іншого шляху нема.
    Власник 21.12 (відео): Тесла розверталась посеред перехрестя й їхала боком через смуги. Автотест tools/test/car-uturn.cjs */
 function carTurn(c,pk){const G=ROADG,w=G.list[c.w],ni=c.i+c.d,a=w.p[c.i],b=w.p[ni],q=G.list[pk[0]].p[pk[1]+pk[2]];if(!a||!b||!q)return 0;const ux=b[0]-a[0],uz=b[1]-a[1],vx=q[0]-b[0],vz=q[1]-b[1];return Math.atan2(ux*vz-uz*vx,ux*vx+uz*vz)}
-function carOpts(c,opts,ni){const G=ROADG;let fw=opts.filter(([wi,i,d])=>!(wi===c.w&&d===-c.d&&i===ni));if(c.route){const fr=fw.filter(([wi])=>c.route.w.includes(G.list[wi].id));if(fr.length)fw=fr}
+function carOpts(c,opts,ni){const G=ROADG;let fw=opts.filter(([wi,i,d])=>!(wi===c.w&&d===-c.d&&i===ni));if(c.route){const fr=fw.filter(([wi])=>c.route.w.includes(G.list[wi].id));if(fr.length)fw=fr;else{/* кінець маршруту в межах карти (30.12): далі по маршруту дороги немає — тролейбус розвертається на своїй дорозі (як на кінцевій), а не звертає на вулицю без контактної мережі. Автотест transport «поза своїм маршрутом» і troll_route_ends */const bk=opts.filter(([wi,i,d])=>wi===c.w&&d===-c.d&&i===ni);if(bk.length)return bk}}
  const ok=fw.filter(pk=>Math.abs(carTurn(c,pk))<2.36);return ok.length?ok:fw}
 /* план наступного відрізка й бік повороту: -1 ліво, 1 право, 0 прямо */
 function planNext(c){const G=ROADG,w=G.list[c.w];const ni=c.i+c.d;const id=w.r[ni];const opts=[];for(const[wi,i]of G.node.get(id)||[]){const ww=G.list[wi];if(i<ww.p.length-1)opts.push([wi,i,1]);if(i>0&&!ww.o)opts.push([wi,i,-1])}
@@ -8662,7 +8691,7 @@ const avzR=()=>AVZ.rng();
 function avzKind(c){const k=c.kind;if(k==='tram'||k==='troll')return null;if(typeof EVK==='function'&&EVK(k))return'ev';if(k==='bus'||k==='bus12')return'bus';if(k==='sprinter')return'diesel';return'petrol'}
 function avzNode(f){AVZ.made++;return f()}
 function avzBuf(x){const b=AC.createBuffer(1,x.length,AC.sampleRate);b.getChannelData(0).set(x);return b}
-function avzSrc(buf,off){const s=avzNode(()=>AC.createBufferSource());s.buffer=buf;s.loop=true;s.start(0,off||0);return s}
+function avzSrc(buf,off){const s=avzNode(()=>AC.createBufferSource());s.buffer=buf;s.loop=true;/* зсув усередині петлі: Safari не завжди загортає зсув, довший за буфер */s.start(0,(off||0)%Math.max(.01,buf.duration));return s}
 function avzF(type,f,q){const x=avzNode(()=>AC.createBiquadFilter());x.type=type;x.frequency.value=f;if(q!=null)x.Q.value=q;return x}
 function avzG(v){const g=avzNode(()=>AC.createGain());g.gain.value=v||0;return g}
 function avzPan(){try{if(AC.createStereoPanner)return avzNode(()=>AC.createStereoPanner())}catch(e){}return null}
@@ -8679,7 +8708,12 @@ function avzVoice(own){const B=AVZ.B,out=avzG(1),pan=own?null:avzPan();if(pan){o
   const hs=avzSrc(W,1.1),hsF=avzF('bandpass',3200,.8),hsG=avzG(0);hs.connect(hsF);hsF.connect(hsG);hsG.connect(out);
   const sc=avzSrc(W,1.5),scF=avzF('bandpass',950,1.1),scG=avzG(0);sc.connect(scF);scF.connect(scG);scG.connect(out);Object.assign(v,{itF,itG,wiF,wiG,hsF,hsG,scG,gear:0,shiftT:-9,lvx:0,brk:0})}
  return v}
-function avzInit(){if(AVZ.ready||!AC||!SND)return;const sr=AC.sampleRate;AVZ.B={petrol:avzBuf(avzEngBuf(sr,{cyl:4,seed:7})),diesel:avzBuf(avzEngBuf(sr,{cyl:4,diesel:1,seed:13})),bus:avzBuf(avzEngBuf(sr,{cyl:6,diesel:1,seed:17,cycles:6})),
+/* iPhone (30.12, owl «Нету звука машины»): після згортання чи першого дотику контекст звуку створюється заново (newAC, 06-landmarks), а звуки міста (SND) перебудовуються самі.
+   Голоси машин лишались прив'язаними до старого, закритого контексту — мотор, шини й сигнали мовчали до перезавантаження. Тепер голоси пам'ятають свій контекст і шину SND
+   і перебудовуються разом із ними (автотест car_sound: «новий контекст») */
+function avzReset(){try{if(AVZ.bus)AVZ.bus.disconnect()}catch(e){}for(const v of AVZ.vo.concat(AVZ.own?[AVZ.own]:[])){try{v.out.disconnect()}catch(e){}if(v.car)v.car._mv=0}
+ AVZ.vo=[];AVZ.own=null;AVZ.bus=null;AVZ.B=null;AVZ.ready=false;AVZ.ac=null;AVZ.snd=null;AVZ.resets=(AVZ.resets||0)+1}
+function avzInit(){if(AVZ.ready||!AC||!SND)return;const sr=AC.sampleRate;AVZ.ac=AC;AVZ.snd=SND;AVZ.B={petrol:avzBuf(avzEngBuf(sr,{cyl:4,seed:7})),diesel:avzBuf(avzEngBuf(sr,{cyl:4,diesel:1,seed:13})),bus:avzBuf(avzEngBuf(sr,{cyl:6,diesel:1,seed:17,cycles:6})),
   cob:avzBuf(avzCobBuf(sr,11)),start:avzBuf(avzStartBuf(sr,5)),dOpen:avzBuf(avzDoorBuf(sr,0,3)),dClose:avzBuf(avzDoorBuf(sr,1,4))};
  /* шина потоку з компресором — гучний сусід не «рве» звук, тихі не губляться */AVZ.bus=avzG(1);let cmp=null;try{cmp=avzNode(()=>AC.createDynamicsCompressor());cmp.threshold.value=-24;cmp.ratio.value=3;cmp.attack.value=.02;cmp.release.value=.25}catch(e){cmp=null}
  if(cmp){AVZ.bus.connect(cmp);cmp.connect(SND.M)}else AVZ.bus.connect(SND.M);
@@ -8693,7 +8727,7 @@ function avzListener(tp,dt){const L=AVZ.lis||(AVZ.lis={x:tp.x,z:tp.z,vx:0,vz:0})
 /* швидкість і прискорення машини потоку (згладжені): з переміщення за кадр, не з c.sp — так працює й на поворотах і після телепорту */
 function avzTrack(c,dt){const x=c.g.position.x,z=c.g.position.z;const T=c._mt||(c._mt={x,z,vx:0,vz:0,v:0,a:0,st:{g:1}});let jx=(x-T.x)/Math.max(dt,1e-3),jz=(z-T.z)/Math.max(dt,1e-3);if(jx*jx+jz*jz>40*40){jx=0;jz=0}
  const k=Math.min(1,dt*5);T.vx+=(jx-T.vx)*k;T.vz+=(jz-T.vz)*k;const v=Math.max(Math.abs(c.sp||0),0);const a=(v-T.v)/Math.max(dt,1e-3);T.a+=(Math.max(-8,Math.min(5,a))-T.a)*Math.min(1,dt*3);T.v=v;T.x=x;T.z=z;return T}
-function avzTick(dt,tp){if(!AC||!SND)return;if(!AVZ.ready)avzInit();if(!AVZ.ready)return;const t=AC.currentTime;AVZ.t+=dt;const inside=(typeof APT!=='undefined'&&APT.on)||(typeof MET!=='undefined'&&MET.on);
+function avzTick(dt,tp){if(!AC||!SND)return;if(AVZ.ready&&(AVZ.ac!==AC||AVZ.snd!==SND))avzReset();if(!AVZ.ready)avzInit();if(!AVZ.ready)return;const t=AC.currentTime;AVZ.t+=dt;const inside=(typeof APT!=='undefined'&&APT.on)||(typeof MET!=='undefined'&&MET.on);
  const L=avzListener(tp,dt);if(AVZ.hornCd>0)AVZ.hornCd-=dt;
  /* машина героя: сів — двері й стартер, вийшов — двері, мотор глухне */if(AVZ.prev!==inCar){const pv=AVZ.prev;if(pv&&!pv.taxi){pv._run=0;avzDoor(pv.g.position.x,pv.g.position.z,1,false)}
   if(inCar&&!inCar.taxi){avzDoor(0,0,1,true);const k=avzKind(inCar);if(k&&k!=='ev'&&inCar._run!==1)avzStart(inCar);else AVZ.own.on=t}AVZ.prev=inCar}
@@ -8763,6 +8797,9 @@ function avzParking(dt,L,inside){AVZ.pkT-=dt;if(AVZ.pkT>0)return;AVZ.pkT=25+avzR
 function avzChirp(x,z){const tp=inCar?inCar.g.position:P.position,d=Math.hypot(x-tp.x,z-tp.z),at=avzAtt(d);if(at<.03)return;const t=AC.currentTime;for(const s0 of[0,.16]){const h=avzHornNodes('petrol',t+s0),g=AC.createGain();g.gain.setValueAtTime(0,t+s0);g.gain.linearRampToValueAtTime(.035*at,t+s0+.008);g.gain.linearRampToValueAtTime(0,t+s0+.07);h.out.connect(g);g.connect(SND.M);for(const o of h.os)o.stop(t+s0+.09)}}
 /* для автотесту car_sound (predeploy): збудувати голоси, «посадити» в машину без фізики, прогнати потік */
 window.__avzT={init:()=>{try{if(window.__crashT)__crashT.init();avzInit()}catch(e){}return AVZ.ready},
+ /* новий контекст звуку, як на iPhone після згортання: голоси мають перебудуватись на новому контексті й звучати */
+ newctx:()=>{const a0=AC;newAC();if(typeof sndInit==='function')sndInit();let ok=0;try{avzTick(1/60,P.position);ok=1}catch(e){return{err:String(e)}}const v=AVZ.vo[0],o=AVZ.own;
+  return{newAC:AC!==a0,ready:AVZ.ready,resets:AVZ.resets||0,voCtx:!!(v&&v.out.context===AC),ownCtx:!!(o&&o.out.context===AC),busCtx:!!(AVZ.bus&&AVZ.bus.context===AC),ok}},
  drive:(o)=>{const old=inCar;const c=Object.assign({kind:'cruze',rpm:800,pin:0,vx:0,gear:1,L:4.6,g:{position:{x:P.position.x,z:P.position.z}}},o);inCar=c;if(AVZ.own&&!o.shift)AVZ.own.gear=c.gear;try{avzOwn(1/60,AC.currentTime,false)}finally{inCar=old}return AVZ.dbg.own},
  enter:(o)=>{const old=inCar,op=AVZ.prev;const c=Object.assign({kind:'cruze',rpm:800,pin:0,vx:0,gear:1,L:4.6,g:{position:{x:P.position.x,z:P.position.z}}},o);const s0=AVZ.dbg.starts,d0=AVZ.dbg.doors;AVZ.prev=null;inCar=c;try{avzTick(1/60,c.g.position)}finally{inCar=old;AVZ.prev=op;AVZ.own.starting=0}return{starts:AVZ.dbg.starts-s0,doors:AVZ.dbg.doors-d0}},
  traffic:(n,tp)=>{const m0=AVZ.made;let mx=0,sum=0;for(let k=0;k<n;k++){avzTick(1/30,tp||P.position);const on=AVZ.vo.filter(v=>v.car).length;mx=Math.max(mx,on);const s=AVZ.vo.reduce((a,v)=>a+(v.car&&v.lv?(v.lv.eng+v.lv.tire+v.lv.whine)*v.at:0),0)*(AVZ.mix||1);sum=Math.max(sum,s)}
@@ -9607,7 +9644,7 @@ function bagMusic(on){if(on&&!bagHas('Наушники')&&!(S.bag&&S.bag.hand===
  const nb=AC.createBuffer(1,AC.sampleRate*.2,AC.sampleRate),na=nb.getChannelData(0);for(let i=0;i<na.length;i++)na[i]=Math.random()*2-1;
  BAG.music={g,lp,nb,t:AC.currentTime+.1,step:0,song:Math.floor(Math.random()*3)};if(SND)SND.M.gain.setTargetAtTime((sndOn()?SET.vol:0)*.35,AC.currentTime,.4);sub('Наушники: своя музыка, город тише.');gain('music','Харьков под свою музыку')}
 const BAG_SONG=[[[57,60,64],[53,57,60],[48,52,55],[55,59,62]],[[50,53,57],[55,58,62],[48,52,55],[53,57,60]],[[52,55,59],[48,52,55],[55,59,62],[50,54,57]]];
-function bagMusicTick(){const m=BAG.music;if(!m||!AC)return;if(AC.state!=='running')return;const bt=60/84/2;/* восьмые, 84 удара в минуту */const hz=n=>440*Math.pow(2,(n-69)/12);
+function bagMusicTick(){const m=BAG.music;if(!m||!AC)return;/* контекст звуку створено заново (iPhone після згортання) — музика навушників перебудовується на новому */if(m.g.context!==AC){BAG.music=null;bagMusic(true);return}if(AC.state!=='running')return;const bt=60/84/2;/* восьмые, 84 удара в минуту */const hz=n=>440*Math.pow(2,(n-69)/12);
  while(m.t<AC.currentTime+.35){const s=m.step,t=m.t,bar=Math.floor(s/16)%4,ch=BAG_SONG[m.song][bar],pos=s%16;
   const tone=(f,dur,vol,type,dest)=>{const o=AC.createOscillator(),e=AC.createGain();o.type=type;o.frequency.value=f;e.gain.setValueAtTime(0,t);e.gain.linearRampToValueAtTime(vol,t+.02);e.gain.exponentialRampToValueAtTime(.0008,t+dur);o.connect(e);e.connect(dest||m.lp);o.start(t);o.stop(t+dur+.05)};
   if(pos===0)for(const n of ch){tone(hz(n),bt*15,.05,'triangle');tone(hz(n)*1.004,bt*15,.03,'sawtooth')}
@@ -10909,7 +10946,9 @@ addEventListener('kh:buy',e=>{const sj=S.sj,d=e.detail||{};if(!sj||sj.st!==3)ret
 function sjInv(n){try{invAdd(n)}catch(e){S.inv=S.inv||{};S.inv[n]=(S.inv[n]||0)+1}}
 function sjInvDel(n){if(S.inv&&S.inv[n]){if(--S.inv[n]<=0)delete S.inv[n]}}
 /* ---------- начало истории: begin(null,'story') ставит героя у метро «Держпром» и зовёт сюда ---------- */
-function sjBegin(){S.sj={v:1,st:0,due:0};S.home.rent=true;S.home.rooms=1;S.wp=null;setWp(null);sjHomeZ();
+/* кімната хазяйки — завжди її дім (проспект Незалежності, 7), а не дім, вибраний колись у вільній грі: owl 30.12 «адрес же вроде другой должен быть, а не на Рымарской» —
+   у старому збереженні на телефоні лишився S.home з Римарської, і історія брала його. Автотест start.mjs story_home */
+function sjBegin(){const hd=homeDefault();if(hd&&(!S.home||S.home.ad!==hd.ad))setHome(hd);S.sj={v:1,st:0,due:0};S.home.rent=true;S.home.rooms=1;S.wp=null;setWp(null);sjHomeZ();
  cutPlay(sjArriveShots(),()=>{if(!S.sj||S.sj.st)return;openMenu('📞 ЗВОНИТ '+SJ_NAME.toUpperCase(),'<b>'+SJ_NAME+':</b> «Алло! Ты уже в Харькове? Я на месте, жду у подъезда: '+esc(S.home.ad)+'. Иди по метке, не заблудишься».',[['Иду!',()=>{closeMenu();sjSet(1,false);sub(SJ_GOAL[1]+' '+(TOUCHDEV?'Иди: веди пальцем слева. Карта — мини-карта.':'Иди: WASD, бег — Shift. Карта — M.'),8)}]])})}
 /* ---------- каждый шаг игры (09-loop step) ---------- */
 function sjTick(dt){const sj=S.sj;if(!sj||CUT.on)return;SJ.t+=dt;if(SJ.t<.25)return;const k=SJ.t;SJ.t=0;/* людину історії хтось прибрав зі сцени — зону теж прибираємо, далі вона з'явиться знову (а не «ГОВОРИТЬ» з порожнім місцем) */if(SJ.npc&&!SJ.npc.parent)sjNpcGone();if(SJ.tar&&!SJ.tar.parent)tarGone();
@@ -11231,7 +11270,9 @@ function podEnter(where){if(inCar){sub('Сначала выйдите из ма�
  const zz=(name,x,z,acts,desc)=>Z.push({met:1,name,x:MET.AX+x,z:MET.AZ+z,acts,desc});zz('Выход на улицу',.8,-80,[['Выйти на улицу',0,{fn:()=>{G.visible=false;metExit(MET.ret)}}]],'Дверь подъезда'+(S.home&&S.home.ad?': '+esc(S.home.ad):'')+'.');
  /* двері своєї квартири — свій діалог, не магазинний (owl 29.12 «Часы работы?»); автотест start.mjs no_shop_text */const goIn=()=>{G.visible=false;MET.on=false;for(let i=Z.length-1;i>=0;i--)if(Z[i].met)Z.splice(i,1);P.position.set(MET.ret[0],TH(MET.ret[0],MET.ret[1]),MET.ret[1]);enterApt()};
  zz('Квартира'+(S.home&&S.home.fl?' · '+S.home.fl+'-й этаж':''),13.8,-79.7,[['Зайти домой',0,{fn:goIn}],['Отдохнуть дома (2 часа)',0,{fn:()=>{goIn();skip(120);S.en=Math.min(100,S.en+25);sub('Отдохнули дома. Силы +25.');save()}}],['Сохранить игру',0,{fn:()=>{save();sub('Сохранено.')}}]],'Ваша квартира'+(S.home&&S.home.ad?': '+esc(S.home.ad):'')+'.');
- if(where==='top'){P.position.set(MET.AX+13,MET.y+3,MET.AZ-80);camYaw=-Math.PI/2}else{P.position.set(MET.AX+1.5,MET.y,MET.AZ-80);camYaw=Math.PI/2}sub('Подъезд. Наверх — к двери квартиры (E).')}
+ /* куди дивиться герой (owl 30.12 «Заходишь в подъезд, лицом в сторону квартиры, а не в сторону выхода»): у приміщеннях камера дивиться на (−sin, −cos) camYaw, тож π/2 — на −x, до вхідних дверей.
+    З вулиці — обличчям усередину, до сходів і квартири (+x); з квартири — спиною до її дверей, до сходів униз (−x). Автотест start.mjs pod_facing */
+ if(where==='top'){P.position.set(MET.AX+13,MET.y+3,MET.AZ-80);camYaw=Math.PI/2}else{P.position.set(MET.AX+1.5,MET.y,MET.AZ-80);camYaw=-Math.PI/2}sub('Подъезд. Наверх — к двери квартиры (E).')}
 /* поїздка між станціями: ~20 с (owl 29.12: «поездка в метро тоже не 5 секунд, чуть дольше»; справжній перегін 2–3 хв, у грі минає 4 хв): розгін 5 с, тунель, гальмування й «Станція …» */
 const MRIDE=20;
 function metRide(go){const v=typeof mtLv==='function'?mtLv(MET.SY||'D'):'7',C=metCar(v);for(const k in MET.G)MET.G[k].visible=false;for(const k in MET.CARS)MET.CARS[k].visible=false;C.visible=true;P.position.set(MET.AX+12,MET.y,MET.AZ+60);camYaw=Math.PI/2;MET.ride=1;MET.rideT=0;MET.rideC=C;sub('Едем…');
@@ -11308,9 +11349,9 @@ function admHud(dt){if(!ADM.dbg)return;ADM.fc++;ADM.ft+=dt;if(ADM.ft>=.5){ADM.fp
 const HOME_DEF='проспект Незалежності, 7 (п24-п26)';
 function homeDefault(){const L=homesList();const h=L.find(q=>q.ad===HOME_DEF);if(h)return h;const m=Z.find(q=>q.metro&&/Держпром/.test(q.metro))||{x:155,z:-280};
  let b=null,bd=1e9;for(const q of L){if(!q.dr||!['apartments','residential'].includes(q.k))continue;const d=Math.hypot(q.dx-m.x,q.dz-m.z);if(d<bd){bd=d;b=q}}return b||L[0]}
-window.__start={HOME_DEF,def:()=>homeDefault(),step:()=>startStep(),door:()=>HOMEDOOR,street:()=>streetXZ(),met:()=>MET,look:(y,p)=>{camYaw=y;if(p!=null)camPitch=p}};
+window.__start={HOME_DEF,def:()=>homeDefault(),step:()=>startStep(),door:()=>HOMEDOOR,street:()=>streetXZ(),met:()=>MET,look:(y,p)=>{camYaw=y;if(p!=null)camPitch=p},yaw:()=>camYaw};
 function startStep(){if(!S.home){const h=homeDefault();if(h)setHome(h)}startMenu()}
-function startMenu(){if(!S.home){startStep();return}openMenu('ГДЕ НАЧАТЬ?',HERO.name?esc(HERO.name)+', выберите, где начать игру.':'Выберите, где начать игру.',[['📖 История: приезд в Харьков',()=>begin(null,'story'),0,'метро «Держпром», комната у хозяйки на '+S.home.ad],['🏠 Свободная игра: дома',()=>begin(null,'home'),0,S.home.ad]].concat([['Сменить адрес дома',()=>homeMenu(startMenu,true),1],['Назад к персонажу',()=>heroMenu(startStep),1]]))}/* перелік місць старту прибрано (owl 29.12 «перечень мест тоже убери, они уже не актуальные»); SPOTS лишились для телепорту в адмінці й «Альбому города» */
+function startMenu(){if(!S.home){startStep();return}openMenu('ГДЕ НАЧАТЬ?',HERO.name?esc(HERO.name)+', выберите, где начать игру.':'Выберите, где начать игру.',[['📖 История: приезд в Харьков',()=>begin(null,'story'),0,'метро «Держпром», комната у хозяйки на '+(homeDefault()||S.home).ad],['🏠 Свободная игра: дома',()=>begin(null,'home'),0,S.home.ad]].concat([['Сменить адрес дома',()=>homeMenu(startMenu,true),1],['Назад к персонажу',()=>heroMenu(startStep),1]]))}/* перелік місць старту прибрано (owl 29.12 «перечень мест тоже убери, они уже не актуальные»); SPOTS лишились для телепорту в адмінці й «Альбому города» */
 const k_inLake=(x,z)=>{const p=D.lake.p;let c=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[i],b=p[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])c=!c}return c};
 const STARTS={nik:{t:'Вы на площади перед ТРЦ «Никольский». E у входа — зайти внутрь.'},derzh:{t:'Площадь Свободы, у метро «Держпром». M — карта, F — машина, E — выбрать действие.'},opera:{t:'Оперный театр (ХНАТОБ), сад Шевченко рядом. M — карта, F — машина, E — выбрать действие.'}};
 
@@ -11574,7 +11615,7 @@ function begin(sv,spot){
 requestAnimationFrame(loop);
 /* перевірка нової версії: раз на 3 хв читаємо version.json; якщо збірка новіша — плашка «Обновить» (прогрес зберігається) */
 (function verWatch(){if(!window.__BUILD||location.protocol==='file:')return;let shown=false;const chk=()=>{if(shown||document.hidden)return;fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(!j||!j.v||j.v<=window.__BUILD||shown)return;shown=true;const d=document.createElement('div');d.id='upd';d.style.cssText='position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:99;background:#1b2530;color:#fff;border:2px solid #f2b705;border-radius:10px;padding:8px 12px;font:600 14px system-ui;display:flex;gap:10px;align-items:center;box-shadow:0 4px 14px #0008';d.innerHTML='Вышла новая версия игры <button style="background:#f2b705;border:0;border-radius:7px;padding:6px 10px;font:700 14px system-ui">Обновить</button><span style="cursor:pointer;opacity:.7;padding:0 4px">✕</span>';d.querySelector('button').onclick=()=>{try{if(running)save()}catch(e){}location.replace(location.pathname+'?v='+j.v)};d.querySelector('span').onclick=()=>d.remove();document.body.appendChild(d)}).catch(()=>{})};setTimeout(chk,8000);setInterval(chk,180000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()})})();
-window.__topple=()=>{toppleSax();return KWst.reputation};window.__saxEnd=()=>{SAX.t=.999;crowdTick(.1)};window.__poezK=()=>POEZ.K.map(q=>[q[0],q[1],q[2],+roadDist(q[0],q[1]).toFixed(1)]);window.__poezT=()=>POEZ.TR;window.__med=()=>MEDIAN.map(m=>[m[0].length,m[1]]);window.__poez=()=>({n:POEZ.K&&POEZ.K.length,tr:POEZ.TR&&POEZ.TR.length,c:[POEZ.MX,POEZ.MZ]});window.__cp=(c,f,s,dt)=>carPhys(c,f,s,dt);window.__mv=(c,dt)=>moveCar(c,dt);window.__blk=(x,z,r)=>blocked(x,z,r);window.__ai=(c,dt)=>aiCar(c,dt);window.__nik=()=>({lift:NIK.lift,LY:NIK.LY,sax:SAX&&[SAX.x,SAX.z,SAX.down],crowd:CROWD.length,door:NIK.door});window.__ROADG=()=>ROADG;window.__SPD=SPD;/* граф доріг машин і швидкості вулиць — для автотесту car_rules (predeploy) */window.__game={S,P,CARS,Z,PEDS,ALERT,cam,scene,R,groundH,HZ_,get D(){return D},WINTER,grassT,rvOnBridge,view(x,z,yaw,pitch){P.position.set(x,0,z);if(yaw!=null)camYaw=yaw;if(pitch!=null)camPitch=pitch}};
+window.__topple=()=>{toppleSax();return KWst.reputation};window.__saxEnd=()=>{SAX.t=.999;crowdTick(.1)};window.__poezK=()=>POEZ.K.map(q=>[q[0],q[1],q[2],+roadDist(q[0],q[1]).toFixed(1)]);window.__poezT=()=>POEZ.TR;window.__med=()=>MEDIAN.map(m=>[m[0].length,m[1]]);window.__poez=()=>({n:POEZ.K&&POEZ.K.length,tr:POEZ.TR&&POEZ.TR.length,c:[POEZ.MX,POEZ.MZ]});window.__cp=(c,f,s,dt)=>carPhys(c,f,s,dt);window.__mv=(c,dt)=>moveCar(c,dt);window.__blk=(x,z,r)=>blocked(x,z,r);window.__ai=(c,dt)=>aiCar(c,dt);window.__carOpts=(c,o,ni)=>carOpts(c,o,ni);window.__nik=()=>({lift:NIK.lift,LY:NIK.LY,sax:SAX&&[SAX.x,SAX.z,SAX.down],crowd:CROWD.length,door:NIK.door});window.__ROADG=()=>ROADG;window.__SPD=SPD;/* граф доріг машин і швидкості вулиць — для автотесту car_rules (predeploy) */window.__game={S,P,CARS,Z,PEDS,ALERT,cam,scene,R,groundH,HZ_,get D(){return D},WINTER,grassT,rvOnBridge,view(x,z,yaw,pitch){P.position.set(x,0,z);if(yaw!=null)camYaw=yaw;if(pitch!=null)camPitch=pitch}};
 }
 </script>
 </body>
