@@ -32,15 +32,17 @@ export function serve(root, overrides = {}) {
 }
 
 // Відкрити гру. THREE_JS — локальна копія three.min.js r128, якщо cdnjs недоступний із цієї мережі.
-export async function openGame(url, { query = '', timeout = 600000, viewport = { width: 800, height: 600 }, userAgent = null, isMobile = false, gcDuringLoad = false, holdRender = false, lowMem = false, webgl1 = false, init = [] } = {}) {
+export async function openGame(url, { query = '', timeout = 600000, viewport = { width: 800, height: 600 }, userAgent = null, isMobile = false, gcDuringLoad = false, holdRender = false, lowMem = false, webgl1 = false, init = [], rawText = true, deviceScaleFactor = 0 } = {}) {
   /* lowMem (23.12, «перевірки» на ПК з 8 ГБ): V8 --optimize-for-size + holdRender + gcDuringLoad — пік завантаження ?nostream 6,3 → 4,1 ГБ */
   if (lowMem) { gcDuringLoad = true; holdRender = true; }
   const { chromium } = loadPlaywright();
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true,
     args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox', '--disable-dev-shm-usage'].concat(lowMem ? ['--js-flags=--optimize-for-size'] : []) });
-  const page = await browser.newPage(Object.assign({ viewport }, userAgent ? { userAgent, isMobile, hasTouch: isMobile } : {}));
-  // мова — без вікна вибору; нове збереження не підтягується (чистий профіль браузера)
-  await page.addInitScript(() => { try { localStorage.setItem('kh-lang', 'kh'); } catch (e) {} });
+  /* deviceScaleFactor (31.12): щільність екрана як у справжнього пристрою (iPhone 3, iPad 2) — гра сама обмежує розмір кадру (MOBPR у 00-core) */
+  const page = await browser.newPage(Object.assign({ viewport }, userAgent ? { userAgent, isMobile, hasTouch: isMobile } : {}, deviceScaleFactor ? { deviceScaleFactor } : {}));
+  // нове збереження не підтягується (чистий профіль браузера)
+  /* rawText (31.12): гра лише українською, тести бачать вихідні тексти (window.__rawText). rawText:false — як у гравця (perviy-zapusk.mjs) */
+  if (rawText) await page.addInitScript(() => { try { window.__rawText = 1; } catch (e) {} });
   /* у тестовому прогоні (?check) — Math.random із фіксованим seed: перехожі, трафік і припарковані щоразу ті самі (ped_crowds «плавав» 8–11 при порозі 10).
      Seed міняють лише свідомо: інший seed — інші натовпи, і допуск у known.json може не збігтися */
   await page.addInitScript(() => { if (!/[?&]check/.test(location.search)) return; let a = 20261221; Math.random = () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; window.__seeded = 20261221; });

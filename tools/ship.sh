@@ -19,12 +19,14 @@ FF="--fail-fast"; [ -n "$PD_FULL" ] && FF=""
 # збереження гри (28.12): вийти й повернутися — гра з того ж місця; кілька перезавантажень сторінки (tools/test/sohr.mjs)
 # начало истории и дом (29.12): камера после звонка за героем, старт у «Держпрома», «Где начать» без списка мест, подъезд дома по умолчанию, люди истории не пропадают, цель после поручений, жетоны не в фонтане, магазин поручения с вывеской; ПК и телефон (tools/test/start.mjs)
 # квартира героя (30.12): відбиття шафи-купе й дзеркала ванної тільки поруч, вид з вікна з 4-го поверху з місця дому, квадрати біля дому не вивантажуються, світло вдень і ввечері різне, трикутники, кіт на дивані; ПК і телефон (tools/test/kvartira.mjs)
+# перший запуск (31.12): новий гравець без збереження й зі старим kh-lang — без вибору мови, усе українською, назва «Харків. Незламне місто», 3D-модель героя вже в меню персонажа, квартира на iPad без втрати графіки (tools/test/perviy-zapusk.mjs)
 # інтер'єри (29.12): у під'їзді й квартирі немає щілин у небо, двері з рамою й ручкою (не плоскі), немає двох поверхонь в одній площині (мерехтіння, як килим на підлозі), біля дверей дому — свій діалог, не магазин; вагон і станції метро — не більше відомих 25 (телефон 26); ПК і телефон (tools/test/interiors.mjs)
 node tools/test/predeploy.mjs $BL $FF --out /tmp/predeploy \
   --job "сохранение (sohr.mjs)@3800@420=node tools/test/sohr.mjs" \
   --job "начало истории ПК (start.mjs)@3600@300=node tools/test/start.mjs" --job "начало истории телефон (start.mjs --mob)@2800@220=node tools/test/start.mjs --mob" \
   --job "интерьеры ПК (interiors.mjs)@3400@150=node tools/test/interiors.mjs" --job "интерьеры телефон (interiors.mjs --mob)@2500@120=node tools/test/interiors.mjs --mob" \
   --job "квартира героя ПК (kvartira.mjs)@3400@220=node tools/test/kvartira.mjs" --job "квартира героя телефон (kvartira.mjs --mob)@2600@180=node tools/test/kvartira.mjs --mob" \
+  --job "первый запуск ПК (perviy-zapusk.mjs)@3600@260=node tools/test/perviy-zapusk.mjs" --job "первый запуск телефон (perviy-zapusk.mjs --mob)@2800@220=node tools/test/perviy-zapusk.mjs --mob" --job "первый запуск iPad (perviy-zapusk.mjs --ipad)@3000@240=node tools/test/perviy-zapusk.mjs --ipad" \
   || { echo "Викладку зупинено автотестами: звіт /tmp/predeploy/report.md"; grep -o '"browser_error":"[^"]*"' /tmp/predeploy/report.json 2>/dev/null | head -1; grep -A18 "Частини прогону" /tmp/predeploy/report.md 2>/dev/null; exit 1; }
 # частини прогону: кожна — свій Chrome, коли почалась і скільки йшла; «Target crashed» — новий Chrome і повтор цієї частини один раз; пам'ять — у звіті
 grep -A18 "Частини прогону" /tmp/predeploy/report.md 2>/dev/null

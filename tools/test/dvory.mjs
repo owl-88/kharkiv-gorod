@@ -30,7 +30,7 @@ async function open(query, mobile) {
   log('відкриваю ' + query + (mobile ? ' (телефон)' : ''));
   const ctx = await browser.newContext(mobile ? { viewport: { width: 412, height: 800 }, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36' } : { viewport: { width: 800, height: 600 } });
   const page = await ctx.newPage(); const errors = [];
-  await page.addInitScript(() => { try { localStorage.setItem('kh-lang', 'kh'); localStorage.setItem('kh-q', 'high'); } catch (e) { } });
+  await page.addInitScript(() => { try { window.__rawText = 1; localStorage.setItem('kh-q', 'high'); } catch (e) { } });
   page.on('pageerror', e => errors.push(String(e && e.message || e)));
   if (process.env.THREE_JS) await page.route(/cdnjs\.cloudflare\.com\/ajax\/libs\/three\.js\/r128\/three\.min\.js/, r => r.fulfill({ body: fs.readFileSync(process.env.THREE_JS), contentType: 'text/javascript' }));
   await page.route(u => { const h = new URL(u).hostname; return h !== '127.0.0.1' && !/cdnjs/.test(h); }, r => r.abort());

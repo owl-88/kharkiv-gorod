@@ -27,7 +27,7 @@ function heroMenu(done){if(document.pointerLockElement)document.exitPointerLock(
  $('box').querySelectorAll('[data-k]').forEach(e=>e.onclick=()=>{const k=e.dataset.k;let v=e.dataset.v;HERO[k]=(e.tagName==='I'||k==='scarfOn')?+v:v;heroMenu(done)});
  $('hrnd').onclick=()=>{heroRand();heroMenu(done)};$('hok').onclick=()=>{if(!HERO.name.trim())HERO.name=HNAMES[HERO.sex][0];clearInterval(HPV&&HPV.iv);applyHero();done()};
  heroPrev();clearInterval(HPV.iv);let dr=null;const c=$('hcv');c.onpointerdown=e=>{dr=e.clientX;c.setPointerCapture(e.pointerId)};c.onpointermove=e=>{if(dr!=null){HPV.a+=(e.clientX-dr)*.02;dr=e.clientX;heroDraw()}};c.onpointerup=()=>dr=null;
- HPV.iv=setInterval(()=>{if(!$('hcv')){clearInterval(HPV.iv);return}if(dr==null){HPV.a+=.03;heroDraw()}},60)}
+ HPV.iv=setInterval(()=>{if(!$('hcv')){clearInterval(HPV.iv);return}if(P3.ready&&HPV.g&&!HPV.g.userData.r3p)heroPrev();/* 3D-модель довантажилась, поки меню відкрите — показати її, а не просту фігурку */if(dr==null){HPV.a+=.03;heroDraw()}},60)}
 const S={alerts:true,money:2000,fo:70,en:90,t:8*60,day:1,wanted:0,wantT:0,ach:{},mission:null,delivered:0,wp:null};
 let inCar=null,camYaw=Math.PI,camPitch=.3,running=false;const KEY='kharkiv-city-v3';
 /* запис і читання — у 08f-sohr.js (версія формату, напрям погляду, доставка, мітка GPS, машина, заповнена пам'ять) */function save(){return sohrSave()}
@@ -164,7 +164,7 @@ function pause(){try{save()}catch(e){}if(document.pointerLockElement)document.ex
 /* «Начать заново» стирає збереження — спершу питаємо; «Нет» повертає в паузу, нічого не змінено */
 function restartAsk(){openMenu('НАЧАТЬ ЗАНОВО?','Будет новый персонаж и новое место старта. Деньги, дом, сумка и задания этого персонажа удалятся, когда нажмёте «Готово» в выборе внешности.',
  [['Нет, вернуться в меню',pause],['Да, начать заново',()=>heroMenu(()=>{try{localStorage.removeItem(KEY)}catch(e){}startMenu()})]]);const d=$('box').querySelector('button[data-i="1"]');if(d)d.classList.add('pz-danger')}
-window.__pm={hero:()=>HERO,KEY,isAdmin:()=>isAdmin()};/* для тесту меню паузи (tools/test/pause-menu.lib.mjs): HERO, KEY, isAdmin живуть усередині блоку гри */
+window.__pm={hero:()=>HERO,KEY,isAdmin:()=>isAdmin(),hpv:()=>HPV,lang:()=>LANG,apt:()=>typeof APT!=='undefined'?APT:null};/* для тесту меню паузи (tools/test/pause-menu.lib.mjs): HERO, KEY, isAdmin живуть усередині блоку гри */
 /* ===== дзвінки друзів: час від часу дзвонить друг і кличе на каву в реальне кафе з OSM неподалік (назва й адреса — з карти); прийти треба до вказаного часу ===== */
 const FRIENDS=['Оля','Діма','Сашко','Ірина','Макс','Катя'];
 function callTick(dt){if(!S||typeof S.t!=='number')return;const now=S.day*1440+S.t;if(!S.call||typeof S.call.next!=='number')S.call={next:now+180+Math.random()*240};
