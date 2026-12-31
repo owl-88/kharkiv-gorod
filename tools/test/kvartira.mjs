@@ -11,7 +11,9 @@
 //   kv_walk     — від входу можна дійти в кімнату, на кухню до холодильника, у санвузол до душу, до шафи-купе й на балкон (owl 30.12: «Шкаф купе преграждает дверь»);
 //   kv_labels   — напис і дія квартири — лише в тій самій кімнаті й ближче 1,6 м (owl 30.12: «Холодильник» висів у прихожій);
 //   kv_cam      — камера (15 см позаду голови) не заходить у меблі, двері й стіни (owl 30.12: біла смуга через екран — профіль шафи-купе впритул до камери);
-//   kv_face     — обличчя героя в дзеркалі не чорне ввечері (owl 30.12: «лицо героя вблизи — чёрное пятно»).
+//   kv_face     — обличчя героя в дзеркалі не чорне ввечері (owl 30.12: «лицо героя вблизи — чёрное пятно»);
+//   kv_items    — кожен предмет на своїй стіні / в куті, як на фото owl (owl 31.12: «зеркало ушло на другую сторону комнаты», «Образцы же есть, почему не следуешь ему?»);
+//   kv_lamp     — лампа-куля над кухонним столом і видна в кадрі кухні, як на фото (owl 31.12: «лампа куда-то делась над столом»).
 //   node tools/test/kvartira.mjs [--mob] [--shots DIR] [--only-shots]   Код виходу: 0 — усе гаразд; 1 — знахідки; 2 — браузер не запустився.
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { execFileSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
 import { serve, openGame } from './lib.mjs';
@@ -28,7 +30,7 @@ let g; try { g = await openGame(url, { query: '?nofree', viewport: mob ? { width
 catch (e) { console.log('браузер не запустився: ' + e.message); process.exit(2); }
 const pg = g.page, W = ms => pg.waitForTimeout(ms);
 /* точки зйомки — як фото власника (локальні координати плану техпаспорта, м): [назва, x, z, yaw, pitch] */
-const VIEWS = [['komnata-okno-divan', 1.9, 4.5, .25, .1], ['komnata-shkaf-tv', 1.2, .5, Math.PI + .2, .1], ['kuhnya', 4.85, 1.85, .05, .12], ['prihozhaya', 3.5, 4.75, -1.35, .1], ['sanuzel', 5.25, 3.55, .75, .12]];
+const VIEWS = [['komnata-okno-divan', 1.9, 4.5, .25, .1], ['komnata-shkaf-tv', 1.2, .5, Math.PI + .2, .1], ['kuhnya', 3.55, 1.75, -.5, .1], ['prihozhaya', 3.5, 4.75, -1.35, .1], ['sanuzel', 5.25, 3.55, .75, .12]];
 try {
   console.log('kvartira.mjs (' + (mob ? 'телефон' : 'ПК') + ')');
   await pg.evaluate(() => { document.querySelectorAll('[data-lp]').forEach(e => e.remove()); if (!__game.S.home) setHome(__start.def()); begin(null, 'derzh'); closeMenu();
@@ -85,6 +87,38 @@ try {
     // kv_chairs
     const ch = await pg.evaluate(() => { const K = window.__kv, t = K.table, Kp = window.__kvp; return { corner: [+(t.x - Kp.XL - .07).toFixed(2), +(t.z - .06).toFixed(2)], dots: K.chairs.map(g => { const fx = -Math.sin(g.rotation.y), fz = -Math.cos(g.rotation.y), dx = t.x - g.position.x, dz = t.z - g.position.z, d = Math.hypot(dx, dz); return +((fx * dx + fz * dz) / d).toFixed(2) }) } });
     chk(ch.dots.length >= 2 && ch.dots.every(d => d > .8) && ch.corner[0] < .75 && ch.corner[1] < .75, 'стол со стульями в углу кухни, стулья лицом к столу', JSON.stringify(ch));
+    // стулья вплотную к столу, как на фото (owl 31.12: «Стулья тут точно ок?»): центр стула не дальше радиуса стола + 15 см
+    const cd = await pg.evaluate(() => { const K = window.__kv, t = K.table; return K.chairs.map(g => +Math.hypot(g.position.x - t.x, g.position.z - t.z).toFixed(2)) });
+    chk(cd.length >= 2 && cd.every(d => d >= .4 && d <= .6), 'стулья вплотную к столу (от центра стола .40–.60 м)', JSON.stringify(cd));
+    // kv_items: предметы на своих стенах и в своих углах, как на фото owl
+    const it = await pg.evaluate(() => { const K = window.__kv, Kp = window.__kvp, I = {}; for (const q of K.items) I[q.n] = q; const bad = [], need = (n, zone, f, why) => { const q = I[n]; if (!q) { bad.push(n + ': нет'); return } if (kvZone(q.x, q.z) !== zone) bad.push(n + ': не в ' + zone); else if (!f(q)) bad.push(n + ': ' + why + ' (' + q.x.toFixed(2) + ', ' + q.z.toFixed(2) + ')') };
+      const XL = Kp.XL, OW = Kp.OW, OD = Kp.OD;
+      need('диван', 'room', q => q.x < 1.2 && q.z > 2 && q.z < 4.6, 'у левой стены посередине');
+      need('ковёр', 'room', q => I['диван'] && Math.abs(q.z - I['диван'].z) < .6 && q.x > 1 && q.x < 2.2, 'перед диваном');
+      need('стол письменный', 'room', q => q.x > XL - .7 && q.z < 1.6, 'у правой стены у окна');
+      need('зеркало напольное', 'room', q => q.x > XL / 2 && q.z < 1.0 && I['стол письменный'] && q.x < I['стол письменный'].x, 'у окна рядом со столом, правая половина');
+      need('комод', 'room', q => q.x > XL - .7 && q.z > 1.6 && q.z < 3.4, 'у правой стены за столом');
+      need('телевизор', 'room', q => q.x > XL - .4 && I['комод'] && Math.abs(q.z - I['комод'].z) < .3, 'на правой стене над комодом');
+      need('шкаф', 'room', q => q.z > OD - .9 && q.x < XL / 2, 'у задней стены в левом углу');
+      need('вешалка', 'room', q => q.z > OD - .6 && I['шкаф'] && q.x > I['шкаф'].x + .8 && q.x < XL - .2, 'у задней стены между шкафом и дверью');
+      need('люстра', 'room', q => Math.abs(q.x - XL / 2) < .4 && q.z > 2 && q.z < 3.3, 'по центру потолка');
+      need('кондиционер', 'room', q => q.x > XL - .4 && q.z < 1.2, 'на правой стене у окна');
+      need('стол кухонный', 'kit', q => q.x < XL + .8 && q.z < 1.0, 'в углу у окна');
+      need('плита', 'kit', q => q.x > OW - .8 && I['мойка'] && q.z < I['мойка'].z, 'у правой стены, ближе к окну, чем мойка');
+      need('мойка', 'kit', q => q.x > OW - .8, 'у правой стены');
+      need('холодильник', 'kit', () => true, '');
+      need('шкаф-купе', 'hall', q => q.x > Kp.SX, 'в нише кладовки');
+      need('входная дверь', 'hall', q => q.z >= OD - .01 && Kp.SX - Kp.EDX[1] < .4 && Kp.EDX[0] > XL + .8, 'на задней стене рядом со шкафом-купе');
+      need('тумба с раковиной', 'bath', q => q.x < Kp.CX + .5, 'у левой стены');
+      need('душ', 'bath', q => q.z < Kp.BZ - .6, 'в нише у задней стены');
+      need('бойлер', 'bath', q => I['душ'] && q.x > I['душ'].x, 'справа от душа');
+      need('унитаз', 'bath', q => q.x > OW - .5, 'у правой стены');
+      const lf = K.roomLeaf; if (!lf || lf[0] < XL || lf[2] < XL) bad.push('дверь в комнату: полотно должно открываться в прихожую'); return bad });
+    chk(!it.length, 'каждый предмет на своей стене и в своём углу, как на фото', JSON.stringify(it));
+    // kv_lamp: шар над столом и виден в кадре кухни
+    const lp = await pg.evaluate(async () => { const K = window.__kv, A = window.__apt, t = K.table, l = K.items.find(q => q.n === 'лампа'), P = __game.P, cam = __game.cam; if (!l) return { err: 'нет лампы' }; const over = Math.hypot(l.x - t.x, l.z - t.z) < .1 && l.y > 1.6 && l.y < 2.2;
+      const p0 = P.position.clone(), r0 = P.rotation.y; P.position.set(A.AX + 3.55, A.y, A.AZ + 1.75); __start.look(-.5, .1); P.rotation.y = -.5 + Math.PI; for (let i = 0; i < 4; i++) await new Promise(r => requestAnimationFrame(r)); cam.updateMatrixWorld(); const v = new THREE.Vector3(A.AX + l.x, A.y + l.y, A.AZ + l.z).project(cam); P.position.copy(p0); P.rotation.y = r0; return { over, ndc: [+v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2)] } });
+    chk(lp.over && Math.abs(lp.ndc[0]) < .9 && Math.abs(lp.ndc[1]) < .9 && lp.ndc[2] < 1, 'лампа-шар над кухонным столом и видна в кадре кухни', JSON.stringify(lp));
     // kv_walk + kv_labels: обход сетки 10 см от входа радиусом героя; из каждой клетки — какую надпись квартиры видит герой
     const wk = await pg.evaluate(() => { const A = window.__apt, Kp = window.__kvp, P = __game.P, st = .1, key = (i, j) => i + ',' + j, sp = Kp.SPAWN;
       const ok = (x, z) => !blocked(A.AX + x, A.AZ + z, .3); let s0 = null; for (let r = 0; r < 4 && !s0; r++) for (let di = -r; di <= r && !s0; di++) for (let dj = -r; dj <= r && !s0; dj++) { const a = Math.round(sp[0] / st) + di, b = Math.round(sp[1] / st) + dj; if (ok(a * st, b * st)) s0 = [a, b] } if (!s0) return { n: 0, miss: ['вход: герой заперт'], bad: [], nb: 0, unreached: [] }; const seen = new Set([key(...s0)]), q = [s0];
