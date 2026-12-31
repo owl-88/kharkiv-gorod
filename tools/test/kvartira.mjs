@@ -12,6 +12,7 @@
 //   kv_labels   — напис і дія квартири — лише в тій самій кімнаті й ближче 1,6 м (owl 30.12: «Холодильник» висів у прихожій);
 //   kv_cam      — камера (15 см позаду голови) не заходить у меблі, двері й стіни (owl 30.12: біла смуга через екран — профіль шафи-купе впритул до камери);
 //   kv_face     — обличчя героя в дзеркалі не чорне ввечері (owl 30.12: «лицо героя вблизи — чёрное пятно»);
+//   kv_bath     — також санвузол за фото owl 31.12: кабіна в ніші за пілястрою (виступає не більше 15 см), бойлер праворуч на її лінії, унітаз ближче до дверей; полотно дверей санвузла біля стіни
 //   kv_items    — кожен предмет на своїй стіні / в куті, як на фото owl (owl 31.12: «зеркало ушло на другую сторону комнаты», «Образцы же есть, почему не следуешь ему?»);
 //   kv_lamp     — лампа-куля над кухонним столом і видна в кадрі кухні, як на фото (owl 31.12: «лампа куда-то делась над столом»).
 //   node tools/test/kvartira.mjs [--mob] [--shots DIR] [--only-shots]   Код виходу: 0 — усе гаразд; 1 — знахідки; 2 — браузер не запустився.
@@ -30,7 +31,7 @@ let g; try { g = await openGame(url, { query: '?nofree', viewport: mob ? { width
 catch (e) { console.log('браузер не запустився: ' + e.message); process.exit(2); }
 const pg = g.page, W = ms => pg.waitForTimeout(ms);
 /* точки зйомки — як фото власника (локальні координати плану техпаспорта, м): [назва, x, z, yaw, pitch] */
-const VIEWS = [['komnata-okno-divan', 1.9, 4.5, .25, .1], ['komnata-shkaf-tv', 1.2, .5, Math.PI + .2, .1], ['kuhnya', 3.55, 1.75, -.5, .1], ['prihozhaya', 3.5, 4.75, -1.35, .1], ['sanuzel', 5.25, 3.55, .75, .12]];
+const VIEWS = [['komnata-okno-divan', 1.9, 4.5, .25, .1], ['komnata-shkaf-tv', 1.2, .5, Math.PI + .2, .1], ['kuhnya', 3.55, 1.75, -.5, .1], ['prihozhaya', 4.12, 4.18, -2.29, -.11], ['sanuzel', 5.02, 3.95, .06, -.06]];
 try {
   console.log('kvartira.mjs (' + (mob ? 'телефон' : 'ПК') + ')');
   await pg.evaluate(() => { document.querySelectorAll('[data-lp]').forEach(e => e.remove()); if (!__game.S.home) setHome(__start.def()); begin(null, 'derzh'); closeMenu();
@@ -111,9 +112,12 @@ try {
       need('входная дверь', 'hall', q => q.z >= OD - .01 && Kp.SX - Kp.EDX[1] < .4 && Kp.EDX[0] > XL + .8, 'на задней стене рядом со шкафом-купе');
       need('тумба с раковиной', 'bath', q => q.x < Kp.CX + .5, 'у левой стены');
       need('душ', 'bath', q => q.z < Kp.BZ - .6, 'в нише у задней стены');
+      { const sh = K.shower; if (!sh) bad.push('душ: нет размеров кабины'); else { if (sh.x0 < Kp.PX - .01 || sh.z0 > Kp.KZ + .1) bad.push('душ: кабина не в нише у задней стены за пилястрой'); if (sh.z1 - (Kp.PZ + .06) > .15) bad.push('душ: кабина выступает из ниши на ' + (sh.z1 - Kp.PZ - .06).toFixed(2) + ' м (на фото посажена глубже)');
+        const bo = I['бойлер'], un = I['унитаз']; if (bo && (bo.x < sh.x1 || bo.z > sh.z1 + .15)) bad.push('бойлер: не справа от кабины на её линии'); if (bo && un && un.z < bo.z + .4) bad.push('унитаз: должен стоять ближе к двери, чем бойлер'); } }
+      { const bl = K.bathLeaf; if (!bl || Math.abs(bl[3] - bl[1]) > .2 || bl[2] > bl[0]) bad.push('дверь в санузел: полотно должно лежать у стены, а не стоять посреди прихожей перед шкафом-купе'); }
       need('бойлер', 'bath', q => I['душ'] && q.x > I['душ'].x, 'справа от душа');
       need('унитаз', 'bath', q => q.x > OW - .5, 'у правой стены');
-      const lf = K.roomLeaf; if (!lf || lf[0] < XL || lf[2] < XL) bad.push('дверь в комнату: полотно должно открываться в прихожую'); return bad });
+      const lf = K.roomLeaf; if (!lf || lf[0] < XL || lf[2] < XL) bad.push('дверь в комнату: полотно должно открываться в прихожую'); else if (lf[3] > lf[1] || lf[2] - lf[0] > .3) bad.push('дверь в комнату: петли со стороны санузла, полотно у стены (фото owl из проёма: перед купе и входной дверью пусто)'); return bad });
     chk(!it.length, 'каждый предмет на своей стене и в своём углу, как на фото', JSON.stringify(it));
     // kv_lamp: шар над столом и виден в кадре кухни
     const lp = await pg.evaluate(async () => { const K = window.__kv, A = window.__apt, t = K.table, l = K.items.find(q => q.n === 'лампа'), P = __game.P, cam = __game.cam; if (!l) return { err: 'нет лампы' }; const over = Math.hypot(l.x - t.x, l.z - t.z) < .1 && l.y > 1.6 && l.y < 2.2;
