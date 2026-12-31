@@ -14,6 +14,8 @@
 //   kv_face     — обличчя героя в дзеркалі не чорне ввечері (owl 30.12: «лицо героя вблизи — чёрное пятно»);
 //   kv_bath     — також санвузол за фото owl 31.12: кабіна в ніші за пілястрою (виступає не більше 15 см), бойлер праворуч на її лінії, унітаз ближче до дверей; полотно дверей санвузла біля стіни
 //   kv_items    — кожен предмет на своїй стіні / в куті, як на фото owl (owl 31.12: «зеркало ушло на другую сторону комнаты», «Образцы же есть, почему не следуешь ему?»);
+//   kv_frame    — у кадрах фото owl з тих самих місць видно те саме: санвузол від дверей — тумба, кабіна, бойлер, унітаз; передпокій — шафа-купе, вхідні двері, вимикач, вентрешітка (owl 31.12 через координатора: «в кадре нет унитаза»);
+//   kv_door_lit — вхідні двері не чорні, коли ввімкнене дзеркало шафи-купе (Lambert рахував світло по 4 вершинах полотна);
 //   kv_lamp     — лампа-куля над кухонним столом і видна в кадрі кухні, як на фото (owl 31.12: «лампа куда-то делась над столом»).
 //   node tools/test/kvartira.mjs [--mob] [--shots DIR] [--only-shots]   Код виходу: 0 — усе гаразд; 1 — знахідки; 2 — браузер не запустився.
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { execFileSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
@@ -31,7 +33,7 @@ let g; try { g = await openGame(url, { query: '?nofree', viewport: mob ? { width
 catch (e) { console.log('браузер не запустився: ' + e.message); process.exit(2); }
 const pg = g.page, W = ms => pg.waitForTimeout(ms);
 /* точки зйомки — як фото власника (локальні координати плану техпаспорта, м): [назва, x, z, yaw, pitch] */
-const VIEWS = [['komnata-okno-divan', 1.9, 4.5, .25, .1], ['komnata-shkaf-tv', 1.2, .5, Math.PI + .2, .1], ['kuhnya', 3.55, 1.75, -.5, .1], ['prihozhaya', 4.12, 4.18, -2.29, -.11], ['sanuzel', 5.02, 3.95, .06, -.06]];
+const VIEWS = [['komnata-okno-divan', 1.9, 4.5, .25, .1], ['komnata-shkaf-tv', 1.2, .5, Math.PI + .2, .1], ['kuhnya', 3.55, 1.75, -.5, .1], ['prihozhaya', 4.3, 4.15, -2.47, .1], ['sanuzel', 5.15, 3.72, -.04, .42], ['sanuzel-zerkalo', 4.85, 2.75, 2.1, 0]];
 try {
   console.log('kvartira.mjs (' + (mob ? 'телефон' : 'ПК') + ')');
   await pg.evaluate(() => { document.querySelectorAll('[data-lp]').forEach(e => e.remove()); if (!__game.S.home) setHome(__start.def()); begin(null, 'derzh'); closeMenu();
@@ -54,7 +56,7 @@ try {
     chk(b.kv && b.mirrors >= 2 && b.win, 'квартира: шафа-купе й дзеркало ванної з відбиттям, вид з вікна (' + b.mirrors + ' дзеркал)', JSON.stringify(b));
     // kv_mirror: далеко — вимкнено, поруч і дивимось — увімкнено
     const mir = [];
-    for (const [n, x, z, y, need] of [['кухня, дзеркала за спиною', 5.0, .9, 0, 0], ['кімната біля вікна', .8, .8, 0, 0], ['передпокій, перед шафою-купе', 4.9, 4.8, -Math.PI / 2, 'hall'], ['ванна, перед дзеркалом', 5.0, 3.0, Math.PI / 2, 'bath']]) {
+    for (const [n, x, z, y, need] of [['кухня, дзеркала за спиною', 5.0, .9, 0, 0], ['кімната біля вікна', .8, .8, 0, 0], ['передпокій, перед шафою-купе', 4.9, 4.8, -Math.PI / 2, 'hall'], ['ванна, перед дзеркалом', 5.0, 3.0, Math.PI / 2, 'bath'], ['ванна, з дверного прорізу (кадр фото owl)', 5.0, 3.9, .8, 'bath']]) {
       await look([n, x, z, y, 0]); await W(700); await frames(3);
       const r = await pg.evaluate(() => window.__kv.mirrors.map(m => ({ n: m.name, on: m.on, renders: m.renders })));
       await frames(2); const r2 = await pg.evaluate(() => window.__kv.mirrors.map(m => ({ n: m.name, on: m.on, renders: m.renders })));
@@ -114,15 +116,34 @@ try {
       need('душ', 'bath', q => q.z < Kp.BZ - .6, 'в нише у задней стены');
       { const sh = K.shower; if (!sh) bad.push('душ: нет размеров кабины'); else { if (sh.x0 < Kp.PX - .01 || sh.z0 > Kp.KZ + .1) bad.push('душ: кабина не в нише у задней стены за пилястрой'); if (sh.z1 - (Kp.PZ + .06) > .15) bad.push('душ: кабина выступает из ниши на ' + (sh.z1 - Kp.PZ - .06).toFixed(2) + ' м (на фото посажена глубже)');
         const bo = I['бойлер'], un = I['унитаз']; if (bo && (bo.x < sh.x1 || bo.z > sh.z1 + .15)) bad.push('бойлер: не справа от кабины на её линии'); if (bo && un && un.z < bo.z + .4) bad.push('унитаз: должен стоять ближе к двери, чем бойлер'); } }
+      for (const c of K.casings || []) if (c[3] - c[2] > 1 && Math.min(c[1] - c[0], c[5] - c[4]) < .05 && Math.max(c[1] - c[0], c[5] - c[4]) > .12) bad.push('наличник двери шире 12 см (' + c.map(v => v.toFixed(2)).join(', ') + ') — дерево на плитке у двери санузла');
       { const bl = K.bathLeaf; if (!bl || Math.abs(bl[3] - bl[1]) > .2 || bl[2] > bl[0]) bad.push('дверь в санузел: полотно должно лежать у стены, а не стоять посреди прихожей перед шкафом-купе'); }
       need('бойлер', 'bath', q => I['душ'] && q.x > I['душ'].x, 'справа от душа');
       need('унитаз', 'bath', q => q.x > OW - .5, 'у правой стены');
-      const lf = K.roomLeaf; if (!lf || lf[0] < XL || lf[2] < XL) bad.push('дверь в комнату: полотно должно открываться в прихожую'); else if (lf[3] > lf[1] || lf[2] - lf[0] > .3) bad.push('дверь в комнату: петли со стороны санузла, полотно у стены (фото owl из проёма: перед купе и входной дверью пусто)'); return bad });
+      const lf = K.roomLeaf; if (!lf || lf[0] < XL || lf[2] < XL) bad.push('дверь в комнату: полотно должно открываться в прихожую'); else if (lf[1] < (Kp.RDZ[0] + Kp.RDZ[1]) / 2 || lf[2] - lf[0] < .6 || Math.abs(lf[3] - lf[1]) > .15 || lf[2] > Kp.EDX[0] - .2) bad.push('дверь в комнату: петли со стороны входной двери, полотно открыто в прихожую под прямым углом и не доходит до входной двери (фото owl: в зеркалах купе справа от проёма открытое полотно)'); return bad });
     chk(!it.length, 'каждый предмет на своей стене и в своём углу, как на фото', JSON.stringify(it));
     // kv_lamp: шар над столом и виден в кадре кухни
     const lp = await pg.evaluate(async () => { const K = window.__kv, A = window.__apt, t = K.table, l = K.items.find(q => q.n === 'лампа'), P = __game.P, cam = __game.cam; if (!l) return { err: 'нет лампы' }; const over = Math.hypot(l.x - t.x, l.z - t.z) < .1 && l.y > 1.6 && l.y < 2.2;
       const p0 = P.position.clone(), r0 = P.rotation.y; P.position.set(A.AX + 3.55, A.y, A.AZ + 1.75); __start.look(-.5, .1); P.rotation.y = -.5 + Math.PI; for (let i = 0; i < 4; i++) await new Promise(r => requestAnimationFrame(r)); cam.updateMatrixWorld(); const v = new THREE.Vector3(A.AX + l.x, A.y + l.y, A.AZ + l.z).project(cam); P.position.copy(p0); P.rotation.y = r0; return { over, ndc: [+v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2)] } });
     chk(lp.over && Math.abs(lp.ndc[0]) < .9 && Math.abs(lp.ndc[1]) < .9 && lp.ndc[2] < 1, 'лампа-шар над кухонным столом и видна в кадре кухни', JSON.stringify(lp));
+    // kv_frame: кадры фото owl — с тех же мест в кадре те же предметы (портретный экран 640×900, угол обзора как в квартире)
+    const fr = await pg.evaluate(async (views) => { const K = window.__kv, A = window.__apt, P = __game.P, cam = __game.cam, out = {}; const p0 = P.position.clone(), r0 = P.rotation.y;
+      const pt = n => { if (n === 'шкаф-купе') { const w = K.wardrobe; return [w.x0, 1.3, (w.z0 + w.z1) / 2] } if (n === 'зеркало') { const m = K.mirrors.find(q => q.name === 'bath').m; return [m.position.x, m.position.y, m.position.z] } const q = K.items.find(o => o.n === n); return q ? [q.x, q.y != null ? q.y : 1.0, q.z] : null };
+      for (const [v, names] of [['prihozhaya', ['шкаф-купе', 'входная дверь', 'выключатель', 'вентрешётка']], ['sanuzel', ['тумба с раковиной', 'душ', 'бойлер', 'унитаз']], ['sanuzel-zerkalo', ['зеркало']]]) { const w = views.find(q => q[0] === v); P.position.set(A.AX + w[1], A.y, A.AZ + w[2]); __start.look(w[3], w[4]); P.rotation.y = w[3] + Math.PI; for (let i = 0; i < 4; i++) await new Promise(r => requestAnimationFrame(r));
+        const c = cam.clone(); c.aspect = 640 / 900; c.fov = Math.max(70, Math.min(100, 2 * Math.atan(Math.tan(.8) / c.aspect) * 57.3)); c.updateProjectionMatrix(); c.updateMatrixWorld();
+        out[v] = names.map(n => { const p = pt(n); if (!p) return [n, 'нет']; const q = new THREE.Vector3(A.AX + p[0], A.y + p[1], A.AZ + p[2]).project(c); return [n, +q.x.toFixed(2), +q.y.toFixed(2), Math.abs(q.x) < .97 && Math.abs(q.y) < .97 && q.z < 1] }) }
+      P.position.copy(p0); P.rotation.y = r0; return out }, VIEWS);
+    const frBad = Object.entries(fr).flatMap(([v, a]) => a.filter(q => q[3] !== true).map(q => v + ': ' + q[0]));
+    chk(!frBad.length, 'кадры как на фото owl: санузел от двери — тумба, кабина, бойлер, унитаз; зеркало с подсветкой; прихожая — купе, входная дверь, выключатель, вентрешётка', JSON.stringify(frBad.length ? fr : frBad));
+    // kv_door_lit: входная дверь не чёрная вечером, когда рядом включено зеркало шкафа-купе (Lambert считал свет по 4 вершинам полотна — дверь чернела)
+    await setT(20); await W(600);
+    const dl = await pg.evaluate(async () => { const K = window.__kv, A = window.__apt, P = __game.P, cam = __game.cam, R = __game.R, out = []; const p0 = P.position.clone(), r0 = P.rotation.y; const d = K.items.find(o => o.n === 'входная дверь');
+      for (const [x, z, y, p] of [[4.3, 4.15, -2.47, .1], [4.3, 4.15, -2.3, .1], [4.15, 4.12, -2.3, -.1], [4.0, 4.08, -2.35, .1]]) { P.position.set(A.AX + x, A.y, A.AZ + z); __start.look(y, p); P.rotation.y = y + Math.PI; for (let i = 0; i < 4; i++) await new Promise(r => requestAnimationFrame(r));
+        const px = await new Promise(res => requestAnimationFrame(() => { const cv = R.domElement, q = new THREE.Vector3(A.AX + d.x - .2, A.y + 1.25, A.AZ + d.z - .1).project(cam), c2 = document.createElement('canvas'); c2.width = cv.width; c2.height = cv.height; const g = c2.getContext('2d'); g.drawImage(cv, 0, 0); const sx = Math.round((q.x + 1) / 2 * cv.width), sy = Math.round((1 - q.y) / 2 * cv.height); const im = g.getImageData(Math.max(0, sx - 4), Math.max(0, sy - 4), 9, 9).data; let s = 0; for (let i = 0; i < im.length; i += 4) s += (im[i] + im[i + 1] + im[i + 2]) / 3; res([+(s / (im.length / 4)).toFixed(0), +q.x.toFixed(2), +q.y.toFixed(2)]) }));
+        out.push([x, z, y, K.mirrors.find(m => m.name === 'hall').on, ...px]) }
+      P.position.copy(p0); P.rotation.y = r0; return out });
+    chk(dl.every(q => Math.abs(q[5]) > 1 || Math.abs(q[6]) > 1 || q[4] > 45), 'входная дверь освещена вечером и при включённом зеркале шкафа-купе (яркость полотна > 45)', JSON.stringify(dl));
+    await setT(13); await W(400);
     // kv_walk + kv_labels: обход сетки 10 см от входа радиусом героя; из каждой клетки — какую надпись квартиры видит герой
     const wk = await pg.evaluate(() => { const A = window.__apt, Kp = window.__kvp, P = __game.P, st = .1, key = (i, j) => i + ',' + j, sp = Kp.SPAWN;
       const ok = (x, z) => !blocked(A.AX + x, A.AZ + z, .3); let s0 = null; for (let r = 0; r < 4 && !s0; r++) for (let di = -r; di <= r && !s0; di++) for (let dj = -r; dj <= r && !s0; dj++) { const a = Math.round(sp[0] / st) + di, b = Math.round(sp[1] / st) + dj; if (ok(a * st, b * st)) s0 = [a, b] } if (!s0) return { n: 0, miss: ['вход: герой заперт'], bad: [], nb: 0, unreached: [] }; const seen = new Set([key(...s0)]), q = [s0];
