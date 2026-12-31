@@ -44,7 +44,7 @@ function spBlk(x,z,r,base){for(const h of SP.L){if(Math.abs(x-h.x)>(spPl(h)?20:1
   return au>SPK.wP-r||v<SPK.door+r}
  return base(x,z,r)}
 /* кнопка біля дверей: зона метро з q.sp «стоїть» біля дверей, лише коли герой спустився в перехід цього входу */
-const SPFAR={x:1e9,z:1e9};function spZ(q){if(!q.sp)return q;const h=q.sp;if(SP.h!==h)return SPFAR;const[u,v]=spL(h,P.position.x,P.position.z);return v<-6.2?h.door:SPFAR}
+const SPFAR={x:1e9,z:1e9};function spZ(q){if(q.apt){/* у квартирі напис і дія — лише в тій самій кімнаті й поруч (owl 30.12: «Холодильник» висів і в прихожій); автотест kvartira.mjs kv_labels */if(!APT.on||typeof kvZone!=='function')return q;const K=APT.K||1,hx=(P.position.x-APT.AX)/K,hz=(P.position.z-APT.AZ)/K,qx=(q.x-APT.AX)/K,qz=(q.z-APT.AZ)/K;return kvZone(hx,hz)===kvZone(qx,qz)&&Math.hypot(hx-qx,hz-qz)<1.6?q:SPFAR}if(!q.sp)return q;const h=q.sp;if(SP.h!==h)return SPFAR;const[u,v]=spL(h,P.position.x,P.position.z);return v<-6.2?h.door:SPFAR}
 /* нагорі біля прорізу — підказка, що двері внизу */
 function spHint(){if(SP.h)return'';for(const h of SP.L){if(h.tops.some(t=>Math.hypot(P.position.x-t.x,P.position.z-t.z)<3.2))return'<b>Метро «'+esc(h.n||'')+'»</b><br>Спуститесь по лестнице к дверям'}return''}
 /* збережена позиція на сходах, у переході чи біля дверей (вихід із гри в метро) — повертаємо нагору до прорізу, інакше герой з'явився б «у дірці» на рівні тротуару */

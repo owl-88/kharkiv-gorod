@@ -71,7 +71,7 @@ try {
   for (const rooms of [1, 3]) {
     const apt = await pg.evaluate((rooms) => { const A = window.__apt; if (rooms !== 1 || !A.built) { if (A.G && A.G.parent) A.G.parent.remove(A.G); A.built = false; A.scaled = 0; for (let i = __game.Z.length - 1; i >= 0; i--) if (__game.Z[i].apt) __game.Z.splice(i, 1); __game.S.home.rooms = rooms }
       const M = __start.met(); M.on = false; if (M.POD) M.POD.visible = false; enterApt(); const G = A.G, K = A.K || 1, pts = [];
-      for (let x = (A.X0 || 0) / K + .3; x <= 6.3; x += .5) for (let z = .3; z <= 5.15; z += .5) for (const h of [.4, 1.6]) pts.push([A.AX + x * K, A.y + h, A.AZ + z * K]);
+      for (let x = (A.X0 || 0) / K + .3; x <= (A.OW ? A.OW / K - .25 : 6.3); x += .5) for (let z = .3; z <= (A.OD ? A.OD / K - .25 : 5.15); z += .5) for (const h of [.4, 1.6]) pts.push([A.AX + x * K, A.y + h, A.AZ + z * K]);
       const r = { gaps: __iv.gaps(G, pts), doors: __iv.doors(G), cop: __iv.coplanar(G, 'квартира' + rooms, .009) };
       const zs = __game.Z.filter(z => z.apt), mm = []; for (const z of zs) { __game.P.position.set(z.x, A.y, z.z); interact(); mm.push([z.name, __iv.shopText()]); closeMenu() } r.menus = mm; return r }, rooms);
     chk(apt.gaps.cnt === 0, 'квартира (' + rooms + ' комн.): нет щелей наружу (' + apt.gaps.n + ' лучей)', apt.gaps.cnt + ' мимо стен: ' + JSON.stringify(apt.gaps.out.slice(0, 4)));
