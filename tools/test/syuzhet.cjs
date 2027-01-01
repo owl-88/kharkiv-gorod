@@ -61,7 +61,9 @@ ctx.APT.on=true;A.tick();ctx.APT.on=false;ok(S.sj.st===3&&wp&&wp.n==='Проду
 dispatch('kh:buy',{a:'shop:pharmacy',n:'Ліки',pr:-100});ok(S.sj.st===3,'покупка в аптеці зарахувалась як продукти');
 dispatch('kh:buy',{a:'shop:convenience',n:'Батон и кефир',pr:-75});ok(S.sj.st===4,'покупка в «Продуктах» не зарахувалась');
 A.talk();ok(menu&&/посылка/.test(menu.h),'хазяйка не просить віднести посилку');menu.it[0][1]();ok(S.sj.st===5&&S.sj.par&&S.sj.par.n==='вулиця Сусідня, 7','посилка не на сусідню вулицю: '+JSON.stringify(S.sj.par));
-const m0=S.money;P.position.x=200;P.position.z=12;A.tick();ok(S.sj.st===6&&S.money===m0+150,'посилку не віддано або не +150 ₴');
+/* wp_r (01.01, owl 30.12 «Афиши в заданиях не клеится сами. Нужно что-то ждать еще»): гравець підходить до мітки, доки вона не зникне («НА МЕСТЕ») — крок має зарахуватись там, не ближче */
+const AR=()=>(wp&&wp.r||10)-.05;
+const m0=S.money;ok(wp&&/Соседка/.test(wp.n),'немає мітки до сусідки');P.position.x=S.sj.par.x+AR();P.position.z=S.sj.par.z;A.tick();ok(S.sj.st===6&&S.money===m0+150,'посилку не віддано або не +150 ₴');
 A.talk();ok(menu&&/1 500 ₴ в неделю, плати, когда сможешь/.test(menu.h.replace(/\u00a0/g,' '))&&/всегда кто-то нужен/.test(menu.h),'розмова про кімнату не та: '+(menu&&menu.h));
 menu.it[0][1]();ok(S.sj.st===7&&Math.abs(S.rep-.2)<1e-9&&S.ach.sj_start,'старт не закінчився: крок '+S.sj.st+', репутація '+S.rep);ok(!A.SJ.npc&&!Z.some(q=>q.sjn),'хазяйка лишилась після старту');
 /* 4. оренда: раз на 7 днів +1 500 ₴ боргу, без виселення; оплата */
@@ -80,10 +82,10 @@ dispatch('kh:egg',{k:'osn',n:'Памятник',c:6,of:10});ok(!A.CUT.on,'сце
  const sj=S.sj;ok(sj.tr===0,'після старту історія Тараса не почалась: tr='+sj.tr);S.t=sj.trT+1;P.position.x=0;P.position.z=0;A.tick();ok(sj.trMsg&&subs.some(t=>/Тарас, музыкант/.test(t)),'немає повідомлення хазяйки про Тараса');
  ok(A.SJ.tar&&Z.some(q=>q.name==='Тарас'),'Тарас не стоїть біля фонтану');const q=A.tarSpot();ok(Math.hypot(q.x-390,q.z-533)>=8,'Тарас стоїть у фонтані');
  A.tarTalk();ok(menu&&/гитара у друга-мастера/.test(menu.h),'Тарас не просить забрати гітару');menu.it[0][1]();ok(sj.tr===1&&wp&&/Мастер/.test(wp.n),'немає мітки до майстра');
- P.position.x=sj.trG.x;P.position.z=sj.trG.z;A.tick();ok(sj.tr===2&&S.inv['Гитара Тараса'],'гітару не забрано');
+ P.position.x=sj.trG.x+AR();P.position.z=sj.trG.z;A.tick();ok(sj.tr===2&&S.inv['Гитара Тараса'],'гітару не забрано');
  A.tarTalk();menu.it[0][1]();ok(sj.tr===3&&!S.inv['Гитара Тараса']&&sj.trA.length===3,'гітару не віддано або немає 3 афіш');
- for(const p of sj.trA){ok(Math.hypot(p.x-240,p.z-468)<60,'афіша далеко від ХНАТОБу');P.position.x=p.x;P.position.z=p.z;A.tick()}ok(sj.tr===4&&sj.trK,'3 афіші не зараховано: tr='+sj.tr);
- P.position.x=sj.trK.x;P.position.z=sj.trK.z;A.tick();ok(!sj.trKk&&subs.some(t=>/[Нн]ужна машина/.test(t)),'колонку взято пішки');
+ for(const p of sj.trA){ok(Math.hypot(p.x-240,p.z-468)<60,'афіша далеко від ХНАТОБу');ok(wp&&wp.x===p.x&&wp.z===p.z,'мітка не на наступній афіші');P.position.x=p.x+AR();P.position.z=p.z;A.tick();ok(p.d,'афіша не клеїться там, де зникає мітка ('+AR().toFixed(1)+' м)')}ok(sj.tr===4&&sj.trK,'3 афіші не зараховано: tr='+sj.tr);
+ ok(wp&&/Колонка/.test(wp.n),'немає мітки до колонки');P.position.x=sj.trK.x+AR();P.position.z=sj.trK.z;A.tick();ok(!sj.trKk&&subs.some(t=>/[Нн]ужна машина/.test(t)),'колонку взято пішки');
  ctx.inCar={g:{position:P.position}};A.tick();ok(sj.trKk===1,'колонку не взято машиною');P.position.x=q.x+3;P.position.z=q.z;A.tick();ok(sj.tr===5,'колонку не довезено');ctx.inCar=null;
  S.t=15*60;A.tick();ok(!A.CUT.on,'концерт почався вдень');S.t=19*60+5;ctx.ALERT.on=true;A.tick();ok(!A.CUT.on&&subs.some(t=>/Тревога/.test(t)),'концерт під час тривоги');ctx.ALERT.on=false;
  const m1=S.money,r1=S.rep;A.tick();ok(A.CUT.on,'увечері немає сцени концерту');A.end();ok(sj.tr===6&&S.money===m1+500&&Math.abs(S.rep-r1-.3)<1e-9&&S.ach.sj_tar,'концерт не дав +500 ₴ і +0,3★');

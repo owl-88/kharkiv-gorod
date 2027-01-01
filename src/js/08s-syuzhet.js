@@ -87,7 +87,7 @@ function sjWaitWp(){const q=sjPost();if(q)setWp({n:'Подработка: '+q.na
 function sjGoal(){const sj=S.sj;if(!sj)return'';if(sj.st===3){const q=sjShop();if(q)return'Купите батон и кефир в «'+q.name+'»'+(q.ad?', '+q.ad:'')+' — вход под вывеской, метка у двери.'}if(sj.st>0&&sj.st<7)return SJ_GOAL[sj.st];if(sj.st>=7&&sj.tr===0&&!sj.trMsg)return SJ_WAIT;if(sj.tr!=null&&sj.tr<6&&(sj.tr>0||sj.trMsg))return TAR_GOAL[Math.floor(sj.tr)]||'';return''}
 function sjSet(st,say){S.sj.st=st;const s=sjGoal();if(say!==false&&s)sub(s,6);sjWp();try{save()}catch(e){}}
 function sjWp(){const st=S.sj&&S.sj.st,h=S.home;if(!h)return;if(st===1||st===4||st===6)setWp({n:st===1?'Дом: '+h.ad:SJ_NAME,x:h.x,z:h.z});else if(st===2)setWp({n:'Ваш подъезд',x:h.x,z:h.z});
- else if(st===3){const s=sjShop();if(s){setWp({n:s.name,x:s.x,z:s.z});/* двері — лише окраса: збій не має ламати доручення */try{shopDoorMesh(s)}catch(e){console.warn('shopDoor',e)}}}else if(st===5&&S.sj.par)setWp({n:'Соседка: '+S.sj.par.n,x:S.sj.par.x,z:S.sj.par.z})}
+ else if(st===3){const s=sjShop();if(s){setWp({n:s.name,x:s.x,z:s.z});/* двері — лише окраса: збій не має ламати доручення */try{shopDoorMesh(s)}catch(e){console.warn('shopDoor',e)}}}else if(st===5&&S.sj.par)setWp({n:'Соседка: '+S.sj.par.n,x:S.sj.par.x,z:S.sj.par.z,r:TAR_R.parcel-1})}
 /* ближайший открытый продуктовый (Продукты, супермаркет, пекарня) */
 /* двері магазину доручення під вивіскою: скляні в алюмінієвій рамі, ручка-труба; стоять, поки доручення не виконано */
 let SHOPDOOR=null;function shopDoorMesh(q){if(SHOPDOOR){scene.remove(SHOPDOOR);SHOPDOOR.traverse(o=>{if(o.geometry)o.geometry.dispose()});SHOPDOOR=null}if(!q||q.wx==null)return;
@@ -131,7 +131,7 @@ function sjTick(dt){const sj=S.sj;if(!sj||CUT.on)return;SJ.t+=dt;if(SJ.t<.25)ret
  if(SJ.npc&&sj.st>=1&&sj.st<7){/* хозяйка смотрит на героя, когда он рядом */const g=SJ.npc.position,d=Math.hypot(P.position.x-g.x,P.position.z-g.z);if(d<12)SJ.npc.rotation.y=Math.atan2(P.position.x-g.x,P.position.z-g.z);
   if(sj.st===1&&d<4.5&&!inCar&&!$('menu').classList.contains('on'))sjTalk()}
  if(sj.st===2&&((typeof APT!=='undefined'&&APT.on)||(typeof MET!=='undefined'&&MET.on&&MET.st==='pod'))){sjSet(3,false);sub(SJ_NAME+' (сообщение): «Устроился? Купи, пожалуйста, батон и кефир — и принеси мне к подъезду».',7)}
- if(sj.st===5&&sj.par&&!inCar&&Math.hypot(P.position.x-sj.par.x,P.position.z-sj.par.z)<7){S.money+=150;big('ПОСЫЛКА ОТДАНА','#7CFC5A');sub('Соседка: «Ой, спасибо! Вот, возьми» (+150 ₴). Вернитесь к хозяйке.',6);sjInvDel('Батон и кефир');sjSet(6,false)}
+ if(sj.st===5&&sj.par&&!inCar&&Math.hypot(P.position.x-sj.par.x,P.position.z-sj.par.z)<TAR_R.parcel){S.money+=150;big('ПОСЫЛКА ОТДАНА','#7CFC5A');sub('Соседка: «Ой, спасибо! Вот, возьми» (+150 ₴). Вернитесь к хозяйке.',6);sjInvDel('Батон и кефир');sjSet(6,false)}
  sjTarTick();
  /* аренда: раз в 7 игровых дней +1 500 ₴ к долгу, напоминание мягкое; выселения нет */
  if(sj.st>=7&&S.home&&S.home.rent&&sj.rentDay&&S.day>=sj.rentDay){sj.rentDay+=7;sj.due=(sj.due||0)+SJ_RENT;sub(SJ_NAME+': «Напоминаю про комнату — '+sj.due.toLocaleString('ru-RU')+' ₴. Без спешки». Заплатить — у подъезда.',7);sjHomeZ();save()}}
@@ -147,6 +147,9 @@ function tarSpawn(){if(SJ.tar)return;const q=tarSpot();const g=person({f:false,c
 function tarGone(){if(!SJ.tar)return;scene.remove(SJ.tar);const i=PEDS.indexOf(SJ.tarP);if(i>=0)PEDS.splice(i,1);const j=Z.indexOf(SJ.tarZ);if(j>=0)Z.splice(j,1);SJ.tar=SJ.tarZ=SJ.tarP=null}
 /* подъезд жилого дома на расстоянии lo..hi от точки (мастер и дом Тараса — придуманы, адрес — обычный жилой дом с карты) */
 function tarDoor(x,z,lo,hi,skip){const L=Z.filter(q=>q.door&&q.name&&q.name!==skip).map(q=>[q,Math.hypot(q.x-x,q.z-z)]).filter(([,d])=>d>lo&&d<hi).sort((a,b)=>a[1]-b[1]);const q=(L[Math.min(L.length-1,2)]||[])[0];return q?{n:q.name,x:q.x,z:q.z}:{n:'дом рядом',x:x+lo,z:z}}
+/* радіуси, де крок історії зараховується; мітка GPS цих кроків знімається на 1 м ближче (09-loop), щоб «НА МЕСТЕ» не з'являлось раніше, ніж афіша клеїться.
+   Афіша — 4,5 м (була 3 м: owl 30.12 «Афиши в заданиях не клеится сами. Нужно что-то ждать еще» — мітка зникала за 10 м, і гравець чекав) */
+const TAR_R={poster:4.5,guitar:7,kolonka:9,parcel:7};
 /* афиши: 3 места на тротуаре вокруг театра */
 function tarPosters(){const o=(D.lm||[]).find(b=>/ХНАТОБ/.test(b.n||''))||{x:240,z:468};const P3=[];
  for(let k=0;k<24&&P3.length<3;k++){const a=k/24*Math.PI*2*3,r=38+(k%3)*6,x=o.x+Math.sin(a)*r,z=o.z+Math.cos(a)*r;if(blocked(x,z,.6)||(typeof roadDist==='function'&&roadDist(x,z)<1))continue;if(P3.some(p=>Math.hypot(p.x-x,p.z-z)<25))continue;P3.push({x:+x.toFixed(1),z:+z.toFixed(1),d:0})}
@@ -156,8 +159,8 @@ function tarPosterMesh(p){const G=new THREE.Group();const y=TH(p.x,p.z);const po
  const tex=canvasTex(64,96,(g,w,h)=>{g.fillStyle='#f1e4c4';g.fillRect(0,0,w,h);g.fillStyle='#8b1e1e';g.fillRect(0,0,w,22);g.fillStyle='#fff';g.font='bold 13px sans-serif';g.textAlign='center';g.fillText('КОНЦЕРТ',w/2,16);g.fillStyle='#222';g.font='bold 11px sans-serif';g.fillText('ТАРАС',w/2,44);g.font='10px sans-serif';g.fillText('гитара',w/2,60);g.fillText('19:00',w/2,78)});
  const pl=new THREE.Mesh(new THREE.PlaneGeometry(.6,.9),new THREE.MeshLambertMaterial({map:tex,side:THREE.DoubleSide}));pl.position.y=1.55;pl.position.z=.06;G.add(pl);G.position.set(p.x,y,p.z);G.rotation.y=Math.atan2(P.position.x-p.x,P.position.z-p.z);G.userData.dr=1;scene.add(G);return G}
 function tarSet(tr,msg){S.sj.tr=tr;if(msg)sub(msg,7);tarWp();try{save()}catch(e){}}
-function tarWp(){const sj=S.sj,tr=sj&&sj.tr;if(tr==null)return;const q=tarSpot();if(tr===0&&sj.trMsg||tr===2||tr===4||tr===5)setWp({n:TAR_N+' у «Дзеркального струменя»',x:q.x,z:q.z,sj:1});else if(tr===1&&sj.trG)setWp({n:'Мастер: '+sj.trG.n,x:sj.trG.x,z:sj.trG.z,sj:1});
- else if(tr===3&&sj.trA){const p=sj.trA.find(p=>!p.d);if(p)setWp({n:'Афиша у ХНАТОБа',x:p.x,z:p.z,sj:1})}else if(tr===4&&sj.trK&&!sj.trKk)setWp({n:'Колонка: '+sj.trK.n,x:sj.trK.x,z:sj.trK.z,sj:1})}
+function tarWp(){const sj=S.sj,tr=sj&&sj.tr;if(tr==null)return;const q=tarSpot();/* tr 4: спершу мітка на колонку, до фонтану — коли колонка в машині (раніше мітка одразу вела до фонтану, а гілка колонки не спрацьовувала ніколи) */if(tr===0&&sj.trMsg||tr===2||tr===4&&sj.trKk||tr===5)setWp({n:TAR_N+' у «Дзеркального струменя»',x:q.x,z:q.z,sj:1});else if(tr===1&&sj.trG)setWp({n:'Мастер: '+sj.trG.n,x:sj.trG.x,z:sj.trG.z,sj:1,r:TAR_R.guitar-1});
+ else if(tr===3&&sj.trA){const p=sj.trA.find(p=>!p.d);if(p)setWp({n:'Афиша у ХНАТОБа',x:p.x,z:p.z,sj:1,r:TAR_R.poster-1})}else if(tr===4&&sj.trK&&!sj.trKk)setWp({n:'Колонка: '+sj.trK.n,x:sj.trK.x,z:sj.trK.z,sj:1,r:TAR_R.kolonka-1})}
 function tarTalk(){const sj=S.sj;if(!sj)return;const tr=sj.tr,T=TAR_N.toUpperCase();const M=(h,it)=>openMenu('🎸 '+T,'<b>'+TAR_N+':</b> '+h,it);
  if(tr===0){const q=tarSpot();const g=tarDoor(q.x,q.z,150,450);sj.trG=g;M('«Привет! Ты от Ганны Петровны? Выручай: моя гитара у друга-мастера, он чинил гриф. Сам не успеваю — надо готовить концерт. Заберёшь? Это '+esc(g.n)+'».',[['Заберу',()=>{closeMenu();tarSet(1,'Заберите гитару у мастера по метке GPS.')}],['Потом',null]]);return}
  if(tr===2){/* гітару могли викласти з сумки — історія від цього не застрягає */sjInvDel('Гитара Тараса');sj.trA=tarPosters();M('«Вот она! Спасибо. Теперь афиши: наклей три штуки у оперного театра, там всегда людно».',[['Наклею',()=>{closeMenu();sjInv('Афиши');tarSet(3,'Наклейте 3 афиши у ХНАТОБа — подойдите к каждой метке.')}]]);return}
@@ -168,11 +171,11 @@ function sjTarTick(){const sj=S.sj;if(!sj||sj.st<7||sj.tr==null||sj.tr>=6)return
  if(!SJ.tar&&!(typeof MET!=='undefined'&&MET.on)&&!(typeof APT!=='undefined'&&APT.on))tarSpawn();
  if(sj.tr===0&&!sj.trMsg&&S.t>=(sj.trT||0)&&S.t<sj.trT+600){sj.trMsg=1;sub(SJ_NAME+' (сообщение): «Тарас, музыкант с нашей улицы, просил помощи. Он играет у фонтана «Дзеркальний струмінь» на Сумской».',8);tarWp();save()}
  else if(sj.tr===0&&!sj.trMsg&&(S.day>1||S.t>=sj.trT+600)){sj.trT=S.t}
- if(sj.tr===1&&sj.trG&&!inCar&&near(sj.trG.x,sj.trG.z,7)){sjInv('Гитара Тараса');big('ГИТАРА','#7CFC5A');tarSet(2,'Мастер: «Гриф как новый!» Отнесите гитару Тарасу.')}
+ if(sj.tr===1&&sj.trG&&!inCar&&near(sj.trG.x,sj.trG.z,TAR_R.guitar)){sjInv('Гитара Тараса');big('ГИТАРА','#7CFC5A');tarSet(2,'Мастер: «Гриф как новый!» Отнесите гитару Тарасу.')}
  if(sj.tr===3&&sj.trA){SJ.trM=SJ.trM||[];sj.trA.forEach((p,i)=>{if(p.d&&!SJ.trM[i])SJ.trM[i]=tarPosterMesh(p)});const p=sj.trA.find(p=>!p.d);
-  if(p&&!inCar&&near(p.x,p.z,3)){p.d=1;SJ.trM[sj.trA.indexOf(p)]=tarPosterMesh(p);const n=sj.trA.filter(q=>q.d).length;big('АФИША '+n+'/3','#f2c230');
+  if(p&&!inCar&&near(p.x,p.z,TAR_R.poster)){p.d=1;SJ.trM[sj.trA.indexOf(p)]=tarPosterMesh(p);const n=sj.trA.filter(q=>q.d).length;big('АФИША '+n+'/3','#f2c230');
    if(n>=3){sjInvDel('Афиши');const q=tarSpot();sj.trK=tarDoor(q.x,q.z,250,600,sj.trG&&sj.trG.n);tarSet(4,'Все афиши на месте. Тарас просит привезти колонку из его дома — на машине.')}else tarSet(3)}}
- if(sj.tr===4&&sj.trK&&!sj.trKk&&near(sj.trK.x,sj.trK.z,9)){if(inCar){sj.trKk=1;big('КОЛОНКА В БАГАЖНИКЕ','#7CFC5A');tarSet(4,'Колонка в машине. Везите к Тарасу, к фонтану.')}else if(!SJ.trWarn){SJ.trWarn=1;sub('Колонка тяжёлая — пешком не донести. Нужна машина: F — сесть.',6)}}
+ if(sj.tr===4&&sj.trK&&!sj.trKk&&near(sj.trK.x,sj.trK.z,TAR_R.kolonka)){if(inCar){sj.trKk=1;big('КОЛОНКА В БАГАЖНИКЕ','#7CFC5A');tarSet(4,'Колонка в машине. Везите к Тарасу, к фонтану.')}else if(!SJ.trWarn){SJ.trWarn=1;sub('Колонка тяжёлая — пешком не донести. Нужна машина: F — сесть.',6)}}
  if(sj.tr===4&&sj.trKk){const q=tarSpot();if(near(q.x,q.z,16)){tarSet(5,'Колонка на месте. Концерт сегодня в 19:00 у фонтана.')}}
  if(sj.tr===5){const q=tarSpot(),m=S.t%1440;if(m>=19*60&&m<23*60&&!inCar&&near(q.x,q.z,14)&&!$('menu').classList.contains('on')){if(typeof ALERT!=='undefined'&&ALERT.on){if(!SJ.trAl){SJ.trAl=1;sub(TAR_N+': «Тревога — сначала в укрытие. Сыграем после отбоя».',6)}}else tarConcert()}}}
 function tarConcert(){const sj=S.sj,q=tarSpot();sj.tr=5.5;const crowd=[];const a0=Math.atan2(q.x-q.fx,q.z-q.fz);
