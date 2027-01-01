@@ -886,7 +886,22 @@
             if (opts.some(([wj, i, dd]) => !(wj === wi && dd === -d && i === ni) && ids.has(RG.list[wj].id))) continue; if (w.o) continue; ends++;
             const fake = { w: wi, i: d > 0 ? ni - 1 : 1, d, route: R, kind: c.kind, g: { rotation: { y: c.g.rotation.y }, position: c.g.position } };
             const pick = __carOpts(fake, opts, ni); if (pick.some(([wj]) => !ids.has(RG.list[wj].id))) bad.push(`${c.kind} ${R.ref || ''} біля ${Math.round(w.p[ni][0])}, ${Math.round(w.p[ni][1])}`); } } }
-      info.route_ends = ends; if (bad.length) why.push('на кінці маршруту звертає з маршруту: ' + bad.slice(0, 4).join('; ')); }
+      info.route_ends = ends; if (bad.length) why.push('на кінці маршруту звертає з маршруту: ' + bad.slice(0, 4).join('; '));
+      /* кінець маршруту на перехресті (01.01, owl 30.12: затор на «зебрі» біля 332, −356 і стик Сумської). Автобус 65е, тролейбус 55 та ін. розверталися посеред перехрестя,
+         між переходами. Тепер розворот на своїй вулиці: не ближче 8 м до перехрестя і не на «зебрі». По всіх маршрутах карти. */
+      if (window.__routeTurns) { const jb = []; let jn = 0; const zd = p => (window.__ZEB || []).reduce((m, q) => Math.min(m, Math.hypot(q.x - p[0], q.z - p[1])), 99);
+        for (const R of rs) { const ids = new Set(R.w), T = __routeTurns(R), ti = T.info || [];
+          for (let wi = 0; wi < RG.list.length; wi++) { const w = RG.list[wi]; if (!ids.has(w.id) || w.o || w.p.length < 2) continue;
+            for (const e of [0, w.p.length - 1]) { const inc = (RG.node.get(w.r[e]) || []).filter(([wj]) => wj !== wi); if (!inc.length || inc.some(([wj]) => ids.has(RG.list[wj].id))) continue; if (inc.length < 2 && zd(w.p[e]) >= 8) continue; jn++;
+              const P = w.p[e], at = `${R.ref || ''} біля ${Math.round(P[0])}, ${Math.round(P[1])}`, t = ti.find(q => q.at[0] === P[0] && q.at[1] === P[1]);
+              if (!t) { jb.push(at + ' — немає місця для розвороту до перехрестя'); continue; }
+              const [tw, j, d] = t.k, v = RG.list[tw], Q = v.p[j], far = Math.hypot(Q[0] - P[0], Q[1] - P[1]), z = zd(Q);
+              if (!ids.has(v.id) || v.o || (RG.node.get(v.r[j]) || []).length > ((j === 0 || j === v.p.length - 1) ? 2 : 1) || (RG.node.get(v.r[j]) || []).some(([wj]) => !ids.has(RG.list[wj].id))) { jb.push(at + ' — розворот не на своїй вулиці маршруту'); continue; }
+              if (z < 8) { jb.push(at + ` — розворот на «зебрі» (${Math.round(z)} м) біля ${Math.round(Q[0])}, ${Math.round(Q[1])}`); continue; }
+              const opts = []; for (const [wj, i] of RG.node.get(v.r[j]) || []) { const ww = RG.list[wj]; if (i < ww.p.length - 1) opts.push([wj, i, 1]); if (i > 0 && !ww.o) opts.push([wj, i, -1]); }
+              const pick = __carOpts({ w: tw, i: j - d, d, route: R, kind: 'bus', g: { rotation: { y: 0 }, position: { x: Q[0], z: Q[1] } } }, opts, j);
+              if (far < 8 || !(pick.length && pick.every(([wj, , dd]) => wj === tw && dd === -d))) jb.push(at + ` — розворот за ${Math.round(far)} м, вибір ${JSON.stringify(pick)}`); } } }
+        info.route_end_junctions = jn; if (jb.length) why.push('розворот посеред перехрестя на кінці маршруту: ' + jb.slice(0, 4).join('; ') + (jb.length > 4 ? ' … ще ' + (jb.length - 4) : '')); } }
     if (nan) why.push('NaN у позиціях транспорту: ' + nan);
     for (const c of trm) if (!(ds.get(c) || new Set()).size) why.push('трамвай за 4 хв жодного разу не зупинився на зупинці');
     if (!tro.some(c => (ds.get(c) || new Set()).size)) why.push('жоден тролейбус за 4 хв не зупинився на зупинці (' + tro.map(c => { const p = c.g.position; return Math.round(p.x) + ',' + Math.round(p.z) + ' шв ' + (c.sp || 0).toFixed(1) + ' ph ' + (c.tr && c.tr.ph) + ' пройшов ' + Math.round(c.__trd || 0) + ' м' + (c.lb ? ' тримає ' + (typeof c.lb === 'string' ? c.lb : (c.lb.kind || (c.lb === G.P ? 'герой' : c.lb.g ? 'машина' : 'пішохід')) + (c.lb.g ? ' ' + Math.round(c.lb.g.position.x) + ',' + Math.round(c.lb.g.position.z) + (c.lb.ai ? '' : ' (не AI)') : '')) : '') }).join('; ') + ')');

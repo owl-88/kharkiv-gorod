@@ -264,7 +264,28 @@ function placeOn(c,soft){const w=ROADG.list[c.w],a=w.p[c.i],b=w.p[c.i+c.d];if(!a
 /* куди можна з вузла: без розвороту тією ж дорогою; розворот на перехресті (кут > 135°: на зустрічну половину проспекту, на дублікат дороги) — лише коли іншого шляху нема.
    Власник 21.12 (відео): Тесла розверталась посеред перехрестя й їхала боком через смуги. Автотест tools/test/car-uturn.cjs */
 function carTurn(c,pk){const G=ROADG,w=G.list[c.w],ni=c.i+c.d,a=w.p[c.i],b=w.p[ni],q=G.list[pk[0]].p[pk[1]+pk[2]];if(!a||!b||!q)return 0;const ux=b[0]-a[0],uz=b[1]-a[1],vx=q[0]-b[0],vz=q[1]-b[1];return Math.atan2(ux*vz-uz*vx,ux*vx+uz*vz)}
-function carOpts(c,opts,ni){const G=ROADG;let fw=opts.filter(([wi,i,d])=>!(wi===c.w&&d===-c.d&&i===ni));if(c.route){const fr=fw.filter(([wi])=>c.route.w.includes(G.list[wi].id));if(fr.length)fw=fr;else{/* кінець маршруту в межах карти (30.12): далі по маршруту дороги немає — тролейбус розвертається на своїй дорозі (як на кінцевій), а не звертає на вулицю без контактної мережі. Автотест transport «поза своїм маршрутом» і troll_route_ends */const bk=opts.filter(([wi,i,d])=>wi===c.w&&d===-c.d&&i===ni);if(bk.length)return bk}}
+/* кінець маршруту на перехресті (01.01, owl 30.12 затор на «зебрі» біля (332, −356) і стик Сумської): маршрут 65е обрізано рівно на вузлі з трьома вулицями і чотирма переходами,
+   55 — на Сумській; автобус розвертався посеред перехрестя і стояв поперек «зебр» і смуг. Тепер розворот на своїй вулиці, на першому вузлі щонайменше за 18 м до перехрестя
+   (там, де інших вулиць немає і «зебри» далі ніж 10 м). routeTurns(R) — множина «дорога:вузол:напрям», де розвертатись. Автотест transport «розворот посеред перехрестя» */
+function routeTurns(R){if(R.turns)return R.turns;const G=ROADG,ids=new Set(R.w),T=new Set();T.info=[];R.turns=T;
+ const zd=p=>typeof ZEB==='undefined'?99:ZEB.reduce((m,q)=>Math.min(m,Math.hypot(q.x-p[0],q.z-p[1])),99),dg=id=>(G.node.get(id)||[]).length;
+ /* наступний шматок маршруту за вузлом: [вулиця, індекс, напрям, яким машина під'їжджає до цього вузла] */
+ const back=(cw,id,seen)=>{const nx=(G.node.get(id)||[]).filter(([wj])=>wj!==cw&&!seen.has(wj)&&ids.has(G.list[wj].id));if(nx.length!==1)return null;const[wj,i]=nx[0],u=G.list[wj];if(u.o||(i!==0&&i!==u.r.length-1))return null;return[wj,i,i?1:-1]};
+ for(let wi=0;wi<G.list.length;wi++){const w=G.list[wi];if(!ids.has(w.id)||w.o)continue;const n=w.r.length;
+  for(const e of[0,n-1]){const inc=(G.node.get(w.r[e])||[]).filter(([wj])=>wj!==wi);if(!inc.length||inc.some(([wj])=>ids.has(G.list[wj].id)))continue;
+   /* розворот посеред перехрестя (3+ вулиці) чи на «зебрі» блокує рух і переходи (owl 30.12) */if(inc.length<2&&zd(w.p[e])>=8)continue;
+   /* від кінця назад по маршруту (до 150 м; вулиця в OSM буває порізана на шматки по 10–30 м, стик двох шматків теж годиться): перший вузол без інших вулиць
+      за 18 м від перехрестя і за 10 м від «зебри»; якщо такого немає — за 8 і 8 */
+   let cw=wi,ce=e,L=0,fb=null;const seen=new Set([wi]);
+   for(let hop=0;hop<8&&L<150;hop++){const v=G.list[cw],m=v.r.length,st=ce?-1:1;let j=ce+st,nb=null;
+    for(;j>=0&&j<m;j+=st){const a=v.p[j],b=v.p[j-st],end=j===0||j===m-1;L+=Math.hypot(a[0]-b[0],a[1]-b[1]);
+     if(end){nb=dg(v.r[j])===2?back(cw,v.r[j],seen):null;if(!nb)break}else if(dg(v.r[j])>1)continue;
+     const z=zd(a),k=end?nb:[cw,j,-st],ok1=L>=18&&z>=10;if(ok1){fb={k,best:1};break}if(!fb&&L>=8&&z>=8)fb={k};if(end)break}
+    if((fb&&fb.best)||!nb)break;seen.add(nb[0]);cw=nb[0];ce=nb[1]}
+   if(fb){T.add(fb.k.join(':'));T.info.push({at:w.p[e],k:fb.k})}}}
+ return T}
+function carOpts(c,opts,ni){const G=ROADG;if(c.route&&routeTurns(c.route).has(c.w+':'+ni+':'+c.d)){const bk=opts.filter(([wi,i,d])=>wi===c.w&&d===-c.d&&i===ni);if(bk.length)return bk}
+ let fw=opts.filter(([wi,i,d])=>!(wi===c.w&&d===-c.d&&i===ni));if(c.route){const fr=fw.filter(([wi])=>c.route.w.includes(G.list[wi].id));if(fr.length)fw=fr;else{/* кінець маршруту в межах карти (30.12): далі по маршруту дороги немає — тролейбус розвертається на своїй дорозі (як на кінцевій), а не звертає на вулицю без контактної мережі. Автотест transport «поза своїм маршрутом» і troll_route_ends */const bk=opts.filter(([wi,i,d])=>wi===c.w&&d===-c.d&&i===ni);if(bk.length)return bk}}
  const ok=fw.filter(pk=>Math.abs(carTurn(c,pk))<2.36);return ok.length?ok:fw}
 /* план наступного відрізка й бік повороту: -1 ліво, 1 право, 0 прямо */
 function planNext(c){const G=ROADG,w=G.list[c.w];const ni=c.i+c.d;const id=w.r[ni];const opts=[];for(const[wi,i]of G.node.get(id)||[]){const ww=G.list[wi];if(i<ww.p.length-1)opts.push([wi,i,1]);if(i>0&&!ww.o)opts.push([wi,i,-1])}
