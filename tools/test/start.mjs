@@ -47,8 +47,16 @@ try {
   chk(s0.d < 12, 'история начинается у выхода метро «Держпром»', s0.d.toFixed(1) + ' м');
   chk(s0.cut, 'кат-сцена «Прибытие» идёт');
   { const ad = await pg.evaluate(() => __game.S.home && __game.S.home.ad); chk(ad === m.def, 'в истории дом героя — комната у хозяйки, ' + m.def + ' (а не дом из старого сохранения)', ad); }
-  /* у безголовому браузері сцена йде повільно — підганяємо час, доки не задзвонить хозяйка */
-  for (let i = 0; i < 80 && !(await pg.evaluate(() => !__sj.CUT.on && [...document.querySelectorAll('#box button')].some(b => /Иду/.test(b.textContent)))); i++) { await pg.evaluate(() => { if (__sj.CUT.on) __sj.CUT.t += 3 }); await W(700); }
+  /* cut_time (01.01, owl 30.12 «Баг с зависшей камерой после первой катсцены остался»): сцена йде за годинником, а не за кадрами гри — у тестовому Chrome кадр триває ~1,5 с,
+     як на телефоні під час догрузки кварталів; раніше 16-секундна сцена тут тяглась кілька хвилин, і камера висіла над майданом. Час не підганяємо */
+  const ct0 = Date.now(); const cutLen = await pg.evaluate(() => __sj.CUT.sh.reduce((a, q) => a + q.d, 0));
+  for (let i = 0; i < 90 && !(await pg.evaluate(() => !__sj.CUT.on && [...document.querySelectorAll('#box button')].some(b => /Иду/.test(b.textContent)))); i++) await W(500);
+  /* кадри довші за 2,5 с (у тестовому Chrome бувають 4–7 с) сцена навмисно не доганяє — їх віднімаємо */
+  const cutR = await pg.evaluate(() => ({ real: __sj.CUT.real || 0, lost: __sj.CUT.lost || 0 })); const cutReal = cutR.real - cutR.lost;
+  chk(cutR.real > 0 && cutReal < cutLen + 4, 'кат-сцена «Прибытие» идёт по часам, а не по кадрам игры', 'сцена ' + cutLen + ' с, шла ' + cutR.real.toFixed(1) + ' с, з них кадри понад 2,5 с — ' + cutR.lost.toFixed(1) + ' с');
+  /* cut_cam: під меню звонка (крок гри стоїть) камера вже за героєм, а не на кадрі сцени в повітрі */
+  { const cc = await pg.evaluate(() => { const P = __game.P.position, c = __game.cam.position; return { d: Math.hypot(c.x - P.x, c.z - P.z), dy: c.y - P.y, menu: document.getElementById('menu').classList.contains('on') }; });
+    chk(cc.menu && cc.d < 12 && cc.dy > 0 && cc.dy < 9, 'во время звонка после сцены камера за героем, а не над майданом', 'до героя ' + cc.d.toFixed(1) + ' м, выше на ' + cc.dy.toFixed(1) + ' м'); }
   const call = await pg.evaluate(() => { const b = [...document.querySelectorAll('#box button')].find(b => /Иду/.test(b.textContent)); if (b) b.click(); return !!b });
   chk(call, 'после сцены звонит хозяйка, кнопка «Иду!»');
   await until(() => !__sj.CUT.on && !document.getElementById('menu').classList.contains('on'), 20000);
