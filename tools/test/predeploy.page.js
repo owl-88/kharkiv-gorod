@@ -1348,6 +1348,55 @@
     for (const [x, z] of [[212.6, 1287], [200.8, 1258]]) for (const [p, w] of L) for (let i = 1; i < p.length; i++) if (segD(x, z, p[i - 1][0], p[i - 1][1], p[i][0], p[i][1])[0] < w / 2 - .1) add('verge_on_road', { why: 'плитка на острівці майдану Конституції (снімок owl 28.12)', x, z });
     info.verge_on_road = { lines: L.length, bad: n, spots };
   });
+  /* ---- wall_zfight: стіни двох будівель в одній площині й дивляться в один бік (owl 26.12, знімок Сумської біля № 14: на фасаді смуга з крапок і сірих прямокутників — вузька частина OSM усередині будинку, її стіна збігалась із фасадом). Шукаю по всій карті, незалежно від виправлення в 04-build */
+  step('wall_zfight', () => {
+    const act = b => !(b.mast || b.hid || b.hp || b.drop) && b.p && b.p.length >= 3, E = [], G = new Map(); let nb = 0;
+    D.b.forEach((b, bi) => { if (!act(b)) return; nb++; const p = b.p; let s2 = 0; for (let i = 0; i < p.length; i++) { const a = p[i], c = p[(i + 1) % p.length]; s2 += a[0] * c[1] - c[0] * a[1]; } const sg = s2 > 0 ? 1 : -1;
+      for (let j = 0; j < p.length; j++) { const a = p[j], c = p[(j + 1) % p.length], L = Math.hypot(c[0] - a[0], c[1] - a[1]); if (L < .8) continue; const e = { b, bi, a, L, ux: (c[0] - a[0]) / L, uz: (c[1] - a[1]) / L, c, lo: b.m || 0, hi: b.h }; e.nx = e.uz * sg; e.nz = -e.ux * sg; const k = Math.floor((a[0] + c[0]) / 60) + ',' + Math.floor((a[1] + c[1]) / 60); if (!G.has(k)) G.set(k, []); G.get(k).push(e); E.push(e); } });
+    const seen = new Set(); let pairs = 0;
+    for (const e of E) { const gx = Math.floor((e.a[0] + e.c[0]) / 60), gz = Math.floor((e.a[1] + e.c[1]) / 60);
+      for (let i = -1; i <= 1; i++) for (let k = -1; k <= 1; k++) for (const f of G.get((gx + i) + ',' + (gz + k)) || []) { if (f.bi <= e.bi || e.nx * f.nx + e.nz * f.nz < .999) continue;
+        const d = Math.max(Math.abs((f.a[0] - e.a[0]) * e.nx + (f.a[1] - e.a[1]) * e.nz), Math.abs((f.c[0] - e.a[0]) * e.nx + (f.c[1] - e.a[1]) * e.nz)); if (d > .08) continue;
+        const t1 = (f.a[0] - e.a[0]) * e.ux + (f.a[1] - e.a[1]) * e.uz, t2 = (f.c[0] - e.a[0]) * e.ux + (f.c[1] - e.a[1]) * e.uz, ov = Math.min(e.L, Math.max(t1, t2)) - Math.max(0, Math.min(t1, t2)), hv = Math.min(e.hi, f.hi) - Math.max(e.lo, f.lo);
+        if (ov < 1 || hv < 1) continue; const key = e.bi + ':' + f.bi; if (seen.has(key)) continue; seen.add(key); pairs++;
+        if (pairs <= 25) { const t = Math.max(0, Math.min(t1, t2)) + ov / 2; add('wall_zfight', { where: e.b.ad || f.b.ad || e.b.n || f.b.n || '', why: 'дві стіни в одній площині: ' + r1(ov) + ' × ' + r1(hv) + ' м, будинки ' + r1(e.hi) + ' і ' + r1(f.hi) + ' м', x: r1(e.a[0] + e.ux * t), z: r1(e.a[1] + e.uz * t) }); } } }
+    if (nb < 2000) add('test_broken', { step: 'wall_zfight', error: 'мало будівель: ' + nb });
+    info.wall_zfight = { buildings: nb, pairs, moved: window.__zfightFix || null };
+  });
+  /* ---- crown_in_wall: крона дерева в стіні будинку (знайдено, коли шукав смугу на фасаді Сумської, owl 26.12; сама смуга — wall_zfight): «крапчасті» прямокутників — пучки гілочок крони, що впиралась у будинок, частина за стіною, частина клаптями з неї). Посадка (plantTrees) зменшує дерево біля стіни, доки крона не вміщається, а в щілині між стінами дерева не ставить. По всій карті: 12 точок по колу 0,6 половини ширини крони (край крони рідкий) × масштаб дерева; від 3 точок у будинку — знахідка. До виправлення: ~470 дерев. ---- */
+  step('crown_in_wall', () => {
+    const T = window.__TP, R = window.__crownR; if (!T || !R || T.length < 3000) { add('test_broken', { step: 'crown_in_wall', error: 'нема __TP/__crownR: ' + (T && T.length) }); return; }
+    let n = 0, bad = 0, small = 0;
+    for (const t of T) { if (t.gi == null || !R[t.gi]) continue; n++; if (t.wall) small++; const r = .6 * R[t.gi] * t.s; let h = 0; for (let a = 0; a < 12; a++) if (inBuilding(t[0] + Math.cos(a * Math.PI / 6) * r, t[1] + Math.sin(a * Math.PI / 6) * r)) h++;
+      if (h >= 3) { bad++; if (bad <= 25) { const o = inBuilding(t[0] + r, t[1]) || inBuilding(t[0] - r, t[1]) || inBuilding(t[0], t[1] + r) || inBuilding(t[0], t[1] - r); add('crown_in_wall', { why: 'крона в будинку: ' + h + ' з 12 точок краю крони', building: o ? bName(o) : '', x: r1(t[0]), z: r1(t[1]) }); } } }
+    if (n < 3000) add('test_broken', { step: 'crown_in_wall', error: 'мало дерев з видом: ' + n });
+    info.crown_in_wall = { trees: n, bad, shrunk: small, cut: (window.__treeWallCut || []).length };
+  });
+  /* ---- spruce_dense: ялина «рябить» (owl 26.12, знімок майдану Свободи): у текстурі лапки голки були розкидані поштучно, між ними прозоре — з відстані крона світилася наскрізь точками, сніг висів окремими білими плямами. Міряємо саму лапку (ezCanvasLeaf 'ndl', нею вкриті всі ялини карти): частка прозорого всередині обрису (рядок від крайньої лівої до крайньої правої голки), частка білого (сніг) серед непрозорого, дрібні відірвані клаптики. До виправлення: прозорого 26 %, снігу 19 %, 11 клаптиків. ---- */
+  step('spruce_dense', () => {
+    if (typeof ezCanvasLeaf !== 'function') { add('test_broken', { step: 'spruce_dense', error: 'нема ezCanvasLeaf' }); return; }
+    const cv = ezCanvasLeaf('ndl').image, W = cv.width, H = cv.height, d = cv.getContext('2d').getImageData(0, 0, W, H).data, op = new Uint8Array(W * H); let tot = 0, snow = 0;
+    for (let i = 0; i < W * H; i++) if (d[i * 4 + 3] > 46) { op[i] = 1; tot++; if ((d[i * 4] * .3 + d[i * 4 + 1] * .59 + d[i * 4 + 2] * .11) / 255 > .6) snow++; }
+    const lab = new Uint8Array(W * H); let small = 0; for (let s = 0; s < W * H; s++) { if (!op[s] || lab[s]) continue; let c = 0; const st = [s]; lab[s] = 1; while (st.length) { const p = st.pop(); c++; const x = p % W, y = (p / W) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= W || Y >= H) continue; const q = Y * W + X; if (op[q] && !lab[q]) { lab[q] = 1; st.push(q); } } } if (c < 30) small++; }
+    let sp = 0, ho = 0; for (let y = 0; y < H; y++) { let a = -1, b = -1; for (let x = 0; x < W; x++) if (op[y * W + x]) { if (a < 0) a = x; b = x; } if (a < 0) continue; for (let x = a; x <= b; x++) { sp++; if (!op[y * W + x]) ho++; } }
+    const holes = ho / Math.max(1, sp), sn = snow / Math.max(1, tot);
+    if (tot < W * H * .2) add('spruce_dense', { why: 'лапка майже порожня: непрозорого ' + Math.round(tot / W / H * 100) + ' %' });
+    if (holes > .1) add('spruce_dense', { why: 'крона світиться наскрізь: прозорого всередині обрису лапки ' + Math.round(holes * 100) + ' % (межа 10)' });
+    if (sn > .1) add('spruce_dense', { why: 'сніг окремими білими плямами: ' + Math.round(sn * 100) + ' % лапки (межа 10)' });
+    if (small > 3) add('spruce_dense', { why: 'відірвані голки-крапки: ' + small + ' клаптиків' });
+    info.spruce_dense = { holes: +holes.toFixed(3), snow: +sn.toFixed(3), small, cover: +(tot / W / H).toFixed(3) };
+  });
+  /* ---- sidewalk_gone: асфальт до стіни будинку, тротуару не лишилось (owl 26.12, відео: Сумська біля провулку Грабовського — герой біжить проїжджою частиною вздовж цегляного будинку). Причина була у fitW (04-build): дорогу звужували, лише коли будинки тісно з ОБОХ боків; з другого боку провулок чи сквер — і дорога лягала на повну ширину до стіни. По всій карті: з кожного боку кожної вулиці зі смугами — частка точок (кожні 6 м), де від краю асфальту до стіни менше 2,5 м; від чверті — знахідка. Дорога, вже звужена до найменших 6 м, — виняток (вужча проїзду нема). До виправлення: 6 вулиць (Сумська, Клочківська, Римарська ×2, провулок Мечникова, Музичний в'їзд). ---- */
+  step('sidewalk_gone', () => {
+    let roads = 0, sides = 0;
+    for (const r of D.roads) { if (r.t === 'service' || !r.l || !r.w || r.w <= 6.01) continue; roads++; const W = r.w, cl = [], cr = [];
+      for (let q = 1; q < r.p.length; q++) { const a = r.p[q - 1], b = r.p[q], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1) continue; const tx = (b[0] - a[0]) / L, tz = (b[1] - a[1]) / L;
+        for (let t = .5; t < L; t += 6) { const x = a[0] + tx * t, z = a[1] + tz * t; for (const s of [1, -1]) { let d = 1; for (; d < W / 2 + 3.5; d += .5) if (inBuilding(x - tz * s * d, z + tx * s * d)) break; (s > 0 ? cl : cr).push([d, x, z]); } } }
+      for (const L of [cl, cr]) { if (L.length < 3) continue; sides++; const bad = L.filter(([d]) => d - W / 2 < 2.5); if (bad.length / L.length < .25) continue; const [d, x, z] = bad[Math.floor(bad.length / 2)];
+        add('sidewalk_gone', { where: r.n || r.id, why: 'асфальт до стіни: тротуар ' + r1(Math.max(0, d - W / 2)) + ' м (' + bad.length + ' з ' + L.length + ' точок), дорога ' + r1(W) + ' м', x: r1(x), z: r1(z) }); } }
+    if (roads < 100) add('test_broken', { step: 'sidewalk_gone', error: 'мало вулиць зі смугами: ' + roads });
+    info.sidewalk_gone = { roads, sides };
+  });
   /* ---- stop_shelters: навіс зупинки, намальований в OSM будівлею без висоти (майдан Конституції, Ярмарковий провулок), — павільйон зупинки, а не сіра будка з жалюзі (owl 28.12 «Вместо вытяжек тут остановки автобусные должны быть»). Біля кожного такого контуру стоїть павільйон (__stopPos), будки smallBox там нема. До виправлення: 6 будок. ---- */
   step('stop_shelters', () => {
     const SP = window.__stopPos || []; if (SP.length < 20) { add('test_broken', { step: 'stop_shelters', error: 'мало павільйонів __stopPos: ' + SP.length }); return; }
