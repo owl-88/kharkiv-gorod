@@ -45,3 +45,9 @@
 - Трава газонов летом: ambientCG, Grass004 — CC0 1.0 — https://ambientcg.com/view?id=Grass004
 
 Текстуры уменьшены до 512 px, листва — только альфа-атлас цвета.
+
+## Объявления в транспорте и метро (`voice/ann/`)
+
+- Голос: модель Piper «uk lada x-low» (Michael Hansen / Rhasspy) — Apache 2.0 — https://github.com/rhasspy/piper/releases/tag/v0.0.2 ; данные голоса lada — Yehor Smoliakov, ukrainian-tts-datasets — Apache 2.0.
+
+Файлы записаны скриптом `tools/ann.mjs` из фраз игры (остановки по данным карты, станции метро).

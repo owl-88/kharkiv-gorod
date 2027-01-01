@@ -279,11 +279,30 @@ function trPaxTick(c,dt){const T=c.tr;if(!T.pax)return;if(T.ph===1&&T.pxId!==T.d
 /* стоянка скінчилась — хто не встиг, домовляється миттєво (вийшли — зникли, заходили — сіли) */
 function trPaxEnd(c){const T=c.tr;if(!T.pax)return;for(const a of T.pax){if(a.st==='out'){if(a.ph<3){a.g.visible=false;a.st='off'}}else if(a.st==='in'){if(a.g.parent!==T.G)T.G.attach(a.g);trSitDown(c,a);a.g.visible=T.intOn}}}
 
-/* ---------- оголошення українською: голос браузера; немає українського голосу — сигнал і напис ---------- */
+/* ---------- оголошення українською: записаний голос (Piper uk lada, Apache 2.0; файли voice/ann/<ключ>.mp3, генерує tools/ann.mjs) через звук гри;
+   01.01 (owl 30.12 «Нету озвучки станций»): раніше — голос системи, а на iPhone він мовчить у беззвучному режимі й глушить звук гри. Голос системи лишився запасним лише на ПК для фрази без запису;
+   немає ні запису, ні голосу — сигнал і напис. Автотест announce: кожна фраза, яку гра може сказати (trPhrases), має запис ---------- */
+const ANNK=/*ANN-KEYS*/["04fb368f","08430534","0e62ecf8","130309f9","1b17e654","1c6b1c05","1d1c7394","1deee55e","20a28c37","20f9b0d0","39164978","3b7e4df9","3f7ac600","569f641d","599cb6a2","5ccb35f4","61f4d8b4","63c5eb60","741f5539","7991729f","7ae13807","7c67cd14","8cf39ca3","909e8b83","91b5636d","a69dac63","a7b92a50","b7287723","beef7b67","c21515f5","ceebd7aa","d2c19919","e078379b","ecef95b3","edaf9af0","f448767a"]/*/ANN-KEYS*/;const ANNS=new Set(ANNK),ANNB={};
+function annKey(t){let h=0x811c9dc5;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619)>>>0}return('0000000'+h.toString(16)).slice(-8)}
+/* усі фрази оголошень: зупинки з даних міста (і «Станція метро X» — так названо зупинки трамвая біля метро), станції метро та наступні станції */
+function trPhrases(){const P=new Set(['Обережно, двері зачиняються.']);const nm=x=>String(x||'').replace(/["«»]/g,'').replace(/\s+/g,' ').trim();
+ for(const q of trStopsAll())if(q.n)P.add('Зупинка «'+q.n+'».');
+ for(const p of D.pts)if(p.t==='metro'&&p.n){const n=nm(/метро/i.test(p.n)?p.n:'Станція метро «'+p.n+'»');P.add('Зупинка «'+n+'».')}
+ const st=new Set(typeof METIN!=='undefined'?METIN:[]),nx=new Set();for(const k in MTNX){st.add(k);for(const v of MTNX[k])nx.add(v)}
+ if(typeof METX!=='undefined')for(const k in METX){st.add(k);nx.add(METX[k])}
+ for(const x of st){P.add('Станція «'+x+'».');nx.add(x)}for(const y of nx)P.add('Обережно, двері зачиняються. Наступна станція «'+y+'».');return[...P]}
+function annPlay(key,v){if(!AC||!SND||AC.state!=='running')return false;const b0=ANNB[key];if(b0===0)return false;
+ const go=b=>{try{if(!AC||!SND)return;const s=AC.createBufferSource(),g=AC.createGain();s.buffer=b;g.gain.value=v;s.connect(g);g.connect(SND.M);s.start(AC.currentTime+.7);TRV.annRec=(TRV.annRec||0)+1}catch(e){}};
+ if(b0&&b0.length)go(b0);else if(!b0){ANNB[key]=1;fetch('voice/ann/'+key+'.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(a=>new Promise((ok,no)=>AC.decodeAudioData(a,ok,no))).then(b=>{ANNB[key]=b;go(b)}).catch(()=>{ANNB[key]=0})}
+ return true}
 function trSay(txt,show,vol){if(typeof sndOn==='function'&&!sndOn())return;let ok=false;const v=Math.max(.1,Math.min(1,(typeof SET!=='undefined'&&SET.vol!=null?SET.vol:1)*(vol||1)));
  try{if(AC&&SND&&AC.state==='running')ding()}catch(e){}
- if(VOX.ok&&VOX.uk.length){try{const u=new SpeechSynthesisUtterance(txt);u.lang='uk-UA';const fv=VOX.uk.filter(x=>/female|жіноч|lesya|polina|natalia/i.test(x.name));u.voice=fv[0]||VOX.uk[0];u.rate=1;u.pitch=1;u.volume=v;speechSynthesis.cancel();setTimeout(()=>{try{speechSynthesis.speak(u)}catch(e){}},700);ok=true}catch(e){}}
+ const key=annKey(txt);if(ANNS.has(key))ok=annPlay(key,v);else TRV.annMiss=(TRV.annMiss||[]).concat(txt).slice(-20);
+ if(!ok&&VOX.ok&&VOX.uk.length){try{const u=new SpeechSynthesisUtterance(txt);u.lang='uk-UA';const fv=VOX.uk.filter(x=>/female|жіноч|lesya|polina|natalia/i.test(x.name));u.voice=fv[0]||VOX.uk[0];u.rate=1;u.pitch=1;u.volume=v;speechSynthesis.cancel();setTimeout(()=>{try{speechSynthesis.speak(u)}catch(e){}},700);ok=true}catch(e){}}
  TRV.said=TRV.said||[];TRV.said.push(txt);if(TRV.said.length>20)TRV.said.shift();if((!ok||show)&&typeof sub==='function')sub(txt,5)}
+window.__ann={phrases:()=>trPhrases(),key:annKey,keys:()=>ANNK.slice(),has:t=>ANNS.has(annKey(t)),play:(t)=>{const k=annKey(t);ANNB[k]=undefined;return ANNS.has(k)&&annPlay(k,.5)},buf:t=>{const b=ANNB[annKey(t)];return b&&b.length?{len:b.length,sr:b.sampleRate,dur:+b.duration.toFixed(2)}:b},
+ say:t=>trSay(t,false,.5),ac:()=>AC,newAC:()=>newAC(),recN:()=>TRV.annRec||0,miss:()=>(TRV.annMiss||[]).slice(),vox:()=>!!VOX.ok,
+ railNames:()=>{const o=[];try{for(const c of TRAMS)if(c.rail)for(const s of trRailStops(c.rail))if(s.q&&s.q.n)o.push(s.q.n)}catch(e){}return o}};
 function trAnn(c,q,ph){const tp=inCar?inCar.g.position:P.position,d=Math.hypot(c.g.position.x-tp.x,c.g.position.z-tp.z),inside=inCar===c||TRV.annAll===c;/* annAll — автотест: «герой у салоні» цієї машини */if(!inside&&d>16)return;
  if(ph==='arr'){if(!inside||!q||!q.n)return;trSay('Зупинка «'+q.n+'».',false)}else trSay('Обережно, двері зачиняються.',false,inside?1:Math.max(.2,1-d/16))}
 

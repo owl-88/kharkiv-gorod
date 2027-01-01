@@ -9,7 +9,7 @@ git pull -q --rebase --autostash origin main
 # src/ — єдине джерело правок; стару копію /home/claude/proj/game/index.html більше не розкладаємо (вона затирала б src/ — 21.12)
 python3 build.py
 # автотести перед викладкою (tools/test/README.md): знайшли порушення або не змогли запуститися — нічого не комітимо й не викладаємо
-for t in tools/test/touch-logic.cjs tools/test/car-collision.cjs tools/test/car-ev.cjs tools/test/crash-sound.cjs tools/test/car-sound.cjs tools/test/car-uturn.cjs tools/test/season-admin.cjs tools/test/hero-zapys.cjs tools/test/syuzhet.cjs tools/test/zagruzka.cjs tools/test/ped-razvod.cjs; do node $t || { echo "Викладку зупинено тестом $t"; exit 1; }; done
+for t in tools/test/touch-logic.cjs tools/test/car-collision.cjs tools/test/car-ev.cjs tools/test/crash-sound.cjs tools/test/car-sound.cjs tools/test/car-uturn.cjs tools/test/season-admin.cjs tools/test/hero-zapys.cjs tools/test/syuzhet.cjs tools/test/zagruzka.cjs tools/test/ped-razvod.cjs tools/test/ann-files.cjs; do node $t || { echo "Викладку зупинено тестом $t"; exit 1; }; done
 BL=""; [ -f tools/test/known.json ] && BL="--baseline tools/test/known.json"
 # повна перевірка (29.12, owl «Да, ускорить проверку»): частини predeploy і браузерні тести (sohr.mjs, start.mjs, interiors.mjs) йдуть ОДНОЧАСНО — кожна свій Chrome, скільки разом — за пам'яттю й ядрами;
 # --fail-fast: перша знахідка понад допуск зупиняє решту (звіт каже, що не перевірено). Повний звіт без зупинки: PD_FULL=1 bash tools/ship.sh "…". По черзі, як раніше: PD_JOBS=1
