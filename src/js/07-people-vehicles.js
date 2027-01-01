@@ -279,7 +279,7 @@ function routeTurns(R){if(R.turns)return R.turns;const G=ROADG,ids=new Set(R.w),
    let cw=wi,ce=e,L=0,fb=null;const seen=new Set([wi]);
    for(let hop=0;hop<8&&L<150;hop++){const v=G.list[cw],m=v.r.length,st=ce?-1:1;let j=ce+st,nb=null;
     for(;j>=0&&j<m;j+=st){const a=v.p[j],b=v.p[j-st],end=j===0||j===m-1;L+=Math.hypot(a[0]-b[0],a[1]-b[1]);
-     if(end){nb=dg(v.r[j])===2?back(cw,v.r[j],seen):null;if(!nb)break}else if(dg(v.r[j])>1)continue;
+     if(end){const dj=dg(v.r[j]);nb=back(cw,v.r[j],seen);if(!nb)break;if(dj>2)break/* кінець маршруту — короткий хвостик за перехрестям (305е біля −104, 1096: 7 м, «зебри» з обох боків, 02.01): на самому перехресті не розвертаємось, шукаємо далі на під'їзді до нього */}else if(dg(v.r[j])>1)continue;
      const z=zd(a),k=end?nb:[cw,j,-st],ok1=L>=18&&z>=10;if(ok1){fb={k,best:1};break}if(!fb&&L>=8&&z>=8)fb={k};if(end)break}
     if((fb&&fb.best)||!nb)break;seen.add(nb[0]);cw=nb[0];ce=nb[1]}
    if(fb){T.add(fb.k.join(':'));T.info.push({at:w.p[e],k:fb.k})}}}
