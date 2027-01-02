@@ -38,13 +38,13 @@ function cutPlay(shots,done){if(CUT.on)cutEnd(true);cutCss();CUT.on=true;CUT.sh=
  for(const k in K)K[k]=0;try{joyEnd()}catch(e){}if(document.pointerLockElement)document.exitPointerLock();
  const d=document.createElement('div');d.id='cut';d.innerHTML='<div class="cb ct"></div><div class="cb cbb"></div><div class="cs"></div><button class="ck" type="button">Пропустить ›</button>';
  d.querySelector('.ck').onclick=e=>{e.stopPropagation();cutEnd(true)};d.addEventListener('touchstart',e=>{if(!e.target.closest('.ck'))e.preventDefault()},{passive:false});document.body.appendChild(d);CUT.el=d;
- document.body.classList.add('cut');if(typeof fotoSet==='function')fotoSet(true);cutShot();CUT.last=CUT.t0=performance.now();CUT.real=0;CUT.lost=0;requestAnimationFrame(cutFrame)}
+ document.body.classList.add('cut');if(typeof fotoSet==='function')fotoSet(true);cutShot();CUT.last=CUT.t0=performance.now();CUT.real=0;CUT.lost=0;CUT.held=0;CUT.heldT='';requestAnimationFrame(cutFrame)}
 function cutShot(){const s=CUT.sh[CUT.i];const c=CUT.el&&CUT.el.querySelector('.cs');if(c){c.style.opacity=0;setTimeout(()=>{if(CUT.on&&CUT.sh[CUT.i]===s){c.textContent=s.s||'';c.style.opacity=s.s?1:0}},180)}}
 /* час сцени — справжній (01.01, owl 30.12 «Баг с зависшей камерой после первой катсцены остался»): раніше сцена йшла за кадрами гри, не більше 0,1 с за кадр.
    Одразу після старту телефон догружає квартали біля «Держпрома», кадр триває 0,5–2 с — і 16-секундна сцена розтягувалась у рази: камера висіла над майданом.
    Тепер сцена йде за годинником (довгий кадр — не більше 2,5 с за раз: після прихованої вкладки сцена не проскакує), а під звонком після неї камера вже за героєм (cutEnd → camHome). Автотест start.mjs cut_time, cut_cam */
 function cutFrame(now){if(!CUT.on)return;requestAnimationFrame(cutFrame);const rd=Math.max(0,(now-CUT.last)/1000),dt=Math.min(2.5,rd);CUT.lost+=rd-dt;CUT.last=now;
- /* меню поверх (звонок, пауза) — сцена ждёт */if($('menu').classList.contains('on'))return;
+ /* меню поверх (звонок, пауза, «Графика сбросилась») — сцена ждёт; CUT.held — сколько ждала (для теста cut_time) */if($('menu').classList.contains('on')){CUT.held+=dt;const h=$('box').querySelector('h2');if(h)CUT.heldT=h.textContent;return}
  for(const k in K)K[k]=0;CUT.t+=dt;let s=CUT.sh[CUT.i];while(s&&CUT.t>=s.d){CUT.t-=s.d;CUT.i++;s=CUT.sh[CUT.i];if(s)cutShot()}if(!s){cutEnd(false);return}
  const e=cutEase(Math.min(1,CUT.t/s.d)),L=(a,b)=>a.map((v,j)=>v+(b[j]-v)*e);const p=L(s.p0,s.p1||s.p0),l=L(s.l0,s.l1||s.l0);window.__fc=[p[0],p[1],p[2],l[0],l[1],l[2]]}
 function cutEnd(skipped){if(!CUT.on)return;CUT.on=false;CUT.real=(performance.now()-CUT.t0)/1000;window.__fc=null;if(typeof camHome==='function')try{camHome()}catch(e){console.warn('camHome',e)}if(CUT.el){CUT.el.remove();CUT.el=null}document.body.classList.remove('cut');if(typeof fotoSet==='function')fotoSet(CUT.prevFoto);

@@ -53,11 +53,12 @@ try {
   /* чекаємо кінця сцени за часом, що їй належить: довжина + кадри понад 2,5 с (їх сцена не доганяє) + запас. 02.01.2027: раніше чекали рівно 45 с — у повній перевірці під навантаженням
      33 с з 45 пішли на кадри понад 2,5 с, сцена встигла лише 12 с зі своїх 16, і тест падав, хоча гра працювала як треба. Межа 180 с — щоб сцена, що тягнеться за кадрами, все одно впала */
   /* час і паузи — з годинника сторінки (CUT.t0, CUT.last): гра буває зависає на 15–20 с одним кадром (будує квартали), і поки кадр не закінчився, його ще немає в CUT.lost — додаємо поточний */
-  for (let i = 0; i < 360; i++) { const q = await pg.evaluate(() => { const C = __sj.CUT, now = performance.now(); return { done: !C.on && [...document.querySelectorAll('#box button')].some(b => /Иду/.test(b.textContent)), run: C.on ? (now - C.t0) / 1000 - (C.lost || 0) - Math.max(0, (now - C.last) / 1000 - 2.5) : 0 }; });
+  for (let i = 0; i < 360; i++) { const q = await pg.evaluate(() => { const C = __sj.CUT, now = performance.now(); return { done: !C.on && [...document.querySelectorAll('#box button')].some(b => /Иду/.test(b.textContent)), run: C.on ? (now - C.t0) / 1000 - (C.lost || 0) - (C.held || 0) - Math.max(0, (now - C.last) / 1000 - 2.5) : 0 }; });
     if (q.done || q.run > cutLen + 8) break; await W(500); }
   /* кадри довші за 2,5 с (у тестовому Chrome бувають 4–7 с) сцена навмисно не доганяє — їх віднімаємо */
-  const cutR = await pg.evaluate(() => ({ real: __sj.CUT.real || 0, lost: __sj.CUT.lost || 0 })); const cutReal = cutR.real - cutR.lost;
-  chk(cutR.real > 0 && cutReal < cutLen + 4, 'кат-сцена «Прибытие» идёт по часам, а не по кадрам игры', 'сцена ' + cutLen + ' с, шла ' + cutR.real.toFixed(1) + ' с, з них кадри понад 2,5 с — ' + cutR.lost.toFixed(1) + ' с');
+  /* 02.01.2027: і час, поки поверх сцени було меню (сцена чекає навмисно) — у шостій повній перевірці 70 с = 44 с довгих кадрів + 26 с, з них ~10 с не пояснені; тепер гра рахує CUT.held і назву меню */
+  const cutR = await pg.evaluate(() => ({ real: __sj.CUT.real || 0, lost: __sj.CUT.lost || 0, held: __sj.CUT.held || 0, heldT: __sj.CUT.heldT || '' })); const cutReal = cutR.real - cutR.lost - cutR.held;
+  chk(cutR.real > 0 && cutReal < cutLen + 4, 'кат-сцена «Прибытие» идёт по часам, а не по кадрам игры', 'сцена ' + cutLen + ' с, шла ' + cutR.real.toFixed(1) + ' с, з них кадри понад 2,5 с — ' + cutR.lost.toFixed(1) + ' с, меню поверх — ' + cutR.held.toFixed(1) + ' с' + (cutR.heldT ? ' («' + cutR.heldT + '»)' : ''));
   /* cut_cam: під меню звонка (крок гри стоїть) камера вже за героєм, а не на кадрі сцени в повітрі */
   { const cc = await pg.evaluate(() => { const P = __game.P.position, c = __game.cam.position; return { d: Math.hypot(c.x - P.x, c.z - P.z), dy: c.y - P.y, menu: document.getElementById('menu').classList.contains('on') }; });
     chk(cc.menu && cc.d < 12 && cc.dy > 0 && cc.dy < 9, 'во время звонка после сцены камера за героем, а не над майданом', 'до героя ' + cc.d.toFixed(1) + ' м, выше на ' + cc.dy.toFixed(1) + ' м'); }
@@ -105,7 +106,9 @@ try {
   if (shots && e3.q) { await pg.evaluate(() => { if (__sj.CUT.on) __sj.end(); closeMenu(); const q = __sj.shop(); __game.view(q.wx + q.nx * 7, q.wz + q.nz * 7, Math.atan2(q.nx, q.nz), .1) }); await W(2500); await pg.screenshot({ path: path.join(shots, 'magazin' + (mob ? '-mob' : '') + '.png') }); }
   // 4. хозяйка и Тарас не пропадают
   await pg.evaluate(() => { const S = __game.S; S.sj.st = 4; });
-  await until(() => { if (__sj.CUT.on) __sj.end(); if (document.getElementById('menu').classList.contains('on')) closeMenu(); return !!__sj.SJ.npc });
+  /* 02.01.2027: у повній перевірці тестовий Chrome замирав, і 60 с не вистачало, щоб хазяйка з'явилась (за 1,5 с потому вже була) — чекаємо до 180 с */
+  const npcUp = await until(() => { if (__sj.CUT.on) __sj.end(); if (document.getElementById('menu').classList.contains('on')) closeMenu(); return !!__sj.SJ.npc }, 180000);
+  chk(npcUp, 'хозяйка у подъезда появляется на 4-м шаге истории');
   const n1 = await pg.evaluate(() => { const SJ = __sj.SJ, P = __game.P; if (!SJ.npc) return { npc: false }; __game.view(SJ.npc.position.x + 80, SJ.npc.position.z); const pd = __game.PEDS.find(p => p.g === SJ.npc); if (pd) pd.ft = 999; return { npc: true } });
   await W(1500);
   const n2 = await pg.evaluate(() => { const SJ = __sj.SJ; return { npc: !!SJ.npc, inScene: !!(SJ.npc && SJ.npc.parent), inPeds: !!(SJ.npc && __game.PEDS.some(p => p.g === SJ.npc)), zone: __game.Z.some(q => q.sjn && /Ганна/.test(q.name)) } });
