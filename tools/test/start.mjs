@@ -50,7 +50,11 @@ try {
   /* cut_time (01.01, owl 30.12 «Баг с зависшей камерой после первой катсцены остался»): сцена йде за годинником, а не за кадрами гри — у тестовому Chrome кадр триває ~1,5 с,
      як на телефоні під час догрузки кварталів; раніше 16-секундна сцена тут тяглась кілька хвилин, і камера висіла над майданом. Час не підганяємо */
   const ct0 = Date.now(); const cutLen = await pg.evaluate(() => __sj.CUT.sh.reduce((a, q) => a + q.d, 0));
-  for (let i = 0; i < 90 && !(await pg.evaluate(() => !__sj.CUT.on && [...document.querySelectorAll('#box button')].some(b => /Иду/.test(b.textContent)))); i++) await W(500);
+  /* чекаємо кінця сцени за часом, що їй належить: довжина + кадри понад 2,5 с (їх сцена не доганяє) + запас. 02.01.2027: раніше чекали рівно 45 с — у повній перевірці під навантаженням
+     33 с з 45 пішли на кадри понад 2,5 с, сцена встигла лише 12 с зі своїх 16, і тест падав, хоча гра працювала як треба. Межа 180 с — щоб сцена, що тягнеться за кадрами, все одно впала */
+  /* час і паузи — з годинника сторінки (CUT.t0, CUT.last): гра буває зависає на 15–20 с одним кадром (будує квартали), і поки кадр не закінчився, його ще немає в CUT.lost — додаємо поточний */
+  for (let i = 0; i < 360; i++) { const q = await pg.evaluate(() => { const C = __sj.CUT, now = performance.now(); return { done: !C.on && [...document.querySelectorAll('#box button')].some(b => /Иду/.test(b.textContent)), run: C.on ? (now - C.t0) / 1000 - (C.lost || 0) - Math.max(0, (now - C.last) / 1000 - 2.5) : 0 }; });
+    if (q.done || q.run > cutLen + 8) break; await W(500); }
   /* кадри довші за 2,5 с (у тестовому Chrome бувають 4–7 с) сцена навмисно не доганяє — їх віднімаємо */
   const cutR = await pg.evaluate(() => ({ real: __sj.CUT.real || 0, lost: __sj.CUT.lost || 0 })); const cutReal = cutR.real - cutR.lost;
   chk(cutR.real > 0 && cutReal < cutLen + 4, 'кат-сцена «Прибытие» идёт по часам, а не по кадрам игры', 'сцена ' + cutLen + ' с, шла ' + cutR.real.toFixed(1) + ' с, з них кадри понад 2,5 с — ' + cutR.lost.toFixed(1) + ' с');
