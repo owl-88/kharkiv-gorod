@@ -284,8 +284,15 @@ function routeTurns(R){if(R.turns)return R.turns;const G=ROADG,ids=new Set(R.w),
     if((fb&&fb.best)||!nb)break;seen.add(nb[0]);cw=nb[0];ce=nb[1]}
    if(fb){T.add(fb.k.join(':'));T.info.push({at:w.p[e],k:fb.k})}}}
  return T}
+/* найкоротший шлях назад на маршрут R з варіантів opts ([вулиця, індекс, напрям]); кеш за вузлом. null — маршруту поблизу немає */
+function routeBack(R,opts){if(!opts.length)return null;const G=ROADG,ids=R.__ids||(R.__ids=new Set(R.w)),K=opts.map(o=>o.join(',')).join(';'),C=R.__back||(R.__back=new Map());if(C.has(K))return C.get(K);
+ let best=null,bd=800;for(const o of opts){const[w0,i0,d0]=o;const dist=new Map(),Q=[[0,w0,i0,d0]];let found=Infinity;
+  while(Q.length){Q.sort((a,b)=>a[0]-b[0]);const[L,wi,i,d]=Q.shift();if(L>=bd||L>=found)break;const w=G.list[wi];if(ids.has(w.id)){found=L;break}const j=i+d;if(!w.p[j])continue;const a=w.p[i],b=w.p[j],L2=L+Math.hypot(b[0]-a[0],b[1]-a[1]);const key=w.r[j];if(dist.has(key)&&dist.get(key)<=L2)continue;dist.set(key,L2);
+   for(const[wj,k]of G.node.get(key)||[]){const u=G.list[wj],rev=wj===wi&&k===j;if(k<u.p.length-1&&!(rev&&d===-1))Q.push([L2,wj,k,1]);if(k>0&&!u.o&&!(rev&&d===1))Q.push([L2,wj,k,-1])}}
+  if(found<bd){bd=found;best=o}}C.set(K,best);return best}
 function carOpts(c,opts,ni){const G=ROADG;if(c.route&&routeTurns(c.route).has(c.w+':'+ni+':'+c.d)){const bk=opts.filter(([wi,i,d])=>wi===c.w&&d===-c.d&&i===ni);if(bk.length)return bk}
- let fw=opts.filter(([wi,i,d])=>!(wi===c.w&&d===-c.d&&i===ni));if(c.route){const fr=fw.filter(([wi])=>c.route.w.includes(G.list[wi].id));if(fr.length)fw=fr;else{/* кінець маршруту в межах карти (30.12): далі по маршруту дороги немає — тролейбус розвертається на своїй дорозі (як на кінцевій), а не звертає на вулицю без контактної мережі. Автотест transport «поза своїм маршрутом» і troll_route_ends */const bk=opts.filter(([wi,i,d])=>wi===c.w&&d===-c.d&&i===ni);if(bk.length)return bk}}
+ let fw=opts.filter(([wi,i,d])=>!(wi===c.w&&d===-c.d&&i===ni));if(c.route){const fr=fw.filter(([wi])=>c.route.w.includes(G.list[wi].id));if(fr.length)fw=fr;else{/* кінець маршруту в межах карти (30.12): далі по маршруту дороги немає — тролейбус розвертається на своїй дорозі (як на кінцевій), а не звертає на вулицю без контактної мережі. Автотест transport «поза своїм маршрутом» і troll_route_ends */const bk=opts.filter(([wi,i,d])=>wi===c.w&&d===-c.d&&i===ni);if(bk.length)return bk;/* одностороння вулиця, розвернутись не можна (02.01: тролейбус 11 на майдані Конституції біля 269, 1379 — маршрут в OSM обірваний на односторонньому кільці, і він звертав
+ навмання й 95 % часу їхав без контактної мережі): їдемо туди, звідки найкоротше (до 800 м) повернутись на свій маршрут. Автотест transport «поза своїм маршрутом» */const rb=routeBack(c.route,fw);if(rb)return[rb]}}
  const ok=fw.filter(pk=>Math.abs(carTurn(c,pk))<2.36);return ok.length?ok:fw}
 /* план наступного відрізка й бік повороту: -1 ліво, 1 право, 0 прямо */
 function planNext(c){const G=ROADG,w=G.list[c.w];const ni=c.i+c.d;const id=w.r[ni];const opts=[];for(const[wi,i]of G.node.get(id)||[]){const ww=G.list[wi];if(i<ww.p.length-1)opts.push([wi,i,1]);if(i>0&&!ww.o)opts.push([wi,i,-1])}
