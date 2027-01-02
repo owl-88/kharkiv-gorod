@@ -77,9 +77,10 @@ function pnLane(c,s){const G=ROADG;let w=G.list[c.w],i=c.i,d=c.d;let a=w.p[i],b=
 function pnArcHold(c,fx,fz){if(c.stopD>=0&&c.stopD<2.5)return true;if(typeof PEDS==='undefined')return false;const x=c.g.position.x,z=c.g.position.z,h=(c.L||4.4)/2;
  for(const p of PEDS){if(!p.g.visible||p.free||p.inb>0)continue;const dx=p.g.position.x-x,dz=p.g.position.z-z;if(dx>9||dx<-9||dz>9||dz<-9)continue;const al=dx*fx+dz*fz,lt=Math.abs(dx*fz-dz*fx);if(al>0&&al<h+4&&lt<2.6&&roadDist(p.g.position.x,p.g.position.z)<-.3)return true}return false}
 /* кермо на дузі розвороту (02.01): тролейбус 55 на кінці маршруту розвертався посеред Сумської (13,6 м) дугою радіусом 10,5 м (база 7,2 м, кермо 0,6) і виїжджав
- на 8 м за край дороги, на тротуар. Автобус і тролейбус (довжина від 9 м) розвертаються дугою, що вміщується в ширину своєї вулиці: від правої смуги до протилежного краю
+ на 8 м за край дороги, на тротуар. Автобус і тролейбус (довжина від 9 м) на такому розвороті їдуть дугою, що вміщується в ширину своєї вулиці: від правої смуги до протилежного краю
  мінус пів кузова, не менше 3 м. Легкові як були. Автотест transport «їде поза дорогою» */
-function pnSteer(c,wb){const t0=Math.tan(.6);if((c.L||4.2)<9)return t0;const w=ROADG.list[c.w];if(!w||!w.w)return t0;const off=w.o?0:Math.min(w.w/4,3.3),R=Math.max(3,(w.w/2+off-(c.W||2.5))/2);return Math.max(t0,wb/R)}
+function pnSteer(c,wb){const t0=Math.tan(.6);if((c.L||4.2)<9)return t0;/* лише розворот на своїй же вулиці (наступний відрізок — та сама вулиця назад); розворот на зустрічну половину проспекту
+ лишається широкою дугою через розділову смугу (02.01: тісне кермо там везло автобус 215 навпростець газоном пр. Науки біля −46, −527) */const rv=c.nx&&c.nx[0]===c.w&&c.nx[2]===-c.d;if(rv)c.__ut=1;else if((c.hErr||0)<.5)c.__ut=0;if(!c.__ut)return t0;const w=ROADG.list[c.w];if(!w||!w.w)return t0;const off=w.o?0:Math.min(w.w/4,3.3),R=Math.max(3,(w.w/2+off-(c.W||2.5))/2);return Math.max(t0,wb/R)}
 function pnCarFollow(c,dt){const g=c.g,v=c.sp||0;
  /* після удару: ковзання й обертання за імпульсом, тертя шин μ·g */
  if(c.kv){g.position.x+=c.kv[0]*dt;g.position.z+=c.kv[1]*dt;g.rotation.y+=(c.kw||0)*dt;const s=Math.hypot(c.kv[0],c.kv[1]),dv=GRIP*G9*dt;if(s<=dv){c.kv=null}else{c.kv[0]*=1-dv/s;c.kv[1]*=1-dv/s}c.kw=(c.kw||0)*Math.max(0,1-dt*2.5);if(!c.kv&&Math.abs(c.kw)<.05)c.kw=0;
