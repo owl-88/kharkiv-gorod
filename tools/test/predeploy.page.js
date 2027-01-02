@@ -41,6 +41,9 @@
   /* ===== 1. Дерева OSM усередині будинків ===== */
   step('trees', () => {
     for (const p of D.pts) if (p.t === 'tree') { const o = inBuilding(p.x, p.z); if (o) add('trees_in_buildings', { x: r1(p.x), z: r1(p.z), building: bName(o) }); }
+    /* кроны со спутника (D.chm, 02.01.2027): посаджені — не в будинку; кожна крона шару або посаджена, або відкинута з причиною */
+    for (const t of (window.__TP || [])) if (t.chm) { const o = inBuilding(t[0], t[1]); if (o) add('trees_in_buildings', { x: r1(t[0]), z: r1(t[1]), building: bName(o), chm: 1 }); }
+    if (D.chm && D.chm.length) { const c = window.__chmTrees; const s = c ? c.n + Object.values(c.cut).reduce((a, b) => a + b, 0) : -1; if (s !== D.chm.length) add('trees_in_buildings', { chm_layer: 'не всі крони враховані', got: s, want: D.chm.length }); }
   });
 
   /* ===== 2. Пішохідні доріжки крізь будинки =====

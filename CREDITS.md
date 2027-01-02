@@ -51,3 +51,5 @@
 - Голос: модель Piper «uk lada x-low» (Michael Hansen / Rhasspy) — Apache 2.0 — https://github.com/rhasspy/piper/releases/tag/v0.0.2 ; данные голоса lada — Yehor Smoliakov, ukrainian-tts-datasets — Apache 2.0.
 
 Файлы записаны скриптом `tools/ann.mjs` из фраз игры (остановки по данным карты, станции метро).
+
+- Кроны деревьев: Meta и World Resources Institute, High Resolution Canopy Height Maps v2 (снимки 2018–2020) — CC BY 4.0 — https://dataforgood-fb-data.s3.amazonaws.com/ , квадрат 1203122133
