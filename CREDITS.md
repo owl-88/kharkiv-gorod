@@ -53,3 +53,4 @@
 Файлы записаны скриптом `tools/ann.mjs` из фраз игры (остановки по данным карты, станции метро).
 
 - Кроны деревьев: Meta и World Resources Institute, High Resolution Canopy Height Maps v2 (снимки 2018–2020) — CC BY 4.0 — https://dataforgood-fb-data.s3.amazonaws.com/ , квадрат 1203122133
+- Дворовые постройки, которых нет в OSM: Microsoft Global ML Building Footprints — CDLA Permissive 2.0 — https://github.com/microsoft/GlobalMLBuildingFootprints , квадрат 120312213
