@@ -5,7 +5,7 @@
 //  3) паркан не нижчий за 0,35 м і піднятий на висоту плитки тротуару;
 //  4) герой: переступає 0,3 м на ходу, перестрибує 0,5 м з розбігу, перелазить 0,5 / 0,75 / 1,2 м кнопкою стрибка (ПК — Пробел, телефон — кнопка),
 //     а стіну 2 м не проходить; правило лише за висотою: кожен вид огорожі з карти 1 м — перелазить, 1,5 м — ні (живопліт теж, owl 26.12).
-export const GAP_MAX = 5;
+export const GAP_MAX = 2; // 2.01.2027: 5 → 2 після виправлення пар (лишились 1350896916 біля −334,−47 і 1359137478 біля 90,1489)
 export async function checkZabory(page, dev, { log = () => {} } = {}) {
   const out = [];
   const ev = (f, a) => page.evaluate(([src, a]) => __zb.run(src, a), [f.toString(), a]);
@@ -20,9 +20,14 @@ export async function checkZabory(page, dev, { log = () => {} } = {}) {
     const PS = []; for (const p of D.paths) for (let i = 1; i < p.p.length; i++) PS.push([p.p[i - 1], p.p[i]]);
     const cr = (a, b, c, d) => { const r1 = b[0] - a[0], r2 = b[1] - a[1], s1 = d[0] - c[0], s2 = d[1] - c[1], den = r1 * s2 - r2 * s1; if (Math.abs(den) < 1e-9) return false; const t = ((c[0] - a[0]) * s2 - (c[1] - a[1]) * s1) / den, u = ((c[0] - a[0]) * r2 - (c[1] - a[1]) * r1) / den; return t >= 0 && t <= 1 && u >= 0 && u <= 1 };
     const by = new Map(); for (const f of (window.__fenOut || [])) { if (f.k !== 'f') continue; (by.get(f.id) || by.set(f.id, []).get(f.id)).push(f) }
-    for (const [id, L] of by) { if (L.length < 2) continue; const ends = []; L.forEach((f, i) => { ends.push([f.p[0], i]); ends.push([f.p[f.p.length - 1], i]) });
-      for (let a = 0; a < ends.length; a++) { let best = 1e9, bj = -1; for (let b = 0; b < ends.length; b++) { if (ends[b][1] === ends[a][1]) continue; const q = Math.hypot(ends[a][0][0] - ends[b][0][0], ends[a][0][1] - ends[b][0][1]); if (q < best) { best = q; bj = b } }
-        if (best < 4.5 || best > 40) continue; const A = ends[a][0], B = ends[bj][0]; if (A[0] > B[0] || (A[0] === B[0] && A[1] > B[1])) continue;
+    /* 2.01.2027: кінцю шматка шукаємо пару лише ПОПЕРЕДУ нього (куди дивиться сам кінець, до 120°) — раніше брався найближчий кінець будь-де, і «розривом» ставала лінія
+       назад уздовж самого паркану (929799082 біля Римарської: початок паркану з'єднувався з кутом того ж паркану за 21 м; паркан той самий, а «розрив» з'явився, бо лінія пройшла
+       на 1,5 м від Римарської замість 1,4 після звуження вулиці) */
+    const SEEN = new Set(); const od = (e, q) => { const dx = e[0] - q[0], dz = e[1] - q[1], l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l] };
+    for (const [id, L] of by) { if (L.length < 2) continue; const ends = []; L.forEach((f, i) => { const p = f.p, n = p.length; ends.push([p[0], i, od(p[0], p[1])]); ends.push([p[n - 1], i, od(p[n - 1], p[n - 2])]) });
+      for (let a = 0; a < ends.length; a++) { let best = 1e9, bj = -1; for (let b = 0; b < ends.length; b++) { if (ends[b][1] === ends[a][1]) continue; const q = Math.hypot(ends[a][0][0] - ends[b][0][0], ends[a][0][1] - ends[b][0][1]); if (q < 1e-6) continue;
+          const ux = (ends[b][0][0] - ends[a][0][0]) / q, uz = (ends[b][0][1] - ends[a][0][1]) / q; if (ends[a][2][0] * ux + ends[a][2][1] * uz < -.5 || -(ends[b][2][0] * ux + ends[b][2][1] * uz) < -.5) continue; if (q < best) { best = q; bj = b } }
+        if (bj < 0 || best < 4.5 || best > 40) continue; let A = ends[a][0], B = ends[bj][0]; if (A[0] > B[0] || (A[0] === B[0] && A[1] > B[1])) { const T = A; A = B; B = T } const kk = A.join() + '|' + B.join(); if (SEEN.has(kk)) continue; SEEN.add(kk);
         let near = false; for (let t = 0; t <= 1 && !near; t += .5 / best) { const x = A[0] + (B[0] - A[0]) * t, z = A[1] + (B[1] - A[1]) * t; if (roadDist(x, z) < 1.5 || carEdge(x, z) < 0 || inCWAll(x, z, 0)) near = true }
         if (!near && PS.some(([p, q]) => cr(A, B, p, q))) near = true; if (!near) R.gaps.push(id + ' ' + best.toFixed(1) + ' м у ' + Math.round(A[0]) + ',' + Math.round(A[1])) } }
     return R }, { GAP_MAX });
