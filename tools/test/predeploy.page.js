@@ -44,6 +44,9 @@
     /* кроны со спутника (D.chm, 02.01.2027): посаджені — не в будинку; кожна крона шару або посаджена, або відкинута з причиною */
     for (const t of (window.__TP || [])) if (t.chm) { const o = inBuilding(t[0], t[1]); if (o) add('trees_in_buildings', { x: r1(t[0]), z: r1(t[1]), building: bName(o), chm: 1 }); }
     if (D.chm && D.chm.length) { const c = window.__chmTrees; const s = c ? c.n + Object.values(c.cut).reduce((a, b) => a + b, 0) : -1; if (s !== D.chm.length) add('trees_in_buildings', { chm_layer: 'не всі крони враховані', got: s, want: D.chm.length }); }
+    /* дворові будівлі з контурів Microsoft (D.b з ms, 02.01.2027): не на дорозі чи доріжці, в 1 поверх; «ложні» (намети, машини, навіси біля ХАТОБу й Історичного музею) відсіює tools/layers/doma_ms.py */
+    { const cen = p => [p.reduce((s, q) => s + q[0], 0) / p.length, p.reduce((s, q) => s + q[1], 0) / p.length], area = p => Math.abs(p.reduce((s, q, i) => { const n = p[(i + 1) % p.length]; return s + q[0] * n[1] - n[0] * q[1]; }, 0)) / 2;
+    for (const b of D.b) if (b.ms) { const pts = b.p.concat([cen(b.p)]); const bad = pts.find(([x, z]) => roadDist(x, z) < 0); if (bad || !(b.h <= 3.4) || area(b.p) > 300) add('ms_doma', { x: r1(cen(b.p)[0]), z: r1(cen(b.p)[1]), why: bad ? 'на дорозі або доріжці' : 'завеликий або високий' }); } }
   });
 
   /* ===== 2. Пішохідні доріжки крізь будинки =====
